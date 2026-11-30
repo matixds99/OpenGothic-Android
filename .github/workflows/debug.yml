@@ -28,8 +28,10 @@ jobs:
         with:
           submodules: recursive
 
-      - name: New Balance - copy the changes of the port over the tree
-        run: bash NewBalance/apply.sh
+      # The app has two engines: the pristine one of borsuczyna (G1, G2, Chronicles of Myrtana) and ours (tile New Balance).
+      # The copy of the tree is made first, before anything is patched in it.
+      - name: Copy of the tree for the engine of New Balance
+        run: cp -a "$GITHUB_WORKSPACE" /tmp/nbsrc
 
       - uses: actions/setup-java@v5
         with:
@@ -55,12 +57,16 @@ jobs:
         run: |
           SHORT_SHA=$(git rev-parse --short HEAD)
           echo "SHORT_SHA=$SHORT_SHA" >> $GITHUB_ENV
-          echo '#pragma once' > game/build.h
-          echo "static const char* appBuild = \"OpenGothic debug ${GITHUB_REF_NAME} ${SHORT_SHA}\";" >> game/build.h
+          for d in "$GITHUB_WORKSPACE" /tmp/nbsrc; do
+            echo '#pragma once' > "$d/game/build.h"
+            echo "static const char* appBuild = \"OpenGothic debug ${GITHUB_REF_NAME} ${SHORT_SHA}\";" >> "$d/game/build.h"
+          done
 
-      - name: Configure
+      # ---- engine 1 (New Balance): the tree of borsuczyna + the whole overlay NewBalance/ -> libGothic2NotrNB.so
+      - name: Engine of New Balance - overlay and configure
+        working-directory: /tmp/nbsrc
         run: |
-          # The runner has its own Gradle 9 in GRADLE_HOME; AGP 8.7.3 needs the Gradle 8.9 of setup-gradle (first on PATH).
+          bash NewBalance/apply.sh
           gradle --version
           "$ANDROID_HOME/cmake/3.22.1/bin/cmake" -S . -B build/android -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.0.12077973/build/cmake/android.toolchain.cmake" \
@@ -68,7 +74,33 @@ jobs:
             -DTEMPEST_ANDROID_GRADLE_EXECUTABLE="$(command -v gradle)" \
             -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
 
-      - name: Build APK
+      - name: Engine of New Balance - build
+        working-directory: /tmp/nbsrc
+        run: |
+          "$ANDROID_HOME/cmake/3.22.1/bin/cmake" --build build/android --target Gothic2Notr
+          so=$(find build/android -name libGothic2Notr.so | head -n1)
+          test -n "$so"
+          mkdir -p /tmp/nbjni/arm64-v8a
+          cp "$so" /tmp/nbjni/arm64-v8a/libGothic2NotrNB.so
+          ls -l /tmp/nbjni/arm64-v8a
+
+      # ---- engine 2 (the rest of the games): the pristine tree of borsuczyna, only the Java shell of the app is ours
+      - name: App - Java shell of New Balance (launcher, NbGameActivity, manifest)
+        run: bash NewBalance/apply.sh shell
+
+      - name: App - configure
+        run: |
+          # The runner has its own Gradle 9 in GRADLE_HOME; AGP 8.7.3 needs the Gradle 8.9 of setup-gradle (first on PATH).
+          "$ANDROID_HOME/cmake/3.22.1/bin/cmake" -S . -B build/android -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.0.12077973/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 \
+            -DTEMPEST_ANDROID_GRADLE_EXECUTABLE="$(command -v gradle)" \
+            -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
+          # the second library goes to the jniLibs of the generated Gradle project (next to the one that CMake builds)
+          mkdir -p build/android/OpenGothic-apk/src/main/jniLibs
+          cp -r /tmp/nbjni/arm64-v8a build/android/OpenGothic-apk/src/main/jniLibs/
+
+      - name: App - build APK
         run: |
           # Maven Central sometimes answers 429 (Too Many Requests) to the runners: what was downloaded stays in the
           # Gradle cache, so the next attempt goes on from there.
@@ -80,6 +112,12 @@ jobs:
             sleep $((attempt * 60))
           done
           exit 1
+
+      - name: Check - both libraries are in the APK
+        run: |
+          apk=$(ls build/android/OpenGothic-apk/build/outputs/apk/*/*.apk | head -n1)
+          unzip -l "$apk" | grep -E "lib/arm64-v8a/libGothic2Notr(NB)?\.so"
+          test "$(unzip -l "$apk" | grep -cE 'lib/arm64-v8a/libGothic2Notr(NB)?\.so')" = 2
 
       - name: Upload APK
         uses: actions/upload-artifact@v6

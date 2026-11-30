@@ -965,7 +965,8 @@ public final class LauncherActivity extends Activity {
         } catch (IOException ignored) {
             // the engine takes Gothic II then
         }
-        startActivity(new Intent(this, GameActivity.class));
+        // New Balance runs on its own engine (libGothic2NotrNB.so, own process), the other games on the pristine one
+        startActivity(new Intent(this, "NewBalance".equals(GAMES[game].folder) ? NbGameActivity.class : GameActivity.class));
     }
 
     private void chooseLanguage(final int game, final boolean classic) {
