@@ -106,12 +106,12 @@ jobs:
         run: |
           # Maven Central sometimes answers 429 (Too Many Requests) to the runners: what was downloaded stays in the
           # Gradle cache, so the next attempt goes on from there.
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if "$ANDROID_HOME/cmake/3.22.1/bin/cmake" --build build/android --target OpenGothic-apk; then
               exit 0
             fi
-            echo "::warning::APK build attempt $attempt failed, retrying in $((attempt * 60)) s"
-            sleep $((attempt * 60))
+            echo "::warning::APK build attempt $attempt failed, retrying in $((attempt * 90)) s"
+            sleep $((attempt * 90))
           done
           exit 1
 
