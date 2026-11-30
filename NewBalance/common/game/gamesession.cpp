@@ -1,0 +1,653 @@
+#include "gamesession.h"
+#include "savesymbols.h"
+#include "savegameheader.h"
+
+#include <Tempest/Log>
+#include <Tempest/MemReader>
+#include <Tempest/MemWriter>
+#include <cctype>
+
+#include "utils/string_frm.h"
+#include "worldstatestorage.h"
+#include "world/objects/npc.h"
+#include "world/world.h"
+#include "sound/soundfx.h"
+#include "serialize.h"
+#include "camera.h"
+#include "gothic.h"
+
+using namespace Tempest;
+
+// rate 14.5 to 1
+const uint64_t GameSession::multTime=14500;
+const uint64_t GameSession::divTime =1000;
+
+void GameSession::HeroStorage::save(Npc& npc) {
+  storage.clear();
+  Tempest::MemWriter wr{storage};
+  Serialize          sr{wr};
+  sr.setEntry("hero");
+
+  npc.save(sr,0,"/npc/");
+  }
+
+void GameSession::HeroStorage::putToWorld(World& owner, std::string_view wayPoint) const {
+  if(storage.size()==0)
+    return;
+  Tempest::MemReader rd{storage};
+  Serialize          sr{rd};
+  sr.setEntry("hero");
+
+  if(auto pl = owner.player()) {
+    pl->load(sr,0,"/npc/");
+    auto pos = owner.findPoint(wayPoint);
+    if(pos==nullptr) {
+       // freemine.zen
+       pos = &owner.startPoint();
+      }
+    pl->attachToPoint(pos);
+    } else {
+    auto ptr = std::make_unique<Npc>(owner,-1,wayPoint);
+    ptr->load(sr,0,"/npc/");
+    owner.insertPlayer(std::move(ptr),wayPoint);
+    }
+
+  if(auto pl = owner.player()) {
+    if(auto pos = pl->currentWayPoint()) {
+      pl->setPosition (pos->position() );
+      pl->setDirection(pos->direction());
+      }
+    if(pl->isInAir()) {
+      pl->stopAnim("");
+      pl->setAnim(Npc::Anim::Idle);
+      }
+    pl->clearSpeed();
+    pl->updateTransform();
+    }
+  }
+
+
+GameSession::GameSession(std::string file) {
+  cam.reset(new Camera());
+
+  Gothic::inst().setLoadingProgress(0);
+  setupSettings();
+  setTime(gtime(8,0));
+
+  vm.reset(new GameScript(*this));
+  initPerceptions();
+
+  setWorld(std::unique_ptr<World>(new World(*this,std::move(file),true,[&](int v){
+    Gothic::inst().setLoadingProgress(int(v*0.55));
+    })));
+
+  vm->initDialogs();
+  Gothic::inst().setLoadingProgress(70);
+
+  const bool testMode=false;
+
+  std::string_view hero = testMode ? "PC_ROCKEFELLER" : Gothic::inst().defaultPlayer();
+  //std::string_view hero = "PC_ROCKEFELLER";
+  //std::string_view hero = "PC_HERO";
+  //std::string_view hero = "FireGolem";
+  //std::string_view hero = "Dragon_Undead";
+  //std::string_view hero = "Wolf";
+  //std::string_view hero = "Sheep";
+  //std::string_view hero = "Giant_Bug";
+  //std::string_view hero = "OrcWarrior_Rest";
+  //std::string_view hero = "Snapper";
+  //std::string_view hero = "Lurker";
+  //std::string_view hero = "Scavenger";
+  //std::string_view hero = "StoneGolem";
+  //std::string_view hero = "Waran";
+  //std::string_view hero = "FireWaran";
+  //std::string_view hero = "Bloodfly";
+  //std::string_view hero = "Gobbo_Skeleton";
+  //std::string_view hero = "Swampshark";
+  if(!Gothic::inst().isBenchmarkMode())
+    wrld->createPlayer(hero);
+  wrld->postInit();
+
+  if(!testMode)
+    initScripts(true);
+  wrld->triggerOnStart(true);
+  cam->reset(wrld->player());
+  Gothic::inst().setLoadingProgress(96);
+  ticks = 1;
+  // wrld->setDayTime(8,0);
+  }
+
+GameSession::GameSession(Serialize &fin) {
+  Gothic::inst().setLoadingProgress(0);
+  setupSettings();
+
+  SaveGameHeader hdr;
+  fin.setStage("header");
+  fin.requireEntry("header");
+  fin.read(hdr);
+  fin.setGlobalVersion(hdr.version);
+  Log::i("Loading the save-game: version ",hdr.version," (this program writes ",uint32_t(Serialize::Version::Current),"), world ",hdr.world,
+         ", game ",int(hdr.isGothic2));
+  if(hdr.version<Serialize::Version::MinVersion)
+    throw SaveGameError("the save-game is too old: version "+std::to_string(hdr.version)+", the oldest supported is "+
+                        std::to_string(uint32_t(Serialize::Version::MinVersion)));
+  if(hdr.version>Serialize::Version::Current)
+    throw SaveGameError("the save-game is made by a newer version of the program: version "+std::to_string(hdr.version)+
+                        ", this program reads up to "+std::to_string(uint32_t(Serialize::Version::Current)));
+
+  {
+  uint16_t wssSize=0;
+  fin.read(wssSize);
+  visitedWorlds.resize(wssSize);
+  for(size_t i=0; i<wssSize; ++i)
+    fin.read(visitedWorlds[i].name);
+  for(size_t i=0; i<wssSize; ++i) {
+    fin.setStage("visited world "+visitedWorlds[i].name);
+    visitedWorlds[i].load(fin);
+    }
+  }
+
+  std::string    wname;
+  fin.setStage("game/session");
+  fin.requireEntry("game/session");
+  fin.read(ticks,wrldTime,wrldTimePart,wname);
+  playTimeOffset = hdr.playTime>ticks ? hdr.playTime-ticks : 0;
+
+  cam.reset(new Camera());
+  vm.reset(new GameScript(*this));
+  vm->initDialogs();
+
+  // NB fix 209: the symbols of the scripts of the save-game -> the symbols of the scripts now (an update of the scripts)
+  fin.setStage("game/symtab");
+  fin.setSymbolMap(SaveSymbols::build(fin,vm->getVm()));
+  for(auto& w:visitedWorlds)
+    w.symMap = SaveSymbols::compose(w.symMap,fin.symbolMap());
+
+  if(true) {
+    setWorld(std::unique_ptr<World>(new World(*this,wname,false,[&](int v){
+      Gothic::inst().setLoadingProgress(int(v*0.55));
+      })));
+    fin.setStage("world "+wname);
+    wrld->load(fin);
+    }
+
+  Gothic::inst().setLoadingProgress(70);
+
+  fin.setStage("game/perc");
+  if(fin.setEntry("game/perc"))
+    vm->loadPerc(fin); else
+    initPerceptions();
+
+  fin.setStage("game/quests");
+  fin.requireEntry("game/quests");
+  vm->loadQuests(fin);
+
+  fin.setStage("game/daedalus");
+  fin.requireEntry("game/daedalus");
+  vm->loadVar(fin);
+
+  // NB fix 127: a save-game of a program that did not give the bonuses of the equipped items (change_atr): they are given
+  // once now, to the characters of this world - later the equipping and the unequipping keep them right
+  if(!fin.setEntry("game/item_effects")) {
+    size_t n = 0;
+    wrld->detectNpc(Tempest::Vec3(),1.0e9f,[&n](Npc& npc) {
+      npc.applyEquippedItemEffects();
+      ++n;
+      });
+    Log::i("the bonuses of the equipped items given once: ",n," characters");
+    }
+
+  // NB fix 122: the unread documents (older save-games do not have them)
+  // NB fix 206: the version 2 of the list; the list of the version 1 had the documents that were not new (all of them, read
+  // or not) and is not taken - the marks begin again with the next documents
+  fin.setStage("game/nb_newdocs2");
+  if(fin.setEntry("game/nb_newdocs2")) {
+    uint32_t count = 0;
+    fin.read(count);
+    for(uint32_t i=0; i<count; ++i) {
+      std::string name;
+      fin.read(name);
+      const size_t id = vm->findSymbolIndex(name);
+      if(id!=size_t(-1))
+        newDocs.insert(id);
+      }
+    }
+
+  if(auto hero = wrld->player()) {
+    vm->setInstanceNPC("HERO",*hero);
+    // NB fix 154: the summoned creatures do not come back from a save-game (the plugin of NB sends them away at the load,
+    // as at a change of the world). The pets (Nixdog, Jina), the totem and the wisp (kept by its mod) stay
+    vm->nbResetSummons(true,false);
+    }
+
+  if(vm->hasDma()) {
+    // Ikarus and LeGo start again in a new process: the original engine calls the init functions of the scripts after
+    // the loading of a savegame, and LeGo reads its handles from the file that it has put into the savegame
+    initPerceptions(); // InitPerceptions of such mods starts Ikarus, which a loaded savegame skips in OpenGothic
+    fin.setStage("game/dma");
+    vm->dmaLoad(fin);
+    initScripts(false,true);
+    }
+
+  fin.setStage("game/camera");
+  fin.requireEntry("game/camera");
+  cam->load(fin,wrld->player());
+  Gothic::inst().setLoadingProgress(96);
+  }
+
+GameSession::~GameSession() {
+  // NB fix 157: the projectiles in flight before their world (it goes before the scripts)
+  if(vm!=nullptr)
+    vm->nbClearShots();
+  }
+
+void GameSession::save(Serialize &fout, std::string_view name, const Pixmap& screen) {
+  // LeGo's archive callback and CoM's torch check may update script globals.
+  // Run them before taking either the world or the Daedalus snapshot.
+  vm->dmaBeforeSave();
+  SaveGameHeader hdr;
+  hdr.version   = Serialize::Version::Current;
+  hdr.name      = name;
+  hdr.world     = vm->dmaSaveWorldName(wrld->name());
+  {
+  time_t now = std::time(nullptr);
+  tm*    tp  = std::localtime(&now);
+  hdr.pcTime = *tp;
+  }
+  hdr.wrldTime  = wrldTime;
+  hdr.playTime  = playTime();
+  hdr.isGothic2 = Gothic::inst().version().game;
+
+  fout.setEntry("header");
+  fout.write(hdr);
+  {
+  uint16_t wssSize = uint16_t(visitedWorlds.size());
+  fout.write(wssSize);
+  for(auto& i:visitedWorlds)
+    fout.write(i.name);
+  }
+
+  // what the list of the saves shows (older saves do not have it)
+  {
+  std::string topic;
+  if(vm!=nullptr)
+    topic = std::string(vm->questLog().lastUpdated());
+  const int32_t chapter = vm!=nullptr ? int32_t(vm->chapter()) : 0;
+  const Npc*    hero    = player();
+  const int32_t level   = hero!=nullptr ? hero->level() : 0;
+  fout.setEntry("info");
+  fout.write(uint32_t(1),chapter,level,topic);
+  }
+
+  fout.setEntry("preview.jpg");
+  fout.write(std::tie(screen,"jpg"));
+
+  fout.setEntry("game/session");
+  fout.write(ticks,wrldTime,wrldTimePart,wrld->name());
+
+  fout.setEntry("game/camera");
+  cam->save(fout);
+  Gothic::inst().setLoadingProgress(5);
+
+  for(auto& i:visitedWorlds) {
+    fout.setEntry("worlds/",i.name);
+    i.save(fout);
+    }
+  Gothic::inst().setLoadingProgress(25);
+
+  wrld->save(fout);
+  Gothic::inst().setLoadingProgress(60);
+
+  fout.setEntry("game/perc");
+  vm->savePerc(fout);
+
+  fout.setEntry("game/quests");
+  vm->saveQuests(fout);
+
+  fout.setEntry("game/daedalus");
+  vm->saveVar(fout);
+  vm->dmaSave(fout);
+
+  // NB fix 209: the names of the functions and of the instances, for the scripts of a later update
+  SaveSymbols::write(fout,vm->getVm());
+
+  // NB fix 127: the bonuses of the equipped items (change_atr) are in the attributes of this save-game
+  fout.setEntry("game/item_effects");
+  fout.write(uint32_t(1));
+
+  // NB fix 122: the unread documents, by the names of their instances (a program without it skips the entry)
+  {
+  std::vector<std::string> names;
+  for(auto cls:newDocs)
+    if(auto* sym = vm->findSymbol(cls))
+      names.emplace_back(sym->name());
+  fout.setEntry("game/nb_newdocs2");   // NB fix 206
+  fout.write(uint32_t(names.size()));
+  for(auto& n:names)
+    fout.write(n);
+  }
+  Gothic::inst().setLoadingProgress(80);
+  }
+
+void GameSession::setupSettings() {
+  const float soundVolume = Gothic::settingsSoundVolume();
+  sound.setGlobalVolume(soundVolume);
+  }
+
+void GameSession::setWorld(std::unique_ptr<World> &&w) {
+  if(wrld) {
+    if(!isWorldKnown(wrld->name()))
+      visitedWorlds.emplace_back(*wrld);
+    }
+  wrld = std::move(w);
+  }
+
+std::unique_ptr<World> GameSession::clearWorld() {
+  if(wrld) {
+    if(!isWorldKnown(wrld->name())) {
+      visitedWorlds.emplace_back(*wrld);
+      }
+    }
+  return std::move(wrld);
+  }
+
+void GameSession::changeWorld(std::string_view world, std::string_view wayPoint) {
+  chWorld.zen = world;
+  chWorld.wp  = wayPoint;
+  }
+
+void GameSession::exitSession() {
+  exitSessionFlg=true;
+  }
+
+const VersionInfo& GameSession::version() const {
+  return Gothic::inst().version();
+  }
+
+WorldView *GameSession::view() const {
+  if(wrld)
+    return wrld->view();
+  return nullptr;
+  }
+
+Tempest::SoundEffect GameSession::loadSound(const Tempest::Sound &raw) {
+  try {
+    return sound.load(raw);
+    }
+  catch(std::bad_alloc&) {
+    Tempest::Log::d("Exceeding OpenAL source limit");
+    return Tempest::SoundEffect();
+    }
+  }
+
+Tempest::SoundEffect GameSession::loadSound(const SoundFx &fx, bool& looped) {
+  try {
+    return fx.load(sound,looped);
+    }
+  catch(std::bad_alloc&) {
+    Tempest::Log::d("Exceeding OpenAL source limit");
+    return Tempest::SoundEffect();
+    }
+  }
+
+Npc* GameSession::player() {
+  if(wrld)
+    return wrld->player();
+  return nullptr;
+  }
+
+void GameSession::updateListenerPos(const Camera::ListenerPos& lpos) {
+  sound.setListenerPosition (lpos.pos);
+  sound.setListenerDirection(lpos.front, lpos.up);
+  }
+
+void GameSession::setTime(gtime t) {
+  wrldTime = t;
+  }
+
+void GameSession::tick(uint64_t dt) {
+  wrld->scaleTime(dt);
+
+  // apply ztime multiplyer
+  dt = dt*timeMul + timeMulFract;
+  timeMulFract = dt%1000;
+  dt /= 1000;
+
+  ticks+=dt;
+
+  uint64_t add = dt*multTime + wrldTimePart;
+  wrldTimePart = add%divTime;
+  wrldTime.addMilis(add/divTime);
+
+  vm->tick(dt);
+  wrld->tick(dt);
+  // std::this_thread::sleep_for(std::chrono::milliseconds(60));
+
+  if(exitSessionFlg) {
+    exitSessionFlg = false;
+    Gothic::inst().clearGame();
+    Gothic::inst().onSessionExit();
+    return;
+    }
+
+  if(!chWorld.zen.empty()) {
+    for(auto& c:chWorld.zen)
+      c = char(std::tolower(c));
+    size_t beg = chWorld.zen.rfind('\\');
+    size_t end = chWorld.zen.rfind('.');
+
+    std::string wname;
+    if(beg!=std::string::npos && end!=std::string::npos)
+      wname = chWorld.zen.substr(beg+1,end-beg-1);
+    else if(end!=std::string::npos)
+      wname = chWorld.zen.substr(0,end); else
+      wname = chWorld.zen;
+
+    const char *w = (beg!=std::string::npos) ? (chWorld.zen.c_str()+beg+1) : chWorld.zen.c_str();
+
+    if(Resources::hasFile(w)) {
+      string_frm name("LOADING_",wname,".TGA"); // format load-screen name, like "LOADING_OLDWORLD.TGA"
+      const std::string banner = Gothic::loadingBannerName(vm.get(),name);
+
+      Gothic::inst().startLoad(banner,[this](std::unique_ptr<GameSession>&& game){
+        auto ret = implChangeWorld(std::move(game),chWorld.zen,chWorld.wp);
+        chWorld.zen.clear();
+        return ret;
+        });
+      }
+    }
+  }
+
+void GameSession::setTimeMultiplyer(float t) {
+  timeMul = uint64_t(t*1000);
+  }
+
+auto GameSession::implChangeWorld(std::unique_ptr<GameSession>&& game,
+                                  std::string_view world, std::string_view wayPoint) -> std::unique_ptr<GameSession> {
+  size_t           cut = world.rfind('\\');
+  std::string_view w   = world;
+  if(cut!=std::string::npos)
+    w = world.substr(cut+1);
+
+  if(!Resources::hasFile(w)) {
+    Log::i("World not found[",world,"]");
+    return std::move(game);
+    }
+
+  // NB fix 171: the plugin of New Balance calls RX_OnChangeLevel_Begin before a change of the world (UNION_ABI.DLL,
+  // AB_ChangeLevelBegin) and RX_OnChangeLevel_End after it: the quest Exodus (the pirates Flint and Edward leave the West
+  // Coast, RX_AD_WC_HeroArrived = 1 - B_Enter_AddonWorld puts them and their point WP_AD_WC_ENTER_000 into Jarkendar)
+  if(vm->hasSymbolName("RX_ONCHANGELEVEL_BEGIN")) {
+    vm->getVm().call_function("RX_ONCHANGELEVEL_BEGIN");
+    Log::i("[ctx] change of the world: RX_OnChangeLevel_Begin (to ",world," ",wayPoint,")");
+    }
+  // NB fix 131: the summoned creatures stay with the old world no more - they go away before it is stored
+  vm->nbResetSummons(false,false);
+  vm->nbClearShots();   // NB fix 157
+  HeroStorage hdata;
+  if(auto hero = wrld->player())
+    hdata.save(*hero);
+  vm->dmaChangeLevel(true);
+  clearWorld();
+
+  vm->resetVarPointers();
+
+  const WorldStateStorage& wss = findStorage(w);
+  // Update world name for non-empty wss in case we have a mixed-case world name - otherwise wss is empty for already visited world
+  if(!wss.isEmpty())
+    w = wss.name;
+
+  auto loadProgress = [](int v) {
+    Gothic::inst().setLoadingProgress(v);
+    };
+
+  initPerceptions();
+  std::unique_ptr<World> ret = std::unique_ptr<World>(new World(*this,w,wss.isEmpty(),loadProgress));
+  setWorld(std::move(ret));
+
+  if(!wss.isEmpty()) {
+    Tempest::MemReader rd {wss.storage.data(),wss.storage.size()};
+    Serialize          fin{rd};
+    fin.setSymbolMap(wss.symMap);   // NB fix 209
+    wrld->load(fin);
+    }
+
+  // NB fix 171: the point of the arrival may come from a part of the world that the scripts insert at the enter
+  // (B_Enter_*, RX_InsertVobTree): the original engine puts the player into the world after them
+  const bool wpFound = !wayPoint.empty() && wrld->findPoint(wayPoint,false)!=nullptr;
+  const int32_t arrivedWc = vm->nbIntVar("RX_AD_WC_HEROARRIVED");
+  if(1) {
+    // put hero to world
+    hdata.putToWorld(*game->wrld,wayPoint);
+    }
+  if(auto hero = wrld->player())
+    vm->setInstanceNPC("HERO",*hero);
+  // NB fix 131: and those left in this world by an older save (before fix 131) as well
+  vm->nbResetSummons(false,false);
+
+  initScripts(wss.isEmpty());
+  wrld->triggerOnStart(wss.isEmpty());
+  vm->dmaChangeLevel(false);
+
+  // NB fix 171: the hero at the point of his arrival - when the scripts have just made it (or the arrival of Exodus)
+  if(auto hero = wrld->player()) {
+    std::string_view target;
+    if(arrivedWc==1 && vm->nbIntVar("RX_AD_WC_HEROARRIVED")==2)
+      target = "WP_AD_WC_ENTER_000";   // Exodus: Jarkendar, at the pirates
+    else if(!wpFound && !wayPoint.empty())
+      target = wayPoint;
+    if(!target.empty()) {
+      if(auto pt = wrld->findPoint(target,false)) {
+        hero->setPosition (pt->position());
+        hero->setDirection(pt->direction());
+        hero->clearSpeed();
+        hero->updateTransform();
+        Log::i("[ctx] change of the world: the hero at ",target," (made by the scripts of the enter)");
+        }
+      }
+    }
+  if(vm->hasSymbolName("RX_ONCHANGELEVEL_END"))
+    vm->getVm().call_function("RX_ONCHANGELEVEL_END");
+
+  for(auto& i:visitedWorlds)
+    if(i.compareName(wrld->name())){
+      i = std::move(visitedWorlds.back());
+      visitedWorlds.pop_back();
+      break;
+      }
+
+  cam->reset(wrld->player());
+  Log::i("Done loading world[",world,"]");
+  return std::move(game);
+  }
+
+const WorldStateStorage& GameSession::findStorage(std::string_view name) {
+  for(auto& i:visitedWorlds)
+    if(i.compareName(name))
+      return i;
+  static WorldStateStorage wss;
+  return wss;
+  }
+
+void GameSession::updateAnimation(uint64_t dt) {
+  if(wrld)
+    wrld->updateAnimation(dt);
+  }
+
+std::vector<GameScript::DlgChoice> GameSession::updateDialog(const GameScript::DlgChoice &dlg, Npc& player, Npc& npc) {
+  return vm->updateDialog(dlg,player,npc);
+  }
+
+void GameSession::dialogExec(const GameScript::DlgChoice &dlg, Npc& player, Npc& npc) {
+  return vm->exec(dlg,player,npc);
+  }
+
+std::string_view GameSession::messageFromSvm(std::string_view id, int voice) const {
+  if(!wrld)
+    return "";
+  return vm->messageFromSvm(id,voice);
+  }
+
+std::string_view GameSession::messageByName(std::string_view id) const {
+  if(!wrld)
+    return "";
+  return vm->messageByName(id);
+  }
+
+uint32_t GameSession::messageTime(std::string_view id) const {
+  if(!wrld)
+    return 0;
+  return vm->messageTime(id);
+  }
+
+AiOuputPipe *GameSession::openDlgOuput(Npc &player, Npc &npc) {
+  AiOuputPipe* ret=nullptr;
+  Gothic::inst().openDialogPipe(player, npc, ret);
+  return ret;
+  }
+
+bool GameSession::isNpcInDialog(const Npc& npc) const {
+  return Gothic::inst().isNpcInDialog(npc);
+  }
+
+bool GameSession::isInDialog() const {
+  return Gothic::inst().isInDialog();
+  }
+
+bool GameSession::isWorldKnown(std::string_view name) const {
+  for(auto& i:visitedWorlds)
+    if(i.name==name)
+      return true;
+  return false;
+  }
+
+void GameSession::initPerceptions() {
+  // NOTE: world is null at this point and most scrip-api will be prone to crash
+  if(vm->hasSymbolName("initPerceptions"))
+    vm->getVm().call_function("initPerceptions");
+  }
+
+void GameSession::initScripts(bool firstTime, bool afterLoad) {
+  auto wname = wrld->name();
+  auto dot   = wname.rfind('.');
+  auto name  = (dot==std::string::npos ? wname : wname.substr(0,dot));
+
+  if(firstTime) {
+    if(vm->hasSymbolName("startup_global"))
+      vm->getVm().call_function("startup_global");
+
+    string_frm startup("startup_", name);
+    if(vm->hasSymbolName(startup))
+      vm->getVm().call_function(startup);
+    }
+
+  if(vm->hasSymbolName("init_global"))
+    vm->getVm().call_function("init_global");
+
+  string_frm init("init_",name);
+  if(vm->hasSymbolName(init))
+    vm->getVm().call_function(init);
+
+  if(!afterLoad)
+    wrld->resetPositionToTA();
+  }

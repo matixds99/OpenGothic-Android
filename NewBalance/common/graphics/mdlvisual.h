@@ -1,0 +1,212 @@
+#pragma once
+
+#include <Tempest/Matrix4x4>
+
+#include "graphics/mesh/animationsolver.h"
+#include "game/constants.h"
+#include "meshobjects.h"
+#include "effect.h"
+
+class Serialize;
+class ObjVisual;
+class Npc;
+class Item;
+
+class MdlVisual final {
+  public:
+    MdlVisual();
+    MdlVisual(const MdlVisual&)=delete;
+    MdlVisual(MdlVisual&&) = default;
+    MdlVisual& operator = (MdlVisual&&) = default;
+    ~MdlVisual();
+
+    void                           save(Serialize& fout, const Npc& npc) const;
+    void                           save(Serialize& fout, const Interactive& mob) const;
+    void                           load(Serialize& fin,  Npc& npc);
+    void                           load(Serialize& fin,  Interactive &mob);
+
+    void                           setVisual(const Skeleton *visual);
+
+    void                           setObjMatrix(const Tempest::Matrix4x4 &m, bool syncAttach = false);
+
+    void                           setHeadRotation(float dx, float dz);
+    Tempest::Vec2                  headRotation() const;
+    void                           setYTranslationEnable(bool e);
+    void                           setVisualBody(World& owner, MeshObjects::Mesh&& body);
+    void                           setVisualBody(Npc& npc, MeshObjects::Mesh&& h, MeshObjects::Mesh&& body, int32_t version);
+    void                           syncAttaches();
+    const Skeleton*                visualSkeleton() const;
+    std::string_view               visualSkeletonScheme() const;
+
+    bool                           hasOverlay(const Skeleton*  sk) const;
+    bool                           hasOverlay(std::string_view sk) const { return solver.hasOverlay(sk); }
+    std::vector<std::string>       overlayNames() const { return solver.overlayNames(); }
+    void                           addOverlay(const Skeleton*  sk, uint64_t time);
+    void                           delOverlay(std::string_view sk);
+    void                           nbSetBaseFightAnims(bool v) { solver.setBaseFightAnims(v); }   // NB fix 280
+    void                           delOverlay(const Skeleton*  sk);
+    void                           clearOverlays();
+
+    void                           setArmor      (Npc& npc, MeshObjects::Mesh&& armor);
+    void                           setBody       (Npc& npc, MeshObjects::Mesh&& body, const int32_t version);
+    void                           setSword      (MeshObjects::Mesh&& sword);
+    void                           setRangedWeapon(MeshObjects::Mesh&& bow);
+    void                           setShield     (MeshObjects::Mesh&& shield);
+    // NB fix 150: the effect of the item (C_Item.effect: the fire of a sword, the glow of a bow) on the weapon in the
+    // hand or on the body - slot 0 the melee weapon, 1 the ranged weapon, 2 the shield
+    void                           setItemFx     (uint8_t slot, std::string_view effect, World& owner);
+    void                           setAmmoItem   (MeshObjects::Mesh&& ammo, std::string_view bone);
+    void                           setSlotItem   (MeshObjects::Mesh&& itm,  std::string_view bone);
+    void                           setStateItem  (MeshObjects::Mesh&& itm,  std::string_view bone);
+    void                           clearSlotItem (std::string_view bone);
+    void                           setDecor      (MeshObjects::Mesh&& itm,  std::string_view bone);
+    void                           clearDecor    (std::string_view bone);
+    bool                           setFightMode  (zenkit::MdsFightMode mode);
+    void                           dropWeapon    (Npc& owner);
+    void                           dropShield    (Npc& owner);
+
+    void                           setMagicWeapon(Effect&& spell, World& owner);
+    void                           setMagicWeaponKey(World& owner, SpellFxKey key, int32_t keyLvl=0);
+
+    void                           startEffect (World& owner, Effect&& pfx, int32_t slot, bool noSlot);
+    void                           stopEffect  (const VisualFx& vfx);
+    void                           stopEffect  (int32_t slot);
+    bool                           isSpellActive(int32_t spell, uint64_t now) const;
+    uint64_t                       spellRemainingTime(int32_t spell, uint64_t now) const;
+    void                           restoreLightSpell(World& world, Npc& npc, int32_t spell, uint64_t remaining);
+    void                           setNpcEffect(World& owner, Npc& npc, std::string_view s, zenkit::NpcFlag flags);
+    void                           setFatness  (float f);
+    void                           emitBlockEffect(Npc& dst, Npc& src);
+
+    bool                           setToFightMode(const WeaponState ws);
+    void                           updateWeaponSkeleton(const Item *sword, const Item *bow);
+
+    void                           setTorch(bool t, World& owner);
+    bool                           isUsingTorch() const;
+    const std::shared_ptr<zenkit::IItem>& torchItem() const { return torch.item; }
+
+    const Pose&                    pose() const { return *skInst; }
+    Pose&                          pose() { return *skInst; }
+
+    /// An animation of another game: the sequences by their names, the time that has passed since each of them started.
+    /// Returns how many of them are known to this character.
+    struct RemoteLayer {
+      std::string name;
+      uint32_t    elapsed = 0;
+      uint8_t     comb    = 0;
+      uint32_t    bs      = 0;
+      };
+    size_t                         setRemoteLayers(const std::vector<RemoteLayer>& layers, uint64_t tickCount);
+    bool                           updateAnimation(Npc* npc, Interactive* mobsi, World& world, uint64_t dt, bool force);
+    void                           processLayers  (World& world);
+    bool                           processEvents(World& world, uint64_t &barrier, Animation::EvCount &ev);
+    auto                           mapBone(const size_t boneId) const -> Tempest::Vec3;
+    auto                           mapWeaponBone() const -> Tempest::Vec3;
+    auto                           mapHeadBone() const -> Tempest::Vec3;
+
+    bool                           isStanding() const;
+
+    bool                           hasAnim(AnimationSolver::Anim a, WeaponState st, WalkBit wlk) const;
+    bool                           hasAnim(std::string_view scheme) const;
+    const Animation::Sequence*     findAnim(std::string_view name) const;
+
+    const Animation::Sequence*     startAnimAndGet(std::string_view name, uint64_t tickCount, bool forceAnim = false);
+    const Animation::Sequence*     startAnimAndGet(Npc& npc, std::string_view      name, uint8_t comb, BodyState bs);
+    const Animation::Sequence*     startAnimAndGet(Npc& npc, AnimationSolver::Anim    a, uint8_t comb, WeaponState st, WalkBit wlk);
+
+    bool                           startAnim      (Npc& npc, WeaponState st);
+    const Animation::Sequence*     startAnimItem  (Npc& npc, std::string_view scheme, int state);
+    const Animation::Sequence*     startAnimSpell (Npc& npc, std::string_view scheme, bool invest, float speed=1.f);
+    bool                           startAnimDialog(Npc& npc);
+    void                           startMMAnim    (Npc& npc, std::string_view anim, std::string_view node);
+    void                           startFaceAnim  (Npc& npc, std::string_view anim, float intensity, uint64_t duration);
+    void                           stopDlgAnim    (Npc& npc);
+    void                           stopAnim       (Npc& npc, std::string_view anim);
+    bool                           stopItemStateAnim(Npc &npc);
+    void                           stopWalkAnim   (Npc &npc);
+    void                           setAnimRotate  (Npc &npc, int dir);
+    void                           setAnimWhirl   (Npc &npc, int dir);
+
+    void                           interrupt();
+    WeaponState                    fightMode() const { return fgtMode; }
+    Tempest::Vec3                  displayPosition() const;
+    const Tempest::Matrix4x4&      transform() const { return pos; }
+    float                          viewDirection() const;
+
+    const Animation::Sequence*     continueCombo(Npc& npc, AnimationSolver::Anim a, BodyState bs, WeaponState st, WalkBit wlk);
+    uint16_t                       comboLength() const;
+
+    Bounds                         bounds() const;
+    /// NB fix 146: the model of the character with all it carries is not drawn (beyond the range of drawing of characters)
+    void                           nbSetHidden(bool h);
+    bool                           nbHidden() const { return nbHiddenNow; }
+    void                           nbSwing(World& owner, bool on);   // NB fix 260
+
+  private:
+    template<class View>
+    struct Attach {
+      size_t           boneId=size_t(-1);
+      View             view;
+      std::string_view bone;
+      };
+    using MeshAttach = Attach<MeshObjects::Mesh>;
+    using PfxAttach  = Attach<Effect>;
+
+    struct PfxSlot {
+      Effect      view;
+      uint64_t    timeUntil=0;
+      int         id=0;
+      bool        noSlot = false;
+      };
+
+    struct TorchSlot {
+      std::unique_ptr<ObjVisual> view;
+      std::shared_ptr<zenkit::IItem> item;
+      size_t                     boneId=size_t(-1);
+      };
+
+    void implSetBody(Npc* npc, World& world, MeshObjects::Mesh&& body, const int32_t version);
+    void setSlotAttachment(MeshObjects::Mesh&& itm, std::string_view bone);
+
+    void bind(MeshAttach& slot, MeshObjects::Mesh&&   itm, std::string_view bone);
+    void bind(PfxAttach&  slot, Effect&& itm, std::string_view bone);
+
+    template<class View>
+    void bind(Attach<View>& slot, std::string_view bone);
+    template<class View>
+    void syncAttaches(Attach<View>& mesh);
+
+    template<class View>
+    void rebindAttaches(Attach<View>& mesh, const Skeleton& to);
+    void rebindAttaches(const Skeleton& to);
+
+    Tempest::Matrix4x4             pos;
+    MeshObjects::Mesh              view;
+
+    MeshAttach                     head, sword, bow, shield;
+    MeshAttach                     ammunition, stateItm;
+    std::vector<MeshAttach>        item;
+    std::vector<MeshAttach>        decor;   // visuals that scripts of mods hang on the model (quivers), not dropped by a hit
+    std::vector<MeshAttach>        attach;
+
+    std::vector<PfxSlot>           effects;
+    PfxSlot                        pfx;
+    static constexpr int           NbTrailPts = 6;
+    PfxEmitter                     nbSwordTrail[NbTrailPts];   // NB fix 260: ribbons after points of the blade in a swing
+    Tempest::Vec3                  nbSwordPts[NbTrailPts];     // the points in the space of the mesh of the blade
+    Effect                         itemFx[3];   // NB fix 150: sword, bow, shield
+    bool                           nbHiddenNow = false;   // NB fix 146
+
+    TorchSlot                      torch;
+
+    std::string                    hnpcVisualName;
+    bool                           hnpcFlagGhost = false;
+    PfxSlot                        hnpcVisual;
+
+    const Skeleton*                skeleton=nullptr;
+
+    WeaponState                    fgtMode=WeaponState::NoWeapon;
+    AnimationSolver                solver;
+    std::unique_ptr<Pose>          skInst;
+  };
+
