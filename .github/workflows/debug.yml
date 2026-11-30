@@ -99,6 +99,8 @@ jobs:
           # the second library goes to the jniLibs of the generated Gradle project (next to the one that CMake builds)
           mkdir -p build/android/OpenGothic-apk/src/main/jniLibs
           cp -r /tmp/nbjni/arm64-v8a build/android/OpenGothic-apk/src/main/jniLibs/
+          # the pristine Tempest does not write it (OkHttp of the launcher brings AndroidX libraries)
+          echo 'android.useAndroidX=true' > build/android/OpenGothic-apk/gradle.properties
 
       - name: App - build APK
         run: |
