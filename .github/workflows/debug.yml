@@ -2,10 +2,16 @@ name: Debug
 
 env:
   VK_SDK:     '1.4.357.0'
-  BUILD_TYPE: Debug
+  BUILD_TYPE: ${{ inputs.build_type || 'Release' }}   # Release is the fast one (the one to play); Debug is for the crash logs only
 
 on:
   workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Release (fast, to play) or Debug (slow, debuggable)'
+        type: choice
+        options: [Release, Debug]
+        default: Release
 
 permissions:
   contents: read
@@ -62,7 +68,7 @@ jobs:
             -DTEMPEST_ANDROID_GRADLE_EXECUTABLE="$(command -v gradle)" \
             -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
 
-      - name: Build debug APK
+      - name: Build APK
         run: |
           # Maven Central sometimes answers 429 (Too Many Requests) to the runners: what was downloaded stays in the
           # Gradle cache, so the next attempt goes on from there.
@@ -75,9 +81,9 @@ jobs:
           done
           exit 1
 
-      - name: Upload debug APK
+      - name: Upload APK
         uses: actions/upload-artifact@v6
         with:
-          name: opengothic_debug_${{ github.head_ref || github.ref_name }}_${{ env.SHORT_SHA }}_android_arm64
-          path: build/android/OpenGothic-apk/build/outputs/apk/debug/*.apk
+          name: opengothic_${{ env.BUILD_TYPE }}_${{ github.head_ref || github.ref_name }}_${{ env.SHORT_SHA }}_android_arm64
+          path: build/android/OpenGothic-apk/build/outputs/apk/*/*.apk
           if-no-files-found: error
