@@ -1,0 +1,2267 @@
+From 1acf84ae16df675c814f111a084a7117e93d2d53 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 20:14:27 +0000
+Subject: [PATCH 1/2] tools: test unpacker for the New Balance installer (exe +
+ bin slices)
+
+Reads Inno Setup 6.1 headers from NewBalanceMod.exe, locates files in the
+external .bin slices, decodes stored/LZMA1/x86-filtered chunks and checks
+SHA1. Feasibility test for installing the mod from the Android launcher.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Ko88mrJkorvZahTi1rdjLU
+---
+ docs/NB_INSTALLER.md |  53 ++++
+ tools/nb_unpack.py   | 563 +++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 616 insertions(+)
+ create mode 100644 docs/NB_INSTALLER.md
+ create mode 100644 tools/nb_unpack.py
+
+diff --git a/docs/NB_INSTALLER.md b/docs/NB_INSTALLER.md
+new file mode 100644
+index 0000000..8fe73fa
+--- /dev/null
++++ b/docs/NB_INSTALLER.md
+@@ -0,0 +1,53 @@
++# Instalator New Balance (`NewBalanceMod.exe` + `*.bin`) – rozpakowywanie bez Windowsa
++
++Skrypt testowy: [`tools/nb_unpack.py`](../tools/nb_unpack.py) (Python 3.8+, tylko biblioteka standardowa).
++Cel: sprawdzić, czy launcher na Androidzie może sam zainstalować moda z oryginalnego instalatora, bez uruchamiania exe.
++
++## Co jest w instalatorze
++
++- `NewBalanceMod.exe` (ok. 1,8 MB) to **Inno Setup 6.1 (unicode)** z podziałem na części (disk spanning).
++  W exe są tylko nagłówki: lista plików, rozmiary, SHA1 i pozycje w `.bin`. Danych w exe nie ma.
++- Dane leżą w **4 plikach** `NewBalanceMod-1.bin` … `NewBalanceMod-4.bin`. Każdy zaczyna się od `idska32\x1a` i rozmiaru (uint32).
++- 1501 bloków danych, każdy plik to osobny blok (nie ma kompresji „solid”), więc można rozpakować pojedynczy plik.
++- Blok zaczyna się od `zlb\x1a`, potem:
++  - **stored**: surowe bajty (np. `AB_Meshes.vdf`, `AB_Music.vdf`, `AB_Sounds.vdf`, wszystkie filmy `.bik`);
++  - **LZMA1** (5 bajtów nagłówka props + strumień bez znacznika końca), np. `AB_Speech_*.vdf`, `AB_Textures_*.vdf`, `AB_Worlds.vdf`;
++  - **LZMA1 + filtr x86** (tylko exe/dll, launcherowi niepotrzebne).
++- Bloki mogą przechodzić z jednego `.bin` do następnego (dalej od offsetu 12).
++- Szyfrowania (hasła) brak.
++- Komponenty: `main` (77 plików, 10,4 GB), `dx11` (renderer GD3D11, 1419 plików – niepotrzebny),
++  `redist` (VC++), `iniReset` (gotowe `Gothic.ini`/`SystemPack.ini`), `font\1..3` (jedna z trzech czcionek do wyboru).
++
++## Użycie
++
++Pliki `.bin` muszą leżeć obok exe (albo podaj `--bin-dir`).
++
++```
++python3 tools/nb_unpack.py info    NewBalanceMod.exe          # nagłówek + kontrola plików .bin
++python3 tools/nb_unpack.py list    NewBalanceMod.exe          # co zostanie wypakowane
++python3 tools/nb_unpack.py test    NewBalanceMod.exe --max-mb 100   # dekompresja + SHA1, bez zapisu
++python3 tools/nb_unpack.py test    NewBalanceMod.exe          # pełny test (ok. 10 GB do przeczytania)
++python3 tools/nb_unpack.py extract NewBalanceMod.exe WYJSCIE  # zapis do katalogu
++```
++
++Opcje: `--all` (wszystkie pliki, nie tylko potrzebne OpenGothic), `--font latin|cyrillic|original`,
++`--only REGEX` (filtr po ścieżce, np. `--only AB_Worlds`).
++
++Domyślny profil „opengothic” (37 plików, ok. 10,3 GB): `Data/*.vdf`, `_work/data/Video/*.bik`, `_work/data/Presets`,
++`System/AB_Translation.lbr`, `_work/data/Scripts/ab_version.txt` i jedna czcionka. Pomijane: DX11, VC++, Union exe, narzędzia moderskie, ini.
++
++Każdy plik jest sprawdzany SHA1 z nagłówka instalatora. Plik ze złą sumą trafia do `*.badsha1`.
++
++## Co jest sprawdzone, a co nie
++
++- Sprawdzone na prawdziwym `NewBalanceMod.exe`: odczyt nagłówków, lista plików, komponenty, pozycje w `.bin`, flagi.
++- Sprawdzone na sztucznych `.bin` w tym samym formacie: blok stored przechodzący między binami, LZMA1, LZMA1 + filtr x86, SHA1.
++- **Niesprawdzone na prawdziwych `.bin`** – wynik `test` na prawdziwych plikach rozstrzyga sprawę.
++  Jedna niewiadoma: po skompresowanych blokach jest 15 bajtów więcej, niż mówi nagłówek. Skrypt czyta z zapasem i kończy po właściwej liczbie bajtów, a SHA1 pokaże, czy to działa.
++
++## Przeniesienie do launchera (Java)
++
++- LZMA1 surowe: `org.tukaani.xz.LZMAInputStream(in, uncompSize, propsByte, dictSize)` (XZ for Java, domena publiczna).
++- Stored: zwykłe kopiowanie strumienia.
++- Filtr x86 i komponenty `dx11`/`redist` można pominąć.
++- Parsowanie nagłówka: dwa bloki LZMA/stored z exe (`Installer.__init__`), rekord lokalizacji ma 74 bajty (`LOC_FMT`).
+diff --git a/tools/nb_unpack.py b/tools/nb_unpack.py
+new file mode 100644
+index 0000000..f3a3e8a
+--- /dev/null
++++ b/tools/nb_unpack.py
+@@ -0,0 +1,563 @@
++#!/usr/bin/env python3
++"""
++nb_unpack.py - test unpacker for the "Gothic 2 New Balance" installer
++(NewBalanceMod.exe + NewBalanceMod-1.bin ... -4.bin) without running the exe.
++
++The installer is Inno Setup 6.1 (unicode) with disk spanning:
++  * the exe holds only the setup headers (file list, SHA1, offsets),
++  * all mod data lives in 4 external slices (*.bin).
++
++This script reads the headers straight from the exe, finds every file in the
++.bin slices, decompresses it (LZMA1 / stored / x86 call filter) and verifies
++the SHA1 stored by the installer. It is meant as a feasibility test before the
++same logic is ported to the Android launcher (Java: XZ for Java's
++LZMAInputStream reads raw LZMA1 the same way).
++
++Usage:
++  python3 nb_unpack.py info    NewBalanceMod.exe            # headers + slices
++  python3 nb_unpack.py list    NewBalanceMod.exe [--all]    # file list
++  python3 nb_unpack.py test    NewBalanceMod.exe [--max-mb N] [--all]
++  python3 nb_unpack.py extract NewBalanceMod.exe OUTDIR [--all] [--font latin]
++
++By default only the files OpenGothic needs are selected (profile "opengothic"):
++VDF archives, videos, presets, translation; skipped are the DX11 renderer,
++VC++ redists, Union exes, modding tools and the Windows ini presets.
++--all selects every file of the installer.
++
++The .bin files are looked up next to the exe (or with --bin-dir).
++Python 3.8+, standard library only.
++"""
++import argparse
++import glob
++import hashlib
++import itertools
++import lzma
++import os
++import re
++import struct
++import sys
++import time
++
++EXE_OFFSET_TABLE_ID = b'rDlPtS\xcd\xe6\xd7\x7b\x0b\x2a'
++SETUP_DATA_ID = b'Inno Setup Setup Data (6.1.0) (u)'
++SLICE_ID = b'idska32\x1a'
++CHUNK_ID = b'zlb\x1a'
++
++# TSetupFileLocationEntry (6.1): FirstSlice, LastSlice, StartOffset,
++# ChunkSuboffset, OriginalSize, ChunkCompressedSize, SHA1, TimeStamp,
++# FileVersionMS, FileVersionLS, Flags(2 bytes)
++LOC_FMT = '<iiIqqq20sQII2s'
++LOC_SIZE = struct.calcsize(LOC_FMT)  # 74
++FLAG_CALLOPT = 0x0010      # floCallInstructionOptimized: x86 CALL/JMP transform
++FLAG_COMPRESSED = 0x0080   # floChunkCompressed: LZMA chunk
++FLAG_ENCRYPTED_MASK = 0x0040  # floChunkEncrypted: password protected
++
++FONT_COMPONENTS = {'cyrillic': 'font\\1', 'latin': 'font\\2', 'original': 'font\\3'}
++
++
++class UnpackError(Exception):
++    pass
++
++
++# --------------------------------------------------------------------------
++# Setup header (inside the exe)
++# --------------------------------------------------------------------------
++def read_block(data, pos):
++    """Inno 'block': CRC32, StoredSize, Compressed flag, then 4096-byte
++    chunks each prefixed with its own CRC32. Returns (payload, next_pos)."""
++    _crc, size, compressed = struct.unpack_from('<IIB', data, pos)
++    pos += 9
++    raw = bytearray()
++    left = size
++    while left > 0:
++        n = min(4096, left - 4)
++        raw += data[pos + 4:pos + 4 + n]
++        pos += 4 + n
++        left -= 4 + n
++    if compressed:
++        raw = lzma_raw_decode(bytes(raw), None)
++    return bytes(raw), pos
++
++
++def lzma_raw_decode(raw, out_size):
++    props = raw[:5]
++    dec = lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=[
++        lzma._decode_filter_properties(lzma.FILTER_LZMA1, props)])
++    out = bytearray()
++    data = raw[5:]
++    step = 1 << 16
++    for i in range(0, len(data), step):
++        try:
++            out += dec.decompress(data[i:i + step])
++        except lzma.LZMAError:
++            # Inno streams have no end marker; trailing bytes may trip the
++            # decoder after all useful output has been produced.
++            break
++        if out_size is not None and len(out) >= out_size:
++            break
++    return bytes(out)
++
++
++def read_string(buf, pos):
++    n = struct.unpack_from('<I', buf, pos)[0]
++    if n > 8192 or n % 2:
++        raise ValueError
++    return buf[pos + 4:pos + 4 + n].decode('utf-16le'), pos + 4 + n
++
++
++# TSetupFileEntry (6.1 unicode): 10 strings, then
++# MinVersion(10) OnlyBelowVersion(10) LocationEntry(i32) Attribs(i32)
++# ExternalSize(i64) PermissionsEntry(i16) Options(4) FileType(u8)
++FILE_FIXED_FMT = '<10s10siiqh4sB'
++FILE_FIXED_SIZE = struct.calcsize(FILE_FIXED_FMT)
++
++
++def parse_file_entry(h, pos, nloc):
++    strs = []
++    for _ in range(10):
++        s, pos = read_string(h, pos)
++        strs.append(s)
++    fx = struct.unpack_from(FILE_FIXED_FMT, h, pos)
++    loc = fx[2]
++    if not (-1 <= loc < nloc):
++        raise ValueError
++    return {
++        'source': strs[0], 'dest': strs[1], 'components': strs[4],
++        'tasks': strs[5], 'languages': strs[6], 'check': strs[7],
++        'location': loc, 'file_type': fx[7],
++    }, pos + FILE_FIXED_SIZE
++
++
++def find_file_entries(h, nloc):
++    """The setup header has many variable sections before [Files]; instead of
++    parsing all of them we look for the first valid file entry whose
++    destination starts with {app} and then read entries sequentially."""
++    needle = '{app}\\'.encode('utf-16le')
++    for m in re.finditer(re.escape(needle), h):
++        dest_len_pos = m.start() - 4
++        # source string (usually empty) directly precedes the dest string
++        for back in range(4, 1024, 2):
++            q = dest_len_pos - back
++            if q < 0:
++                break
++            if struct.unpack_from('<I', h, q)[0] != back - 4:
++                continue
++            try:
++                first, _ = parse_file_entry(h, q, nloc)
++            except (ValueError, struct.error, UnicodeDecodeError):
++                continue
++            if first['dest'].startswith('{app}') and first['location'] >= 0:
++                entries = []
++                pos = q
++                while True:
++                    try:
++                        e, pos = parse_file_entry(h, pos, nloc)
++                    except (ValueError, struct.error, UnicodeDecodeError):
++                        break
++                    entries.append(e)
++                if len(entries) >= nloc:
++                    return entries
++    raise UnpackError('could not locate [Files] entries in setup header')
++
++
++class Installer:
++    def __init__(self, exe_path, bin_dir=None):
++        self.exe_path = exe_path
++        data = open(exe_path, 'rb').read()
++        t = data.find(EXE_OFFSET_TABLE_ID)
++        if t < 0:
++            raise UnpackError('not an Inno Setup installer (no offset table)')
++        (_ver, total, _off_exe, _usz_exe, _crc_exe,
++         off0, off1) = struct.unpack_from('<7I', data, t + 12)
++        self.offset0, self.offset1 = off0, off1
++        if not data[off0:off0 + len(SETUP_DATA_ID)] == SETUP_DATA_ID:
++            ver = data[off0:off0 + 64].split(b'\0')[0]
++            raise UnpackError('unsupported setup version: %r' % ver)
++        pos = off0 + 64
++        self.header, pos = read_block(data, pos)
++        locblock, pos = read_block(data, pos)
++        if len(locblock) % LOC_SIZE:
++            raise UnpackError('file location block has unexpected size')
++        self.locations = [struct.unpack_from(LOC_FMT, locblock, i)
++                          for i in range(0, len(locblock), LOC_SIZE)]
++        self.files = [f for f in find_file_entries(self.header, len(self.locations))
++                      if f['file_type'] == 0 and f['location'] >= 0]
++        self.app_name = self._guess_app_name()
++        self.slice_count = max(l[1] for l in self.locations) + 1
++        self.bin_dir = bin_dir or os.path.dirname(os.path.abspath(exe_path))
++        self.slices = self._find_slices()
++        self._fh = {}
++
++    def _guess_app_name(self):
++        try:
++            # first string of the TSetupHeader is AppName
++            s, _ = read_string(self.header, 0)
++            return s
++        except Exception:
++            return '?'
++
++    def _find_slices(self):
++        base = os.path.splitext(os.path.basename(self.exe_path))[0]
++        found = []
++        for i in range(1, self.slice_count + 1):
++            cands = [os.path.join(self.bin_dir, '%s-%d.bin' % (base, i)),
++                     os.path.join(self.bin_dir, '%s-%da.bin' % (base, i))]
++            cands += sorted(glob.glob(os.path.join(self.bin_dir, '*-%d.bin' % i)))
++            cands += sorted(glob.glob(os.path.join(self.bin_dir, '*-%da.bin' % i)))
++            found.append(next((c for c in cands if os.path.isfile(c)), None))
++        return found
++
++    # -- slice access ------------------------------------------------------
++    def check_slice(self, idx):
++        path = self.slices[idx]
++        if not path:
++            return 'MISSING'
++        with open(path, 'rb') as f:
++            hdr = f.read(12)
++        real = os.path.getsize(path)
++        if hdr[:8] != SLICE_ID:
++            return 'BAD HEADER %r' % hdr[:8]
++        declared = struct.unpack_from('<I', hdr, 8)[0]
++        if declared != real:
++            return 'SIZE MISMATCH (header %d, file %d) - incomplete download?' % (declared, real)
++        return 'OK (%d bytes)' % real
++
++    def _open(self, idx):
++        if idx not in self._fh:
++            if not self.slices[idx]:
++                raise UnpackError('missing slice %d (*-%d.bin)' % (idx + 1, idx + 1))
++            self._fh[idx] = open(self.slices[idx], 'rb')
++        return self._fh[idx]
++
++    def read_span(self, first_slice, offset, nbytes):
++        """Generator of raw bytes starting at slice/offset, continuing into
++        the following slices (after their 12-byte header) if needed."""
++        idx, pos = first_slice, offset
++        left = nbytes
++        while left > 0:
++            f = self._open(idx)
++            end = os.path.getsize(self.slices[idx])
++            f.seek(pos)
++            while left > 0 and pos < end:
++                n = min(1 << 20, left, end - pos)
++                b = f.read(n)
++                if not b:
++                    raise UnpackError('unexpected EOF in slice %d' % idx)
++                pos += len(b)
++                left -= len(b)
++                yield b
++            if left > 0:
++                idx += 1
++                if idx >= self.slice_count:
++                    return  # callers check the decoded size
++                pos = 12
++
++    # -- file decoding -----------------------------------------------------
++    def decode(self, loc_index, sink):
++        """Decode one file location into sink(bytes). Returns a dict with
++        diagnostics; raises UnpackError on failure."""
++        (first, _last, start, subofs, orig, csize, sha1, _ts, _vms, _vls,
++         flags_raw) = self.locations[loc_index]
++        flags = struct.unpack('<H', flags_raw)[0]
++        if flags & FLAG_ENCRYPTED_MASK:
++            raise UnpackError('chunk is encrypted (password protected) - unsupported')
++        if subofs != 0:
++            raise UnpackError('solid chunks (suboffset %d) not supported' % subofs)
++        h = hashlib.sha1()
++        callopt = CallFilter() if flags & FLAG_CALLOPT else None
++        written = 0
++
++        def emit(b):
++            nonlocal written
++            if callopt:
++                b = callopt.feed(b)
++            h.update(b)
++            sink(b)
++            written += len(b)
++
++        stream = self.read_span(first, start, 4 + csize + 64)
++        buf = bytearray()
++        for b in stream:
++            buf += b
++            if len(buf) >= 4:
++                break
++        if bytes(buf[:4]) != CHUNK_ID:
++            raise UnpackError('bad chunk magic %r at slice %d offset %d'
++                              % (bytes(buf[:4]), first, start))
++        buf = buf[4:]
++        consumed = 0
++        if not flags & FLAG_COMPRESSED:
++            need = orig
++            for b in itertools.chain([bytes(buf)], stream):
++                take = b[:need - consumed]
++                if take:
++                    emit(take)
++                    consumed += len(take)
++                if consumed >= need:
++                    break
++        else:
++            dec = None
++            pending = bytes(buf)
++            it = iter(stream)
++            while written < orig:
++                if dec is None:
++                    while len(pending) < 5:
++                        pending += next(it)
++                    props = pending[:5]
++                    if props[0] >= 9 * 5 * 5:
++                        raise UnpackError('invalid LZMA props %s' % props.hex())
++                    dec = lzma.LZMADecompressor(lzma.FORMAT_RAW, filters=[
++                        lzma._decode_filter_properties(lzma.FILTER_LZMA1, props)])
++                    consumed = 5
++                    pending = pending[5:]
++                if dec.eof:
++                    break
++                if not pending:
++                    try:
++                        pending = next(it)
++                    except StopIteration:
++                        break
++                chunk, pending = pending[:1 << 16], pending[1 << 16:]
++                consumed += len(chunk)
++                out = dec.decompress(chunk, max_length=orig - written)
++                if out:
++                    emit(out)
++                while not dec.eof and not dec.needs_input and written < orig:
++                    out = dec.decompress(b'', max_length=orig - written)
++                    if not out:
++                        break
++                    emit(out)
++        if callopt:
++            tail = callopt.flush()
++            if tail:
++                h.update(tail)
++                sink(tail)
++                written += len(tail)
++        if written != orig:
++            raise UnpackError('size mismatch: got %d, expected %d' % (written, orig))
++        ok = h.digest() == sha1
++        return {'size': orig, 'compressed': bool(flags & FLAG_COMPRESSED),
++                'callopt': bool(callopt), 'sha1_ok': ok}
++
++    # -- selection -----------------------------------------------------------
++    def select(self, all_files=False, font='original'):
++        out, seen = [], set()
++        for f in self.files:
++            key = (f['dest'].lower(), f['location'])
++            if key in seen:
++                continue
++            seen.add(key)
++            comp = f['components']
++            d = f['dest'].lower()
++            if not all_files:
++                if comp in ('dx11', 'redist', 'iniReset', ''):
++                    continue
++                if comp.startswith('font\\') and comp != FONT_COMPONENTS[font]:
++                    continue
++                if d.startswith('{app}\\_backupfiles\\') or d.startswith('{app}\\_work\\tools\\'):
++                    continue
++                if d.endswith(('.ico', '.bmp', '.m3d')):
++                    continue
++            out.append(f)
++        return out
++
++
++class CallFilter:
++    """Inverse of Inno Setup 5.2+ TransformCallInstructions, applied per
++    64 KiB buffer exactly like the installer's DecompressFile loop."""
++    BLOCK = 0x10000
++
++    def __init__(self):
++        self.buf = bytearray()
++        self.addr = 0
++
++    def _transform(self, p):
++        size = len(p) - 4
++        i = 0
++        addr_off = self.addr
++        find = p.find
++        while i < size:
++            j1 = find(b'\xe8', i, size)
++            j2 = find(b'\xe9', i, size)
++            if j1 < 0 and j2 < 0:
++                break
++            j = j1 if j2 < 0 or (0 <= j1 < j2) else j2
++            i = j + 1
++            if p[i + 3] in (0x00, 0xFF):
++                addr = (addr_off + i + 4) & 0xFFFFFF
++                rel = p[i] | (p[i + 1] << 8) | (p[i + 2] << 16)
++                rel = (rel - addr) & 0xFFFFFFFF
++                if rel & 0x800000:
++                    p[i + 3] = (~p[i + 3]) & 0xFF
++                p[i] = rel & 0xFF
++                p[i + 1] = (rel >> 8) & 0xFF
++                p[i + 2] = (rel >> 16) & 0xFF
++            i += 4
++        return p
++
++    def feed(self, b):
++        self.buf += b
++        out = bytearray()
++        while len(self.buf) >= self.BLOCK:
++            blk = self.buf[:self.BLOCK]
++            del self.buf[:self.BLOCK]
++            out += self._transform(blk)
++            self.addr = (self.addr + self.BLOCK) & 0xFFFFFFFF
++        return bytes(out)
++
++    def flush(self):
++        if not self.buf:
++            return b''
++        blk = self._transform(self.buf)
++        self.buf = bytearray()
++        return bytes(blk)
++
++
++# --------------------------------------------------------------------------
++# CLI
++# --------------------------------------------------------------------------
++def rel_path(dest):
++    p = dest
++    if p.startswith('{app}\\'):
++        p = p[6:]
++    return p.replace('\\', os.sep)
++
++
++def fmt_mb(n):
++    return '%.1f MB' % (n / 1e6)
++
++
++def cmd_info(inst, args):
++    print('Installer   : %s' % inst.exe_path)
++    print('App name    : %s' % inst.app_name)
++    print('Format      : Inno Setup 6.1 (unicode), external slices')
++    print('Data in exe : %s' % ('no' if inst.offset1 == 0 else 'yes'))
++    print('Locations   : %d   File entries: %d' % (len(inst.locations), len(inst.files)))
++    total = sum(l[4] for l in inst.locations)
++    print('Unpacked    : %s (all components)' % fmt_mb(total))
++    sel = inst.select(args.all, args.font)
++    print('Selected    : %d files, %s (%s)' % (
++        len(sel), fmt_mb(sum(inst.locations[f['location']][4] for f in sel)),
++        'all' if args.all else 'profile opengothic, font=' + args.font))
++    comps = {}
++    for f in inst.files:
++        c = f['components'] or '(none)'
++        comps.setdefault(c, [0, 0])
++        comps[c][0] += 1
++        comps[c][1] += inst.locations[f['location']][4]
++    print('Components  :')
++    for c, (n, s) in sorted(comps.items()):
++        print('   %-10s %5d files %10s' % (c, n, fmt_mb(s)))
++    print('Slices (.bin) in %s:' % inst.bin_dir)
++    for i in range(inst.slice_count):
++        print('   %d: %-40s %s' % (i + 1, os.path.basename(inst.slices[i] or '-'),
++                                  inst.check_slice(i)))
++
++
++def cmd_list(inst, args):
++    for f in inst.select(args.all, args.font):
++        l = inst.locations[f['location']]
++        flags = struct.unpack('<H', l[10])[0]
++        kind = ('lzma' if flags & FLAG_COMPRESSED else 'stored') + \
++               ('+x86' if flags & FLAG_CALLOPT else '')
++        sl = '%d' % (l[0] + 1) if l[0] == l[1] else '%d-%d' % (l[0] + 1, l[1] + 1)
++        print('%-9s bin%-4s %-10s %10s  %s' % (f['components'] or '-', sl, kind,
++                                              fmt_mb(l[4]), rel_path(f['dest'])))
++
++
++def run_files(inst, files, outdir, max_bytes):
++    ok = bad = skipped = 0
++    t0 = time.time()
++    total = 0
++    for n, f in enumerate(files, 1):
++        loc = inst.locations[f['location']]
++        name = rel_path(f['dest'])
++        if max_bytes is not None and loc[4] > max_bytes:
++            print('[%d/%d] SKIP (>%s) %s' % (n, len(files), fmt_mb(max_bytes), name))
++            skipped += 1
++            continue
++        out_f = None
++        tmp = None
++        if outdir:
++            dst = os.path.join(outdir, name)
++            os.makedirs(os.path.dirname(dst), exist_ok=True)
++            tmp = dst + '.part'
++            out_f = open(tmp, 'wb')
++            sink = out_f.write
++        else:
++            sink = lambda b: None
++        t = time.time()
++        try:
++            r = inst.decode(f['location'], sink)
++        except (UnpackError, lzma.LZMAError, OSError) as e:
++            print('[%d/%d] FAIL %s: %s' % (n, len(files), name, e))
++            bad += 1
++            if out_f:
++                out_f.close()
++                os.remove(tmp)
++            continue
++        if out_f:
++            out_f.close()
++            if r['sha1_ok']:
++                os.replace(tmp, dst)
++            else:
++                os.replace(tmp, dst + '.badsha1')
++        dt = time.time() - t
++        total += r['size']
++        status = 'OK  ' if r['sha1_ok'] else 'SHA1-FAIL'
++        if r['sha1_ok']:
++            ok += 1
++        else:
++            bad += 1
++        print('[%d/%d] %s %-6s%s %9s %5.1fs  %s' % (
++            n, len(files), status, 'lzma' if r['compressed'] else 'stored',
++            '+x86' if r['callopt'] else '    ', fmt_mb(r['size']), dt, name))
++        sys.stdout.flush()
++    dt = time.time() - t0
++    print('\nResult: %d OK, %d failed, %d skipped; %s in %.0fs (%.1f MB/s)' % (
++        ok, bad, skipped, fmt_mb(total), dt, total / 1e6 / max(dt, 0.001)))
++    return 0 if bad == 0 else 1
++
++
++def main():
++    ap = argparse.ArgumentParser(description=__doc__,
++                                 formatter_class=argparse.RawDescriptionHelpFormatter)
++    ap.add_argument('command', choices=['info', 'list', 'test', 'extract'])
++    ap.add_argument('exe', help='NewBalanceMod.exe')
++    ap.add_argument('outdir', nargs='?', help='output directory (extract)')
++    ap.add_argument('--bin-dir', help='directory with the *.bin slices (default: next to exe)')
++    ap.add_argument('--all', action='store_true', help='all files, not only what OpenGothic needs')
++    ap.add_argument('--font', choices=sorted(FONT_COMPONENTS), default='original',
++                    help='font package to take (installer offers one of three)')
++    ap.add_argument('--max-mb', type=float, help='test: skip files larger than this')
++    ap.add_argument('--only', help='regex filter on destination path')
++    args = ap.parse_args()
++
++    try:
++        inst = Installer(args.exe, args.bin_dir)
++    except UnpackError as e:
++        print('error:', e)
++        return 2
++    if args.command == 'info':
++        cmd_info(inst, args)
++        return 0
++    if args.command == 'list':
++        cmd_list(inst, args)
++        return 0
++    files = inst.select(args.all, args.font)
++    if args.only:
++        rx = re.compile(args.only, re.I)
++        files = [f for f in files if rx.search(f['dest'])]
++    missing = [i + 1 for i in range(inst.slice_count) if not inst.slices[i]]
++    if missing:
++        print('warning: missing slices %s - files stored there will fail' % missing)
++    if args.command == 'test':
++        mb = None if args.max_mb is None else int(args.max_mb * 1e6)
++        return run_files(inst, files, None, mb)
++    if not args.outdir:
++        ap.error('extract needs OUTDIR')
++    return run_files(inst, files, args.outdir, None)
++
++
++if __name__ == '__main__':
++    sys.exit(main())
+-- 
+2.43.0
+
+
+From b770f859260a8986a7103db277d657df72f81d16 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 8 Dec 2026 20:24:16 +0000
+Subject: [PATCH 2/2] NB fix 340: unpack the New Balance installer (exe + bin)
+ from the launcher
+
+The menu of the New Balance card gets "Unpack the installer (.exe)": the
+player picks NewBalanceMod.exe, the launcher reads the Inno Setup 6.1
+headers and unpacks the files the game needs from the .bin slices into a
+new NewBalance_mod folder next to the exe, in a foreground service with
+SHA1 checks and resume. Java port of tools/nb_unpack.py with its own LZMA1
+decoder, since the APK has no libraries and phones have no Python.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Ko88mrJkorvZahTi1rdjLU
+---
+ CHANGELOG.md                                  |  20 +-
+ android/AndroidManifest.xml                   |   3 +
+ .../org/opengothic/app/LauncherActivity.java  | 242 +++++++-
+ .../java/org/opengothic/app/Lzma1Decoder.java | 338 ++++++++++
+ .../org/opengothic/app/NbInstallService.java  | 245 ++++++++
+ .../java/org/opengothic/app/NbInstaller.java  | 587 ++++++++++++++++++
+ docs/NB_INSTALLER.md                          |  13 +-
+ docs/NEW_BALANCE.md                           |   1 +
+ 8 files changed, 1437 insertions(+), 12 deletions(-)
+ create mode 100644 android/java/org/opengothic/app/Lzma1Decoder.java
+ create mode 100644 android/java/org/opengothic/app/NbInstallService.java
+ create mode 100644 android/java/org/opengothic/app/NbInstaller.java
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index bc491cd..961086d 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -5,7 +5,7 @@ Lista plików (co podmienić, co dodać) jest w [docs/NEW_BALANCE.md](docs/NEW_B
+ 
+ **Status:** ✅ sprawdzone w grze · 🧪 czeka na test · ⏸ wycofane / odłożone
+ 
+-**Numery:** każda poprawka ma swój numer, a komentarze w kodzie (`NB fix N`) i tabela plików odwołują się do tych numerów. Poprawki o tym samym temacie są tu połączone w jeden wpis – wtedy w nagłówku stoi kilka numerów (np. „36–38”). Nowe poprawki dostają kolejny wolny numer (następny: **340**; numery 61, 63–67 są w opisie ognika – poprawka 11).
++**Numery:** każda poprawka ma swój numer, a komentarze w kodzie (`NB fix N`) i tabela plików odwołują się do tych numerów. Poprawki o tym samym temacie są tu połączone w jeden wpis – wtedy w nagłówku stoi kilka numerów (np. „36–38”). Nowe poprawki dostają kolejny wolny numer (następny: **341**; numery 61, 63–67 są w opisie ognika – poprawka 11).
+ 
+ **🆕** oznacza plik, którego nie ma w projekcie borsuczyny i który trzeba dodać.
+ 
+@@ -15,11 +15,11 @@ Lista plików (co podmienić, co dodać) jest w [docs/NEW_BALANCE.md](docs/NEW_B
+ 
+ Pięć ostatnich zmian, od najnowszej. Szczegóły w pełnych wpisach niżej.
+ 
+-1. **339** – kolce/pułapki (obiekty obrażeń przy dotyku) zadają co najmniej minimalne obrażenia rozdziału (`NPC_MINIMAL_DAMAGE`), kolce i spadające sufity zabijają od razu ✅
+-2. **338** – diagnostyka kolczatek (obiekty zadające obrażenia przy dotyku, np. Świątynia Śniącego): log `[touchdmg]` ✅
+-3. **337** – chód z naciągniętym łukiem/kuszą na animacjach New Balance (`S_BOW_AIM_MOVE*` na warstwie 2 nad celowaniem): napinanie, strzał z animacją, kroki przód/tył/boki/skosy ✅
+-4. **336** – chód w kucki przy celowaniu z łuku/kuszy w ruchu (jak na PC): tryb skradania tylko na czas chodu z przytrzymanym celowaniem 🧪
+-5. **335** – ruch podczas wolnego celowania z łuku/kuszy (jak na PC): drążek chodzi/cofa/robi kroki boczne przy przytrzymanym celowaniu, puszczenie strzela z ruchu; nazwy opcji „Wolne celowanie…” 🧪
++1. **340** – launcher: „Wypakuj z instalatora (.exe)” na karcie New Balance – rozpakowuje `NewBalanceMod.exe` + `*.bin` na telefonie do nowego folderu obok exe 🧪
++2. **339** – kolce/pułapki (obiekty obrażeń przy dotyku) zadają co najmniej minimalne obrażenia rozdziału (`NPC_MINIMAL_DAMAGE`), kolce i spadające sufity zabijają od razu ✅
++3. **338** – diagnostyka kolczatek (obiekty zadające obrażenia przy dotyku, np. Świątynia Śniącego): log `[touchdmg]` ✅
++4. **337** – chód z naciągniętym łukiem/kuszą na animacjach New Balance (`S_BOW_AIM_MOVE*` na warstwie 2 nad celowaniem): napinanie, strzał z animacją, kroki przód/tył/boki/skosy ✅
++5. **336** – chód w kucki przy celowaniu z łuku/kuszy w ruchu (jak na PC): tryb skradania tylko na czas chodu z przytrzymanym celowaniem 🧪
+ 
+ ---
+ 
+@@ -285,6 +285,14 @@ Funkcje zewnętrzne z UNION_ABI.DLL wybrane według liczby wywołań w GOTHIC.DA
+ - **Do sprawdzenia:** Zeld po 3 Twoich czarach wraca na Ciebie, potem znów na golemy; walka bez golemów bez zmian.
+ - **Test (data):** czeka.
+ 
++### 340. Instalator New Balance rozpakowywany w launcherze – 🧪 (8.12.2026)
++- **🆕 Pliki:** `android/java/org/opengothic/app/NbInstaller.java`, `Lzma1Decoder.java`, `NbInstallService.java`; zmiany: `LauncherActivity.java` (menu karty), `android/AndroidManifest.xml` (usługa). Narzędzie na PC: `tools/nb_unpack.py`, opis formatu: [docs/NB_INSTALLER.md](docs/NB_INSTALLER.md).
++- **Zmiana:** w menu „⋮” karty New Balance (obok „Zmień źródło gry” i „Udostępnij log gry”) jest „Wypakuj z instalatora (.exe)”. Wybierasz `NewBalanceMod.exe` (pliki `NewBalanceMod-1.bin` … `-4.bin` muszą leżeć obok), czcionkę, a launcher w tle (powiadomienie z postępem, działa przy zgaszonym ekranie) wypakowuje pliki potrzebne do gry do nowego folderu `NewBalance_mod` obok exe. Każdy plik jest sprawdzany SHA1 z instalatora; przerwane wypakowanie po ponownym uruchomieniu pomija gotowe pliki.
++- **Co trafia do folderu (37 plików, ok. 10,3 GB):** `Data/AB_*.vdf`, wybrana czcionka, `_work/data/Video/*.bik`, `_work/data/Presets`, `System/AB_Translation.lbr`, `_work/data/Scripts/ab_version.txt`. Pomijane: renderer DX11, VC++, Union, narzędzia moderskie, gotowe `.ini`.
++- **Python na telefonie nie działa**, więc logika `tools/nb_unpack.py` jest przepisana na Javę (własny dekoder LZMA1, bez bibliotek). Sprawdzone na komputerze: odczyt prawdziwego `NewBalanceMod.exe` (ta sama lista co skrypt) i dekodowanie sztucznych plików `.bin` (stored przez granicę plików, LZMA, LZMA+x86) z SHA1.
++- **Do sprawdzenia:** wypakowanie na telefonie z prawdziwymi plikami `.bin`; czas i czy wszystkie pliki przechodzą SHA1.
++- **Test (data):** czeka.
++
+ ### 339. Kolce w Świątyni Śniącego – minimalne obrażenia – ✅ (3.12.2026)
+ - **Pliki:** `common/world/triggers/touchdamage.cpp`, `common/game/gamescript.cpp/.h` (`nbMinimalDamage`).
+ - **Przyczyna (z logu 3.12):** kolce `EVT_TPL_18_TOUCHDAMAGE_02` (obrażenia 90, typ `edge`, powtarzanie 0) naliczały `90 − ochrona 385 = 0`: `hp 2105 -> 2105` ~670 razy. Inne pułapki świątyni: `TPL_08_SPIKES` 1500, `TPL_14` 10000 (kolce), sufity 10000 (`blunt`), lawa 1200 (`fire`), `EVT_TRAP_DAMAGE` 50000 (`barrier`).
+diff --git a/android/AndroidManifest.xml b/android/AndroidManifest.xml
+index 63f2b80..01e9a34 100644
+--- a/android/AndroidManifest.xml
++++ b/android/AndroidManifest.xml
+@@ -64,6 +64,9 @@
+         <receiver android:name="org.opengothic.app.UpdateReceiver" android:exported="false" />
+         <service android:name="org.opengothic.app.SteamDownloadService" android:exported="false"
+             android:foregroundServiceType="dataSync" />
++        <!-- NB fix 340: the installer of New Balance (NewBalanceMod.exe + *.bin) unpacked on the phone -->
++        <service android:name="org.opengothic.app.NbInstallService" android:exported="false"
++            android:foregroundServiceType="dataSync" />
+         <!-- Runs in its own process, the launcher stays alive when the game exits -->
+         <activity android:name="org.opengothic.app.GameActivity" android:exported="false" android:process=":game"
+             android:screenOrientation="userLandscape"
+diff --git a/android/java/org/opengothic/app/LauncherActivity.java b/android/java/org/opengothic/app/LauncherActivity.java
+index 82bfc6c..444e976 100644
+--- a/android/java/org/opengothic/app/LauncherActivity.java
++++ b/android/java/org/opengothic/app/LauncherActivity.java
+@@ -116,6 +116,8 @@ public final class LauncherActivity extends Activity {
+     private boolean askedAboutExit;
+     private int importTarget = -1;
+     private int folderTarget = -1;
++    private boolean pickingExe;          // NB fix 340: the storage permission was asked for the choice of NewBalanceMod.exe
++    private AlertDialog nbProgress;
+     private boolean ownedAsked;
+     private boolean loginShown;
+ 
+@@ -256,13 +258,14 @@ public final class LauncherActivity extends Activity {
+             int game = folderTarget;
+             folderTarget = -1;
+             if (Environment.isExternalStorageManager())
+-                showCustomFolderPicker(game);
++                showPicker(game);
+             else
+                 new AlertDialog.Builder(this)
+                         .setMessage(Texts.t("Storage permission is required.", "Dostęp do pamięci jest wymagany."))
+                         .setPositiveButton("OK", null).show();
+         }
+         checkGameExit();
++        checkNbInstall();
+     }
+ 
+     private void checkGameExit() {
+@@ -807,13 +810,17 @@ public final class LauncherActivity extends Activity {
+             menu.getMenu().add(0, 1, 0, Texts.t("Zmień źródło gry", "Zmień źródło gry"));
+         else
+             menu.getMenu().add(0, 2, 0, Texts.t("Wybierz źródło gry", "Wybierz źródło gry"));
++        if (isNewBalance(game))
++            menu.getMenu().add(0, 4, 1, Texts.t("Unpack the installer (.exe)", "Wypakuj z instalatora (.exe)"));
+         if (Logs.hasLog(this))
+-            menu.getMenu().add(0, 3, 1, Texts.t("Share the log of the game", "Udostępnij log gry"));
++            menu.getMenu().add(0, 3, 2, Texts.t("Share the log of the game", "Udostępnij log gry"));
+         menu.setOnMenuItemClickListener(item -> {
+             if (item.getItemId() == 1 || item.getItemId() == 2)
+                 pickFolder(game);
+             else if (item.getItemId() == 3)
+                 Logs.share(this);
++            else if (item.getItemId() == 4)
++                pickExe(game);
+             return true;
+         });
+         menu.show();
+@@ -844,6 +851,11 @@ public final class LauncherActivity extends Activity {
+     }
+ 
+     private void pickFolder(final int game) {
++        pickingExe = false;
++        requestStorage(game);
++    }
++
++    private void requestStorage(final int game) {
+         importTarget = game;
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+             if (!Environment.isExternalStorageManager()) {
+@@ -858,7 +870,229 @@ public final class LauncherActivity extends Activity {
+                     android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQUEST_STORAGE);
+             return;
+         }
+-        showCustomFolderPicker(game);
++        showPicker(game);
++    }
++
++    private void showPicker(int game) {
++        if (pickingExe)
++            showExePicker(game);
++        else
++            showCustomFolderPicker(game);
++    }
++
++    // ---- NB fix 340: the installer of New Balance (NewBalanceMod.exe + *.bin) unpacked on the phone ----
++
++    private static boolean isNewBalance(int game) {
++        return "NewBalance".equals(GAMES[game].folder);
++    }
++
++    private void pickExe(final int game) {
++        if (NbInstallService.running() != null) {
++            showNbProgress();
++            return;
++        }
++        pickingExe = true;
++        requestStorage(game);
++    }
++
++    /** Like the folder picker, with the .exe files listed too: a tap on one starts the unpacking. */
++    private void showExePicker(final int game) {
++        File start = Environment.getExternalStorageDirectory();
++        String last = prefs.getString("nb_exe_dir", null);
++        if (last != null && new File(last).isDirectory())
++            start = new File(last);
++        final File[] currentDir = {start};
++
++        final LinearLayout layout = new LinearLayout(this);
++        layout.setOrientation(LinearLayout.VERTICAL);
++        layout.setPadding(30, 30, 30, 30);
++
++        final TextView pathView = new TextView(this);
++        pathView.setTextSize(13);
++        pathView.setPadding(0, 0, 0, 15);
++        layout.addView(pathView);
++
++        final ListView listView = new ListView(this);
++        layout.addView(listView, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 700));
++
++        final AlertDialog dialog = new AlertDialog.Builder(this)
++                .setTitle(Texts.t("New Balance - choose NewBalanceMod.exe", "New Balance - wybierz NewBalanceMod.exe"))
++                .setView(layout)
++                .setNegativeButton(Texts.t("Cancel", "Anuluj"), null)
++                .create();
++
++        final Runnable[] loadDir = new Runnable[1];
++        loadDir[0] = () -> {
++            pathView.setText("📂 " + currentDir[0].getAbsolutePath());
++            File[] files = currentDir[0].listFiles();
++            List<File> items = new ArrayList<>();
++            if (currentDir[0].getParentFile() != null)
++                items.add(new File(currentDir[0], ".."));
++            if (files != null) {
++                Arrays.sort(files);
++                for (File f : files)
++                    if (f.isDirectory() && !f.isHidden())
++                        items.add(f);
++                for (File f : files)
++                    if (f.isFile() && f.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".exe"))
++                        items.add(f);
++            }
++            ArrayAdapter<File> adapter = new ArrayAdapter<File>(this, android.R.layout.simple_list_item_1, items) {
++                @Override
++                public View getView(int position, View convertView, ViewGroup parent) {
++                    TextView view = (TextView) super.getView(position, convertView, parent);
++                    File f = getItem(position);
++                    if (f != null && f.getName().equals(".."))
++                        view.setText(Texts.t("⬆️ [Up]", "⬆️ [W górę]"));
++                    else if (f != null && f.isDirectory())
++                        view.setText("📁 " + f.getName());
++                    else if (f != null)
++                        view.setText("⚙️ " + f.getName() + "   (" + Downloads.size(f.length()) + ")");
++                    return view;
++                }
++            };
++            listView.setAdapter(adapter);
++        };
++
++        listView.setOnItemClickListener((parent, view, position, id) -> {
++            File selected = (File) listView.getItemAtPosition(position);
++            if (selected == null)
++                return;
++            if (selected.getName().equals("..")) {
++                File up = currentDir[0].getParentFile();
++                if (up != null) {
++                    currentDir[0] = up;
++                    loadDir[0].run();
++                }
++            } else if (selected.isDirectory()) {
++                currentDir[0] = selected;
++                loadDir[0].run();
++            } else {
++                dialog.dismiss();
++                prefs.edit().putString("nb_exe_dir", currentDir[0].getAbsolutePath()).apply();
++                confirmNbInstall(selected);
++            }
++        });
++
++        dialog.show();
++        loadDir[0].run();
++    }
++
++    /** Reads the installer, tells what will be unpacked where, lets the player choose the font. */
++    private void confirmNbInstall(final File exe) {
++        final NbInstaller inst;
++        try {
++            inst = NbInstaller.open(exe);
++        } catch (IOException e) {
++            new AlertDialog.Builder(this).setTitle("New Balance").setMessage(e.getMessage())
++                    .setPositiveButton("OK", null).show();
++            return;
++        }
++        String bad = inst.checkSlices();
++        if (bad != null) {
++            new AlertDialog.Builder(this).setTitle(inst.appName)
++                    .setMessage(Texts.t("The .bin files must lie next to the exe.\n\n", "Pliki .bin muszą leżeć obok pliku exe.\n\n") + bad)
++                    .setPositiveButton("OK", null).show();
++            return;
++        }
++        final String[] fonts = {NbInstaller.FONT_ORIGINAL, NbInstaller.FONT_LATIN, NbInstaller.FONT_CYRILLIC};
++        final String[] names = {
++                Texts.t("Original font of the mod", "Oryginalna czcionka moda"),
++                Texts.t("High resolution font (Latin)", "Czcionka wysokiej rozdzielczości (łacińska)"),
++                Texts.t("High resolution font (Cyrillic)", "Czcionka wysokiej rozdzielczości (cyrylica)"),
++        };
++        final File out = NbInstallService.outputFolder(exe);
++        long size = inst.size(inst.select(fonts[0]));
++        LinearLayout layout = new LinearLayout(this);
++        layout.setOrientation(LinearLayout.VERTICAL);
++        layout.setPadding(dp(20), dp(8), dp(20), 0);
++        TextView info = new TextView(this);
++        info.setText(Texts.t("The files the game needs (", "Pliki potrzebne do gry (") + Downloads.size(size)
++                + Texts.t(") go to the new folder:\n", ") trafią do nowego folderu:\n") + out.getAbsolutePath()
++                + Texts.t("\n\nIt takes a while; it goes on with the screen off.", "\n\nTo potrwa; działa też przy zgaszonym ekranie."));
++        layout.addView(info);
++        final android.widget.RadioGroup group = new android.widget.RadioGroup(this);
++        group.setPadding(0, dp(8), 0, 0);
++        for (int i = 0; i < names.length; ++i) {
++            android.widget.RadioButton b = new android.widget.RadioButton(this);
++            b.setId(i + 1);
++            b.setText(names[i]);
++            group.addView(b);
++        }
++        group.check(1);
++        layout.addView(group);
++        new AlertDialog.Builder(this)
++                .setTitle(inst.appName)
++                .setView(layout)
++                .setPositiveButton(Texts.t("Unpack", "Wypakuj"), (d, w) ->
++                        startNbInstall(exe, fonts[Math.max(0, group.getCheckedRadioButtonId() - 1)]))
++                .setNegativeButton(Texts.t("Cancel", "Anuluj"), null)
++                .show();
++    }
++
++    @SuppressLint("NewApi")
++    private void startNbInstall(File exe, String font) {
++        if (Build.VERSION.SDK_INT >= 33)
++            requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 1);
++        NbInstallService.state = null;
++        startForegroundService(NbInstallService.intent(this, exe, font));
++        showNbProgress();
++    }
++
++    /** The progress of the unpacking; it can be hidden, the unpacking goes on in the notification. */
++    private void showNbProgress() {
++        if (nbProgress != null && nbProgress.isShowing())
++            return;
++        LinearLayout layout = new LinearLayout(this);
++        layout.setOrientation(LinearLayout.VERTICAL);
++        layout.setPadding(dp(20), dp(12), dp(20), dp(4));
++        final ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
++        bar.setMax(100);
++        layout.addView(bar);
++        final TextView text = new TextView(this);
++        text.setPadding(0, dp(8), 0, 0);
++        layout.addView(text);
++        nbProgress = new AlertDialog.Builder(this)
++                .setTitle(Texts.t("Unpacking New Balance", "Wypakowywanie New Balance"))
++                .setView(layout)
++                .setPositiveButton(Texts.t("Hide", "Ukryj"), null)
++                .setNegativeButton(Texts.t("Stop", "Zatrzymaj"), (d, w) ->
++                        startService(new Intent(this, NbInstallService.class).setAction(NbInstallService.ACTION_STOP)))
++                .create();
++        final Runnable[] update = new Runnable[1];
++        update[0] = () -> {
++            if (nbProgress == null || !nbProgress.isShowing())
++                return;
++            NbInstallService.State s = NbInstallService.state;
++            if (s == null || !s.running()) {
++                nbProgress.dismiss();
++                checkNbInstall();
++                return;
++            }
++            bar.setProgress(s.percent());
++            text.setText(s.percent() + "%  ·  " + Downloads.size(s.done) + " / " + Downloads.size(s.total) + "\n" + s.file);
++            ui.postDelayed(update[0], 500);
++        };
++        nbProgress.show();
++        update[0].run();
++    }
++
++    /** Tells once how the unpacking ended. */
++    private void checkNbInstall() {
++        NbInstallService.State s = NbInstallService.state;
++        if (s == null || s.running() || s.reported)
++            return;
++        s.reported = true;
++        String message;
++        if (s.error != null)
++            message = Texts.t("Unpacking failed:\n", "Wypakowywanie nie powiodło się:\n") + s.error;
++        else if (s.cancelled)
++            message = Texts.t("Unpacking stopped. Start it again to continue where it stopped.",
++                    "Wypakowywanie zatrzymane. Uruchom je ponownie, aby kontynuować od miejsca przerwania.");
++        else
++            message = Texts.t("Done. The files of the mod are in:\n", "Gotowe. Pliki moda są w folderze:\n") + s.out.getAbsolutePath();
++        new AlertDialog.Builder(this).setTitle("New Balance").setMessage(message)
++                .setPositiveButton("OK", null).show();
+     }
+ 
+     @Override
+@@ -869,7 +1103,7 @@ public final class LauncherActivity extends Activity {
+         int game = folderTarget;
+         folderTarget = -1;
+         if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED)
+-            showCustomFolderPicker(game);
++            showPicker(game);
+         else
+             new AlertDialog.Builder(this)
+                     .setMessage(Texts.t("Storage permission is required.", "Dostęp do pamięci jest wymagany."))
+diff --git a/android/java/org/opengothic/app/Lzma1Decoder.java b/android/java/org/opengothic/app/Lzma1Decoder.java
+new file mode 100644
+index 0000000..d636d33
+--- /dev/null
++++ b/android/java/org/opengothic/app/Lzma1Decoder.java
+@@ -0,0 +1,338 @@
++package org.opengothic.app;
++
++import java.io.EOFException;
++import java.io.IOException;
++import java.io.InputStream;
++import java.io.OutputStream;
++import java.util.Arrays;
++
++/**
++ * NB fix 340: a decoder of raw LZMA1 streams (the "LZMA" of Inno Setup and of 7-Zip), so the launcher can unpack the
++ * installer of New Balance without a library. It follows the decoder of the public domain LZMA SDK by Igor Pavlov.
++ *
++ * The stream is: 5 bytes of properties (lc/lp/pb, dictionary size), then the range-coded data. The decoder stops after
++ * {@code outSize} bytes, at the end marker, or (with outSize < 0) when the input ends.
++ */
++final class Lzma1Decoder {
++    private static final int TOP = 1 << 24;
++    private static final int PROB_INIT = 1024;
++    private static final int STATES = 12;
++    private static final int POS_STATES_MAX = 16;
++
++    private final InputStream in;
++    private final boolean eofAsZero;
++    private int range;
++    private int code;
++
++    private final int lc;
++    private final int lp;
++    private final int pb;
++    private final int dictSize;
++
++    private final short[] isMatch = new short[STATES * POS_STATES_MAX];
++    private final short[] isRep = new short[STATES];
++    private final short[] isRepG0 = new short[STATES];
++    private final short[] isRepG1 = new short[STATES];
++    private final short[] isRepG2 = new short[STATES];
++    private final short[] isRep0Long = new short[STATES * POS_STATES_MAX];
++    private final short[] posSlot = new short[4 * 64];
++    private final short[] posSpecial = new short[114];
++    private final short[] align = new short[16];
++    private final short[] literal;
++    private final LenDecoder len = new LenDecoder();
++    private final LenDecoder repLen = new LenDecoder();
++
++    // the window: a circular buffer, written out to the sink as it fills
++    private byte[] win;
++    private int winPos;
++    private int flushPos;
++    private OutputStream sink;
++
++    /**
++     * @param in        the stream, starting at the 5 bytes of properties
++     * @param eofAsZero the input may end a little before the decoder has finished reading ahead (Inno Setup has no
++     *                  end marker): missing bytes read as zero instead of failing
++     */
++    Lzma1Decoder(InputStream in, boolean eofAsZero) throws IOException {
++        this.in = in;
++        this.eofAsZero = eofAsZero;
++        int d = readByteStrict();
++        if (d >= 9 * 5 * 5)
++            throw new IOException("bad LZMA properties");
++        lc = d % 9;
++        d /= 9;
++        lp = d % 5;
++        pb = d / 5;
++        int ds = 0;
++        for (int i = 0; i < 4; ++i)
++            ds |= readByteStrict() << (8 * i);
++        dictSize = ds;
++        literal = new short[0x300 << (lc + lp)];
++    }
++
++    int dictionarySize() {
++        return dictSize;
++    }
++
++    private int readByteStrict() throws IOException {
++        int b = in.read();
++        if (b < 0)
++            throw new EOFException("LZMA stream too short");
++        return b;
++    }
++
++    private int nextByte() throws IOException {
++        int b = in.read();
++        if (b < 0) {
++            if (eofAsZero)
++                return 0;
++            throw new EOFException("LZMA stream ends early");
++        }
++        return b;
++    }
++
++    // ---- range decoder ---------------------------------------------------------
++
++    private int bit(short[] probs, int i) throws IOException {
++        int p = probs[i];
++        int bound = (range >>> 11) * p;
++        int r;
++        if ((code ^ 0x80000000) < (bound ^ 0x80000000)) {
++            range = bound;
++            probs[i] = (short) (p + ((2048 - p) >>> 5));
++            r = 0;
++        } else {
++            range -= bound;
++            code -= bound;
++            probs[i] = (short) (p - (p >>> 5));
++            r = 1;
++        }
++        if ((range & 0xff000000) == 0) {
++            range <<= 8;
++            code = (code << 8) | nextByte();
++        }
++        return r;
++    }
++
++    private int direct(int count) throws IOException {
++        int result = 0;
++        for (int i = 0; i < count; ++i) {
++            range >>>= 1;
++            int t = (code - range) >>> 31;
++            code -= range & (t - 1);
++            result = (result << 1) | (1 - t);
++            if ((range & 0xff000000) == 0) {
++                range <<= 8;
++                code = (code << 8) | nextByte();
++            }
++        }
++        return result;
++    }
++
++    private int tree(short[] probs, int base, int bits) throws IOException {
++        int m = 1;
++        for (int i = 0; i < bits; ++i)
++            m = (m << 1) + bit(probs, base + m);
++        return m - (1 << bits);
++    }
++
++    private int reverseTree(short[] probs, int base, int bits) throws IOException {
++        int m = 1;
++        int symbol = 0;
++        for (int i = 0; i < bits; ++i) {
++            int b = bit(probs, base + m);
++            m = (m << 1) + b;
++            symbol |= b << i;
++        }
++        return symbol;
++    }
++
++    private final class LenDecoder {
++        final short[] choice = new short[2];
++        final short[] low = new short[POS_STATES_MAX * 8];
++        final short[] mid = new short[POS_STATES_MAX * 8];
++        final short[] high = new short[256];
++
++        void reset() {
++            Arrays.fill(choice, (short) PROB_INIT);
++            Arrays.fill(low, (short) PROB_INIT);
++            Arrays.fill(mid, (short) PROB_INIT);
++            Arrays.fill(high, (short) PROB_INIT);
++        }
++
++        int decode(int posState) throws IOException {
++            if (bit(choice, 0) == 0)
++                return tree(low, posState * 8, 3);
++            if (bit(choice, 1) == 0)
++                return 8 + tree(mid, posState * 8, 3);
++            return 16 + tree(high, 0, 8);
++        }
++    }
++
++    // ---- window ------------------------------------------------------------------
++
++    private void put(byte b) throws IOException {
++        win[winPos++] = b;
++        if (winPos == win.length) {
++            sink.write(win, flushPos, winPos - flushPos);
++            winPos = 0;
++            flushPos = 0;
++        }
++    }
++
++    private byte get(int dist) {
++        int i = winPos - dist - 1;
++        if (i < 0)
++            i += win.length;
++        return win[i];
++    }
++
++    private void flush() throws IOException {
++        if (winPos > flushPos)
++            sink.write(win, flushPos, winPos - flushPos);
++        flushPos = winPos;
++    }
++
++    // ---- decoding ------------------------------------------------------------------
++
++    /**
++     * Decodes into {@code out}.
++     *
++     * @param outSize the size of the data, or -1 when it is not known (then up to the end marker or the input)
++     * @return the number of bytes written
++     */
++    long decode(OutputStream out, long outSize) throws IOException {
++        sink = out;
++        long windowSize = Math.max(4096, dictSize & 0xffffffffL);
++        if (outSize >= 0)
++            windowSize = Math.min(windowSize, Math.max(4096, outSize));
++        win = new byte[(int) Math.min(windowSize, Integer.MAX_VALUE - 16)];
++        winPos = flushPos = 0;
++
++        Arrays.fill(isMatch, (short) PROB_INIT);
++        Arrays.fill(isRep, (short) PROB_INIT);
++        Arrays.fill(isRepG0, (short) PROB_INIT);
++        Arrays.fill(isRepG1, (short) PROB_INIT);
++        Arrays.fill(isRepG2, (short) PROB_INIT);
++        Arrays.fill(isRep0Long, (short) PROB_INIT);
++        Arrays.fill(posSlot, (short) PROB_INIT);
++        Arrays.fill(posSpecial, (short) PROB_INIT);
++        Arrays.fill(align, (short) PROB_INIT);
++        Arrays.fill(literal, (short) PROB_INIT);
++        len.reset();
++        repLen.reset();
++
++        code = 0;
++        range = -1;
++        for (int i = 0; i < 5; ++i)
++            code = (code << 8) | nextByte();
++
++        final int posMask = (1 << pb) - 1;
++        final int litPosMask = (1 << lp) - 1;
++        int state = 0;
++        int rep0 = 0, rep1 = 0, rep2 = 0, rep3 = 0;
++        int prev = 0;
++        long pos = 0;
++        final long limit = outSize < 0 ? Long.MAX_VALUE : outSize;
++        try {
++            while (pos < limit) {
++                int posState = (int) pos & posMask;
++                if (bit(isMatch, (state << 4) + posState) == 0) {
++                    int base = 0x300 * ((((int) pos & litPosMask) << lc) + ((prev & 0xff) >>> (8 - lc)));
++                    int symbol = 1;
++                    if (state >= 7) {
++                        int matchByte = get(rep0) & 0xff;
++                        do {
++                            int matchBit = (matchByte >> 7) & 1;
++                            matchByte <<= 1;
++                            int b = bit(literal, base + ((1 + matchBit) << 8) + symbol);
++                            symbol = (symbol << 1) | b;
++                            if (matchBit != b) {
++                                while (symbol < 0x100)
++                                    symbol = (symbol << 1) | bit(literal, base + symbol);
++                                break;
++                            }
++                        } while (symbol < 0x100);
++                    } else {
++                        while (symbol < 0x100)
++                            symbol = (symbol << 1) | bit(literal, base + symbol);
++                    }
++                    prev = symbol & 0xff;
++                    put((byte) prev);
++                    state = state < 4 ? 0 : (state < 10 ? state - 3 : state - 6);
++                    ++pos;
++                    continue;
++                }
++                int length;
++                if (bit(isRep, state) == 1) {
++                    length = 0;
++                    if (bit(isRepG0, state) == 0) {
++                        if (bit(isRep0Long, (state << 4) + posState) == 0) {
++                            state = state < 7 ? 9 : 11;
++                            length = 1;
++                        }
++                    } else {
++                        int distance;
++                        if (bit(isRepG1, state) == 0) {
++                            distance = rep1;
++                        } else {
++                            if (bit(isRepG2, state) == 0) {
++                                distance = rep2;
++                            } else {
++                                distance = rep3;
++                                rep3 = rep2;
++                            }
++                            rep2 = rep1;
++                        }
++                        rep1 = rep0;
++                        rep0 = distance;
++                    }
++                    if (length == 0) {
++                        length = 2 + repLen.decode(posState);
++                        state = state < 7 ? 8 : 11;
++                    }
++                } else {
++                    rep3 = rep2;
++                    rep2 = rep1;
++                    rep1 = rep0;
++                    length = 2 + len.decode(posState);
++                    state = state < 7 ? 7 : 10;
++                    int lenState = Math.min(length - 2, 3);
++                    int slot = tree(posSlot, lenState * 64, 6);
++                    if (slot >= 4) {
++                        int directBits = (slot >> 1) - 1;
++                        rep0 = (2 | (slot & 1)) << directBits;
++                        if (slot < 14) {
++                            rep0 += reverseTree(posSpecial, rep0 - slot - 1, directBits);
++                        } else {
++                            rep0 += direct(directBits - 4) << 4;
++                            rep0 += reverseTree(align, 0, 4);
++                            if (rep0 < 0) {
++                                if (rep0 == -1)
++                                    break;   // end marker
++                                throw new IOException("LZMA data is corrupt");
++                            }
++                        }
++                    } else {
++                        rep0 = slot;
++                    }
++                }
++                if ((rep0 & 0xffffffffL) >= pos || rep0 >= win.length)
++                    throw new IOException("LZMA data is corrupt (distance)");
++                if (length > limit - pos)
++                    length = (int) (limit - pos);
++                for (int i = 0; i < length; ++i)
++                    put(get(rep0));
++                pos += length;
++                prev = get(0) & 0xff;
++            }
++        } catch (EOFException e) {
++            if (outSize >= 0)
++                throw e;
++            // size not known (the headers of the installer): the input simply ended
++        }
++        flush();
++        win = null;
++        return pos;
++    }
++}
+diff --git a/android/java/org/opengothic/app/NbInstallService.java b/android/java/org/opengothic/app/NbInstallService.java
+new file mode 100644
+index 0000000..97579e9
+--- /dev/null
++++ b/android/java/org/opengothic/app/NbInstallService.java
+@@ -0,0 +1,245 @@
++package org.opengothic.app;
++
++import android.app.Notification;
++import android.app.NotificationChannel;
++import android.app.NotificationManager;
++import android.app.PendingIntent;
++import android.app.Service;
++import android.content.Context;
++import android.content.Intent;
++import android.content.pm.ServiceInfo;
++import android.graphics.drawable.Icon;
++import android.os.Build;
++import android.os.IBinder;
++import android.os.PowerManager;
++import android.util.Log;
++
++import java.io.File;
++import java.io.IOException;
++import java.util.List;
++
++/**
++ * NB fix 340: unpacks the installer of New Balance (NewBalanceMod.exe + *.bin, see {@link NbInstaller}) into a new
++ * folder next to the exe. A foreground service: the unpacking of about 10 GB goes on when the screen is gone.
++ * {@link #state} is what the launcher shows.
++ */
++public final class NbInstallService extends Service {
++    static final String ACTION_STOP = "org.opengothic.app.NB_INSTALL_STOP";
++    static final String EXTRA_EXE = "exe";
++    static final String EXTRA_FONT = "font";
++    /** The folder the files go to, next to the exe. */
++    static final String OUT_FOLDER = "NewBalance_mod";
++
++    private static final String CHANNEL = "nb-install";
++    private static final int NOTIFICATION = 11;
++
++    static final class State {
++        final File exe;
++        final File out;
++        volatile long done;
++        volatile long total;
++        volatile String file = "";
++        volatile boolean finished;
++        volatile boolean cancelled;
++        volatile String error;
++        volatile boolean reported;   // the player was told how it ended
++
++        State(File exe, File out) {
++            this.exe = exe;
++            this.out = out;
++        }
++
++        boolean running() {
++            return !finished && error == null && !cancelled;
++        }
++
++        int percent() {
++            return total > 0 ? (int) Math.min(100, done * 100 / total) : 0;
++        }
++    }
++
++    static volatile State state;
++
++    static State running() {
++        State s = state;
++        return s != null && s.running() ? s : null;
++    }
++
++    static File outputFolder(File exe) {
++        return new File(exe.getAbsoluteFile().getParentFile(), OUT_FOLDER);
++    }
++
++    static Intent intent(Context context, File exe, String font) {
++        return new Intent(context, NbInstallService.class)
++                .putExtra(EXTRA_EXE, exe.getAbsolutePath())
++                .putExtra(EXTRA_FONT, font);
++    }
++
++    private PowerManager.WakeLock wake;
++
++    @Override
++    public IBinder onBind(Intent intent) {
++        return null;
++    }
++
++    @Override
++    public int onStartCommand(Intent intent, int flags, int startId) {
++        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
++            State s = state;
++            if (s != null)
++                s.cancelled = true;
++            return START_NOT_STICKY;
++        }
++        if (intent == null || intent.getStringExtra(EXTRA_EXE) == null || running() != null)
++            return START_NOT_STICKY;
++
++        final File exe = new File(intent.getStringExtra(EXTRA_EXE));
++        String font = intent.getStringExtra(EXTRA_FONT);
++        final String chosenFont = font != null ? font : NbInstaller.FONT_ORIGINAL;
++        final State s = new State(exe, outputFolder(exe));
++        state = s;
++        startForeground(Texts.t("Unpacking New Balance", "Wypakowywanie New Balance"), "...", 0);
++
++        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
++        if (pm != null) {
++            wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "opengothic:nb-install");
++            wake.acquire(6L * 60 * 60 * 1000);
++        }
++        new Thread(() -> run(s, chosenFont), "nb-install").start();
++        return START_NOT_STICKY;
++    }
++
++    private void run(final State s, String font) {
++        final long[] lastNotify = {0};
++        try {
++            NbInstaller inst = NbInstaller.open(s.exe);
++            String bad = inst.checkSlices();
++            if (bad != null)
++                throw new IOException(bad);
++            List<NbInstaller.Entry> files = inst.select(font);
++            s.total = inst.size(files);
++            long need = s.total - alreadyThere(inst, files, s.out);
++            File parent = s.out.getParentFile();
++            if (parent != null && parent.getUsableSpace() < need + (200L << 20))
++                throw new IOException(Texts.t("Not enough free space: ", "Za mało wolnego miejsca: ")
++                        + Downloads.size(need) + Texts.t(" needed.", " potrzeba."));
++            if (!s.out.isDirectory() && !s.out.mkdirs())
++                throw new IOException(Texts.t("Cannot create the folder ", "Nie można utworzyć folderu ") + s.out);
++            inst.extract(files, s.out, new NbInstaller.Progress() {
++                @Override
++                public void update(long done, long total, String file) {
++                    s.done = done;
++                    s.total = total;
++                    s.file = file;
++                    long now = System.currentTimeMillis();
++                    if (now - lastNotify[0] > 1000) {
++                        lastNotify[0] = now;
++                        notifyProgress(s);
++                    }
++                }
++
++                @Override
++                public boolean cancelled() {
++                    return s.cancelled;
++                }
++            });
++            s.finished = true;
++        } catch (NbInstaller.Cancelled c) {
++            s.cancelled = true;
++        } catch (IOException e) {
++            Log.e("OpenGothic/NB", "unpacking of " + s.exe + " failed", e);
++            s.error = e.getMessage() != null ? e.getMessage() : e.toString();
++        } catch (OutOfMemoryError | RuntimeException e) {
++            Log.e("OpenGothic/NB", "unpacking of " + s.exe + " failed", e);
++            s.error = "Failed: " + e;
++        } finally {
++            if (wake != null && wake.isHeld())
++                wake.release();
++            finish(s);
++        }
++    }
++
++    private static long alreadyThere(NbInstaller inst, List<NbInstaller.Entry> files, File out) {
++        long n = 0;
++        for (NbInstaller.Entry e : files) {
++            File f = new File(out, e.path());
++            long size = inst.locations.get(e.location).size;
++            if (f.isFile() && f.length() == size)
++                n += size;
++        }
++        return n;
++    }
++
++    private void notifyProgress(State s) {
++        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
++        if (nm != null)
++            nm.notify(NOTIFICATION, notification(Texts.t("Unpacking New Balance", "Wypakowywanie New Balance"),
++                    s.percent() + "%  ·  " + Downloads.size(s.done) + " / " + Downloads.size(s.total), s.percent()));
++    }
++
++    private void finish(State s) {
++        stopForeground(false);
++        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
++        if (nm != null) {
++            String text;
++            if (s.error != null)
++                text = s.error;
++            else if (s.cancelled)
++                text = Texts.t("Stopped", "Zatrzymano");
++            else
++                text = Texts.t("Done: ", "Gotowe: ") + s.out.getAbsolutePath();
++            nm.notify(NOTIFICATION, builder().setContentTitle("New Balance")
++                    .setContentText(text)
++                    .setStyle(new Notification.BigTextStyle().bigText(text))
++                    .setSmallIcon(android.R.drawable.stat_sys_download_done)
++                    .setAutoCancel(true)
++                    .setOngoing(false)
++                    .build());
++        }
++        stopSelf();
++    }
++
++    private void startForeground(String title, String text, int percent) {
++        Notification n = notification(title, text, percent);
++        if (Build.VERSION.SDK_INT >= 29)
++            startForeground(NOTIFICATION, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
++        else
++            startForeground(NOTIFICATION, n);
++    }
++
++    @SuppressWarnings("deprecation")
++    private Notification.Builder builder() {
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O)
++            return new Notification.Builder(this);
++        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
++        if (nm != null && nm.getNotificationChannel(CHANNEL) == null)
++            nm.createNotificationChannel(new NotificationChannel(CHANNEL, "New Balance", NotificationManager.IMPORTANCE_LOW));
++        return new Notification.Builder(this, CHANNEL);
++    }
++
++    private Notification notification(String title, String text, int percent) {
++        Intent stop = new Intent(this, NbInstallService.class).setAction(ACTION_STOP);
++        PendingIntent stopIntent = PendingIntent.getService(this, 0, stop, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
++        Notification.Builder b = builder()
++                .setContentTitle(title)
++                .setContentText(text)
++                .setSmallIcon(android.R.drawable.stat_sys_download)
++                .setOngoing(true)
++                .setOnlyAlertOnce(true)
++                .addAction(new Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
++                        Texts.t("Stop", "Zatrzymaj"), stopIntent).build());
++        if (percent > 0)
++            b.setProgress(100, Math.min(100, percent), false);
++        else
++            b.setProgress(0, 0, true);
++        return b.build();
++    }
++
++    @Override
++    public void onDestroy() {
++        State s = state;
++        if (s != null && s.running())
++            s.cancelled = true;
++        super.onDestroy();
++    }
++}
+diff --git a/android/java/org/opengothic/app/NbInstaller.java b/android/java/org/opengothic/app/NbInstaller.java
+new file mode 100644
+index 0000000..1deb65a
+--- /dev/null
++++ b/android/java/org/opengothic/app/NbInstaller.java
+@@ -0,0 +1,587 @@
++package org.opengothic.app;
++
++import java.io.BufferedInputStream;
++import java.io.ByteArrayInputStream;
++import java.io.ByteArrayOutputStream;
++import java.io.EOFException;
++import java.io.File;
++import java.io.FileInputStream;
++import java.io.FileOutputStream;
++import java.io.IOException;
++import java.io.InputStream;
++import java.io.OutputStream;
++import java.io.RandomAccessFile;
++import java.nio.charset.StandardCharsets;
++import java.security.MessageDigest;
++import java.security.NoSuchAlgorithmException;
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Locale;
++import java.util.Set;
++
++/**
++ * NB fix 340: unpacks the installer of the mod New Balance (NewBalanceMod.exe with NewBalanceMod-1.bin ... -4.bin)
++ * on the phone, without running the exe. The same logic as tools/nb_unpack.py, see docs/NB_INSTALLER.md.
++ *
++ * The installer is Inno Setup 6.1 (unicode) with the data in external slices: the exe holds the list of files with
++ * their places in the .bin files and their SHA1, every file is a chunk of its own, stored or LZMA1 (exe/dll also
++ * with the x86 call filter). Only the files OpenGothic needs are taken: the VDF archives, the videos, the presets
++ * and the translation; the DX11 renderer, VC++ redistributables, Union and the modding tools are left out.
++ */
++final class NbInstaller {
++    interface Progress {
++        void update(long done, long total, String file);
++
++        boolean cancelled();
++    }
++
++    static final class Cancelled extends IOException {
++        Cancelled() {
++            super("cancelled");
++        }
++    }
++
++    static final String FONT_CYRILLIC = "font\\1";
++    static final String FONT_LATIN = "font\\2";
++    static final String FONT_ORIGINAL = "font\\3";
++
++    private static final byte[] OFFSET_TABLE_ID = {'r', 'D', 'l', 'P', 't', 'S', (byte) 0xcd, (byte) 0xe6, (byte) 0xd7, 0x7b, 0x0b, 0x2a};
++    private static final byte[] SETUP_DATA_ID = "Inno Setup Setup Data (6.1.0) (u)".getBytes(StandardCharsets.US_ASCII);
++    private static final byte[] SLICE_ID = {'i', 'd', 's', 'k', 'a', '3', '2', 0x1a};
++    private static final byte[] CHUNK_ID = {'z', 'l', 'b', 0x1a};
++    private static final int LOCATION_SIZE = 74;
++    private static final int FLAG_CALLOPT = 0x10;
++    private static final int FLAG_ENCRYPTED = 0x40;
++    private static final int FLAG_COMPRESSED = 0x80;
++
++    static final class Location {
++        int firstSlice;
++        int lastSlice;
++        long start;
++        long subOffset;
++        long size;
++        long compressedSize;
++        byte[] sha1;
++        int flags;
++    }
++
++    static final class Entry {
++        String dest;         // {app}\Data\AB_Worlds.vdf
++        String components;
++        int location;
++
++        String path() {
++            String p = dest.startsWith("{app}\\") ? dest.substring(6) : dest;
++            return p.replace('\\', '/');
++        }
++    }
++
++    final File exe;
++    final String appName;
++    final List<Location> locations = new ArrayList<>();
++    final List<Entry> entries = new ArrayList<>();
++    final int sliceCount;
++    final File[] slices;
++
++    private NbInstaller(File exe) throws IOException {
++        this.exe = exe;
++        byte[] data = readAll(exe);
++        int t = indexOf(data, OFFSET_TABLE_ID, 0);
++        if (t < 0)
++            throw new IOException(Texts.t("This is not an installer of Inno Setup.", "To nie jest instalator Inno Setup."));
++        int offset0 = le32(data, t + 12 + 4 * 5);
++        int offset1 = le32(data, t + 12 + 4 * 6);
++        if (offset0 <= 0 || offset0 + 64 > data.length || !startsWith(data, offset0, SETUP_DATA_ID))
++            throw new IOException(Texts.t("Unsupported version of the installer.", "Nieobsługiwana wersja instalatora."));
++        if (offset1 != 0)
++            throw new IOException(Texts.t("This installer has no separate .bin files.", "Ten instalator nie ma osobnych plików .bin."));
++        int[] pos = {offset0 + 64};
++        byte[] header = readBlock(data, pos);
++        byte[] locs = readBlock(data, pos);
++        if (locs.length % LOCATION_SIZE != 0)
++            throw new IOException("unexpected size of the file locations");
++        int maxSlice = 0;
++        for (int i = 0; i < locs.length; i += LOCATION_SIZE) {
++            Location l = new Location();
++            l.firstSlice = le32(locs, i);
++            l.lastSlice = le32(locs, i + 4);
++            l.start = le32(locs, i + 8) & 0xffffffffL;
++            l.subOffset = le64(locs, i + 12);
++            l.size = le64(locs, i + 20);
++            l.compressedSize = le64(locs, i + 28);
++            l.sha1 = Arrays.copyOfRange(locs, i + 36, i + 56);
++            l.flags = (locs[i + 72] & 0xff) | ((locs[i + 73] & 0xff) << 8);
++            locations.add(l);
++            maxSlice = Math.max(maxSlice, l.lastSlice);
++        }
++        appName = readString(header, 0);
++        findEntries(header);
++        sliceCount = maxSlice + 1;
++        slices = new File[sliceCount];
++        findSlices();
++    }
++
++    static NbInstaller open(File exe) throws IOException {
++        try {
++            return new NbInstaller(exe);
++        } catch (RuntimeException e) {
++            throw new IOException(Texts.t("The installer could not be read: ", "Nie udało się odczytać instalatora: ") + e, e);
++        }
++    }
++
++    // ---- headers -------------------------------------------------------------------
++
++    /** An Inno "block": CRC32, stored size, compressed flag, then chunks of 4096 bytes each after its own CRC32. */
++    private static byte[] readBlock(byte[] data, int[] pos) throws IOException {
++        int p = pos[0];
++        int size = le32(data, p + 4);
++        boolean compressed = data[p + 8] != 0;
++        p += 9;
++        ByteArrayOutputStream raw = new ByteArrayOutputStream(size);
++        int left = size;
++        while (left > 0) {
++            int n = Math.min(4096, left - 4);
++            raw.write(data, p + 4, n);
++            p += 4 + n;
++            left -= 4 + n;
++        }
++        pos[0] = p;
++        if (!compressed)
++            return raw.toByteArray();
++        ByteArrayOutputStream out = new ByteArrayOutputStream();
++        new Lzma1Decoder(new ByteArrayInputStream(raw.toByteArray()), false).decode(out, -1);
++        return out.toByteArray();
++    }
++
++    private static String readString(byte[] h, int p) {
++        int n = le32(h, p);
++        if (n < 0 || n > 8192 || (n & 1) != 0 || p + 4 + n > h.length)
++            throw new IllegalArgumentException();
++        return new String(h, p + 4, n, StandardCharsets.UTF_16LE);
++    }
++
++    /** One TSetupFileEntry of 6.1: ten strings, then 43 bytes of which the index of the location is at 20. */
++    private int parseEntry(byte[] h, int p, Entry e) {
++        String[] s = new String[10];
++        for (int i = 0; i < 10; ++i) {
++            s[i] = readString(h, p);
++            p += 4 + le32(h, p);
++        }
++        if (p + 43 > h.length)
++            throw new IllegalArgumentException();
++        int location = le32(h, p + 20);
++        int fileType = h[p + 42] & 0xff;
++        if (location < -1 || location >= locations.size())
++            throw new IllegalArgumentException();
++        e.dest = s[1];
++        e.components = s[4];
++        e.location = fileType == 0 ? location : -1;   // the uninstaller is not a file of the mod
++        return p + 43;
++    }
++
++    /**
++     * The header has many sections of variable size before [Files]; instead of all of them, look for the first valid
++     * entry whose destination starts with {app} and read the entries one after the other from there.
++     */
++    private void findEntries(byte[] h) throws IOException {
++        byte[] needle = "{app}\\".getBytes(StandardCharsets.UTF_16LE);
++        for (int m = indexOf(h, needle, 0); m >= 0; m = indexOf(h, needle, m + 2)) {
++            int destLen = m - 4;
++            for (int back = 4; back < 1024; back += 2) {
++                int q = destLen - back;
++                if (q < 0)
++                    break;
++                if (le32(h, q) != back - 4)
++                    continue;
++                List<Entry> found = new ArrayList<>();
++                int p = q;
++                while (true) {
++                    Entry e = new Entry();
++                    try {
++                        p = parseEntry(h, p, e);
++                    } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException x) {
++                        break;
++                    }
++                    if (found.isEmpty() && (!e.dest.startsWith("{app}") || e.location < 0))
++                        break;
++                    found.add(e);
++                }
++                if (found.size() >= locations.size()) {
++                    for (Entry e : found)
++                        if (e.location >= 0)
++                            entries.add(e);
++                    return;
++                }
++            }
++        }
++        throw new IOException(Texts.t("The list of files was not found in the installer.", "Nie znaleziono listy plików w instalatorze."));
++    }
++
++    private void findSlices() {
++        File dir = exe.getAbsoluteFile().getParentFile();
++        String name = exe.getName();
++        String base = name.toLowerCase(Locale.ROOT).endsWith(".exe") ? name.substring(0, name.length() - 4) : name;
++        File[] all = dir != null ? dir.listFiles() : null;
++        for (int i = 0; i < sliceCount; ++i) {
++            String[] wanted = {base + "-" + (i + 1) + ".bin", base + "-" + (i + 1) + "a.bin"};
++            for (String w : wanted) {
++                File f = new File(dir, w);
++                if (f.isFile()) {
++                    slices[i] = f;
++                    break;
++                }
++            }
++            if (slices[i] == null && all != null) {
++                Arrays.sort(all);
++                for (File f : all) {
++                    String n = f.getName().toLowerCase(Locale.ROOT);
++                    if (f.isFile() && (n.endsWith("-" + (i + 1) + ".bin") || n.endsWith("-" + (i + 1) + "a.bin"))) {
++                        slices[i] = f;
++                        break;
++                    }
++                }
++            }
++        }
++    }
++
++    /** What is wrong with the .bin files, or null when they are all there and complete. */
++    String checkSlices() {
++        StringBuilder b = new StringBuilder();
++        for (int i = 0; i < sliceCount; ++i) {
++            File f = slices[i];
++            if (f == null) {
++                b.append(Texts.t("Missing file ", "Brak pliku ")).append("*-").append(i + 1).append(".bin\n");
++                continue;
++            }
++            try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
++                byte[] head = new byte[12];
++                r.readFully(head);
++                long declared = le32(head, 8) & 0xffffffffL;
++                if (!startsWith(head, 0, SLICE_ID))
++                    b.append(f.getName()).append(Texts.t(": not a part of the installer\n", ": to nie jest część instalatora\n"));
++                else if (declared != f.length())
++                    b.append(f.getName()).append(Texts.t(": incomplete (", ": niekompletny (")).append(f.length())
++                            .append(" / ").append(declared).append(")\n");
++            } catch (IOException e) {
++                b.append(f.getName()).append(": ").append(e.getMessage()).append('\n');
++            }
++        }
++        return b.length() == 0 ? null : b.toString().trim();
++    }
++
++    // ---- selection -----------------------------------------------------------------
++
++    /** The files OpenGothic needs, with one of the three fonts the installer offers. */
++    List<Entry> select(String font) {
++        List<Entry> out = new ArrayList<>();
++        Set<String> seen = new HashSet<>();
++        for (Entry e : entries) {
++            String c = e.components;
++            String d = e.dest.toLowerCase(Locale.ROOT);
++            if (!seen.add(d + "|" + e.location))
++                continue;
++            if (c.isEmpty() || c.equals("dx11") || c.equals("redist") || c.equals("iniReset"))
++                continue;
++            if (c.startsWith("font\\") && !c.equals(font))
++                continue;
++            if (d.startsWith("{app}\\_backupfiles\\") || d.startsWith("{app}\\_work\\tools\\"))
++                continue;
++            if (d.endsWith(".ico") || d.endsWith(".bmp") || d.endsWith(".m3d"))
++                continue;
++            out.add(e);
++        }
++        return out;
++    }
++
++    long size(List<Entry> files) {
++        long n = 0;
++        for (Entry e : files)
++            n += locations.get(e.location).size;
++        return n;
++    }
++
++    // ---- unpacking -------------------------------------------------------------------
++
++    /**
++     * Unpacks the files into outDir. A file that is already there with the right size is kept (it was checked when it
++     * was written), so a stopped unpacking goes on where it was.
++     */
++    void extract(List<Entry> files, File outDir, Progress progress) throws IOException {
++        long total = size(files);
++        long done = 0;
++        for (Entry e : files) {
++            if (progress.cancelled())
++                throw new Cancelled();
++            Location l = locations.get(e.location);
++            File dst = new File(outDir, e.path());
++            progress.update(done, total, e.path());
++            if (dst.isFile() && dst.length() == l.size) {
++                done += l.size;
++                continue;
++            }
++            File parent = dst.getParentFile();
++            if (parent != null && !parent.isDirectory() && !parent.mkdirs())
++                throw new IOException(Texts.t("Cannot create ", "Nie można utworzyć ") + parent);
++            File part = new File(dst.getPath() + ".part");
++            final long base = done;
++            try (OutputStream out = new FileOutputStream(part)) {
++                byte[] sha1 = decode(l, out, (n) -> progress.update(base + n, total, e.path()), progress);
++                if (!MessageDigest.isEqual(sha1, l.sha1))
++                    throw new IOException(Texts.t("Checksum mismatch: ", "Zła suma kontrolna: ") + e.path()
++                            + Texts.t(" (damaged .bin file?)", " (uszkodzony plik .bin?)"));
++            } catch (IOException x) {
++                part.delete();
++                throw x;
++            }
++            if (dst.exists() && !dst.delete())
++                throw new IOException(Texts.t("Cannot replace ", "Nie można zastąpić ") + dst);
++            if (!part.renameTo(dst))
++                throw new IOException(Texts.t("Cannot rename ", "Nie można zmienić nazwy ") + part);
++            done += l.size;
++        }
++        progress.update(total, total, "");
++    }
++
++    interface Counter {
++        void written(long bytes);
++    }
++
++    /** Decodes one file into out; returns the SHA1 of what was written. */
++    byte[] decode(Location l, OutputStream out, Counter counter, Progress progress) throws IOException {
++        if ((l.flags & FLAG_ENCRYPTED) != 0)
++            throw new IOException(Texts.t("The installer is protected by a password.", "Instalator jest chroniony hasłem."));
++        if (l.subOffset != 0)
++            throw new IOException("solid chunks are not supported");
++        MessageDigest sha1;
++        try {
++            sha1 = MessageDigest.getInstance("SHA-1");
++        } catch (NoSuchAlgorithmException e) {
++            throw new IOException(e);
++        }
++        Sink sink = new Sink(out, sha1, (l.flags & FLAG_CALLOPT) != 0, counter, progress);
++        long span = 4 + l.compressedSize + 64;   // Inno leaves a few bytes after a compressed chunk
++        try (InputStream in = new BufferedInputStream(new SliceStream(l.firstSlice, l.start, span), 1 << 16)) {
++            byte[] magic = new byte[4];
++            for (int i = 0; i < 4; ++i) {
++                int b = in.read();
++                if (b < 0)
++                    throw new EOFException();
++                magic[i] = (byte) b;
++            }
++            if (!Arrays.equals(magic, CHUNK_ID))
++                throw new IOException("bad chunk in " + slices[l.firstSlice].getName() + " at " + l.start);
++            if ((l.flags & FLAG_COMPRESSED) == 0) {
++                byte[] buf = new byte[1 << 16];
++                long left = l.size;
++                while (left > 0) {
++                    int n = in.read(buf, 0, (int) Math.min(buf.length, left));
++                    if (n < 0)
++                        throw new EOFException(Texts.t("The .bin file ends too early.", "Plik .bin kończy się za wcześnie."));
++                    sink.write(buf, 0, n);
++                    left -= n;
++                }
++            } else {
++                long n = new Lzma1Decoder(in, true).decode(sink, l.size);
++                if (n != l.size)
++                    throw new IOException("size mismatch");
++            }
++        }
++        sink.finish();
++        return sha1.digest();
++    }
++
++    /** The output of one file: the inverse of the x86 call filter of Inno Setup, the SHA1, the counter. */
++    private static final class Sink extends OutputStream {
++        private static final int BLOCK = 0x10000;
++        private final OutputStream out;
++        private final MessageDigest sha1;
++        private final boolean callopt;
++        private final Counter counter;
++        private final Progress progress;
++        private final byte[] block = new byte[BLOCK];
++        private int fill;
++        private int addr;
++        private long written;
++        private long reported;
++
++        Sink(OutputStream out, MessageDigest sha1, boolean callopt, Counter counter, Progress progress) {
++            this.out = out;
++            this.sha1 = sha1;
++            this.callopt = callopt;
++            this.counter = counter;
++            this.progress = progress;
++        }
++
++        @Override
++        public void write(int b) throws IOException {
++            write(new byte[] {(byte) b}, 0, 1);
++        }
++
++        @Override
++        public void write(byte[] b, int off, int len) throws IOException {
++            while (len > 0) {
++                int n = Math.min(len, BLOCK - fill);
++                System.arraycopy(b, off, block, fill, n);
++                fill += n;
++                off += n;
++                len -= n;
++                if (fill == BLOCK)
++                    emit();
++            }
++        }
++
++        private void emit() throws IOException {
++            if (fill == 0)
++                return;
++            if (callopt)
++                transform(block, fill, addr);
++            addr += fill;
++            sha1.update(block, 0, fill);
++            out.write(block, 0, fill);
++            written += fill;
++            fill = 0;
++            if (written - reported >= (4 << 20)) {
++                reported = written;
++                counter.written(written);
++                if (progress.cancelled())
++                    throw new Cancelled();
++            }
++        }
++
++        void finish() throws IOException {
++            emit();
++            counter.written(written);
++        }
++
++        /** TransformCallInstructions of Inno Setup 5.2+, decoding: one buffer of up to 64 KiB at a time. */
++        static void transform(byte[] p, int size, int addrOffset) {
++            int end = size - 4;
++            int i = 0;
++            while (i < end) {
++                int c = p[i] & 0xff;
++                if (c != 0xe8 && c != 0xe9) {
++                    ++i;
++                    continue;
++                }
++                ++i;
++                int high = p[i + 3] & 0xff;
++                if (high == 0x00 || high == 0xff) {
++                    int a = (addrOffset + i + 4) & 0xffffff;
++                    int rel = (p[i] & 0xff) | ((p[i + 1] & 0xff) << 8) | ((p[i + 2] & 0xff) << 16);
++                    rel -= a;
++                    if ((rel & 0x800000) != 0)
++                        p[i + 3] = (byte) ~p[i + 3];
++                    p[i] = (byte) rel;
++                    p[i + 1] = (byte) (rel >> 8);
++                    p[i + 2] = (byte) (rel >> 16);
++                }
++                i += 4;
++            }
++        }
++    }
++
++    /** The bytes from a place in a slice on, going on in the next slices (after their header of 12 bytes). */
++    private final class SliceStream extends InputStream {
++        private int slice;
++        private long left;
++        private RandomAccessFile file;
++        private long pos;
++
++        SliceStream(int slice, long start, long length) throws IOException {
++            this.slice = slice;
++            this.left = length;
++            this.pos = start;
++            open();
++        }
++
++        private void open() throws IOException {
++            if (slices[slice] == null)
++                throw new IOException(Texts.t("Missing file ", "Brak pliku ") + "*-" + (slice + 1) + ".bin");
++            file = new RandomAccessFile(slices[slice], "r");
++            file.seek(pos);
++        }
++
++        @Override
++        public int read() throws IOException {
++            byte[] b = new byte[1];
++            int n = read(b, 0, 1);
++            return n < 0 ? -1 : b[0] & 0xff;
++        }
++
++        @Override
++        public int read(byte[] b, int off, int len) throws IOException {
++            while (true) {
++                if (left <= 0 || file == null)
++                    return -1;
++                int n = file.read(b, off, (int) Math.min(len, left));
++                if (n > 0) {
++                    left -= n;
++                    return n;
++                }
++                file.close();
++                file = null;
++                if (slice + 1 >= sliceCount)
++                    return -1;
++                ++slice;
++                pos = 12;
++                open();
++            }
++        }
++
++        @Override
++        public void close() throws IOException {
++            if (file != null)
++                file.close();
++            file = null;
++        }
++    }
++
++    // ---- bytes ---------------------------------------------------------------------------
++
++    private static byte[] readAll(File f) throws IOException {
++        long n = f.length();
++        if (n > 64L << 20)
++            throw new IOException(Texts.t("The file is too big for an installer.", "Plik jest za duży jak na instalator."));
++        byte[] data = new byte[(int) n];
++        try (InputStream in = new FileInputStream(f)) {
++            int off = 0;
++            while (off < data.length) {
++                int r = in.read(data, off, data.length - off);
++                if (r < 0)
++                    throw new EOFException();
++                off += r;
++            }
++        }
++        return data;
++    }
++
++    private static int le32(byte[] b, int p) {
++        return (b[p] & 0xff) | ((b[p + 1] & 0xff) << 8) | ((b[p + 2] & 0xff) << 16) | ((b[p + 3] & 0xff) << 24);
++    }
++
++    private static long le64(byte[] b, int p) {
++        return (le32(b, p) & 0xffffffffL) | ((long) le32(b, p + 4) << 32);
++    }
++
++    private static boolean startsWith(byte[] data, int at, byte[] prefix) {
++        if (at < 0 || at + prefix.length > data.length)
++            return false;
++        for (int i = 0; i < prefix.length; ++i)
++            if (data[at + i] != prefix[i])
++                return false;
++        return true;
++    }
++
++    private static int indexOf(byte[] data, byte[] needle, int from) {
++        outer:
++        for (int i = Math.max(0, from); i <= data.length - needle.length; ++i) {
++            for (int j = 0; j < needle.length; ++j)
++                if (data[i + j] != needle[j])
++                    continue outer;
++            return i;
++        }
++        return -1;
++    }
++}
+diff --git a/docs/NB_INSTALLER.md b/docs/NB_INSTALLER.md
+index 8fe73fa..9dcfaca 100644
+--- a/docs/NB_INSTALLER.md
++++ b/docs/NB_INSTALLER.md
+@@ -45,9 +45,18 @@ Każdy plik jest sprawdzany SHA1 z nagłówka instalatora. Plik ze złą sumą t
+ - **Niesprawdzone na prawdziwych `.bin`** – wynik `test` na prawdziwych plikach rozstrzyga sprawę.
+   Jedna niewiadoma: po skompresowanych blokach jest 15 bajtów więcej, niż mówi nagłówek. Skrypt czyta z zapasem i kończy po właściwej liczbie bajtów, a SHA1 pokaże, czy to działa.
+ 
+-## Przeniesienie do launchera (Java)
++## W launcherze (poprawka 340)
+ 
+-- LZMA1 surowe: `org.tukaani.xz.LZMAInputStream(in, uncompSize, propsByte, dictSize)` (XZ for Java, domena publiczna).
++Karta New Balance → menu „⋮” → **„Wypakuj z instalatora (.exe)”** → wybór `NewBalanceMod.exe` (pliki `.bin` obok) → wybór czcionki → **Wypakuj**.
++Pliki trafiają do nowego folderu **`NewBalance_mod`** obok exe. Wypakowanie działa w tle (powiadomienie z postępem i przyciskiem „Zatrzymaj”), także przy zgaszonym ekranie.
++Po przerwaniu wystarczy uruchomić je jeszcze raz: gotowe pliki (zapisane dopiero po sprawdzeniu SHA1) są pomijane.
++
++Python nie działa na telefonie, dlatego launcher ma tę samą logikę w Javie:
++`NbInstaller.java` (nagłówki, pliki `.bin`, SHA1, filtr x86), `Lzma1Decoder.java` (dekoder LZMA1 bez bibliotek), `NbInstallService.java` (usługa w tle).
++
++## Przeniesienie do launchera (Java) – notatki
++
++- LZMA1 surowe: własny `Lzma1Decoder.java` (build APK nie ma bibliotek, więc zamiast XZ for Java).
+ - Stored: zwykłe kopiowanie strumienia.
+ - Filtr x86 i komponenty `dx11`/`redist` można pominąć.
+ - Parsowanie nagłówka: dwa bloki LZMA/stored z exe (`Installer.__init__`), rekord lokalizacji ma 74 bajty (`LOC_FMT`).
+diff --git a/docs/NEW_BALANCE.md b/docs/NEW_BALANCE.md
+index b7a0913..4cd9c50 100644
+--- a/docs/NEW_BALANCE.md
++++ b/docs/NEW_BALANCE.md
+@@ -134,6 +134,7 @@ Pliki, które zmieniły się po poprawce 243. Jeśli plik jest też w tabeli wy
+ | 🆕 `common/graphics/pfx/nbtrail.cpp` (+ `.h`) | `common/graphics/pfx/` | ślad zamachu bronią i ślad lecącej strzały / bełtu (jak na PC) | 260, 319 |
+ | 🆕 `android/assets/touch-icons/nbstat_*.png` (frame, banner, slate, sh0–sh4 on/off) | `android/assets/touch-icons/` | ozdobna ramka, baner, tabliczka i pięć tarcz panelu statystyk | 257, 258 |
+ | 🆕 `mods/tts/` (`index.js`, `manifest.json`), `mods/tts.zip` | `mods/` | mod JS „lektor dialogów” (instalacja: launcher → Mods → Add a mod) | 324 |
++| 🆕 `android/java/org/opengothic/app/NbInstaller.java`, `Lzma1Decoder.java`, `NbInstallService.java`, `tools/nb_unpack.py` | `android/java/org/opengothic/app/`, `tools/` | rozpakowanie instalatora New Balance (`NewBalanceMod.exe` + `*.bin`) w launcherze: menu karty New Balance → „Wypakuj z instalatora (.exe)”; zmienione też `LauncherActivity.java` i `AndroidManifest.xml` (usługa) | 340 |
+ | 🆕 `tools/nbcompare.py`, `tools/pc-logger/` (`nblog.c`, `nblog.dll`, `nblog*.cfg`, `README.md`) | `tools/` | porównanie logu PC z portem; logger PC (`nblog.dll`, od 331 opcja `VARALL`, `nblog_boss.cfg`, `nblog_stagger.cfg`, `nblog_switch.cfg`…) | 241, 248, 288, 314, 331 |
+ 
+ ### Zmienione pliki
+-- 
+2.43.0
+
