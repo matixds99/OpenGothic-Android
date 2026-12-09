@@ -43,6 +43,18 @@ final class NbInstaller {
         }
     }
 
+    /** The texts: Polish when the phone speaks Polish. Own copy, so these classes need nothing else of the launcher. */
+    static String t(String en, String pl) {
+        return "pl".equals(Locale.getDefault().getLanguage()) ? pl : en;
+    }
+
+    /** "1.2 GB" / "345 MB". */
+    static String human(long bytes) {
+        if (bytes >= 1024L * 1024 * 1024)
+            return String.format(Locale.US, "%.1f GB", bytes / (1024.0 * 1024 * 1024));
+        return String.format(Locale.US, "%d MB", bytes / (1024 * 1024));
+    }
+
     static final String FONT_CYRILLIC = "font\\1";
     static final String FONT_LATIN = "font\\2";
     static final String FONT_ORIGINAL = "font\\3";
@@ -90,13 +102,13 @@ final class NbInstaller {
         byte[] data = readAll(exe);
         int t = indexOf(data, OFFSET_TABLE_ID, 0);
         if (t < 0)
-            throw new IOException(Texts.t("This is not an installer of Inno Setup.", "To nie jest instalator Inno Setup."));
+            throw new IOException(t("This is not an installer of Inno Setup.", "To nie jest instalator Inno Setup."));
         int offset0 = le32(data, t + 12 + 4 * 5);
         int offset1 = le32(data, t + 12 + 4 * 6);
         if (offset0 <= 0 || offset0 + 64 > data.length || !startsWith(data, offset0, SETUP_DATA_ID))
-            throw new IOException(Texts.t("Unsupported version of the installer.", "Nieobsługiwana wersja instalatora."));
+            throw new IOException(t("Unsupported version of the installer.", "Nieobsługiwana wersja instalatora."));
         if (offset1 != 0)
-            throw new IOException(Texts.t("This installer has no separate .bin files.", "Ten instalator nie ma osobnych plików .bin."));
+            throw new IOException(t("This installer has no separate .bin files.", "Ten instalator nie ma osobnych plików .bin."));
         int[] pos = {offset0 + 64};
         byte[] header = readBlock(data, pos);
         byte[] locs = readBlock(data, pos);
@@ -127,7 +139,7 @@ final class NbInstaller {
         try {
             return new NbInstaller(exe);
         } catch (RuntimeException e) {
-            throw new IOException(Texts.t("The installer could not be read: ", "Nie udało się odczytać instalatora: ") + e, e);
+            throw new IOException(t("The installer could not be read: ", "Nie udało się odczytać instalatora: ") + e, e);
         }
     }
 
@@ -216,7 +228,7 @@ final class NbInstaller {
                 }
             }
         }
-        throw new IOException(Texts.t("The list of files was not found in the installer.", "Nie znaleziono listy plików w instalatorze."));
+        throw new IOException(t("The list of files was not found in the installer.", "Nie znaleziono listy plików w instalatorze."));
     }
 
     private void findSlices() {
@@ -252,7 +264,7 @@ final class NbInstaller {
         for (int i = 0; i < sliceCount; ++i) {
             File f = slices[i];
             if (f == null) {
-                b.append(Texts.t("Missing file ", "Brak pliku ")).append("*-").append(i + 1).append(".bin\n");
+                b.append(t("Missing file ", "Brak pliku ")).append("*-").append(i + 1).append(".bin\n");
                 continue;
             }
             try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
@@ -260,9 +272,9 @@ final class NbInstaller {
                 r.readFully(head);
                 long declared = le32(head, 8) & 0xffffffffL;
                 if (!startsWith(head, 0, SLICE_ID))
-                    b.append(f.getName()).append(Texts.t(": not a part of the installer\n", ": to nie jest część instalatora\n"));
+                    b.append(f.getName()).append(t(": not a part of the installer\n", ": to nie jest część instalatora\n"));
                 else if (declared != f.length())
-                    b.append(f.getName()).append(Texts.t(": incomplete (", ": niekompletny (")).append(f.length())
+                    b.append(f.getName()).append(t(": incomplete (", ": niekompletny (")).append(f.length())
                             .append(" / ").append(declared).append(")\n");
             } catch (IOException e) {
                 b.append(f.getName()).append(": ").append(e.getMessage()).append('\n');
@@ -323,22 +335,22 @@ final class NbInstaller {
             }
             File parent = dst.getParentFile();
             if (parent != null && !parent.isDirectory() && !parent.mkdirs())
-                throw new IOException(Texts.t("Cannot create ", "Nie można utworzyć ") + parent);
+                throw new IOException(t("Cannot create ", "Nie można utworzyć ") + parent);
             File part = new File(dst.getPath() + ".part");
             final long base = done;
             try (OutputStream out = new FileOutputStream(part)) {
                 byte[] sha1 = decode(l, out, (n) -> progress.update(base + n, total, e.path()), progress);
                 if (!MessageDigest.isEqual(sha1, l.sha1))
-                    throw new IOException(Texts.t("Checksum mismatch: ", "Zła suma kontrolna: ") + e.path()
-                            + Texts.t(" (damaged .bin file?)", " (uszkodzony plik .bin?)"));
+                    throw new IOException(t("Checksum mismatch: ", "Zła suma kontrolna: ") + e.path()
+                            + t(" (damaged .bin file?)", " (uszkodzony plik .bin?)"));
             } catch (IOException x) {
                 part.delete();
                 throw x;
             }
             if (dst.exists() && !dst.delete())
-                throw new IOException(Texts.t("Cannot replace ", "Nie można zastąpić ") + dst);
+                throw new IOException(t("Cannot replace ", "Nie można zastąpić ") + dst);
             if (!part.renameTo(dst))
-                throw new IOException(Texts.t("Cannot rename ", "Nie można zmienić nazwy ") + part);
+                throw new IOException(t("Cannot rename ", "Nie można zmienić nazwy ") + part);
             done += l.size;
         }
         progress.update(total, total, "");
@@ -351,7 +363,7 @@ final class NbInstaller {
     /** Decodes one file into out; returns the SHA1 of what was written. */
     byte[] decode(Location l, OutputStream out, Counter counter, Progress progress) throws IOException {
         if ((l.flags & FLAG_ENCRYPTED) != 0)
-            throw new IOException(Texts.t("The installer is protected by a password.", "Instalator jest chroniony hasłem."));
+            throw new IOException(t("The installer is protected by a password.", "Instalator jest chroniony hasłem."));
         if (l.subOffset != 0)
             throw new IOException("solid chunks are not supported");
         MessageDigest sha1;
@@ -378,7 +390,7 @@ final class NbInstaller {
                 while (left > 0) {
                     int n = in.read(buf, 0, (int) Math.min(buf.length, left));
                     if (n < 0)
-                        throw new EOFException(Texts.t("The .bin file ends too early.", "Plik .bin kończy się za wcześnie."));
+                        throw new EOFException(t("The .bin file ends too early.", "Plik .bin kończy się za wcześnie."));
                     sink.write(buf, 0, n);
                     left -= n;
                 }
@@ -498,7 +510,7 @@ final class NbInstaller {
 
         private void open() throws IOException {
             if (slices[slice] == null)
-                throw new IOException(Texts.t("Missing file ", "Brak pliku ") + "*-" + (slice + 1) + ".bin");
+                throw new IOException(t("Missing file ", "Brak pliku ") + "*-" + (slice + 1) + ".bin");
             file = new RandomAccessFile(slices[slice], "r");
             file.seek(pos);
         }
@@ -543,7 +555,7 @@ final class NbInstaller {
     private static byte[] readAll(File f) throws IOException {
         long n = f.length();
         if (n > 64L << 20)
-            throw new IOException(Texts.t("The file is too big for an installer.", "Plik jest za duży jak na instalator."));
+            throw new IOException(t("The file is too big for an installer.", "Plik jest za duży jak na instalator."));
         byte[] data = new byte[(int) n];
         try (InputStream in = new FileInputStream(f)) {
             int off = 0;

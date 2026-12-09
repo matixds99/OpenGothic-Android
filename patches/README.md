@@ -35,11 +35,16 @@ The fourth change is in `Engine/system/api/androidapi.cpp/.h` and `Engine/gapi/v
 
 ## New Balance installer (NB fix 340)
 
-`nb-installer-340.patch` holds the two commits of the unpacker of the New Balance installer (`tools/nb_unpack.py`, the launcher option
-"Unpack the installer (.exe)"), made with `git format-patch`, for another branch. It is not applied by CMake. On the other branch:
+`nb-installer-340.py` is a self-contained patch of the unpacker of the New Balance installer (`tools/nb_unpack.py`, the launcher
+option "Unpack the installer (.exe)"). It carries every file inside, needs no git and no files of the original commit, and
+is not applied by CMake. In another project or branch:
 
 ```bash
-git am patches/nb-installer-340.patch          # keeps both commits with their messages
-# or, without commits:
-git apply --3way patches/nb-installer-340.patch
+python3 nb-installer-340.py path/to/project            # or without the path, in the project folder
+python3 nb-installer-340.py path/to/project --dry-run  # only tells what it would change
 ```
+
+It adds `NbInstaller`, `Lzma1Decoder`, `NbInstallService`, `NbInstallUi` next to `LauncherActivity.java` (in its package),
+`tools/nb_unpack.py`, `docs/NB_INSTALLER.md`, the service and missing permissions to `AndroidManifest.xml`, and three calls of
+`NbInstallUi` to `LauncherActivity.java`. Running it again changes nothing; what it cannot do, it lists under "To do by hand".
+After a change of those files: `python3 tools/make_nb_installer_patch.py` refreshes the files inside it.

@@ -98,7 +98,7 @@ public final class NbInstallService extends Service {
         final String chosenFont = font != null ? font : NbInstaller.FONT_ORIGINAL;
         final State s = new State(exe, outputFolder(exe));
         state = s;
-        startForeground(Texts.t("Unpacking New Balance", "Wypakowywanie New Balance"), "...", 0);
+        startForeground(NbInstaller.t("Unpacking New Balance", "Wypakowywanie New Balance"), "...", 0);
 
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
         if (pm != null) {
@@ -121,10 +121,10 @@ public final class NbInstallService extends Service {
             long need = s.total - alreadyThere(inst, files, s.out);
             File parent = s.out.getParentFile();
             if (parent != null && parent.getUsableSpace() < need + (200L << 20))
-                throw new IOException(Texts.t("Not enough free space: ", "Za mało wolnego miejsca: ")
-                        + Downloads.size(need) + Texts.t(" needed.", " potrzeba."));
+                throw new IOException(NbInstaller.t("Not enough free space: ", "Za mało wolnego miejsca: ")
+                        + NbInstaller.human(need) + NbInstaller.t(" needed.", " potrzeba."));
             if (!s.out.isDirectory() && !s.out.mkdirs())
-                throw new IOException(Texts.t("Cannot create the folder ", "Nie można utworzyć folderu ") + s.out);
+                throw new IOException(NbInstaller.t("Cannot create the folder ", "Nie można utworzyć folderu ") + s.out);
             inst.extract(files, s.out, new NbInstaller.Progress() {
                 @Override
                 public void update(long done, long total, String file) {
@@ -173,8 +173,8 @@ public final class NbInstallService extends Service {
     private void notifyProgress(State s) {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null)
-            nm.notify(NOTIFICATION, notification(Texts.t("Unpacking New Balance", "Wypakowywanie New Balance"),
-                    s.percent() + "%  ·  " + Downloads.size(s.done) + " / " + Downloads.size(s.total), s.percent()));
+            nm.notify(NOTIFICATION, notification(NbInstaller.t("Unpacking New Balance", "Wypakowywanie New Balance"),
+                    s.percent() + "%  ·  " + NbInstaller.human(s.done) + " / " + NbInstaller.human(s.total), s.percent()));
     }
 
     private void finish(State s) {
@@ -185,9 +185,9 @@ public final class NbInstallService extends Service {
             if (s.error != null)
                 text = s.error;
             else if (s.cancelled)
-                text = Texts.t("Stopped", "Zatrzymano");
+                text = NbInstaller.t("Stopped", "Zatrzymano");
             else
-                text = Texts.t("Done: ", "Gotowe: ") + s.out.getAbsolutePath();
+                text = NbInstaller.t("Done: ", "Gotowe: ") + s.out.getAbsolutePath();
             nm.notify(NOTIFICATION, builder().setContentTitle("New Balance")
                     .setContentText(text)
                     .setStyle(new Notification.BigTextStyle().bigText(text))
@@ -227,7 +227,7 @@ public final class NbInstallService extends Service {
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .addAction(new Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
-                        Texts.t("Stop", "Zatrzymaj"), stopIntent).build());
+                        NbInstaller.t("Stop", "Zatrzymaj"), stopIntent).build());
         if (percent > 0)
             b.setProgress(100, Math.min(100, percent), false);
         else

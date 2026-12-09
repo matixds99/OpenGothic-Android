@@ -52,7 +52,24 @@ Pliki trafiają do nowego folderu **`NewBalance_mod`** obok exe. Wypakowanie dzi
 Po przerwaniu wystarczy uruchomić je jeszcze raz: gotowe pliki (zapisane dopiero po sprawdzeniu SHA1) są pomijane.
 
 Python nie działa na telefonie, dlatego launcher ma tę samą logikę w Javie:
-`NbInstaller.java` (nagłówki, pliki `.bin`, SHA1, filtr x86), `Lzma1Decoder.java` (dekoder LZMA1 bez bibliotek), `NbInstallService.java` (usługa w tle).
+`NbInstaller.java` (nagłówki, pliki `.bin`, SHA1, filtr x86), `Lzma1Decoder.java` (dekoder LZMA1 bez bibliotek),
+`NbInstallService.java` (usługa w tle), `NbInstallUi.java` (okna: wybór exe, czcionka, postęp, wynik).
+Te klasy nie korzystają z innych klas launchera. `LauncherActivity.java` ma tylko trzy wywołania:
+`NbInstallUi.addMenu(...)` i `NbInstallUi.onMenu(...)` w menu karty oraz `NbInstallUi.onResume(this)`.
+Manifest ma usługę `NbInstallService`.
+
+## Wgranie do innego launchera / innej gałęzi
+
+`patches/nb-installer-340.py` to samodzielny „patch”: ma wszystkie pliki w środku, nie potrzebuje gita ani plików z commita.
+
+```
+python3 nb-installer-340.py ŚCIEŻKA/DO/PROJEKTU            # albo bez ścieżki w folderze projektu
+python3 nb-installer-340.py ŚCIEŻKA/DO/PROJEKTU --dry-run  # tylko pokazuje, co zmieni
+```
+
+Dodaje nowe pliki obok `LauncherActivity.java` (bierze pakiet z tego pliku), usługę i brakujące uprawnienia do manifestu
+oraz trzy wywołania w `LauncherActivity.java`. Uruchomiony drugi raz nic nie zmienia. Czego nie da się wstawić
+automatycznie, wypisuje w „To do by hand”.
 
 ## Przeniesienie do launchera (Java) – notatki
 
