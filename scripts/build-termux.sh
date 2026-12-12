@@ -20,15 +20,23 @@ echo "== Submoduly (OpenGothic, New Balance, Gothic 3)"
 git submodule update --init --recursive
 
 if [ ! -f "$B/CMakeCache.txt" ]; then
-  if [ ! -f "$OG_CACHE" ]; then
-    echo "Brak $OG_CACHE - najpierw zbuduj OpenGothic-Android albo podaj toolchain NDK recznie." >&2
+  if [ -f "$OG_CACHE" ]; then
+    get() { grep "^$1:" "$OG_CACHE" | head -1 | cut -d= -f2-; }
+    ARGS=(-DCMAKE_TOOLCHAIN_FILE="$(get CMAKE_TOOLCHAIN_FILE)" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release)
+    for k in CMAKE_MAKE_PROGRAM GLSLANGVALIDATOR ANDROID_NDK ANDROID_SDK_ROOT; do
+      v="$(get $k)"; [ -n "$v" ] && ARGS+=("-D$k=$v")
+    done
+  elif [ -n "$ANDROID_NDK" ] && [ -f "$ANDROID_NDK/build/cmake/android.toolchain.cmake" ]; then
+    # bez OpenGothic-Android: toolchain z ANDROID_NDK (i opcjonalnie ANDROID_SDK_ROOT)
+    ARGS=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release -DANDROID_NDK="$ANDROID_NDK")
+    [ -n "$ANDROID_SDK_ROOT" ] && ARGS+=(-DANDROID_SDK_ROOT="$ANDROID_SDK_ROOT")
+    command -v ninja >/dev/null && ARGS+=(-DCMAKE_MAKE_PROGRAM="$(command -v ninja)")
+    command -v glslangValidator >/dev/null && ARGS+=(-DGLSLANGVALIDATOR="$(command -v glslangValidator)")
+  else
+    echo "Brak $OG_CACHE i brak ANDROID_NDK." >&2
+    echo "Uruchom np.: ANDROID_NDK=~/android-ndk ANDROID_SDK_ROOT=~/android-sdk bash scripts/build-termux.sh" >&2
     exit 1
   fi
-  get() { grep "^$1:" "$OG_CACHE" | head -1 | cut -d= -f2-; }
-  ARGS=(-DCMAKE_TOOLCHAIN_FILE="$(get CMAKE_TOOLCHAIN_FILE)" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release)
-  for k in CMAKE_MAKE_PROGRAM GLSLANGVALIDATOR ANDROID_NDK ANDROID_SDK_ROOT; do
-    v="$(get $k)"; [ -n "$v" ] && ARGS+=("-D$k=$v")
-  done
   echo "== Konfiguracja CMake: ${ARGS[*]}"
   cmake -S . -B "$B" -G Ninja "${ARGS[@]}"
 else
@@ -49,7 +57,11 @@ if [ "$WHAT" = all ] || [ "$WHAT" = g3 ]; then
 fi
 
 echo "== OpenGothic + pakowanie APK"
-~/gradle-8.9/bin/gradle -p "$B/OpenGothic-apk" --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8" assembleRelease
+GRADLE="${GRADLE:-$HOME/gradle-8.9/bin/gradle}"
+[ -x "$GRADLE" ] || GRADLE="$(command -v gradle || true)"
+[ -n "$GRADLE" ] || { echo "Brak Gradle (~/gradle-8.9 albo pkg install gradle)" >&2; exit 1; }
+[ -n "$ANDROID_SDK_ROOT" ] && export ANDROID_HOME="$ANDROID_SDK_ROOT"
+"$GRADLE" -p "$B/OpenGothic-apk" --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8" assembleRelease
 mkdir -p "$OUT"
 cp -f "$B/OpenGothic-apk/build/outputs/apk/release/OpenGothic-apk-release.apk" "$OUT/Gothic.apk"
 echo "== Gotowe: $OUT/Gothic.apk"
