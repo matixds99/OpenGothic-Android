@@ -17,7 +17,7 @@ export CMAKE_POLICY_VERSION_MINIMUM=3.5
 cd "$SRC"
 
 echo "== Submoduly (OpenGothic, New Balance, Gothic 3)"
-git submodule update --init --recursive
+git submodule update --init --recursive -- lib
 
 if [ ! -f "$B/CMakeCache.txt" ]; then
   if [ -f "$OG_CACHE" ]; then
