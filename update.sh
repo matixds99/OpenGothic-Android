@@ -29,7 +29,7 @@ cd "$REPO_DIR"
 log "Repo glowne -> $MAIN_BRANCH"
 git fetch origin
 git checkout "$MAIN_BRANCH"
-git pull --ff-only origin "$MAIN_BRANCH"
+git reset --hard "origin/$MAIN_BRANCH"
 
 git submodule sync --recursive
 
@@ -60,7 +60,7 @@ done < <(git config -f .gitmodules --get-regexp '^submodule\..*\.path$')
 # 3. Build
 log "Build"
 if [ -f scripts/build-termux.sh ]; then
-  : # bash scripts/build-termux.sh
+  bash scripts/build-termux.sh
 else
   warn "Nie znaleziono scripts/build-termux.sh"
   exit 1
