@@ -12,6 +12,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <csignal>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 #include <fstream>
 #include <cstring>
 
