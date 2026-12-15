@@ -4,6 +4,7 @@ import android.app.NativeActivity;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Display;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.WindowManager;
@@ -19,11 +20,26 @@ abstract class EngineActivity extends NativeActivity {
         LifecycleLog.begin(this);
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            WindowManager.LayoutParams lp = getWindow().getAttributes();
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            getWindow().setAttributes(lp);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            // The fastest refresh of the display at its own resolution (120 Hz on most phones of 2021-2026): without it
+            // many systems (HyperOS, One UI) keep an app at 60 Hz, and the swapchain (FIFO) waits for each refresh, so
+            // the game could never show more than 60 frames. The game's own limit (30/45/60) is set by the engine
+            // with ANativeWindow_setFrameRate.
+            Display d = getWindowManager().getDefaultDisplay();
+            Display.Mode cur = d.getMode(), best = cur;
+            for (Display.Mode m : d.getSupportedModes())
+                if (m.getPhysicalWidth() == cur.getPhysicalWidth() && m.getPhysicalHeight() == cur.getPhysicalHeight()
+                        && m.getRefreshRate() > best.getRefreshRate())
+                    best = m;
+            lp.preferredDisplayModeId = best.getModeId();
+            lp.preferredRefreshRate = best.getRefreshRate();
+            LifecycleLog.note("display mode " + best.getModeId() + ": " + best.getRefreshRate() + " Hz (was "
+                    + cur.getRefreshRate() + " Hz, " + d.getSupportedModes().length + " modes)");
         }
+        getWindow().setAttributes(lp);
         Haptics.init(this);
         Tts.init(this);   // the synthesizer is started later, by a mod that needs it (mods/tts)
         SystemUi.hideBars(this);
