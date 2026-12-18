@@ -17,6 +17,7 @@
 #include "resources.h"
 #include "game/nbiteminfo.h"
 #include "game/nbtexts.h"
+#include "game/nblang.h"
 #include "game/nbhotbar.h"
 #include "game/gamesession.h"
 
@@ -670,8 +671,8 @@ void InventoryMenu::keyDownEvent(KeyEvent &e) {
       const bool on = s>=0 && NbWheel::slotOf(NbHotbar::itemName(*player,*it))==s;
       std::string msg;
       if(s<0)
-        msg = "Ko\xB3o pe\xB3ne (8 miejsc)"; else
-        msg = on ? "Na kole szybkiego wyboru" : "Zdj\xEAte z ko\xB3""a";
+        msg = std::string(NbLang::tr("Ko\xB3o pe\xB3ne (8 miejsc)")); else
+        msg = std::string(NbLang::tr(on ? "Na kole szybkiego wyboru" : "Zdj\xEAte z ko\xB3""a"));
       Gothic::inst().onPrintScreen(msg,-1,70,2,Resources::font(1.f));
       }
     update();
@@ -685,8 +686,8 @@ void InventoryMenu::keyDownEvent(KeyEvent &e) {
       const bool on = s>=0 && NbHotbar::slotOf(NbHotbar::itemName(*player,*it))==s;
       std::string msg;
       if(s<0)
-        msg = "Pasek pe\xB3ny (sloty 3-0 zaj\xEAte)"; else
-        msg = std::string(on ? "Na pasku: " : "Zdj\xEAte z paska: ")+std::to_string(s==9 ? 0 : s+1);
+        msg = std::string(NbLang::tr("Pasek pe\xB3ny (sloty 3-0 zaj\xEAte)")); else
+        msg = std::string(NbLang::tr(on ? "Na pasku: " : "Zdj\xEAte z paska: "))+std::to_string(s==9 ? 0 : s+1);
       Gothic::inst().onPrintScreen(msg,-1,70,2,Resources::font(1.f));
       }
     update();
@@ -1189,7 +1190,7 @@ void InventoryMenu::drawSlot(Painter &p, DrawPass pass, const Inventory::Iterato
 
     // NB fix 121: a new item - a tag in the corner of the slot
     if(it.isValid() && nbIsNew(page,*it)) {
-      const std::string_view tag = nbMarkPl ? "NOWY" : "NEW";
+      const std::string_view tag = nbMarkPl ? NbLang::tr("NOWY") : std::string_view("NEW");
       auto&     nf  = Resources::font(Resources::FontType::Yellow, scale*0.8f);
       const auto ts = nf.textSize(tag);
       const int pad = std::max(2,int(3.f*scale));
@@ -1504,7 +1505,7 @@ void InventoryMenu::nbDrawGains(Painter& p) {
       if(d==0)
         continue;
       NbFloat f;
-      f.text  = std::string(plTxt ? namePl[i] : nameEn[i])+(d>0 ? " +" : " ")+std::to_string(d);
+      f.text  = std::string(plTxt ? NbLang::tr(namePl[i]) : std::string_view(nameEn[i]))+(d>0 ? " +" : " ")+std::to_string(d);
       f.loss  = d<0;
       f.start = now+uint64_t(nbFloats.size()%4)*150;   // a few at once: one after another
       nbFloats.push_back(std::move(f));
@@ -1575,7 +1576,7 @@ std::string InventoryMenu::touchCategoryTitle() const {
       name.clear();
     }
   if(name.empty())
-    name = touchPolish() ? pl[index] : en[index];
+    name = std::string(touchPolish() ? NbLang::tr(pl[index]) : std::string_view(en[index]));
   const size_t count = pagePl!=nullptr ? pagePl->size() : 0;
   return name+" ("+std::to_string(count)+")";
   }
@@ -1812,16 +1813,16 @@ void InventoryMenu::drawInfoTouch(Painter& p) {
       return en;
       }
     // in the code page of the font: \xA3 Ł, \xD3 Ó, \xAF Ż, \xC6 Ć, \x8F Ź, \x8C Ś
-    if(en=="Equip")   return "ZA\xA3\xD3\xAF";
-    if(en=="Unequip") return "ZDEJMIJ";
-    if(en=="Read")    return "CZYTAJ";
-    if(en=="Use")     return "U\xAFYJ";
-    if(en=="Store")   return "SCHOWAJ";
-    if(en=="Take")    return "WE\x8F";
-    if(en=="Sell")    return "SPRZEDAJ";
-    if(en=="Buy")     return "KUP";
-    if(en=="Drop")    return "WYRZU\xC6";
-    if(en=="Move")    return "PRZENIE\x8C";
+    if(en=="Equip")   return NbLang::tr("ZA\xA3\xD3\xAF");
+    if(en=="Unequip") return NbLang::tr("ZDEJMIJ");
+    if(en=="Read")    return NbLang::tr("CZYTAJ");
+    if(en=="Use")     return NbLang::tr("U\xAFYJ");
+    if(en=="Store")   return NbLang::tr("SCHOWAJ");
+    if(en=="Take")    return NbLang::tr("WE\x8F");
+    if(en=="Sell")    return NbLang::tr("SPRZEDAJ");
+    if(en=="Buy")     return NbLang::tr("KUP");
+    if(en=="Drop")    return NbLang::tr("WYRZU\xC6");
+    if(en=="Move")    return NbLang::tr("PRZENIE\x8C");
     return en;
     };
   drawTouchButton(p,lay.use, label(mobileActionLabel()));
@@ -1829,12 +1830,12 @@ void InventoryMenu::drawInfoTouch(Painter& p) {
   // NB fix 110: the hotbar
   if(mobileCanHotbar()) {
     const bool onBar = NbHotbar::slotOf(NbHotbar::itemName(*player,item))>=0;
-    std::string_view t = pl ? (onBar ? std::string_view("Z PASKA") : std::string_view("NA PASEK"))
+    std::string_view t = pl ? NbLang::tr(onBar ? std::string_view("Z PASKA") : std::string_view("NA PASEK"))
                             : (onBar ? std::string_view("OFF THE BAR") : std::string_view("TO THE BAR"));
     drawTouchButton(p,lay.hotbar,t);
     // NB fix 111: the wheel of the quick choice
     const bool onWheel = NbWheel::slotOf(NbHotbar::itemName(*player,item))>=0;
-    std::string_view tw = pl ? (onWheel ? std::string_view("Z KO\xA3""A") : std::string_view("NA KO\xA3O"))
+    std::string_view tw = pl ? NbLang::tr(onWheel ? std::string_view("Z KO\xA3""A") : std::string_view("NA KO\xA3O"))
                              : (onWheel ? std::string_view("OFF THE WHEEL") : std::string_view("TO THE WHEEL"));
     drawTouchButton(p,lay.wheel,tw);
     }

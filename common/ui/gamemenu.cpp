@@ -1,4 +1,5 @@
 #include "gamemenu.h"
+#include "game/nblang.h"
 #include "ui/cursorshape.h"
 
 #include <Tempest/Painter>
@@ -1062,6 +1063,11 @@ static std::string nbScriptText(std::string_view name, std::string_view fallback
     take("RX_MENU_TOGGLE_ON");
     take("RX_MENU_TOGGLE_OFF");
     take("RX_MENU_SETTINGS_TITLE");
+    // NB fix 344: the language of the mod for the texts of the port (game/nblang.h)
+    std::string sample;
+    for(auto& o:NbOptions::shown)
+      sample += cache[std::string("RX_MENU_TITLE_STR_")+o.name]+" ";
+    NbLang::noteSample(sample);
     }
   catch(...) {
     Tempest::Log::e("NB menu: cannot read the texts of the game scripts");
@@ -1113,8 +1119,8 @@ void GameMenu::initItems() {
         break;
       auto h = std::make_shared<zenkit::IMenuItem>();
       h->type    = zenkit::MenuItemType::CHOICEBOX;
-      h->text[0] = o.choices!=nullptr ? std::string(o.choices) : off + "|" + on;   // NB fix 109
-      h->text[1] = nbScriptText(std::string("RX_MENU_TITLE_STR_")+o.name, o.label!=nullptr ? o.label : o.key);
+      h->text[0] = o.choices!=nullptr ? std::string(NbLang::tr(o.choices)) : off + "|" + on;   // NB fix 109
+      h->text[1] = nbScriptText(std::string("RX_MENU_TITLE_STR_")+o.name, o.label!=nullptr ? NbLang::tr(o.label) : std::string_view(o.key));
       h->on_chg_set_option_section = o.section;
       h->on_chg_set_option         = o.key;
       h->flags   = zenkit::MenuItemFlag::SELECTABLE;
@@ -3506,7 +3512,7 @@ void GameMenu::setPlayer(const Npc &pl) {
         std::string b = str(r.b);
         if(r.kind=='E' && r.b!=nullptr && std::string_view(r.b).rfind("SREAL",0)==0) {
           if(meaningful(b))
-            v += std::string(" (") + (nbStatusPolish ? "baza " : "base ") + b + ")";
+            v += std::string(" (") + (nbStatusPolish ? std::string(NbLang::tr("baza ")) : std::string("base ")) + b + ")";
           } else
         if(meaningful(b)) {
           if(!meaningful(v))
@@ -3520,9 +3526,12 @@ void GameMenu::setPlayer(const Npc &pl) {
         }
       if(!tab.rows.empty() && (tab.rows.back().kind=='A' || tab.rows.back().kind=='F' || tab.rows.back().kind=='C') && !any) {
         NbStatLine l;
-        l.label = nbStatusPolish ? "Brak" : "None";
+        l.label = nbStatusPolish ? std::string(NbLang::tr("Brak")) : std::string("None");
         lines.push_back(std::move(l));
         }
+      // NB fix 344: the labels of the port (Polish) in the language of the mod; the texts of the scripts stay
+      for(auto& l:lines)
+        l.label = std::string(NbLang::tr(l.label));
       nbStatData.push_back(std::move(lines));
       }
     // the tabs of the scripts joined in the five shields of the panel
@@ -3535,7 +3544,7 @@ void GameMenu::setPlayer(const Npc &pl) {
         if(!nbStatData[t].empty() && !nbStatData[t].front().header) {
           NbStatLine h;
           h.header = true;
-          h.label  = nbStatusPolish ? nbStatTabs()[t].pl : nbStatTabs()[t].en;
+          h.label  = nbStatusPolish ? std::string(NbLang::tr(nbStatTabs()[t].pl)) : std::string(nbStatTabs()[t].en);
           out.push_back(std::move(h));
           }
         for(auto& l:nbStatData[t])

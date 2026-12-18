@@ -1,4 +1,5 @@
 #include "mainwindow.h"
+#include "game/nblang.h"
 #include "game/nbhotbar.h"
 #include "ui/cursorshape.h"
 
@@ -3066,7 +3067,7 @@ bool MainWindow::nbQuickLoot() {
       enemies = true;
     });
   if(enemies) {
-    Gothic::inst().onPrintScreen("Wrogowie w pobli\xBF" "u!",-1,70,2,fnt);
+    Gothic::inst().onPrintScreen(NbLang::tr("Wrogowie w pobli\xBF" "u!"),-1,70,2,fnt);
     return false;
     }
 

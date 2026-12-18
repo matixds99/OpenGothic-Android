@@ -10,6 +10,7 @@
 
 #include "utils/fileutil.h"
 #include "gothic.h"
+#include "game/nblang.h"
 
 /// NB fix 62: the texts of the Union plugin of New Balance. The plugin has them in Russian and reads the translation
 /// from AB_Translation.lbr (lines: key;"text", cp1250 as the fonts of Gothic). Here: that file from the folder of the
@@ -98,7 +99,7 @@ namespace NbTexts {
     if(auto i = lbr.find(std::string(key)); i!=lbr.end())
       return i->second;
     if(auto i = fallback().find(key); i!=fallback().end())
-      return i->second;
+      return NbLang::tr(i->second);   // NB fix 344: the Russian or English mod without the file
     return key;
     }
   }

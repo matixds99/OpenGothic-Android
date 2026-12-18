@@ -5,7 +5,7 @@ Lista plików (co podmienić, co dodać) jest w [docs/NEW_BALANCE.md](docs/NEW_B
 
 **Status:** ✅ sprawdzone w grze · 🧪 czeka na test · ⏸ wycofane / odłożone
 
-**Numery:** każda poprawka ma swój numer, a komentarze w kodzie (`NB fix N`) i tabela plików odwołują się do tych numerów. Poprawki o tym samym temacie są tu połączone w jeden wpis – wtedy w nagłówku stoi kilka numerów (np. „36–38”). Nowe poprawki dostają kolejny wolny numer (następny: **344**; numery 61, 63–67 są w opisie ognika – poprawka 11).
+**Numery:** każda poprawka ma swój numer, a komentarze w kodzie (`NB fix N`) i tabela plików odwołują się do tych numerów. Poprawki o tym samym temacie są tu połączone w jeden wpis – wtedy w nagłówku stoi kilka numerów (np. „36–38”). Nowe poprawki dostają kolejny wolny numer (następny: **345**; numery 61, 63–67 są w opisie ognika – poprawka 11).
 
 **🆕** oznacza plik, którego nie ma w projekcie borsuczyny i który trzeba dodać.
 
@@ -15,11 +15,11 @@ Lista plików (co podmienić, co dodać) jest w [docs/NEW_BALANCE.md](docs/NEW_B
 
 Pięć ostatnich zmian, od najnowszej. Szczegóły w pełnych wpisach niżej.
 
-1. **343** – ochrona przed śmiercią od krwawienia rozpoznaje człowieka po ciele (szkielet `HUMANS`), nie tylko po gildii: najemnik z gildią 70 już nie ginie od krwawienia 🧪
-2. **342** – towarzysz prowadzący bohatera (`ZS_Guide_Player`) czeka, gdy bohater zostanie ponad 10 m z tyłu, i rusza dalej, gdy podejdzie na 6 m (bez przywołańców) 🧪
-3. **341** – krwawienie dobija tylko potwory, bandytów i bossów; inni ludzie zostają z 1 punktem życia 🧪
-4. **340** – launcher: „Wypakuj z instalatora (.exe)” na karcie New Balance – rozpakowuje `NewBalanceMod.exe` + `*.bin` na telefonie do nowego folderu obok exe 🧪
-5. **339** – kolce/pułapki (obiekty obrażeń przy dotyku) zadają co najmniej minimalne obrażenia rozdziału (`NPC_MINIMAL_DAMAGE`), kolce i spadające sufity zabijają od razu ✅
+1. **344** – tłumaczenie tekstów portu w New Balance: rosyjska (i angielska) wersja moda nie pokazuje już polskich napisów z krzakami w opcjach, ekwipunku i ekranie postaci (zgłoszenie #46) 🧪
+2. **343** – ochrona przed śmiercią od krwawienia rozpoznaje człowieka po ciele (szkielet `HUMANS`), nie tylko po gildii: najemnik z gildią 70 już nie ginie od krwawienia 🧪
+3. **342** – towarzysz prowadzący bohatera (`ZS_Guide_Player`) czeka, gdy bohater zostanie ponad 10 m z tyłu, i rusza dalej, gdy podejdzie na 6 m (bez przywołańców) 🧪
+4. **341** – krwawienie dobija tylko potwory, bandytów i bossów; inni ludzie zostają z 1 punktem życia 🧪
+5. **340** – launcher: „Wypakuj z instalatora (.exe)” na karcie New Balance – rozpakowuje `NewBalanceMod.exe` + `*.bin` na telefonie do nowego folderu obok exe 🧪
 
 ---
 
@@ -283,6 +283,13 @@ Funkcje zewnętrzne z UNION_ABI.DLL wybrane według liczby wywołań w GOTHIC.DA
 - **Poprawka (tymczasowa, nie ma jej w skryptach):** boss (`RX_IsBoss`), którego aktualny cel jest przywołańcem, po 3 trafieniach gracza w oknie 8 s (poza własnym ciosem/rzutem) czyści kolejkę, ustawia cel na gracza, woła `B_ClearPerceptions` i startuje `ZS_Attack` (jak skrypt). W logu linia `boss returns to the hero`.
 - **Do zastąpienia** progami z logu PC (`tools/pc-logger/nblog_switch.cfg`). Próg 2 trafień golemów na zmianę na golema nie zmieniony (port: 4).
 - **Do sprawdzenia:** Zeld po 3 Twoich czarach wraca na Ciebie, potem znów na golemy; walka bez golemów bez zmian.
+- **Test (data):** czeka.
+
+### 344. Polskie napisy portu w rosyjskim New Balance – 🧪 (18.12.2026)
+- **Pliki:** `common/game/nblang.h/.cpp` (nowe), `common/game/nbtexts.h`, `common/ui/inventorymenu.cpp`, `common/ui/gamemenu.cpp`, `common/mainwindow.cpp`.
+- **Zgłoszenie:** [borsuczyna/OpenGothic-Android#46](https://github.com/borsuczyna/OpenGothic-Android/issues/46) – w rosyjskiej wersji NB wiele napisów jest po polsku i z błędnymi literami (czcionki w cp1251): przełączniki portu w „Ustawieniach gry” (np. „Usuwanie pustych ciał”, „Wolne celowanie…”, „Jasność obrazu”), ekwipunek („Złoto”, „Wszystko”, „NA PASEK”, „NA KOŁO”, „ZAŁÓŻ”, „WYRZUĆ”, „NOWY”).
+- **Zmiana:** język moda jest odczytywany z jego własnych tekstów (`RX_MENU_TITLE_STR_*` w GOTHIC.DAT: cyrylica → rosyjski, polskie litery → polski, sama łacina → angielski). Teksty portu zostają w kodzie po polsku, a `NbLang::tr` podmienia je na rosyjskie (cp1251) lub angielskie. Objęte: etykiety i wartości opcji portu, przyciski, kategorie, komunikaty paska i koła oraz przyrosty statystyk w ekwipunku, znacznik „NOWY”, ekran postaci (ok. 230 etykiet i nagłówki zakładek), teksty wtyczki bez `AB_Translation.lbr` („Złoto: ”, efekty, „Unik!”) i „Wrogowie w pobliżu!”.
+- **Uwaga:** tłumaczenia rosyjskie są moje (nie z oryginału wtyczki) – mogą się różnić od nazw w moda; poprawki od rosyjskich graczy mile widziane. Nagłówek „CUSTOMIZE YOUR ADVENTURE” pochodzi ze skryptów moda.
 - **Test (data):** czeka.
 
 ### 343. Ochrona przed krwawieniem nie działała na najemnika (gildia 70) – 🧪 (9.12.2026)
