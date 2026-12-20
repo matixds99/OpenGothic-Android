@@ -2962,7 +2962,11 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, int32_t s
   CollideMask bMask = owner.script().canNpcCollideWithSpell(*this,&other,splId);
   if(bMask!=COLL_DONOTHING)
     Effect::onCollide(owner,vfx,position(),this,&other,splId);
+  const int32_t hpBefore = attribute(ATR_HITPOINTS);
   takeDamage(other,b,bMask,splId,true);
+  // NB fix 345: the burning and the dark DoT of New Balance after the hit of the spell (the plugin did it)
+  if(bMask!=COLL_DONOTHING && !isDead())
+    owner.script().nbSpellHitDot(*this,other,splId,b!=nullptr ? b->spellLevel() : 1,hpBefore-attribute(ATR_HITPOINTS));
   }
 
 void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32_t splId, bool isSpell, const DamageCalculator::Damage* custom) {
@@ -4988,6 +4992,7 @@ void Npc::commitSpell() {
     auto& b = owner.shootSpell(*active, *this, freeAim ? nullptr : currentTarget);
     ++nbShots;   // NB fix 236
     b.setDamage(dmg);
+    b.setSpellLevel(lvl);   // NB fix 345
     b.setOrigin(this);
     b.setTarget(nullptr);
     // NB fix 84: the projectile of the player follows the creature he aims at

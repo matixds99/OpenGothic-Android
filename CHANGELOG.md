@@ -15,11 +15,11 @@ Lista plików (co podmienić, co dodać) jest w [docs/NEW_BALANCE.md](docs/NEW_B
 
 Pięć ostatnich zmian, od najnowszej. Szczegóły w pełnych wpisach niżej.
 
-1. **344** – tłumaczenie tekstów portu w New Balance: rosyjska (i angielska) wersja moda nie pokazuje już polskich napisów z krzakami w opcjach, ekwipunku i ekranie postaci (zgłoszenie #46) 🧪
-2. **343** – ochrona przed śmiercią od krwawienia rozpoznaje człowieka po ciele (szkielet `HUMANS`), nie tylko po gildii: najemnik z gildią 70 już nie ginie od krwawienia 🧪
-3. **342** – towarzysz prowadzący bohatera (`ZS_Guide_Player`) czeka, gdy bohater zostanie ponad 10 m z tyłu, i rusza dalej, gdy podejdzie na 6 m (bez przywołańców) 🧪
-4. **341** – krwawienie dobija tylko potwory, bandytów i bossów; inni ludzie zostają z 1 punktem życia 🧪
-5. **340** – launcher: „Wypakuj z instalatora (.exe)” na karcie New Balance – rozpakowuje `NewBalanceMod.exe` + `*.bin` na telefonie do nowego folderu obok exe 🧪
+1. **345** – obrażenia w czasie od czarów jak we wtyczce: podpalenie po czarach ognia (z umiejętnościami ognia od Parlana), obrażenia magii ciemności (`ItRu_Dot_First` i inne), a „Zniszczenie ożywieńca” rani tylko nieumarłych (zgłoszenie z GitHuba) 🧪
+2. **344** – tłumaczenie tekstów portu w New Balance: rosyjska (i angielska) wersja moda nie pokazuje już polskich napisów z krzakami w opcjach, ekwipunku i ekranie postaci (zgłoszenie #46) 🧪
+3. **343** – ochrona przed śmiercią od krwawienia rozpoznaje człowieka po ciele (szkielet `HUMANS`), nie tylko po gildii: najemnik z gildią 70 już nie ginie od krwawienia 🧪
+4. **342** – towarzysz prowadzący bohatera (`ZS_Guide_Player`) czeka, gdy bohater zostanie ponad 10 m z tyłu, i rusza dalej, gdy podejdzie na 6 m (bez przywołańców) 🧪
+5. **341** – krwawienie dobija tylko potwory, bandytów i bossów; inni ludzie zostają z 1 punktem życia 🧪
 
 ---
 
@@ -283,6 +283,20 @@ Funkcje zewnętrzne z UNION_ABI.DLL wybrane według liczby wywołań w GOTHIC.DA
 - **Poprawka (tymczasowa, nie ma jej w skryptach):** boss (`RX_IsBoss`), którego aktualny cel jest przywołańcem, po 3 trafieniach gracza w oknie 8 s (poza własnym ciosem/rzutem) czyści kolejkę, ustawia cel na gracza, woła `B_ClearPerceptions` i startuje `ZS_Attack` (jak skrypt). W logu linia `boss returns to the hero`.
 - **Do zastąpienia** progami z logu PC (`tools/pc-logger/nblog_switch.cfg`). Próg 2 trafień golemów na zmianę na golema nie zmieniony (port: 4).
 - **Do sprawdzenia:** Zeld po 3 Twoich czarach wraca na Ciebie, potem znów na golemy; walka bez golemów bez zmian.
+- **Test (data):** czeka.
+
+### 345. Obrażenia w czasie od czarów, „Zniszczenie ożywieńca” tylko na nieumarłych – 🧪 (20.12.2026)
+- **Pliki:** `common/game/gamescript.cpp` (`nbSpellHitDot`, `nbDestroyUndeadTarget`, `canNpcCollideWithSpell`, `nbDotTick`), `common/game/gamescript.h`, `common/world/objects/npc.cpp` (`takeDamage` czaru, `commitSpell`), `common/world/bullet.h` (poziom czaru).
+- **Zgłoszenie (GitHub, duratskayasituatciya):** w grze nie działa żadne magiczne obrażenie w czasie – rozwijanie magii ognia nic nie daje, pirokineza w ogóle nie działa; „Zniszczenie ożywieńca” zabija też wszystko żywe.
+- **Przyczyna:** skrypty NB nie mają podpalenia (`SPL_MAGICBURN_DAMAGE_PER_SEC = 0`) – robi je wtyczka po każdym trafieniu czarem (UNION_ABI.DLL `0x10066980`, wołane z haka obrażeń `0x1035ad2d`). Port tego nie miał, więc nie było podpalenia, tików magii ciemności, a umiejętności ognia od Parlana (`RX_Skill_Dot1`, `RX_Skill_Dot2`, `RX_Skill_DotPlus1`) nic nie zmieniały. „Zniszczenie ożywieńca”: w `C_CanNpcCollideWithSpell` NB jest puste „if” dla tego czaru, a obrażenia na żywych blokuje sama wtyczka (`0x10359049` → `0x10060800`).
+- **Poprawka (jak wtyczka):**
+  - czar ognia bohatera: na tik (podstawa + INT/5) × (100 + `CountLearnSpell`/4)%, co najmniej minimum czaru × poziom inwestowania (2: ×1,8, 3: ×2,3, 4: ×2,8) po ochronie, najwyżej tyle, ile zabrało samo trafienie; 5 tików co 1000 ms. Parlan: `RX_Skill_Dot1` i `RX_Skill_Dot2` – po 100 ms szybciej, `RX_Skill_DotPlus1` – +1 tik; tarcza ognia (`FireShieldIsUp`) +1 tik i 20% ochrony pominięte. Podstawy/minimum: ognisty pocisk 30/15, kula ognia 45/25, ognista lanca 45/25, burza ognia 80/50, ładowana kula 125/50 (wg poziomu), fala ognia 150/100, eksplozja 110/75, meteor 200/200, pirokineza 135/100 (wg poziomu, tiki o 100 ms szybciej), deszcz ognia 275/150;
+  - czar ognia innych postaci: stałe obrażenia tiku (pocisk/kula/lanca 50, burza 100, ładowana 200, fala 150, eksplozja 200, meteor 250, pirokineza 300, deszcz 350, orkowa kula 90);
+  - bez podpalenia: odporni na ogień, ognisty waran, ognisty golem, drake, postać w wodzie;
+  - czary ciemności bohatera (DAM_MAGIC, ochrona pominięta): INT × k% × (100 + `CountLearnSpell`)%, limit czaru, +10% z `RX_GodProcDotDamage`, połowa bez szaty maga, potem połowa – Dot First (40%, max 60, 10 × 550 ms), Dot Second (50%, max 150), mroczna kula (max 200), wielka mroczna kula (max 280), mroczna włócznia, masowy DoT, mroczna fala (30%) – 10 × 500 ms, tortura (65%, 30 × 1000 ms);
+  - „Zniszczenie ożywieńca” trafia tylko nieumarłych z listy wtyczki: gildie szkieletów, zombie, nieumarłych orków, szkieletów goblinów i cieni, ID zombie, ducha, nieumarłego smoka, szkieletu i lorda szkieletów oraz kilka nazwanych (Imarah, ZOMBIE_OM3–5, Ancient_Warrior_02, Skeleton_Bow, ghost_senyak_demon); nie przywołańce nekromanty, nie demony, nie szkielety z tarczą.
+- **Nie zrobione:** rozchodzenie się ognia na sąsiadów (`*_SPREAD` – port nie tworzy tych efektów), mroczna fala na sąsiadów, kwas, mnożnik ×1,1 jednego talentu (nieznana zmienna), kilka mnożników wtyczki zależnych od nieznanych ustawień.
+- **Do sprawdzenia:** czar ognia na wroga – po lewej linie „Ogień: -N (wróg)” co sekundę (z umiejętnościami Parlana częściej i dłużej); pirokineza zadaje obrażenia i podpala; Dot First – linie „Magia”; „Zniszczenie ożywieńca” na człowieka lub wilka – nic, na szkielet – obrażenia. W logu `burning of …` / `dark DoT of …`.
 - **Test (data):** czeka.
 
 ### 344. Polskie napisy portu w rosyjskim New Balance – 🧪 (18.12.2026)

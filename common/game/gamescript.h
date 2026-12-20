@@ -316,6 +316,8 @@ class GameScript final {
     int32_t nbMinimalDamage();   // NB fix 339
     void             nbVecDamage(Npc& src, Npc& dst, int32_t damage, int32_t damageType);
     void             nbDotTick();                              // NB fix 106: the damage over time
+    void             nbSpellHitDot(Npc& target, Npc& attacker, int32_t splId, int32_t level, int32_t hpLost); // NB fix 345
+    bool             nbDestroyUndeadTarget(Npc& npc);          // NB fix 345: the undead only
     void             nbGuideWaitTick();                        // NB fix 342: the guide waits for the hero
     bool             nbForcedStagger(Npc& target);             // NB fix 333: override=1 of a character that is not a boss - every blow interrupts it
     std::string      nbHitInfo(Npc& target);                    // NB fix 332: boss=/hard=/guild= for the HIT line of nbcalls.txt

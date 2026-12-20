@@ -45,6 +45,9 @@ class Bullet final : public DynamicWorld::BulletCallback {
     // NB fix 84: the spell of the player follows its target (the projectiles of Gothic: a moving creature is hit, the
     // touch screen aims only at the start)
     void     setHoming(Npc* n) { homing = n; }
+    // NB fix 345: the level of the invested spell (the burning of the pyrokinesis and the charged fireball)
+    void     setSpellLevel(int32_t l) { splLevel = l; }
+    int32_t  spellLevel() const { return splLevel; }
     void     tickHoming();
 
     Flg      flags()     const { return flg;  }
@@ -77,6 +80,7 @@ class Bullet final : public DynamicWorld::BulletCallback {
     World*                    wrld=nullptr;
     Npc*                      ow=nullptr;
     Npc*                      homing=nullptr;   // NB fix 84
+    int32_t                   splLevel=1;       // NB fix 345
     Tempest::Vec3             nbStart;          // NB fix 238: where it was shot from (the log)
 
     DamageCalculator::Damage  dmg        = {};

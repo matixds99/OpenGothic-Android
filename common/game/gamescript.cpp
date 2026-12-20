@@ -358,6 +358,9 @@ struct NbState {
     bool     notKill  = false;
     bool     bleed    = false;   // NB fix 313: the bleeding of a weapon of the hero (its damage is already reduced by the defence)
     int32_t  wound    = 0;       // 1 - the first wound, 2 - the second
+    int32_t  minDmg   = 0;       // NB fix 345: the least damage of a tick after the protection (the plugin: +0x38)
+    int32_t  pierce   = 0;       // NB fix 345: % of the protection that is ignored (the plugin: +0x48; 100 - the magic DoT)
+    int32_t  cap      = -1;      // NB fix 345: the most damage of a tick (the burning of the hero: the damage of the hit)
     };
   std::vector<Dot>                            dots;
   struct DotLine {
@@ -5677,6 +5680,10 @@ CollideMask GameScript::canNpcCollideWithSpell(Npc& npc, Npc* shooter, int32_t s
   auto fn   = vm.find_symbol_by_name("C_CanNpcCollideWithSpell");
   if(fn==nullptr)
     return COLL_DOEVERYTHING;
+
+  // NB fix 345: the Destroy Undead hurts the undead only (the plugin stops its damage on the others)
+  if(nbStates.find(this)!=nbStates.end() && spellId==nbIntVar("SPL_DESTROYUNDEAD") && spellId>0 && !nbDestroyUndeadTarget(npc))
+    return COLL_DONOTHING;
 
   ScopeVar self (*vm.global_self(),  npc.handlePtr());
   ScopeVar other(*vm.global_other(), shooter->handlePtr());
@@ -13451,7 +13458,13 @@ void GameScript::nbDotTick() {
       }
     if(prot<0)   // immune
       prot = d.damage;
+    prot = prot*(100-std::clamp(d.pierce,0,100))/100;   // NB fix 345
     int32_t dmg = d.bleed ? d.damage : std::max(d.damage-prot,(d.damage+9)/10);
+    if(!d.bleed) {
+      dmg = std::max(dmg,d.minDmg);
+      if(d.cap>=0)
+        dmg = std::min(dmg,d.cap);
+      }
     if(d.notKill)
       dmg = std::min(dmg,t->attribute(ATR_HITPOINTS)-1);
     if(dmg>0) {
@@ -13475,4 +13488,189 @@ void GameScript::nbDotTick() {
       st.dots.push_back(d);
       }
     }
+  }
+
+/// NB fix 345: the damage over time of the spells. The plugin (UNION_ABI.DLL 0x10066980, called by its hook of the damage
+/// 0x1035ad2d after every hit) gives it itself, the scripts have nothing (SPL_MAGICBURN_DAMAGE_PER_SEC = 0): the port had no
+/// burning after the fire spells, no ticks of the dark spells (ItRu_Dot_First...) and the fire skills of Parlan did nothing.
+///  - the fire (DAM_FIRE), cast by the hero: (base + INT/5) x (100 + CountLearnSpell/4)% a tick (0x100656d0; the charged
+///    fireball and the pyrokinesis by the level: 1 - a third, 4 - 105%), at least minimum x level (0x10065900: 1.8/2.3/2.8)
+///    after the protection, at most the damage of the hit; 5 ticks every 1000 ms, RX_Skill_Dot1 and RX_Skill_Dot2 (Parlan)
+///    100 ms less each, RX_Skill_DotPlus1 and the fire shield one tick more (the shield: 20% of the protection ignored);
+///    the pyrokinesis ticks 100 ms faster
+///  - the fire cast by the others: a fixed damage of a tick (50 - 350)
+///  - not on the fire creatures (fire waran, fire golem, drake), the immune to fire, in water
+///  - the dark spells of the hero (DAM_MAGIC, the protection ignored): INT x k% x (100 + CountLearnSpell)%, the cap of the
+///    spell, +10% with RX_GodProcDotDamage, a half without the robe of the mage, a half (0x100543f0, 0x10054240)
+void GameScript::nbSpellHitDot(Npc& target, Npc& attacker, int32_t splId, int32_t level, int32_t hpLost) {
+  auto nb = nbStates.find(this);
+  if(nb==nbStates.end() || splId<=0 || &target==&attacker || target.isDead())
+    return;
+  auto& dots = nb->second.dots;
+  const auto add = [&](int32_t ticks, int32_t dmg, int32_t type, int32_t interval) -> NbState::Dot* {
+    if(ticks<=0 || dmg<=0)
+      return nullptr;
+    NbState::Dot d;
+    d.target   = target.handlePtr();
+    d.attacker = attacker.handlePtr();
+    d.ticks    = ticks;
+    d.damage   = dmg;
+    d.type     = type;
+    d.interval = uint64_t(std::clamp(interval,100,60000));
+    d.next     = tickCount()+d.interval;
+    for(auto& o:dots) {   // the same one again: renewed (the plugin renews it too)
+      if(o.target.lock()==d.target.lock() && o.attacker.lock()==d.attacker.lock() && o.type==type && !o.bleed) {
+        o = d;
+        return &o;
+        }
+      }
+    if(dots.size()>=200)
+      return nullptr;
+    dots.push_back(d);
+    return &dots.back();
+    };
+
+  const auto& h      = target.handle();
+  const int32_t realId = h.aivar[43];   // AIV_MM_REAL_ID
+  const bool    hero   = attacker.isPlayer();
+
+  // the fire
+  static const struct { int32_t spl, base, minBase, byLevel, npcDmg, npcInterval; } fire[] = {
+    { 19,  30,  15, 0,  50, 1000},   // SPL_FIREBOLT
+    { 23,  45,  25, 0,  50, 1000},   // SPL_INSTANTFIREBALL (85 of a demon)
+    {128,  45,  25, 0,  50, 1000},   // SPL_FIRELANCE
+    { 38,  80,  50, 0, 100, 1000},   // SPL_FIRESTORM
+    { 30, 125,  50, 1, 200, 1000},   // SPL_CHARGEFIREBALL
+    {120, 150, 100, 0, 150,  900},   // SPL_FIREWAVE
+    {114, 110,  75, 0, 200,  900},   // SPL_EXPLOSION
+    {103, 200, 200, 0, 250,  900},   // SPL_FIREMETEOR
+    { 37, 135, 100, 1, 300,  900},   // SPL_PYROKINESIS
+    { 42, 275, 150, 0, 350,  800},   // SPL_FIRERAIN
+    {105,   0,   0, 0,  90, 1000},   // SPL_ORCFIREBALL (only the others)
+    };
+  const bool fireCreature = realId==12 || realId==29 || realId==119;   // ID_FIREWARAN, ID_FIREGOLEM, ID_DRAKE
+  const auto bs           = target.bodyStateMasked();
+  const bool inWater      = bs==BS_SWIM || bs==BS_DIVE;
+  for(auto& f:fire) {
+    if(f.spl!=splId)
+      continue;
+    if(target.protection(PROT_FIRE)<0 || fireCreature || inWater)
+      break;
+    if(!hero) {
+      int32_t dmg = f.npcDmg;
+      if(splId==23 && attacker.handle().guild==48)   // GIL_DEMON
+        dmg = 85;
+      add(5,dmg,8,f.npcInterval);
+      break;
+      }
+    if(f.base<=0 || hpLost<=0)
+      break;
+    const int32_t intel = std::max(0,nbIntVar("ATR_INTELLECT"));
+    const int32_t power = std::max(0,nbIntVar("COUNTLEARNSPELL"));
+    const int32_t lvl   = f.byLevel ? level : -1;
+    int32_t dmg = f.base + intel/5;
+    if(lvl==1)
+      dmg = dmg/3;
+    else if(lvl==4)
+      dmg = dmg*105/100;
+    dmg = dmg*(100+power/4)/100;
+    int32_t minDmg = f.minBase;
+    if(level==2)
+      minDmg = int32_t(minDmg*1.8);
+    else if(level==3)
+      minDmg = int32_t(minDmg*2.3);
+    else if(level>=4)
+      minDmg = int32_t(minDmg*2.8);
+    if(nbIntVar("RX_ISSHAMANWAY")==0x12f3601) {   // 0x10050a30: the way of the shaman - a quarter
+      dmg    /= 4;
+      minDmg /= 4;
+      }
+    int32_t ticks = 5, interval = 1000;   // 0x100c1f10
+    if(nbIntVar("RX_SKILL_DOT1")==37771)
+      interval -= 100;
+    if(nbIntVar("RX_SKILL_DOT2")==278781)
+      interval -= 100;
+    if(nbIntVar("RX_SKILL_DOTPLUS1")==93381)
+      ++ticks;
+    const bool shield = nbIntVar("FIRESHIELDISUP")>0;
+    if(shield)
+      ++ticks;
+    if(splId==37)
+      interval -= 100;
+    if(auto* d = add(ticks,dmg,8,interval)) {
+      d->minDmg = minDmg;
+      d->cap    = hpLost;
+      if(shield)
+        d->pierce = splId==42 ? 25 : 20;
+      nbCtx("burning of ",target.displayName(),": ",dmg," x",ticks," every ",interval," ms, at least ",minDmg,
+            ", at most ",hpLost," (spell ",splId,", level ",level,")");
+      }
+    break;
+    }
+
+  // the dark spells of the hero
+  if(!hero || target.protection(PROT_MAGIC)<0)
+    return;
+  static const struct { int32_t spl, k, cap, ticks, interval; } dark[] = {
+    {136, 40,  60, 10,  550},   // SPL_DOT_FIRST
+    {141, 40,   0, 10,  500},   // SPL_MASSDOT
+    {142, 50, 150, 10,  500},   // SPL_DOT_SECOND
+    {143, 40, 200, 10,  500},   // SPL_DARKBALL
+    {144, 40,   0, 10,  500},   // SPL_DARKSPEAR
+    {145, 40, 280, 10,  500},   // SPL_BIGDARKBALL
+    {146, 30,   0, 10,  500},   // SPL_DARKWAVE
+    {147, 65,   0, 30, 1000},   // SPL_TORTURE
+    };
+  for(auto& k:dark) {
+    if(k.spl!=splId)
+      continue;
+    const int32_t intel = std::max(0,nbIntVar("ATR_INTELLECT"));
+    const int32_t power = std::max(0,nbIntVar("COUNTLEARNSPELL"));
+    int32_t dmg = (intel*k.k/100)*(power+100)/100;
+    if(nbIntVar("RX_ISSHAMANWAY")==0x12f3601)
+      dmg /= 4;
+    if(k.cap>0)
+      dmg = std::min(dmg,k.cap);
+    if(nbIntVar("RX_GODPROCDOTDAMAGE")==1)
+      dmg = int32_t(dmg*1.1f);
+    if(nbIntVar("MAGEROBEISUP")<=0)
+      dmg /= 2;
+    dmg /= 2;
+    if(auto* d = add(k.ticks,dmg,32,k.interval)) {
+      d->pierce = 100;
+      nbCtx("dark DoT of ",target.displayName(),": ",dmg," x",k.ticks," every ",k.interval," ms (spell ",splId,")");
+      }
+    break;
+    }
+  }
+
+/// NB fix 345: who is hurt by the Destroy Undead (SPL_DESTROYUNDEAD). The scripts let it hit everybody
+/// (C_CanNpcCollideWithSpell has an empty "if" for it), the plugin stops the damage in its hook of the damage
+/// (0x10359049 -> 0x10060800, 0x10060680): the undead only - the guilds of the skeletons, the zombies, the undead orcs, the
+/// ids of the zombies, the ghosts, the skeleton lords, a few named ones; not the summons of the necromancer, not the
+/// demons, not the shielded skeletons
+bool GameScript::nbDestroyUndeadTarget(Npc& npc) {
+  auto* sym  = vm.find_symbol_by_index(uint32_t(npc.handle().symbol_index()));
+  std::string name = sym!=nullptr ? std::string(sym->name()) : std::string();
+  for(auto& c:name)
+    c = char(std::toupper(uint8_t(c)));
+  static const char* never[] = {"SENYAK_DEMON","SKELETON_WARRIOR_DARK_FIRESHPERE","SKELETON_WARRIOR_DARK_DARKSHPERE",
+                                "SKELETON_WARRIOR_DARK_WATERSHPERE","SKELETON_WARRIOR_DARK_STONESHPERE"};
+  for(auto n:never)
+    if(name==n)
+      return false;
+  const int32_t guild  = npc.handle().guild;
+  const int32_t realId = npc.handle().aivar[43];
+  if(guild==48 || guild==37 || guild==60 || realId==44)   // GIL_DEMON, the summons, ID_ORCWARRIOR
+    return false;
+  static const char* named[] = {"IMARAH","ZOMBIE_OM3","ZOMBIE_OM4","ZOMBIE_OM5","ANCIENT_WARRIOR_02","SKELETON_BOW",
+                                "GHOST_SENYAK_DEMON"};
+  for(auto n:named)
+    if(name==n)
+      return true;
+  // GIL_SKELETON, GIL_SKELETON_MAGE, GIL_ZOMBIE, GIL_SHADOWBEAST_SKELETON, GIL_UNDEADORC, GIL_GOBBO_SKELETON
+  if(guild==36 || guild==38 || guild==39 || guild==42 || guild==64 || guild==25)
+    return true;
+  // ID_ZOMBIE, ID_ZOMBIE_OM, ID_DRAGON_UNDEAD, ID_GHOST, ID_SKELETON, ID_SKELETON_LORD
+  return realId==22 || realId==74 || realId==42 || realId==104 || realId==19 || realId==82;
   }
