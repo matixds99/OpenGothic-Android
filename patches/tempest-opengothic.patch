@@ -541,10 +541,10 @@ index 73272e50..39655b2c 100644
  
 diff --git a/Engine/gapi/vulkan/vloader.cpp b/Engine/gapi/vulkan/vloader.cpp
 new file mode 100644
-index 00000000..b2730bbf
+index 00000000..6cd4559b
 --- /dev/null
 +++ b/Engine/gapi/vulkan/vloader.cpp
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,90 @@
 +#if defined(TEMPEST_BUILD_VULKAN)
 +
 +#include "vloader.h"
@@ -555,6 +555,7 @@ index 00000000..b2730bbf
 +#include <Tempest/Log>
 +#include <cstdlib>
 +#include <dlfcn.h>
++#include <string>
 +
 +#if defined(TEMPEST_ADRENOTOOLS)
 +#include <adrenotools/driver.h>
@@ -563,6 +564,11 @@ index 00000000..b2730bbf
 +using namespace Tempest;
 +
 +static bool vkLoaded = false;
++
++// the outcome, for the log of the game (an engine reads TEMPEST_VK_LOADER: Tempest's own Log goes to logcat only)
++static void vkLoaderResult(const std::string& what) {
++  setenv("TEMPEST_VK_LOADER", what.c_str(), 1);
++  }
 +
 +static const char* envOf(const char* name) {
 +  const char* v = std::getenv(name);
@@ -581,27 +587,36 @@ index 00000000..b2730bbf
 +#if defined(TEMPEST_ADRENOTOOLS)
 +    if(hook==nullptr) {
 +      Log::e("Vulkan: driver ",name," asked, but no TEMPEST_VK_HOOK_DIR - the system driver is used");
++      vkLoaderResult("no hook dir - system");
 +      } else {
 +      void* lib = adrenotools_open_libvulkan(RTLD_NOW | RTLD_LOCAL, ADRENOTOOLS_DRIVER_CUSTOM, tmp, hook, dir, name, nullptr, nullptr);
 +      auto  gipa = lib!=nullptr ? reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib,"vkGetInstanceProcAddr")) : nullptr;
 +      if(gipa!=nullptr) {
 +        volkInitializeCustom(gipa);
 +        Log::i("Vulkan: driver ",name," from ",dir," (adrenotools)");
++        vkLoaderResult(std::string("adrenotools opened ") + name);
 +        return;
 +        }
 +      Log::e("Vulkan: driver ",name," from ",dir," did not load (adrenotools: ",(lib==nullptr ? "no libvulkan" : "no vkGetInstanceProcAddr"),
 +             ") - the system driver is used");
++      const char* err = dlerror();
++      vkLoaderResult(std::string("adrenotools failed (") + (lib==nullptr ? "no libvulkan" : "no vkGetInstanceProcAddr") +
++                     (err ? std::string(": ") + err : std::string()) + ") - system");
 +      }
 +#else
 +    (void)hook; (void)tmp;
 +    Log::e("Vulkan: driver ",name," asked, but this build has no adrenotools - the system driver is used");
++    vkLoaderResult("no adrenotools in this build - system");
 +#endif
 +    }
 +  if(volkInitialize()!=VK_SUCCESS) {
 +    Log::e("Vulkan: no libvulkan.so");
++    vkLoaderResult("no libvulkan.so");
 +    return;
 +    }
 +  Log::i("Vulkan: the system driver");
++  if(dir==nullptr || name==nullptr)
++    vkLoaderResult("system");
 +  }
 +
 +void Detail::vkLoaderInstance(void* instance) {
