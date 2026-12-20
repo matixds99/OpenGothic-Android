@@ -364,16 +364,6 @@ if(ANDROID)
     file(APPEND "${CMAKE_BINARY_DIR}/OpenGothic-apk/build.gradle"
       "\n// Gothic 3 (CMakeLists.txt, g3-engine)\nandroid.sourceSets.main.jniLibs.srcDirs += ['${G3_JNI}']\n")
   endif()
-
-  # The drivers of the user (Turnip and others, a ZIP of adrenotools chosen in the launcher, graphics settings): Tempest opens
-  # them with libadrenotools (lib/adrenotools, linked by lib/Tempest/Engine), whose hooks are libraries of their own in the
-  # nativeLibraryDir of the app - Gradle builds them with the engine and keeps them unpacked on the disk (legacy packaging).
-  if(NOT TEMPEST_ANDROID_GRADLE_BUILD AND TARGET OpenGothic-apk AND TARGET main_hook)
-    file(APPEND "${CMAKE_BINARY_DIR}/OpenGothic-apk/build.gradle"
-      "\n// adrenotools hooks (CMakeLists.txt)\n"
-      "android.defaultConfig.externalNativeBuild.cmake.targets.addAll(['hook_impl', 'main_hook', 'file_redirect_hook', 'gsl_alloc_hook'])\n"
-      "android.packaging.jniLibs.useLegacyPackaging = true\n")
-  endif()
 endif()
 
 # installation
