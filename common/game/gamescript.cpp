@@ -13635,7 +13635,7 @@ void GameScript::nbSpellHitDot(Npc& target, Npc& attacker, int32_t splId, int32_
     if(k.cap>0)
       dmg = std::min(dmg,k.cap);
     if(nbIntVar("RX_GODPROCDOTDAMAGE")==1)
-      dmg = int32_t(dmg*1.1f);
+      dmg = dmg*11/10;
     if(nbIntVar("MAGEROBEISUP")<=0)
       dmg /= 2;
     dmg /= 2;
