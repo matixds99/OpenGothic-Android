@@ -15,11 +15,11 @@ Lista plików (co podmienić, co dodać) jest w [docs/NEW_BALANCE.md](docs/NEW_B
 
 Pięć ostatnich zmian, od najnowszej. Szczegóły w pełnych wpisach niżej.
 
-1. **345** – obrażenia w czasie od czarów jak we wtyczce: podpalenie po czarach ognia (z umiejętnościami ognia od Parlana), obrażenia magii ciemności (`ItRu_Dot_First` i inne), a „Zniszczenie ożywieńca” rani tylko nieumarłych (zgłoszenie z GitHuba) 🧪
-2. **344** – tłumaczenie tekstów portu w New Balance: rosyjska (i angielska) wersja moda nie pokazuje już polskich napisów z krzakami w opcjach, ekwipunku i ekranie postaci (zgłoszenie #46) 🧪
-3. **343** – ochrona przed śmiercią od krwawienia rozpoznaje człowieka po ciele (szkielet `HUMANS`), nie tylko po gildii: najemnik z gildią 70 już nie ginie od krwawienia 🧪
-4. **342** – towarzysz prowadzący bohatera (`ZS_Guide_Player`) czeka, gdy bohater zostanie ponad 10 m z tyłu, i rusza dalej, gdy podejdzie na 6 m (bez przywołańców) 🧪
-5. **341** – krwawienie dobija tylko potwory, bandytów i bossów; inni ludzie zostają z 1 punktem życia 🧪
+1. **346** – rozchodzenie się czarów na sąsiednich wrogów (mała burza ognista, eksplozja, meteor, pirokineza, fala ciemności, wybuch lodu, fala elektryczna i inne efekty `*_SPREAD`), z podpaleniem jak we wtyczce 🧪
+2. **345** – obrażenia w czasie od czarów jak we wtyczce: podpalenie po czarach ognia (z umiejętnościami ognia od Parlana), obrażenia magii ciemności (`ItRu_Dot_First` i inne), a „Zniszczenie ożywieńca” rani tylko nieumarłych (zgłoszenie z GitHuba) 🧪
+3. **344** – tłumaczenie tekstów portu w New Balance: rosyjska (i angielska) wersja moda nie pokazuje już polskich napisów z krzakami w opcjach, ekwipunku i ekranie postaci (zgłoszenie #46) 🧪
+4. **343** – ochrona przed śmiercią od krwawienia rozpoznaje człowieka po ciele (szkielet `HUMANS`), nie tylko po gildii: najemnik z gildią 70 już nie ginie od krwawienia 🧪
+5. **342** – towarzysz prowadzący bohatera (`ZS_Guide_Player`) czeka, gdy bohater zostanie ponad 10 m z tyłu, i rusza dalej, gdy podejdzie na 6 m (bez przywołańców) 🧪
 
 ---
 
@@ -283,6 +283,20 @@ Funkcje zewnętrzne z UNION_ABI.DLL wybrane według liczby wywołań w GOTHIC.DA
 - **Poprawka (tymczasowa, nie ma jej w skryptach):** boss (`RX_IsBoss`), którego aktualny cel jest przywołańcem, po 3 trafieniach gracza w oknie 8 s (poza własnym ciosem/rzutem) czyści kolejkę, ustawia cel na gracza, woła `B_ClearPerceptions` i startuje `ZS_Attack` (jak skrypt). W logu linia `boss returns to the hero`.
 - **Do zastąpienia** progami z logu PC (`tools/pc-logger/nblog_switch.cfg`). Próg 2 trafień golemów na zmianę na golema nie zmieniony (port: 4).
 - **Do sprawdzenia:** Zeld po 3 Twoich czarach wraca na Ciebie, potem znów na golemy; walka bez golemów bez zmian.
+- **Test (data):** czeka.
+
+### 346. Rozchodzenie się czarów na sąsiednich wrogów – 🧪 (20.12.2026)
+- **Pliki:** `common/game/gamescript.cpp` (`nbSpellSpread`), `common/game/gamescript.h`, `common/world/objects/npc.cpp` (`takeDamage` czaru, `nbTakeSpreadDamage`), `common/world/objects/npc.h`, `common/world/bullet.cpp` (trafienie w ziemię/ścianę), `common/game/definitions/visualfxdefinitions.cpp` (trwała nazwa efektu).
+- **Prośba:** rozchodzenie się ognia przy małej burzy ognistej i innych czarach NB, które sięgają sąsiednich wrogów.
+- **Przyczyna:** efekt trafienia tych czarów to efekt `*_SPREAD` (`emFXCollDyn` na postaci, `emFXCollStat` na ziemi), którego cząstki rozlatują się ok. 3 m i trafiają postacie obok. Port pokazywał tylko sam efekt – nikt poza celem nie dostawał obrażeń ani podpalenia.
+- **Poprawka:**
+  - po trafieniu postaci albo ziemi/ściany czarem z efektem `*_SPREAD` wrogowie rzucającego w zasięgu cząstek (prędkość × czas życia, 1,5–6 m; burza ognista ok. 2,9 m) dostają obrażenia czaru × poziom (wtyczka mnoży tak rozejście burzy ognistej, `0x10391a8f`) i efekt trafienia (płomienie);
+  - bohater nie trafia tak swoich przywołańców, towarzyszy ani postaci niewrogich; czary innych postaci nie trafiają ich przyjaciół;
+  - ogień z rozejścia podpala jak we wtyczce (`0x10065a40`): bohater (podstawa + INT/5) × (100 + `CountLearnSpell`/4)%, minimum × poziom, najwyżej tyle, ile zabrało trafienie, 5 × 1000 ms – burza ognista 100/75, eksplozja 125/100, meteor 200/200, pirokineza 150/150; inni połowa ognia trafienia, najwyżej 100 (burza) lub 250 (meteor, pirokineza);
+  - masowy DoT i fala ciemności dają na sąsiadach tiki magii ciemności (poprawka 345);
+  - jedno trafienie czaru rozchodzi się raz (250 ms), w logu `spreading … : N more in … cm`.
+- **Nie zrobione:** dodatkowe skutki rozejścia czarów innych niż obrażenia (np. zamrożenie od wybuchu lodu, podrzucenie od trąby powietrznej) – sąsiedzi dostają same obrażenia.
+- **Do sprawdzenia:** mała burza ognista w grupę wilków/orków – obrywają też te obok celu i płoną; trafienie w ziemię obok grupy też ich rani; przywołańce i towarzysze obok celu – bez obrażeń.
 - **Test (data):** czeka.
 
 ### 345. Obrażenia w czasie od czarów, „Zniszczenie ożywieńca” tylko na nieumarłych – 🧪 (20.12.2026)

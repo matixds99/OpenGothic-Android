@@ -199,6 +199,9 @@ void Bullet::onCollide(zenkit::MaterialGroup matId) {
       }
     }
   Effect::onCollide(*wrld,vfx.handle(),obj->position(),nullptr,ow,spellId());
+  // NB fix 346: a spell that hits the ground or a wall spreads on the enemies around (emFXCollStat *_SPREAD)
+  if(ow!=nullptr && isSpell())
+    wrld->script().nbSpellSpread(nullptr,obj->position(),*ow,spellId(),splLevel,vfx.handle());
   vfx.setLooped(false);
   vfx.setPhysicsDisable();
   wrld->runEffect(std::move(vfx));

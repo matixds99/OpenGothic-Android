@@ -2967,6 +2967,8 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, int32_t s
   // NB fix 345: the burning and the dark DoT of New Balance after the hit of the spell (the plugin did it)
   if(bMask!=COLL_DONOTHING && !isDead())
     owner.script().nbSpellHitDot(*this,other,splId,b!=nullptr ? b->spellLevel() : 1,hpBefore-attribute(ATR_HITPOINTS));
+  // NB fix 346: the fire (and the others) spreads on the enemies next to the target
+  owner.script().nbSpellSpread(this,position(),other,splId,b!=nullptr ? b->spellLevel() : 1,vfx);
   }
 
 void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32_t splId, bool isSpell, const DamageCalculator::Damage* custom) {
@@ -4785,6 +4787,14 @@ void Npc::tickAggroLeash() {
   setTarget(nullptr);
   fghAlgo.onClearTarget();
   }
+int32_t Npc::nbTakeSpreadDamage(Npc& source, const DamageCalculator::Damage& dmg) {
+  if(isDown() || isDead())
+    return 0;
+  const int32_t hp = attribute(ATR_HITPOINTS);
+  takeDamage(source,nullptr,COLL_DOEVERYTHING,0,true,&dmg);
+  return hp-attribute(ATR_HITPOINTS);
+  }
+
 void Npc::takeEffectDamage(Npc& source, int32_t damage, int32_t damageType, uint64_t delayMs) {
   if(damage<=0 || isDown())
     return;

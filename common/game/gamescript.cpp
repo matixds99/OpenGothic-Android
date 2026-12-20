@@ -40,6 +40,8 @@
 #include "world/focus.h"
 #include "world/triggers/abstracttrigger.h"
 #include "graphics/visualfx.h"
+#include "graphics/effect.h"
+#include "graphics/pfx/particlefx.h"
 #include "utils/fileutil.h"
 #include "commandline.h"
 #include "gothic.h"
@@ -363,6 +365,7 @@ struct NbState {
     int32_t  cap      = -1;      // NB fix 345: the most damage of a tick (the burning of the hero: the damage of the hit)
     };
   std::vector<Dot>                            dots;
+  std::unordered_map<const Npc*,std::pair<int32_t,uint64_t>> lastSpread;   // NB fix 346: one spreading of a cast
   struct DotLine {
     std::string text;
     int32_t     type  = 0;
@@ -13673,4 +13676,153 @@ bool GameScript::nbDestroyUndeadTarget(Npc& npc) {
     return true;
   // ID_ZOMBIE, ID_ZOMBIE_OM, ID_DRAGON_UNDEAD, ID_GHOST, ID_SKELETON, ID_SKELETON_LORD
   return realId==22 || realId==74 || realId==42 || realId==104 || realId==19 || realId==82;
+  }
+
+/// NB fix 346: the spreading of the spells. The effect of the hit of many spells of New Balance is a *_SPREAD effect
+/// (emFXCollDyn on a character, emFXCollStat on the ground): its particles fly about 3 m around and hit the characters
+/// there (the small fire storm, the explosion, the meteor, the pyrokinesis, the ice explosion, the electric wave, the dark
+/// wave...). The port showed the effect only, nobody else was hit. Now the enemies of the caster in the reach of the
+/// particles (their speed x their life, 1.5 - 6 m) take the damage of the spell (times its level - the plugin multiplies
+/// the spreading of the fire storm by the level, 0x10391a8f) and the fire spreads burn as in the plugin (0x10065a40):
+/// the hero (base + INT/5) x (100 + CountLearnSpell/4)%, at least minimum x level, at most the damage of the hit, 5 x 1000 ms
+/// - the fire storm 100/75, the explosion 125/100, the meteor 200/200, the pyrokinesis 150/150; the others a half of the
+/// fire of the hit, at most 100 (the fire storm) or 250 (the meteor, the pyrokinesis). The dark wave and the mass DoT give
+/// their dark ticks (fix 345)
+void GameScript::nbSpellSpread(Npc* hit, const Tempest::Vec3& pos, Npc& attacker, int32_t splId, int32_t level,
+                               const VisualFx* root) {
+  if(nbStates.find(this)==nbStates.end() || root==nullptr || splId<=0)
+    return;
+  const VisualFx* spread = hit!=nullptr ? root->emFXCollDyn : root->emFXCollStat;
+  if(spread==nullptr || spread->dbgName==nullptr)
+    return;
+  std::string name = spread->dbgName;
+  for(auto& c:name)
+    c = char(std::toupper(uint8_t(c)));
+  if(name.size()<7 || name.compare(name.size()-7,7,"_SPREAD")!=0)
+    return;
+  {
+    // one hit of a cast spreads once (the particles of a flying effect may touch a few characters)
+    auto& last = nbStates[this].lastSpread[&attacker];
+    if(last.first==splId && tickCount()<last.second+250)
+      return;
+    last = {splId,tickCount()};
+    }
+
+  // the reach: how far the particles of the spreading fly
+  float radius = 300.f;
+  if(const ParticleFx* pfx = Gothic::inst().loadParticleFx(spread->visName_S,true); pfx!=nullptr && pfx->velAvg>0.f && pfx->lspPartAvg>0.f)
+    radius = std::clamp(pfx->velAvg*pfx->lspPartAvg,150.f,600.f);
+
+  struct Fire { const char* fx; int32_t base, minBase, npcCap; };
+  static const Fire fires[] = {
+    {"SPELLFX_FIRESTORM_SPREAD",   100,  75, 100},
+    {"SPELLFX_EXPLOSION_SPREAD",   125, 100,   0},
+    {"SPELLFX_FIREMETEOR_SPREAD",  200, 200, 250},
+    {"SPELLFX_PYROKINESIS_SPREAD", 150, 150, 250},
+    };
+  const Fire* fire = nullptr;
+  for(auto& f:fires)
+    if(name==f.fx)
+      fire = &f;
+  int32_t darkSpl = 0;
+  if(name=="SPELLFX_MASSDOT_SPREAD")
+    darkSpl = 141;
+  else if(name=="SPELLFX_DARKWAVE_SPREAD")
+    darkSpl = 146;
+
+  const auto& spl = spellDesc(splId);
+  const int32_t lvl = std::max(1,level);
+  DamageCalculator::Damage dmg = {};
+  bool any = false;
+  for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
+    if((spl.damage_type&(1<<i))!=0) {
+      dmg[i] = spl.damage_per_level*lvl;
+      any    = any || dmg[i]>0;
+      }
+
+  const bool hero = attacker.isPlayer();
+  std::vector<Npc*> list;
+  world().detectNpc(pos,radius,[&](Npc& n) {
+    if(&n==&attacker || &n==hit || n.isDead() || n.isDown())
+      return;
+    if(hero) {
+      if(n.isPlayer() || nbIsSummon(n) || n.handle().aivar[15]!=0)   // the summons, the companions (AIV_PARTYMEMBER)
+        return;
+      if(personAttitude(n,attacker)!=ATT_HOSTILE && n.target()!=&attacker)
+        return;
+      } else {
+      if(isFriendlyFire(attacker,n))
+        return;
+      if(personAttitude(n,attacker)!=ATT_HOSTILE && n.target()!=&attacker && attacker.target()!=&n)
+        return;
+      }
+    list.push_back(&n);
+    });
+  if(list.empty())
+    return;
+  nbCtx("spreading ",name," of spell ",splId,": ",int(list.size())," more in ",int(radius)," cm");
+
+  for(auto* n:list) {
+    if(n->isDead())
+      continue;
+    Effect::onCollide(world(),spread,n->position(),n,&attacker,0);   // the hit of the spreading on him (the burning flames)
+    if(splId==nbIntVar("SPL_DESTROYUNDEAD") && !nbDestroyUndeadTarget(*n))
+      continue;
+    const int32_t lost = any ? n->nbTakeSpreadDamage(attacker,dmg) : 0;
+    if(n->isDead())
+      continue;
+    if(darkSpl!=0) {
+      nbSpellHitDot(*n,attacker,darkSpl,lvl,lost);
+      continue;
+      }
+    if(fire==nullptr)
+      continue;
+    const int32_t realId = n->handle().aivar[43];
+    const auto    bs     = n->bodyStateMasked();
+    if(n->protection(PROT_FIRE)<0 || realId==12 || realId==29 || realId==119 || bs==BS_SWIM || bs==BS_DIVE)
+      continue;
+    auto nb = nbStates.find(this);
+    NbState::Dot d;
+    d.target   = n->handlePtr();
+    d.attacker = attacker.handlePtr();
+    d.ticks    = 5;
+    d.type     = 8;
+    d.interval = 1000;
+    if(hero) {
+      if(lost<=0)
+        continue;
+      const int32_t intel = std::max(0,nbIntVar("ATR_INTELLECT"));
+      const int32_t power = std::max(0,nbIntVar("COUNTLEARNSPELL"));
+      d.damage = (fire->base+intel/5)*(100+power/4)/100;
+      d.minDmg = fire->minBase;
+      if(lvl==2)
+        d.minDmg = int32_t(d.minDmg*1.8);
+      else if(lvl==3)
+        d.minDmg = int32_t(d.minDmg*2.3);
+      else if(lvl>=4)
+        d.minDmg = int32_t(d.minDmg*2.8);
+      if(nbIntVar("RX_ISSHAMANWAY")==0x12f3601) {
+        d.damage /= 4;
+        d.minDmg /= 4;
+        }
+      d.cap = lost;
+      } else {
+      if(fire->npcCap<=0)
+        continue;
+      d.damage = std::min(dmg[zenkit::DamageType::FIRE]/2,fire->npcCap);
+      }
+    if(d.damage<=0)
+      continue;
+    d.next = tickCount()+d.interval;
+    auto& dots = nb->second.dots;
+    bool renewed = false;
+    for(auto& o:dots)
+      if(o.target.lock()==d.target.lock() && o.attacker.lock()==d.attacker.lock() && o.type==8 && !o.bleed) {
+        o = d;
+        renewed = true;
+        break;
+        }
+    if(!renewed && dots.size()<200)
+      dots.push_back(d);
+    }
   }

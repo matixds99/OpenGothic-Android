@@ -593,6 +593,8 @@ class Npc final {
 
     void      startEffect(Npc& to, const VisualFx& vfx);
     void      takeEffectDamage(Npc& source, int32_t damage, int32_t damageType, uint64_t delayMs);
+    // NB fix 346: the hit of the spreading of a spell (*_SPREAD) on a character next to the target; the health it took
+    int32_t   nbTakeSpreadDamage(Npc& source, const DamageCalculator::Damage& dmg);
     void      stopEffect (const VisualFx& vfx);
     void      runEffect  (Effect&& e);
 
