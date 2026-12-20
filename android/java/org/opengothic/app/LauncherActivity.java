@@ -64,6 +64,7 @@ public final class LauncherActivity extends Activity {
     private static final int REQUEST_IMPORT_SAVES = 5;
     private static final int REQUEST_STORAGE = 6;
     private static final int REQUEST_ORIGINAL_SAVE = 7;
+    private static final int REQUEST_DRIVER = 8;
     private static final String[] SAVE_GAMES = {
             "Gothic 1", "Gothic 2", "Gothic 2 Noc Kruka", "Gothic 2 Kroniki Myrtany"
     };
@@ -163,7 +164,7 @@ public final class LauncherActivity extends Activity {
         store = new SteamStore(this);
         lastPlayed = Math.max(0, Math.min(GAMES.length - 1, prefs.getInt("game", 1)));
         SystemUi.hideBars(this);
-        setContentView(buildUi());
+        setContentView(withDrawer(buildUi()));
         reloadSession();
         refresh();
         checkUpdate();
@@ -450,6 +451,11 @@ public final class LauncherActivity extends Activity {
             refresh();
             return;
         }
+        if (request == REQUEST_DRIVER) {
+            if (result == RESULT_OK && data != null && data.getData() != null)
+                importDriver(data.getData());
+            return;
+        }
         if (request == REQUEST_ORIGINAL_SAVE) {
             if (result != RESULT_OK || data == null || data.getData() == null)
                 return;
@@ -584,6 +590,196 @@ public final class LauncherActivity extends Activity {
             row.addView(c.root, lp);
         }
         return page;
+    }
+
+    // ---- the drawer of the graphics settings (on the left): the present mode and the Vulkan driver (GraphicsSettings)
+
+    private FrameLayout drawerRoot;
+    private LinearLayout drawer;
+    private View drawerScrim;
+    private LinearLayout drawerBody;
+    private boolean drawerOpen;
+
+    /** The page, a tab at its left edge and the drawer that slides out of it over the page. */
+    private View withDrawer(View page) {
+        drawerRoot = new FrameLayout(this);
+        drawerRoot.addView(page, new FrameLayout.LayoutParams(-1, -1));
+
+        // the tab: a narrow handle at the left edge, in the middle of the height
+        TextView tab = text("\u2699", 18, GOLD);
+        tab.setGravity(Gravity.CENTER);
+        tab.setBackground(round(0xcc0b1823, 0xff8a7640, dp(1), dp(12)));
+        tab.setContentDescription(Texts.t("Graphics settings", "Ustawienia graficzne"));
+        tab.setOnClickListener(v -> openDrawer(true));
+        FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(dp(30), dp(72), Gravity.START | Gravity.CENTER_VERTICAL);
+        tp.setMargins(-dp(8), 0, 0, 0);
+        drawerRoot.addView(tab, tp);
+
+        drawerScrim = new View(this);
+        drawerScrim.setBackgroundColor(0x99000000);
+        drawerScrim.setVisibility(View.GONE);
+        drawerScrim.setOnClickListener(v -> openDrawer(false));
+        drawerRoot.addView(drawerScrim, new FrameLayout.LayoutParams(-1, -1));
+
+        drawer = new LinearLayout(this);
+        drawer.setOrientation(LinearLayout.VERTICAL);
+        drawer.setPadding(dp(18), dp(16), dp(18), dp(16));
+        drawer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0xff0e2130, 0xff060c13}));
+        drawer.setClickable(true);
+        drawer.setElevation(dp(12));
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = text(Texts.t("Graphics", "Ustawienia graficzne"), 20, CREAM);
+        title.setTypeface(Typeface.create("serif", Typeface.NORMAL));
+        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1.f));
+        TextView close = chip("\u2715");
+        close.setOnClickListener(v -> openDrawer(false));
+        head.addView(close);
+        drawer.addView(head);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        drawerBody = new LinearLayout(this);
+        drawerBody.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(drawerBody, new FrameLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, 0, 1.f);
+        sp.setMargins(0, dp(10), 0, 0);
+        drawer.addView(scroll, sp);
+        int width = Math.min(dp(380), Math.round(getResources().getDisplayMetrics().widthPixels * 0.45f));
+        drawer.setVisibility(View.INVISIBLE);
+        drawerRoot.addView(drawer, new FrameLayout.LayoutParams(width, -1, Gravity.START));
+        drawer.post(() -> drawer.setTranslationX(-drawer.getWidth()));
+        return drawerRoot;
+    }
+
+    private void openDrawer(boolean open) {
+        if (drawer == null || open == drawerOpen)
+            return;
+        drawerOpen = open;
+        if (open) {
+            fillDrawer();
+            drawer.setTranslationX(-drawer.getWidth());
+            drawer.setVisibility(View.VISIBLE);
+            drawerScrim.setAlpha(0.f);
+            drawerScrim.setVisibility(View.VISIBLE);
+            drawer.animate().translationX(0).setDuration(200).start();
+            drawerScrim.animate().alpha(1.f).setDuration(200).start();
+        } else {
+            drawer.animate().translationX(-drawer.getWidth()).setDuration(180)
+                    .withEndAction(() -> drawer.setVisibility(View.INVISIBLE)).start();
+            drawerScrim.animate().alpha(0.f).setDuration(180).withEndAction(() -> drawerScrim.setVisibility(View.GONE)).start();
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (drawerOpen) {
+            openDrawer(false);
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    private TextView drawerSection(String s) {
+        TextView v = text(s, 14, GOLD);
+        v.setPadding(0, dp(14), 0, dp(6));
+        drawerBody.addView(v);
+        return v;
+    }
+
+    private void drawerNote(String s) {
+        TextView v = text(s, 12, GREY);
+        v.setPadding(0, dp(2), 0, dp(4));
+        drawerBody.addView(v);
+    }
+
+    /** One choice of a list: a row with a mark, its name and a line under it; the chosen one is gold. */
+    private LinearLayout drawerOption(String name, String line, boolean chosen, View.OnClickListener click) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(dp(12), dp(9), dp(12), dp(9));
+        row.setBackground(chosen ? round(0x33c9a24a, 0xff8a7640, dp(1), dp(12)) : round(0x33172530, 0xff33495a, dp(1), dp(12)));
+        row.addView(text((chosen ? "\u25c9  " : "\u25cb  ") + name, 15, chosen ? GOLD : CREAM));
+        if (line != null && !line.isEmpty()) {
+            TextView l = text(line, 12, GREY);
+            l.setPadding(dp(22), dp(2), 0, 0);
+            row.addView(l);
+        }
+        row.setOnClickListener(click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, dp(3), 0, dp(3));
+        drawerBody.addView(row, lp);
+        return row;
+    }
+
+    private void fillDrawer() {
+        drawerBody.removeAllViews();
+        final String mode = GraphicsSettings.presentMode(this);
+        drawerSection(Texts.t("Present mode", "Tryb pracy obrazu"));
+        drawerOption("FIFO", Texts.t("Each frame waits in a queue for the refresh of the display (vsync). The default.",
+                                     "Każda klatka czeka w kolejce na odświeżenie ekranu (vsync). Domyślny."),
+                GraphicsSettings.FIFO.equals(mode), v -> { GraphicsSettings.setPresentMode(this, GraphicsSettings.FIFO); fillDrawer(); });
+        drawerOption("Mailbox", Texts.t("The game draws without waiting, the display shows the newest frame at each refresh. No tearing.",
+                                        "Gra rysuje bez czekania, ekran przy każdym odświeżeniu bierze najnowszą klatkę. Bez rozrywania obrazu."),
+                GraphicsSettings.MAILBOX.equals(mode), v -> { GraphicsSettings.setPresentMode(this, GraphicsSettings.MAILBOX); fillDrawer(); });
+
+        drawerSection(Texts.t("Vulkan driver", "Sterownik Vulkan"));
+        final boolean hooks = GraphicsSettings.hooksPackaged(this);
+        final String chosen = GraphicsSettings.driverId(this);
+        drawerOption(Texts.t("System driver", "Sterownik systemowy"), Texts.t("The driver of the phone (Qualcomm, Mali...)", "Sterownik telefonu (Qualcomm, Mali...)"),
+                chosen.isEmpty() || GraphicsSettings.driver(this, chosen) == null,
+                v -> { GraphicsSettings.setDriver(this, ""); fillDrawer(); });
+        for (final GraphicsSettings.Driver d : GraphicsSettings.drivers(this)) {
+            LinearLayout row = drawerOption(d.name, d.description + (d.description.isEmpty() ? "" : " · ") + d.library
+                            + Texts.t("  (hold to remove)", "  (przytrzymaj, aby usunąć)"),
+                    d.id.equals(chosen), v -> { GraphicsSettings.setDriver(this, d.id); fillDrawer(); });
+            row.setOnLongClickListener(v -> {
+                new AlertDialog.Builder(this)
+                        .setTitle(d.name)
+                        .setMessage(Texts.t("Remove this driver from the phone?", "Usunąć ten sterownik z telefonu?"))
+                        .setPositiveButton(Texts.t("Remove", "Usuń"), (dlg, w) -> { GraphicsSettings.remove(this, d.id); fillDrawer(); })
+                        .setNegativeButton(Texts.t("Cancel", "Anuluj"), null)
+                        .show();
+                return true;
+            });
+        }
+        TextView add = chip(Texts.t("+ Add a driver from a ZIP", "+ Dodaj sterownik z pliku ZIP"));
+        add.setTextColor(GOLD);
+        add.setOnClickListener(v -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"application/zip", "application/x-zip-compressed", "application/octet-stream"});
+            startActivityForResult(i, REQUEST_DRIVER);
+        });
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, -2);
+        ap.setMargins(0, dp(8), 0, dp(4));
+        drawerBody.addView(add, ap);
+        drawerNote(Texts.t("A driver for adrenotools: a ZIP with meta.json and libvulkan_*.so (e.g. Turnip for Adreno). Drivers for Winlator (Linux) do not work here.",
+                           "Sterownik dla adrenotools: ZIP z meta.json i libvulkan_*.so (np. Turnip dla Adreno). Sterowniki dla Winlatora (Linux) tu nie działają."));
+        if (!hooks)
+            drawerNote(Texts.t("This build of the application has no adrenotools: the system driver is always used.",
+                               "Ta wersja aplikacji nie ma adrenotools: zawsze działa sterownik systemowy."));
+        drawerNote(Texts.t("Applies to OpenGothic and Gothic 3 from their next start. Gothic II New Balance uses the system driver and FIFO.",
+                           "Działa w OpenGothic i Gothic 3 od następnego uruchomienia gry. Gothic II New Balance używa sterownika systemowego i FIFO."));
+    }
+
+    private void importDriver(final Uri uri) {
+        Toast.makeText(this, Texts.t("Importing the driver...", "Importowanie sterownika..."), Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            String msg;
+            try {
+                GraphicsSettings.Driver d = GraphicsSettings.importZip(this, uri);
+                GraphicsSettings.setDriver(this, d.id);
+                msg = Texts.t("Driver added and chosen: ", "Dodano i wybrano sterownik: ") + d.name;
+            } catch (Exception e) {
+                msg = Texts.t("The driver was not added: ", "Nie dodano sterownika: ") + e.getMessage();
+            }
+            final String m = msg;
+            ui.post(() -> {
+                new AlertDialog.Builder(this).setMessage(m).setPositiveButton("OK", null).show();
+                if (drawerOpen)
+                    fillDrawer();
+            });
+        }, "driver-import").start();
     }
 
     /** Summer Hideout: the picture, the logo, two lines about the game and the way to its Discord. */

@@ -26,6 +26,18 @@ if(GIT_FOUND AND EXISTS "${OG_TEMPEST_PATCH}" AND EXISTS "${OG_TEMPEST_DIR}/Engi
       WORKING_DIRECTORY "${OG_TEMPEST_APPLY_DIR}"
       RESULT_VARIABLE OG_TEMPEST_APPLIED
       ERROR_VARIABLE  OG_TEMPEST_APPLY_ERROR)
+    if(NOT OG_TEMPEST_APPLIED EQUAL 0 AND EXISTS "${OG_TEMPEST_DIR}/.git")
+      # an older version of the patch is in the tree (the patch grew after a pull): the tree goes back to the commit of the
+      # submodule - the changes of Tempest live in the patch only - and the patch is applied anew
+      message(STATUS "Tempest: an older patch is in lib/Tempest - the tree is reset to its commit and patched again")
+      execute_process(COMMAND ${GIT_EXECUTABLE} checkout -- . WORKING_DIRECTORY "${OG_TEMPEST_DIR}" OUTPUT_QUIET ERROR_QUIET)
+      execute_process(COMMAND ${GIT_EXECUTABLE} clean -fdq WORKING_DIRECTORY "${OG_TEMPEST_DIR}" OUTPUT_QUIET ERROR_QUIET)
+      execute_process(
+        COMMAND ${GIT_EXECUTABLE} ${OG_TEMPEST_APPLY_ARGS} "${OG_TEMPEST_PATCH}"
+        WORKING_DIRECTORY "${OG_TEMPEST_APPLY_DIR}"
+        RESULT_VARIABLE OG_TEMPEST_APPLIED
+        ERROR_VARIABLE  OG_TEMPEST_APPLY_ERROR)
+    endif()
     if(OG_TEMPEST_APPLIED EQUAL 0)
       message(STATUS "Tempest: patches/tempest-opengothic.patch applied")
     else()

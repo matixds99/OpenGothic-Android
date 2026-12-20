@@ -18,6 +18,9 @@ abstract class EngineActivity extends NativeActivity {
     @Override
     public void onCreate(Bundle state) {
         LifecycleLog.begin(this);
+        // the graphics settings of the launcher (its drawer): the present mode and the Vulkan driver, read by Tempest when the
+        // engine creates the Vulkan instance - so before NativeActivity starts the engine
+        GraphicsSettings.applyToEnvironment(this);
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         WindowManager.LayoutParams lp = getWindow().getAttributes();

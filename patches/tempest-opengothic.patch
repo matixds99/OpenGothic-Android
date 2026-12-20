@@ -1,3 +1,41 @@
+diff --git a/Engine/CMakeLists.txt b/Engine/CMakeLists.txt
+index 67631264..171744bb 100644
+--- a/Engine/CMakeLists.txt
++++ b/Engine/CMakeLists.txt
+@@ -179,6 +179,33 @@ if(TEMPEST_BUILD_VULKAN)
+   else()
+     target_link_libraries(${PROJECT_NAME} PRIVATE vulkan)
+   endif()
++
++  # OpenGothic-Android: on Android the Vulkan functions come through volk (lib/volk), so that the launcher can give the
++  # engine another driver (Turnip and others, as a ZIP of adrenotools: lib/adrenotools) - gapi/vulkan/vloader.cpp
++  if(ANDROID)
++    set(TEMPEST_VOLK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../volk" CACHE PATH "volk (the Vulkan meta-loader)")
++    set(TEMPEST_ADRENOTOOLS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../adrenotools" CACHE PATH "libadrenotools")
++    if(EXISTS "${TEMPEST_VOLK_DIR}/volk.c")
++      target_sources(${PROJECT_NAME} PRIVATE "${TEMPEST_VOLK_DIR}/volk.c")
++      target_include_directories(${PROJECT_NAME} PRIVATE "${TEMPEST_VOLK_DIR}")
++      target_compile_definitions(${PROJECT_NAME} PRIVATE TEMPEST_VOLK VK_NO_PROTOTYPES VK_USE_PLATFORM_ANDROID_KHR)
++      if(EXISTS "${TEMPEST_ADRENOTOOLS_DIR}/CMakeLists.txt" AND EXISTS "${TEMPEST_ADRENOTOOLS_DIR}/lib/linkernsbypass/CMakeLists.txt"
++         AND CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
++        if(NOT TARGET adrenotools)
++          add_subdirectory("${TEMPEST_ADRENOTOOLS_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/adrenotools" EXCLUDE_FROM_ALL)
++          # the hooks are libraries of their own in the APK (nativeLibraryDir), built when the APK names them
++          foreach(hook hook_impl main_hook file_redirect_hook gsl_alloc_hook)
++            target_link_options(${hook} PRIVATE "-Wl,-z,max-page-size=16384")
++          endforeach()
++        endif()
++        target_link_libraries(${PROJECT_NAME} PRIVATE adrenotools)
++        target_compile_definitions(${PROJECT_NAME} PRIVATE TEMPEST_ADRENOTOOLS)
++        message(STATUS "Tempest: Vulkan through volk, drivers of the user through adrenotools")
++      else()
++        message(STATUS "Tempest: Vulkan through volk (no lib/adrenotools: the system driver only)")
++      endif()
++    endif()
++  endif()
+ endif()
+ 
+ ### Directx12
 diff --git a/Engine/cmake/android/build.gradle.in b/Engine/cmake/android/build.gradle.in
 index 2a75ab62..20183fd3 100644
 --- a/Engine/cmake/android/build.gradle.in
@@ -401,10 +439,16 @@ index 0919283f..cf0f816f 100644
        bufInfo[i].offset = 0;
        bufInfo[i].range  = 0;
 diff --git a/Engine/gapi/vulkan/vdevice.cpp b/Engine/gapi/vulkan/vdevice.cpp
-index 3a32b81a..e1adb165 100644
+index 3a32b81a..de682c7d 100644
 --- a/Engine/gapi/vulkan/vdevice.cpp
 +++ b/Engine/gapi/vulkan/vdevice.cpp
-@@ -6,6 +6,7 @@
+@@ -1,11 +1,13 @@
+ #if defined(TEMPEST_BUILD_VULKAN)
+ 
+ #include "vdevice.h"
++#include "vloader.h"
+ 
+ #include "vcommandbuffer.h"
  #include "vdescriptorallocator.h"
  #include "vfence.h"
  #include "vswapchain.h"
@@ -412,7 +456,7 @@ index 3a32b81a..e1adb165 100644
  
  #include <Tempest/Application>
  #include <Tempest/Log>
-@@ -100,6 +101,8 @@ VDevice::VDevice(VkInstance instance, const bool hasDeviceFeatures2, VkPhysicalD
+@@ -100,6 +102,8 @@ VDevice::VDevice(VkInstance instance, const bool hasDeviceFeatures2, VkPhysicalD
  
  VDevice::~VDevice() {
    vkDeviceWaitIdle(device.impl);
@@ -421,7 +465,7 @@ index 3a32b81a..e1adb165 100644
    data.reset();
  
    for(auto& i:timeline.timepoint) {
-@@ -311,6 +314,8 @@ void VDevice::createLogicalDevice(VkPhysicalDevice pdev) {
+@@ -311,6 +315,8 @@ void VDevice::createLogicalDevice(VkPhysicalDevice pdev) {
  
      robustness2Features.robustBufferAccess2 = VK_FALSE;
      robustness2Features.robustImageAccess2 = VK_FALSE;
@@ -430,7 +474,15 @@ index 3a32b81a..e1adb165 100644
  
      meshFeatures.multiviewMeshShader                    = VK_FALSE; // requires VkPhysicalDeviceMultiviewFeaturesKHR::multiview
      meshFeatures.primitiveFragmentShadingRateMeshShader = VK_FALSE; // requires vrs
-@@ -905,6 +910,15 @@ VDevice::MemIndex VDevice::memoryTypeIndex(uint32_t typeBits, VkMemoryPropertyFl
+@@ -323,6 +329,7 @@ void VDevice::createLogicalDevice(VkPhysicalDevice pdev) {
+     if(vkCreateDevice(pdev, &createInfo, nullptr, &device.impl)!=VK_SUCCESS)
+       throw std::system_error(Tempest::GraphicsErrc::NoDevice);
+     }
++  Detail::vkLoaderDevice(device.impl);
+ 
+   for(size_t i=0; i<queueCnt; ++i) {
+     vkGetDeviceQueue(device.impl, queues[i].family, 0, &queues[i].impl);
+@@ -905,6 +912,15 @@ VDevice::MemIndex VDevice::memoryTypeIndex(uint32_t typeBits, VkMemoryPropertyFl
    return ret;
    }
  
@@ -487,6 +539,107 @@ index 73272e50..39655b2c 100644
  
      void                    createLogicalDevice(VkPhysicalDevice pdev);
  
+diff --git a/Engine/gapi/vulkan/vloader.cpp b/Engine/gapi/vulkan/vloader.cpp
+new file mode 100644
+index 00000000..b2730bbf
+--- /dev/null
++++ b/Engine/gapi/vulkan/vloader.cpp
+@@ -0,0 +1,75 @@
++#if defined(TEMPEST_BUILD_VULKAN)
++
++#include "vloader.h"
++
++#if defined(TEMPEST_VOLK)
++#include "vulkan_sdk.h"
++
++#include <Tempest/Log>
++#include <cstdlib>
++#include <dlfcn.h>
++
++#if defined(TEMPEST_ADRENOTOOLS)
++#include <adrenotools/driver.h>
++#endif
++
++using namespace Tempest;
++
++static bool vkLoaded = false;
++
++static const char* envOf(const char* name) {
++  const char* v = std::getenv(name);
++  return (v!=nullptr && v[0]!='\0') ? v : nullptr;
++  }
++
++void Detail::vkLoaderInit() {
++  if(vkLoaded)
++    return;
++  vkLoaded = true;
++  const char* dir  = envOf("TEMPEST_VK_DRIVER_DIR");
++  const char* name = envOf("TEMPEST_VK_DRIVER_NAME");
++  const char* hook = envOf("TEMPEST_VK_HOOK_DIR");
++  const char* tmp  = envOf("TEMPEST_VK_TMP_DIR");
++  if(dir!=nullptr && name!=nullptr) {
++#if defined(TEMPEST_ADRENOTOOLS)
++    if(hook==nullptr) {
++      Log::e("Vulkan: driver ",name," asked, but no TEMPEST_VK_HOOK_DIR - the system driver is used");
++      } else {
++      void* lib = adrenotools_open_libvulkan(RTLD_NOW | RTLD_LOCAL, ADRENOTOOLS_DRIVER_CUSTOM, tmp, hook, dir, name, nullptr, nullptr);
++      auto  gipa = lib!=nullptr ? reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(lib,"vkGetInstanceProcAddr")) : nullptr;
++      if(gipa!=nullptr) {
++        volkInitializeCustom(gipa);
++        Log::i("Vulkan: driver ",name," from ",dir," (adrenotools)");
++        return;
++        }
++      Log::e("Vulkan: driver ",name," from ",dir," did not load (adrenotools: ",(lib==nullptr ? "no libvulkan" : "no vkGetInstanceProcAddr"),
++             ") - the system driver is used");
++      }
++#else
++    (void)hook; (void)tmp;
++    Log::e("Vulkan: driver ",name," asked, but this build has no adrenotools - the system driver is used");
++#endif
++    }
++  if(volkInitialize()!=VK_SUCCESS) {
++    Log::e("Vulkan: no libvulkan.so");
++    return;
++    }
++  Log::i("Vulkan: the system driver");
++  }
++
++void Detail::vkLoaderInstance(void* instance) {
++  volkLoadInstance(reinterpret_cast<VkInstance>(instance));
++  }
++
++void Detail::vkLoaderDevice(void* device) {
++  volkLoadDevice(reinterpret_cast<VkDevice>(device));
++  }
++
++#else
++
++void Tempest::Detail::vkLoaderInit() {}
++void Tempest::Detail::vkLoaderInstance(void*) {}
++void Tempest::Detail::vkLoaderDevice(void*) {}
++
++#endif
++#endif
+diff --git a/Engine/gapi/vulkan/vloader.h b/Engine/gapi/vulkan/vloader.h
+new file mode 100644
+index 00000000..309aa50f
+--- /dev/null
++++ b/Engine/gapi/vulkan/vloader.h
+@@ -0,0 +1,14 @@
++#pragma once
++
++namespace Tempest {
++namespace Detail {
++
++// OpenGothic-Android: loads the Vulkan functions before the first call (volk). The driver is the system one, or the one the
++// launcher names: TEMPEST_VK_DRIVER_DIR (with a '/' at the end) + TEMPEST_VK_DRIVER_NAME, opened by adrenotools with the hooks
++// of TEMPEST_VK_HOOK_DIR (the nativeLibraryDir of the app). Without volk it does nothing.
++void vkLoaderInit();
++void vkLoaderInstance(void* instance);
++void vkLoaderDevice(void* device);
++
++}
++}
 diff --git a/Engine/gapi/vulkan/vpipeline.cpp b/Engine/gapi/vulkan/vpipeline.cpp
 index a9532d8b..839e4ab9 100644
 --- a/Engine/gapi/vulkan/vpipeline.cpp
@@ -675,7 +828,7 @@ index f002ef23..dd6ad058 100644
          //NOTE2: sizeof 1 is rouned up in shader; and sizeof 0 is illegal but harmless(hopefully)
          info.buffer = dev.dummySsbo().impl;
 diff --git a/Engine/gapi/vulkan/vswapchain.cpp b/Engine/gapi/vulkan/vswapchain.cpp
-index 1edfe1aa..3ea78934 100644
+index 1edfe1aa..b599e2f1 100644
 --- a/Engine/gapi/vulkan/vswapchain.cpp
 +++ b/Engine/gapi/vulkan/vswapchain.cpp
 @@ -7,6 +7,9 @@
@@ -688,7 +841,18 @@ index 1edfe1aa..3ea78934 100644
  
  #if defined(__UNIX__)
  #include "system/api/x11api.h"
-@@ -264,7 +267,11 @@ VkResult VSwapchain::createSurface(VkInstance instance, void* hwnd, VkSurfaceKHR
+@@ -29,6 +32,10 @@
+ #  error "WSI is not implemented on this platform"
+ #endif
+ 
++#include <Tempest/Log>
++#include <cstdlib>
++#include <cstring>
++
+ using namespace Tempest;
+ using namespace Tempest::Detail;
+ 
+@@ -264,7 +271,11 @@ VkResult VSwapchain::createSurface(VkInstance instance, void* hwnd, VkSurfaceKHR
  #elif defined(__ANDROID__)
    VkAndroidSurfaceCreateInfoKHR createInfo = {};
    createInfo.sType  = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
@@ -701,7 +865,7 @@ index 1edfe1aa..3ea78934 100644
    return vkCreateAndroidSurfaceKHR(instance,&createInfo,nullptr,pSurface);
  #elif defined(__UNIX__)
    VkXlibSurfaceCreateInfoKHR createInfo = {};
-@@ -309,6 +316,14 @@ void VSwapchain::cleanupSurface() noexcept {
+@@ -309,6 +320,14 @@ void VSwapchain::cleanupSurface() noexcept {
  
  void VSwapchain::reset() {
    cleanupSwapchain();
@@ -716,7 +880,7 @@ index 1edfe1aa..3ea78934 100644
    createSwapchain(device);
    }
  
-@@ -325,6 +340,9 @@ VkSurfaceKHR VSwapchain::createSurface(VkInstance instance, void* hwnd) {
+@@ -325,6 +344,9 @@ VkSurfaceKHR VSwapchain::createSurface(VkInstance instance, void* hwnd) {
    VkSurfaceKHR ret = VK_NULL_HANDLE;
    if(createSurface(instance, hwnd, &ret)!=VK_SUCCESS)
      throw std::system_error(Tempest::GraphicsErrc::NoDevice);
@@ -726,7 +890,29 @@ index 1edfe1aa..3ea78934 100644
    return ret;
    }
  
-@@ -515,6 +533,13 @@ bool VSwapchain::isSwapchainLost(VkResult code) const {
+@@ -430,6 +452,21 @@ VkSurfaceFormatKHR VSwapchain::findSwapSurfaceFormat(const std::vector<VkSurface
+   }
+ 
+ VkPresentModeKHR VSwapchain::findSwapPresentMode(const std::vector<VkPresentModeKHR> &availablePresentModes) const {
++  // OpenGothic-Android: TEMPEST_PRESENT_MODE=mailbox (the launcher, graphics settings): the frames are not held back to the
++  // refresh of the display - the newest one is shown at each refresh. FIFO stays when the driver has no mailbox.
++  if(const char* want = std::getenv("TEMPEST_PRESENT_MODE")) {
++    VkPresentModeKHR m = VK_PRESENT_MODE_FIFO_KHR;
++    if(std::strcmp(want,"mailbox")==0)   m = VK_PRESENT_MODE_MAILBOX_KHR;
++    if(std::strcmp(want,"immediate")==0) m = VK_PRESENT_MODE_IMMEDIATE_KHR;
++    for(const auto available:availablePresentModes)
++      if(available==m) {
++        Log::i("Vulkan: present mode ",want);
++        return m;
++        }
++    if(m!=VK_PRESENT_MODE_FIFO_KHR)
++      Log::i("Vulkan: present mode ",want," not offered by the driver - fifo");
++    return VK_PRESENT_MODE_FIFO_KHR;
++    }
+   /** intel says mailbox is better option for games
+     * https://software.intel.com/content/www/us/en/develop/articles/api-without-secrets-introduction-to-vulkan-part-2.html
+     **/
+@@ -515,6 +552,13 @@ bool VSwapchain::isSwapchainLost(VkResult code) const {
  
  void VSwapchain::acquireNextImage() {
    VkResult code = implAcquireNextImage();
@@ -740,7 +926,7 @@ index 1edfe1aa..3ea78934 100644
  
    if(isSwapchainLost(code))
      throw SwapchainSuboptimal();
-@@ -604,6 +629,12 @@ void VSwapchain::present() {
+@@ -604,6 +648,12 @@ void VSwapchain::present() {
  
    auto tx = Application::tickCount();
    VkResult code = device.presentQueue->present(presentInfo);
@@ -766,6 +952,53 @@ index 4c36c4bb..d23acff5 100644
      VkSwapchainKHR           swapChain = VK_NULL_HANDLE;
  
      uint32_t                 imgIndex = 0;
+diff --git a/Engine/gapi/vulkan/vulkan_sdk.h b/Engine/gapi/vulkan/vulkan_sdk.h
+index a3d7296f..1bf4f81c 100644
+--- a/Engine/gapi/vulkan/vulkan_sdk.h
++++ b/Engine/gapi/vulkan/vulkan_sdk.h
+@@ -1,4 +1,13 @@
+ #pragma once
+ 
+ #define VK_DEFINE_NON_DISPATCHABLE_HANDLE(object) typedef uint64_t object;
+-#include <vulkan/vulkan.h>
++#if defined(TEMPEST_VOLK)
++// OpenGothic-Android: the Vulkan functions are pointers of volk (lib/volk), loaded from the system libvulkan.so or from a
++// driver of the user (Turnip and others, through adrenotools) - see vloader.cpp
++#  if defined(__ANDROID__) && !defined(VK_USE_PLATFORM_ANDROID_KHR)
++#    define VK_USE_PLATFORM_ANDROID_KHR
++#  endif
++#  include <volk.h>
++#else
++#  include <vulkan/vulkan.h>
++#endif
+diff --git a/Engine/gapi/vulkanapi.cpp b/Engine/gapi/vulkanapi.cpp
+index 5edcd9d6..1c3de46d 100644
+--- a/Engine/gapi/vulkanapi.cpp
++++ b/Engine/gapi/vulkanapi.cpp
+@@ -3,6 +3,7 @@
+ #include "vulkanapi.h"
+ 
+ #include "vulkan/vdevice.h"
++#include "vulkan/vloader.h"
+ #include "vulkan/vswapchain.h"
+ #include "vulkan/vpipeline.h"
+ #include "vulkan/vbuffer.h"
+@@ -94,6 +95,7 @@ static std::vector<VkExtensionProperties> instExtensionsList() {
+ struct Tempest::VulkanApi::Impl {
+   Impl(bool validation)
+     :validation(validation) {
++    Detail::vkLoaderInit();
+     std::initializer_list<const char*> validationLayers={};
+     if(validation) {
+       validationLayers = checkValidationLayerSupport();
+@@ -143,6 +145,7 @@ struct Tempest::VulkanApi::Impl {
+     VkResult ret = vkCreateInstance(&createInfo,nullptr,&instance);
+     if(ret!=VK_SUCCESS)
+       throw std::system_error(Tempest::GraphicsErrc::NoDevice);
++    Detail::vkLoaderInstance(instance);
+ 
+     if(validation) {
+       auto vkCreateDebugReportCallbackEXT = PFN_vkCreateDebugReportCallbackEXT (vkGetInstanceProcAddr(instance,"vkCreateDebugReportCallbackEXT"));
 diff --git a/Engine/sound/sounddevice.cpp b/Engine/sound/sounddevice.cpp
 index c67acbe6..c399a3e1 100644
 --- a/Engine/sound/sounddevice.cpp

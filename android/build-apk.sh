@@ -34,6 +34,10 @@ if [[ "${PACKAGE_ONLY:-0}" != 1 ]]; then
   cmake --build "$build_dir" --target shader fonts --parallel "$jobs"
   python3 "$repo_dir/android/embed-resources.py" "$repo_dir" "$build_dir"
   cmake --build "$build_dir" --target Gothic2Notr --parallel "$jobs"
+  # the hooks of adrenotools (the drivers of the user, see CMakeLists.txt): when lib/adrenotools is there
+  if ninja -C "$build_dir" -t targets all 2>/dev/null | grep -q '^main_hook:'; then
+    cmake --build "$build_dir" --target hook_impl main_hook file_redirect_hook gsl_alloc_hook --parallel "$jobs"
+  fi
 fi
 
 mkdir -p "$package_dir/classes" "$package_dir/dex" "$package_dir/lib/arm64-v8a"
@@ -67,6 +71,10 @@ jar cf "$package_dir/classes.jar" -C "$package_dir/classes" .
 "$tools_dir/d8" --release --min-api 24 --lib "$android_jar" --output "$package_dir/dex" "$package_dir/classes.jar"
 
 cp "$build_dir/opengothic/libGothic2Notr.so" "$package_dir/lib/arm64-v8a/"
+for hook in hook_impl main_hook file_redirect_hook gsl_alloc_hook; do
+  f="$(find "$build_dir" -name "lib$hook.so" -print -quit)"
+  [[ -n "$f" ]] && cp "$f" "$package_dir/lib/arm64-v8a/"
+done
 "$ndk_dir/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "$package_dir/lib/arm64-v8a/libGothic2Notr.so"
 
 python3 - "$package_dir" "$repo_dir/android/launcher-assets" <<'PY'
