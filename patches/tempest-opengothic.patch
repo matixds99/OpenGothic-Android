@@ -18,6 +18,28 @@ index 2a75ab62..20183fd3 100644
      lint {
          disable 'ChromeOsAbiSupport'
      }
+diff --git a/Engine/gapi/abstractgraphicsapi.h b/Engine/gapi/abstractgraphicsapi.h
+index 7938dfe0..80445ed8 100644
+--- a/Engine/gapi/abstractgraphicsapi.h
++++ b/Engine/gapi/abstractgraphicsapi.h
+@@ -511,6 +511,8 @@ namespace Tempest {
+       struct Device:NoCopy {
+         virtual ~Device()=default;
+         virtual void        waitIdle() = 0;
++        // OpenGothic-Android: GPU timestamps (Encoder::gpuTimestamp); the times in ns since the first of the slot
++        virtual bool        readTimestamps(uint32_t /*slot*/, uint32_t /*count*/, uint64_t* /*ns*/) { return false; }
+         };
+       struct Fence:NoCopy {
+         virtual ~Fence()=default;
+@@ -588,6 +590,8 @@ namespace Tempest {
+         virtual void copy(Buffer& dest, size_t offset, Texture& src, uint32_t width, uint32_t height, uint32_t mip) = 0;
+ 
+         virtual bool isRecording() const = 0;
++        // OpenGothic-Android: a GPU timestamp (index 0 of a slot resets the slot: before any setFramebuffer)
++        virtual void writeTimestamp(uint32_t /*slot*/, uint32_t /*index*/) {}
+         virtual void begin(Detail::SyncHint hint);
+         virtual void begin()=0;
+         virtual void end()  =0;
 diff --git a/Engine/gapi/rectallocator.h b/Engine/gapi/rectallocator.h
 index 7b3c95f1..320eca25 100644
 --- a/Engine/gapi/rectallocator.h
@@ -99,14 +121,15 @@ index 958592da..cfa413d5 100644
  
      ShaderReflection::Stage stage = ShaderReflection::Stage::Compute;
 diff --git a/Engine/gapi/vulkan/vcommandbuffer.cpp b/Engine/gapi/vulkan/vcommandbuffer.cpp
-index 140a653e..07fe9f1b 100644
+index 140a653e..1566f115 100644
 --- a/Engine/gapi/vulkan/vcommandbuffer.cpp
 +++ b/Engine/gapi/vulkan/vcommandbuffer.cpp
-@@ -3,6 +3,14 @@
+@@ -3,6 +3,15 @@
  #include "vcommandbuffer.h"
  
  #include <Tempest/Attachment>
 +#include <Tempest/Log>
++#include <Tempest/Device>
 +
 +#include <algorithm>
 +#include <atomic>
@@ -117,7 +140,7 @@ index 140a653e..07fe9f1b 100644
  
  #include "vdevice.h"
  #include "vcommandpool.h"
-@@ -17,6 +25,73 @@
+@@ -17,6 +26,73 @@
  using namespace Tempest;
  using namespace Tempest::Detail;
  
@@ -191,7 +214,7 @@ index 140a653e..07fe9f1b 100644
  static VkAttachmentLoadOp mkLoadOp(const AccessOp op) {
    switch (op) {
      case AccessOp::Discard:
-@@ -164,10 +239,15 @@ VCommandBuffer::VCommandBuffer(VDevice& device, VkCommandPoolCreateFlags flags)
+@@ -164,10 +240,15 @@ VCommandBuffer::VCommandBuffer(VDevice& device, VkCommandPoolCreateFlags flags)
    }
  
  VCommandBuffer::~VCommandBuffer() {
@@ -207,7 +230,7 @@ index 140a653e..07fe9f1b 100644
    if(chunks.size()==0)
      return;
  
-@@ -182,17 +262,19 @@ VCommandBuffer::~VCommandBuffer() {
+@@ -182,17 +263,19 @@ VCommandBuffer::~VCommandBuffer() {
    }
  
  void VCommandBuffer::reset() {
@@ -231,7 +254,7 @@ index 140a653e..07fe9f1b 100644
      if((i+1)%chunks.chunkSize==0)
        node = node->next;
      }
-@@ -225,6 +307,26 @@ void VCommandBuffer::begin(SyncHint hint) {
+@@ -225,6 +308,26 @@ void VCommandBuffer::begin(SyncHint hint) {
      beginInfo.pInheritanceInfo = nullptr;
      vkAssert(vkBeginCommandBuffer(impl,&beginInfo));
      }
@@ -258,7 +281,7 @@ index 140a653e..07fe9f1b 100644
    }
  
  void VCommandBuffer::begin() {
-@@ -236,6 +338,8 @@ void VCommandBuffer::end() {
+@@ -236,6 +339,8 @@ void VCommandBuffer::end() {
      device.vkCmdDebugMarkerEnd(impl);
      isDbgRegion = false;
      }
@@ -267,7 +290,7 @@ index 140a653e..07fe9f1b 100644
    swapchainSync.reserve(swapchainSync.size());
    resState.finalize(*this);
    state = NoRecording;
-@@ -729,6 +833,8 @@ void VCommandBuffer::setScissor(const Rect& r) {
+@@ -729,6 +834,8 @@ void VCommandBuffer::setScissor(const Rect& r) {
    }
  
  void VCommandBuffer::setDebugMarker(std::string_view tag) {
@@ -276,7 +299,7 @@ index 140a653e..07fe9f1b 100644
    if(isDbgRegion) {
      device.vkCmdDebugMarkerEnd(impl);
      isDbgRegion = false;
-@@ -1096,13 +1202,7 @@ void VCommandBuffer::barrier(const AbstractGraphicsApi::SyncDesc& s, const Abstr
+@@ -1096,13 +1203,7 @@ void VCommandBuffer::barrier(const AbstractGraphicsApi::SyncDesc& s, const Abstr
    auto cmd = impl;
    if(state==RenderPass) {
      if(chunks.size()==0) {
@@ -291,7 +314,7 @@ index 140a653e..07fe9f1b 100644
  
        VkCommandBufferBeginInfo beginInfo = {};
        beginInfo.sType            = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-@@ -1159,6 +1259,30 @@ void VCommandBuffer::vkCmdEndRenderingKHR(VkCommandBuffer impl) {
+@@ -1159,6 +1260,30 @@ void VCommandBuffer::vkCmdEndRenderingKHR(VkCommandBuffer impl) {
      }
    }
  
@@ -322,7 +345,7 @@ index 140a653e..07fe9f1b 100644
  void VCommandBuffer::pushChunk() {
    if(impl!=nullptr) {
      Chunk ch;
-@@ -1171,12 +1295,7 @@ void VCommandBuffer::pushChunk() {
+@@ -1171,12 +1296,7 @@ void VCommandBuffer::pushChunk() {
  void VCommandBuffer::newChunk() {
    pushChunk();
  
@@ -336,11 +359,41 @@ index 140a653e..07fe9f1b 100644
  
    VkCommandBufferBeginInfo beginInfo = {};
    beginInfo.sType            = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+@@ -1233,3 +1353,21 @@ void VCommandBuffer::addDependency(VSwapchain& s, size_t imgId) {
+ 
+ #endif
+ 
++
++#if defined(TEMPEST_BUILD_VULKAN)
++// OpenGothic-Android: GPU timestamps; index 0 resets the queries of the slot (outside of a render pass)
++void VCommandBuffer::writeTimestamp(uint32_t slot, uint32_t index) {
++  if(slot>=Tempest::Device::GpuTimestampSlots || index>=Tempest::Device::GpuTimestampsPerSlot || impl==nullptr)
++    return;
++  VkQueryPool pool = device.timestampPool();
++  if(pool==VK_NULL_HANDLE)
++    return;
++  const uint32_t first = slot*Tempest::Device::GpuTimestampsPerSlot;
++  if(index==0) {
++    vkCmdResetQueryPool(impl,pool,first,Tempest::Device::GpuTimestampsPerSlot);
++    vkCmdWriteTimestamp(impl,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,pool,first);
++    return;
++    }
++  vkCmdWriteTimestamp(impl,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,pool,first+index);
++  }
++#endif
 diff --git a/Engine/gapi/vulkan/vcommandbuffer.h b/Engine/gapi/vulkan/vcommandbuffer.h
-index d9072740..4812bdbe 100644
+index d9072740..050291b5 100644
 --- a/Engine/gapi/vulkan/vcommandbuffer.h
 +++ b/Engine/gapi/vulkan/vcommandbuffer.h
-@@ -114,6 +114,7 @@ class VCommandBuffer:public AbstractGraphicsApi::CommandBuffer {
+@@ -43,6 +43,7 @@ class VCommandBuffer:public AbstractGraphicsApi::CommandBuffer {
+     void begin() override;
+     void end() override;
+     bool isRecording() const override;
++    void writeTimestamp(uint32_t slot, uint32_t index) override;
+ 
+     void beginRendering(const Detail::FrameBufferDesc& fbo, size_t fboSize, uint32_t w, uint32_t h) override;
+     void endRendering() override;
+@@ -114,6 +115,7 @@ class VCommandBuffer:public AbstractGraphicsApi::CommandBuffer {
  
      void pushChunk();
      void newChunk();
@@ -348,7 +401,7 @@ index d9072740..4812bdbe 100644
  
      void bindVbo(const VBuffer& vbo, size_t stride);
      void implSetUniforms(const PipelineStage st);
-@@ -140,6 +141,8 @@ class VCommandBuffer:public AbstractGraphicsApi::CommandBuffer {
+@@ -140,6 +142,8 @@ class VCommandBuffer:public AbstractGraphicsApi::CommandBuffer {
      VDevice&                                device;
      VCommandPool                            pool;
      VkCommandBuffer                         impl=nullptr;
@@ -357,7 +410,7 @@ index d9072740..4812bdbe 100644
  
      ResourceState                           resState;
      std::shared_ptr<VFramebufferMap::RenderPass> passRp;
-@@ -157,6 +160,13 @@ class VCommandBuffer:public AbstractGraphicsApi::CommandBuffer {
+@@ -157,6 +161,13 @@ class VCommandBuffer:public AbstractGraphicsApi::CommandBuffer {
      VkPipelineLayout                        pipelineLayout  = VK_NULL_HANDLE;
  
      bool                                    isDbgRegion = false;
@@ -401,10 +454,10 @@ index 0919283f..cf0f816f 100644
        bufInfo[i].offset = 0;
        bufInfo[i].range  = 0;
 diff --git a/Engine/gapi/vulkan/vdevice.cpp b/Engine/gapi/vulkan/vdevice.cpp
-index 3a32b81a..e1adb165 100644
+index 3a32b81a..c6fe24f3 100644
 --- a/Engine/gapi/vulkan/vdevice.cpp
 +++ b/Engine/gapi/vulkan/vdevice.cpp
-@@ -6,6 +6,7 @@
+@@ -6,9 +6,11 @@
  #include "vdescriptorallocator.h"
  #include "vfence.h"
  #include "vswapchain.h"
@@ -412,7 +465,11 @@ index 3a32b81a..e1adb165 100644
  
  #include <Tempest/Application>
  #include <Tempest/Log>
-@@ -100,6 +101,8 @@ VDevice::VDevice(VkInstance instance, const bool hasDeviceFeatures2, VkPhysicalD
++#include <Tempest/Device>
+ #include <cstring>
+ #include <array>
+ 
+@@ -100,6 +102,8 @@ VDevice::VDevice(VkInstance instance, const bool hasDeviceFeatures2, VkPhysicalD
  
  VDevice::~VDevice() {
    vkDeviceWaitIdle(device.impl);
@@ -421,7 +478,7 @@ index 3a32b81a..e1adb165 100644
    data.reset();
  
    for(auto& i:timeline.timepoint) {
-@@ -311,6 +314,8 @@ void VDevice::createLogicalDevice(VkPhysicalDevice pdev) {
+@@ -311,6 +315,8 @@ void VDevice::createLogicalDevice(VkPhysicalDevice pdev) {
  
      robustness2Features.robustBufferAccess2 = VK_FALSE;
      robustness2Features.robustImageAccess2 = VK_FALSE;
@@ -430,7 +487,7 @@ index 3a32b81a..e1adb165 100644
  
      meshFeatures.multiviewMeshShader                    = VK_FALSE; // requires VkPhysicalDeviceMultiviewFeaturesKHR::multiview
      meshFeatures.primitiveFragmentShadingRateMeshShader = VK_FALSE; // requires vrs
-@@ -905,6 +910,15 @@ VDevice::MemIndex VDevice::memoryTypeIndex(uint32_t typeBits, VkMemoryPropertyFl
+@@ -905,6 +911,15 @@ VDevice::MemIndex VDevice::memoryTypeIndex(uint32_t typeBits, VkMemoryPropertyFl
    return ret;
    }
  
@@ -446,8 +503,63 @@ index 3a32b81a..e1adb165 100644
  VBuffer& VDevice::dummySsbo() {
    // NOTE: null desriptor is part of VK_EXT_robustness2
    std::lock_guard<std::mutex> guard(syncSsbo);
+@@ -1205,3 +1220,54 @@ std::shared_ptr<VFence> VDevice::submit(VCommandBuffer& cmd) {
+ 
+ 
+ #endif
++
++#if defined(TEMPEST_BUILD_VULKAN)
++// OpenGothic-Android: one query pool of GpuTimestampSlots x GpuTimestampsPerSlot timestamps, made at the first use; none
++// when the graphics queue has no valid bits of a timestamp
++VkQueryPool Tempest::Detail::VDevice::timestampPool() {
++  if(tsTried)
++    return tsPool;
++  tsTried = true;
++  VkPhysicalDeviceProperties prop = {};
++  vkGetPhysicalDeviceProperties(physicalDevice,&prop);
++  uint32_t qn = 0;
++  vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice,&qn,nullptr);
++  std::vector<VkQueueFamilyProperties> qf(qn);
++  vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice,&qn,qf.data());
++  uint32_t bits = 0;
++  for(auto& q:qf)
++    if(q.queueFlags & VK_QUEUE_GRAPHICS_BIT) { bits = q.timestampValidBits; break; }
++  if(bits==0 || prop.limits.timestampPeriod<=0.f) {
++    Log::i("Vulkan: no GPU timestamps on this device");
++    return VK_NULL_HANDLE;
++    }
++  tsPeriodNs = double(prop.limits.timestampPeriod);
++  tsMask     = bits>=64 ? ~uint64_t(0) : ((uint64_t(1)<<bits)-1);
++  VkQueryPoolCreateInfo info = {};
++  info.sType      = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
++  info.queryType  = VK_QUERY_TYPE_TIMESTAMP;
++  info.queryCount = Tempest::Device::GpuTimestampSlots*Tempest::Device::GpuTimestampsPerSlot;
++  if(vkCreateQueryPool(device.impl,&info,nullptr,&tsPool)!=VK_SUCCESS)
++    tsPool = VK_NULL_HANDLE;
++  Log::i("Vulkan: GPU timestamps, ",bits," bits, ",tsPeriodNs," ns a tick");
++  return tsPool;
++  }
++
++bool Tempest::Detail::VDevice::readTimestamps(uint32_t slot, uint32_t count, uint64_t* ns) {
++  if(tsPool==VK_NULL_HANDLE)
++    return false;
++  uint64_t raw[Tempest::Device::GpuTimestampsPerSlot*2] = {};
++  const VkResult r = vkGetQueryPoolResults(device.impl,tsPool,slot*Tempest::Device::GpuTimestampsPerSlot,count,sizeof(raw),raw,
++                                           2*sizeof(uint64_t),VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);
++  if(r!=VK_SUCCESS && r!=VK_NOT_READY)
++    return false;
++  if(raw[1]==0)
++    return false;                             // the first one is not there: nothing of this slot yet
++  const uint64_t t0 = raw[0] & tsMask;
++  for(uint32_t i=0; i<count; ++i) {
++    const uint64_t t = raw[i*2] & tsMask;
++    ns[i] = (raw[i*2+1]!=0 && t>=t0) ? uint64_t(double(t-t0)*tsPeriodNs) : 0;
++    }
++  return true;
++  }
++#endif
 diff --git a/Engine/gapi/vulkan/vdevice.h b/Engine/gapi/vulkan/vdevice.h
-index 73272e50..39655b2c 100644
+index 73272e50..293a11e5 100644
 --- a/Engine/gapi/vulkan/vdevice.h
 +++ b/Engine/gapi/vulkan/vdevice.h
 @@ -359,6 +359,7 @@ class VDevice : public AbstractGraphicsApi::Device {
@@ -467,7 +579,22 @@ index 73272e50..39655b2c 100644
  
      uint32_t                roundUpDescriptorCount(ShaderReflection::Class cls, size_t cnt);
      VkDescriptorSetLayout   bindlessArrayLayout(ShaderReflection::Class cls, size_t cnt);
-@@ -426,6 +429,10 @@ class VDevice : public AbstractGraphicsApi::Device {
+@@ -415,6 +418,14 @@ class VDevice : public AbstractGraphicsApi::Device {
+ 
+     VkInstance              instance           = nullptr;
+     VkPhysicalDevice        physicalDevice     = nullptr;
++
++    // OpenGothic-Android: GPU timestamps (Encoder::gpuTimestamp)
++    VkQueryPool             tsPool             = VK_NULL_HANDLE;
++    bool                    tsTried            = false;
++    double                  tsPeriodNs         = 1.0;
++    uint64_t                tsMask             = ~uint64_t(0);
++    VkQueryPool             timestampPool();
++    bool                    readTimestamps(uint32_t slot, uint32_t count, uint64_t* ns) override;
+     const bool              hasDeviceFeatures2 = false;
+     autoDevice              device;
+ 
+@@ -426,6 +437,10 @@ class VDevice : public AbstractGraphicsApi::Device {
      std::mutex              allocSync;
      VAllocator              allocator;
  
@@ -478,7 +605,7 @@ index 73272e50..39655b2c 100644
      VFramebufferMap         fboMap;
  
      VSetLayoutCache         setLayouts;
-@@ -475,6 +482,8 @@ class VDevice : public AbstractGraphicsApi::Device {
+@@ -475,6 +490,8 @@ class VDevice : public AbstractGraphicsApi::Device {
  
      std::mutex              syncSsbo;
      VBuffer                 dummySsboVal;
@@ -766,6 +893,66 @@ index 4c36c4bb..d23acff5 100644
      VkSwapchainKHR           swapChain = VK_NULL_HANDLE;
  
      uint32_t                 imgIndex = 0;
+diff --git a/Engine/graphics/device.cpp b/Engine/graphics/device.cpp
+index a0d8b705..36fcc10c 100644
+--- a/Engine/graphics/device.cpp
++++ b/Engine/graphics/device.cpp
+@@ -411,3 +411,9 @@ Detail::VideoBuffer Device::createVideoBuffer(const void *data, size_t size, Mem
+   return  buf;
+   }
+ 
++
++bool Tempest::Device::gpuTimestamps(uint32_t slot, uint32_t count, uint64_t* ns) {
++  if(dev==nullptr || slot>=GpuTimestampSlots || count==0 || count>GpuTimestampsPerSlot)
++    return false;
++  return dev->readTimestamps(slot,count,ns);
++  }
+diff --git a/Engine/graphics/device.h b/Engine/graphics/device.h
+index bc06d6d4..cf35516d 100644
+--- a/Engine/graphics/device.h
++++ b/Engine/graphics/device.h
+@@ -156,6 +156,12 @@ class Device {
+ 
+     ComputePipeline       pipeline(const Shader &comp);
+     CommandBuffer         commandBuffer();
++
++    // OpenGothic-Android: the GPU timestamps of a slot (Encoder::gpuTimestamp), in ns since its index 0; false when the
++    // device has none or they are not written yet. A timestamp not reached is 0
++    static constexpr uint32_t GpuTimestampSlots    = 4;
++    static constexpr uint32_t GpuTimestampsPerSlot = 32;
++    bool                  gpuTimestamps(uint32_t slot, uint32_t count, uint64_t* ns);
+     const Builtin&        builtin() const;
+ 
+   private:
+diff --git a/Engine/graphics/encoder.cpp b/Engine/graphics/encoder.cpp
+index 959dac5d..5cf8a1a6 100644
+--- a/Engine/graphics/encoder.cpp
++++ b/Engine/graphics/encoder.cpp
+@@ -323,3 +323,8 @@ void Encoder<CommandBuffer>::generateMipmaps(Attachment& tex) {
+   uint32_t w = tex.w(), h = tex.h();
+   impl->generateMipmap(*textureCast<Texture2d&>(tex).impl.handler,w,h,mipCount(w,h));
+   }
++
++void Tempest::Encoder<Tempest::CommandBuffer>::gpuTimestamp(uint32_t slot, uint32_t index) {
++  if(impl!=nullptr)
++    impl->writeTimestamp(slot,index);
++  }
+diff --git a/Engine/graphics/encoder.h b/Engine/graphics/encoder.h
+index 457666da..c281525f 100644
+--- a/Engine/graphics/encoder.h
++++ b/Engine/graphics/encoder.h
+@@ -119,6 +119,11 @@ class Encoder<Tempest::CommandBuffer> {
+ 
+     void generateMipmaps(Attachment& tex);
+ 
++    // OpenGothic-Android: the time the GPU reaches this point (Vulkan only, no-op elsewhere). Slot: the frame in flight
++    // (0..Device::GpuTimestampSlots-1), index 0..Device::GpuTimestampsPerSlot-1; index 0 first, before any setFramebuffer.
++    // Read with Device::gpuTimestamps once the fence of that frame was waited for
++    void gpuTimestamp(uint32_t slot, uint32_t index);
++
+   private:
+     explicit Encoder(CommandBuffer* ow);
+ 
 diff --git a/Engine/sound/sounddevice.cpp b/Engine/sound/sounddevice.cpp
 index c67acbe6..c399a3e1 100644
 --- a/Engine/sound/sounddevice.cpp
