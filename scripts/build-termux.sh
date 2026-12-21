@@ -56,6 +56,12 @@ if [ "$WHAT" = all ] || [ "$WHAT" = g3 ]; then
   else echo "!! Brak g3/ - APK bez Gothic 3"; fi
 fi
 
+# the hooks of libadrenotools (custom GPU drivers, Turnip): CMakeLists.txt copies them to gpu-jni only in its target gpu-hooks,
+# which the target OpenGothic-apk depends on - Gradle below does not build it, and without the hooks the launcher keeps the
+# driver of the phone (GpuDriver.prepareEngine: "none")
+if has gpu-hooks; then echo "== Haki sterownikow GPU (Turnip)"; cmake --build "$B" --target gpu-hooks -j2
+else echo "!! Brak celu gpu-hooks - APK bez wlasnych sterownikow GPU"; fi
+
 echo "== OpenGothic + pakowanie APK"
 GRADLE="${GRADLE:-$HOME/gradle-8.9/bin/gradle}"
 [ -x "$GRADLE" ] || GRADLE="$(command -v gradle || true)"
