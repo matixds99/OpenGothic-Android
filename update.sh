@@ -1,82 +1,86 @@
 #!/usr/bin/env bash
-# Aktualizuje repo Gothic oraz submoduly:
-#   g3 -> dev
-#   Nb -> touch-ui
-# a potem uruchamia build w Termux.
+# Pobiera najnowsza galaz Onion (Union) razem z submodulami i buduje APK w Termux:
+#   bash update.sh
 #
-# bash update.sh                    - galaz, na ktorej jest repo (Gothic albo Onion)
-# bash update.sh Onion              - przelacza na Onion (Union)
-# bash update.sh Gothic             - przelacza na Gothic
+#   g3 -> dev, nb -> touch-ui, reszta submodulow -> zapisane commity
+#
+# Skrypt pracuje na repo, w ktorym lezy, i buduje tylko galaz Onion. Lokalne zmiany w plikach repo sa odrzucane.
+# Galaz Gothic ma swoj wlasny update.sh w swoim repo.
 set -euo pipefail
 
-# repo, w ktorym lezy ten skrypt (moze byc kilka kopii, np. ~/Gothic i ~/Union/OpenGothic-Android)
-REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-[ -e "$REPO_DIR/.git" ] || REPO_DIR="$HOME/Gothic"
+BRANCH="Onion"
 G3_BRANCH="dev"
 NB_BRANCH="touch-ui"
 
 log()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[!]\033[0m %s\n' "$*" >&2; }
+die()  { printf '\033[1;31m[X]\033[0m %s\n' "$*" >&2; exit 1; }
 
-# Ustala galaz dla submodulu po nazwie, sciezce lub URL.
+# galaz submodulu, ktory nie stoi na zapisanym commicie
 branch_for() {
-  local name="${1,,}" path="${2,,}" url="${3,,}"
-  case "$name|$path|$url" in
-    *gothic-3*|g3\|*|*\|g3\|*|*/g3\|*) echo "$G3_BRANCH" ;;
-    *opengothic*|nb\|*|*\|nb\|*|*/nb\|*) echo "$NB_BRANCH" ;;
-    *) git config -f .gitmodules --get "submodule.$1.branch" 2>/dev/null || true ;;
+  case "$1" in
+    g3) echo "$G3_BRANCH" ;;
+    nb) echo "$NB_BRANCH" ;;
   esac
 }
 
-cd "$REPO_DIR"
+# zagniezdzone submoduly; laty CMake (Tempest, ZenKit) zmieniaja ich pliki, wiec gdy git nie moze przejsc na nowy commit,
+# te zmiany sa odrzucane, a CMake naklada laty jeszcze raz
+nested() {
+  git -C "$1" submodule sync --quiet --recursive
+  git -C "$1" submodule update --init --recursive ||
+    git -C "$1" submodule update --init --recursive --force
+}
 
-MAIN_BRANCH="${1:-$(git symbolic-ref --quiet --short HEAD || true)}"
-case "$MAIN_BRANCH" in
-  Gothic|Onion) ;;
-  OpenGothic-Onion) MAIN_BRANCH="Onion" ;;   # dawna nazwa galezi
-  *)
-    # nie zgadujemy: APK z innej galezi wyglada tak samo, a nie ma np. Uniona
-    warn "Nieznana galaz: ${MAIN_BRANCH:-brak}. Uzyj: bash update.sh Onion   albo   bash update.sh Gothic"
-    exit 1 ;;
-esac
-
-# 1. Glowne repo na wybranej galezi
-log "Repo glowne ($REPO_DIR) -> $MAIN_BRANCH"
-git fetch origin
-git checkout "$MAIN_BRANCH"
-git reset --hard "origin/$MAIN_BRANCH"
-
-git submodule sync --recursive
-
-# 2. Tylko submoduly najwyzszego poziomu (z .gitmodules) - bez zagniezdzonych sciezek
-while read -r key path; do
-  name="${key#submodule.}"
-  name="${name%.path}"
-  url="$(git config -f .gitmodules --get "submodule.$name.url" || true)"
-  branch="$(branch_for "$name" "$path" "$url")"
-
-  log "Submodul $name ($path) -> ${branch:-zapisany commit}"
-  git submodule update --init -- "$path"
-
-  if [ -n "$branch" ]; then
-    if git -C "$path" fetch origin "$branch"; then
-      git -C "$path" checkout -B "$branch" "origin/$branch"
-      git -C "$path" reset --hard "origin/$branch"
-    else
-      warn "Brak galezi origin/$branch w $path - zostaje zapisany commit"
-    fi
+# silnik z wlasna galezia (g3, nb): bez niego OpenGothic tez sie zbuduje, wiec blad jest tylko ostrzezeniem
+update_engine() {
+  local path="$1" branch="$2"
+  if [ ! -e "$path/.git" ]; then
+    git submodule update --init -- "$path" || return 1
   fi
+  git -C "$path" fetch origin "+refs/heads/$branch:refs/remotes/origin/$branch" || return 1
+  git -C "$path" checkout --quiet -f -B "$branch" "refs/remotes/origin/$branch" || return 1
+  nested "$path"
+}
 
-  # Zagniezdzone submoduly (np. ZenKit) aktualizowane wewnatrz danego submodulu
-  git -C "$path" submodule sync --recursive
-  git -C "$path" submodule update --init --recursive
-done < <(git config -f .gitmodules --get-regexp '^submodule\..*\.path$')
+main() {
+  case "${1:-$BRANCH}" in
+    "$BRANCH"|OpenGothic-Onion) ;;
+    *) die "Ten skrypt buduje tylko galaz $BRANCH. Galaz ${1} buduj w jej wlasnym repo." ;;
+  esac
 
-# 3. Build
-log "Build: $MAIN_BRANCH $(git log -1 --format='%h %s')"
-if [ -f scripts/build-termux.sh ]; then
-  bash scripts/build-termux.sh
-else
-  warn "Nie znaleziono scripts/build-termux.sh"
-  exit 1
-fi
+  local repo
+  repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  [ -e "$repo/.git" ] || die "$repo nie jest repo git. Uruchom update.sh z folderu repo, np. cd ~/Union/OpenGothic-Android"
+  cd "$repo"
+
+  # 1. Glowne repo. Galaz jest podana wprost: klon z --single-branch nie zna innych.
+  if [ "${ONION_UPDATED:-}" != "$repo" ]; then
+    log "Repo $repo -> $BRANCH"
+    git fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" || die "Nie moge pobrac galezi $BRANCH (internet?). Nic nie zbudowano."
+    git checkout --quiet -f -B "$BRANCH" "refs/remotes/origin/$BRANCH"
+    # dalej pracuje juz nowa wersja tego skryptu
+    ONION_UPDATED="$repo" exec bash "$repo/update.sh"
+  fi
+  unset ONION_UPDATED
+  log "Wersja: $(git log -1 --format='%h %cd %s' --date=format:'%d.%m %H:%M')"
+
+  # 2. Submoduly z .gitmodules
+  git submodule sync --quiet
+  local key path branch
+  while read -r key path; do
+    branch="$(branch_for "$path")"
+    log "Submodul $path -> ${branch:-zapisany commit}"
+    if [ -n "$branch" ]; then
+      update_engine "$path" "$branch" || warn "Nie zaktualizowano $path - buduje z tym, co jest"
+    else
+      git submodule update --init -- "$path" || git submodule update --init --force -- "$path"
+      nested "$path"
+    fi
+  done < <(git config -f .gitmodules --get-regexp '^submodule\..*\.path$')
+
+  # 3. Build
+  exec bash scripts/build-termux.sh
+}
+
+main "$@"
