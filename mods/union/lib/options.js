@@ -1,19 +1,17 @@
 // zCOption, the settings that a plugin reads. The player changes them in the tab Union, the rest is what the plugin takes
-// when nothing is set, or what fits better on the screen of a phone.
+// when nothing is set.
 "use strict";
 
 const DIR_SYSTEM = 0, DIR_SAVEGAMES = 2;
 
-/// `store` keeps {"SECTION.key": value} and what the plugins take without one (seen), `suggest(section, key)` is a value of this mod or undefined
-function createOptions({ union, option, text, makeText, store, suggest }) {
+/// `store` keeps {"SECTION.key": value} and what the plugins take without one (seen)
+function createOptions({ union, option, text, makeText, store }) {
     const known = new Map();            // "SECTION.key" -> {section, key, kind, normal, value}
     const bits = new DataView(new ArrayBuffer(4));
     const toFloat = v => { bits.setUint32(0, v); return bits.getFloat32(0); };
 
     function read(kind, section, key, normal) {
         const id = `${section.toUpperCase()}.${key}`;
-        const suggested = suggest(section.toUpperCase(), key);
-        if (suggested !== undefined) normal = suggested;
         const set = store.get(id);
         const value = set === undefined ? normal : kind === "text" ? String(set) : kind === "bool" ? Number(set) !== 0 : kind === "int" ? Math.trunc(Number(set)) || 0 : Number(set) || 0;
         store.seen(id, normal);

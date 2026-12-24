@@ -535,20 +535,66 @@ void Vm::searchInHost(ptr32_t core) {
     c.s.r[C::EAX] = first;
     });
 
-  // the making of the lists: mov edi,[ebp-0x18]; mov al,[ebx]; cmp al,0x90; je
+  // the making of the lists, all but the last byte: mov edi,[ebp-0x18]; mov al,[ebx]; cmp al,0x90; je
   loop(0x2FB50,{0x8B,0x7D,0xE8, 0x8A,0x03, 0x3C,0x90, 0x0F,0x84,0xC1,0,0,0, 0x3C,0xFF, 0x75,0x55},3,[this](C& c) {
-    const ptr32_t ebp  = c.s.r[C::EBP];
-    uint32_t      left = mem.read<uint32_t>(ebp-0x14);
-    ptr32_t       at   = c.s.r[C::EBX];
-    for(; left>1; --left, ++at) {
-      const uint8_t b = mem.read<uint8_t>(at);
-      if(b==0xFF || b==0x8B || b==0xA1 || (b>=0xB8 && b<=0xBF) || b==0x68 || b==0xE8 || b==0xE9)
-        break;
+    const ptr32_t  ebp   = c.s.r[C::EBP];
+    const ptr32_t  self  = mem.read<uint32_t>(ebp-0x10);
+    const uint32_t one   = mem.read<uint32_t>(ebp-0x18), two = mem.read<uint32_t>(ebp+8);   // the address -> the operand after it
+    uint32_t       left  = mem.read<uint32_t>(ebp-0x14);
+    ptr32_t        at    = c.s.r[C::EBX];
+    std::vector<uint8_t>  part(0x10000);
+    std::vector<uint32_t> data, calls;                     // the operands that are addresses, and the ones of the calls and jumps
+    while(left>1) {
+      const uint32_t n = std::min<uint32_t>(left-1,uint32_t(part.size()));
+      mem.copyOut(part.data(),at,n);
+      for(uint32_t i=0; i<n; ++i) {
+        const uint8_t b = part[i];
+        if(b==0xFF || b==0x8B)
+          data.push_back(two+at+i);
+        else if(b==0xA1 || b==0x68 || (b>=0xB8 && b<=0xBF))
+          data.push_back(one+at+i);
+        else if(b==0xE8 || b==0xE9)
+          calls.push_back(one+at+i);
+        }
+      at   += n;
+      left -= n;
       }
+    addTo(mem.read<uint32_t>(self+0x2C),data);
+    addTo(mem.read<uint32_t>(self+0x38),calls);
     c.s.r[C::EBX] = at;
     mem.write<uint32_t>(ebp-0x14,left);
-    c.s.r[C::EDI] = mem.read<uint32_t>(ebp-0x18);
+    c.s.r[C::EDI] = one;
     });
+  }
+
+/// Values at the end of an array of the core: {items, count, place for, bytes, bytes of the place, growth}
+void Vm::addTo(ptr32_t array, const std::vector<uint32_t>& values) {
+  const ptr32_t  items = mem.read<uint32_t>(array);
+  const uint32_t count = mem.read<uint32_t>(array+4), place = mem.read<uint32_t>(array+8);
+  const uint32_t size  = count+uint32_t(values.size());
+  if(values.empty())
+    return;
+  if(count>HeapSize/8 || size>HeapSize/8)
+    throw Fault("an array of the core is damaged");
+  ptr32_t to = items;
+  if(size>place) {
+    const uint32_t more = size+size/8;
+    to = heap.alloc(more*4);
+    if(to==0)
+      throw Fault("no memory for the plugins");
+    std::vector<uint32_t> old(count);
+    if(count!=0)
+      mem.copyOut(old.data(),items,count*4);
+    if(count!=0)
+      mem.copyIn(to,old.data(),count*4);
+    heap.free(items);
+    mem.write<uint32_t>(array,     to);
+    mem.write<uint32_t>(array+8,   more);
+    mem.write<uint32_t>(array+0x10,more*4);
+    }
+  mem.copyIn(to+count*4,values.data(),uint32_t(values.size())*4);
+  mem.write<uint32_t>(array+4,  size);
+  mem.write<uint32_t>(array+0xC,size*4);
   }
 
 uint32_t Vm::call(ptr32_t address, uint32_t ecx, uint32_t edx, const std::vector<uint32_t>& args, uint64_t budget) {

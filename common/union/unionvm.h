@@ -109,6 +109,7 @@ class Vm final {
     void          setupWindows();
     void          setupWindows2();
     void          searchInHost(ptr32_t core);
+    void          addTo(ptr32_t array, const std::vector<uint32_t>& values);
     void          bind(const char* name, uint32_t bytes, std::function<uint32_t(X86Cpu&)> fn);
     std::vector<Patch> changes(const std::vector<uint8_t>& before) const;
     std::vector<uint8_t> textNow() const;

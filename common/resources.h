@@ -13,6 +13,7 @@
 #include <map>
 #include <set>
 #include <atomic>
+#include <thread>
 
 #include "graphics/material.h"
 #include "sound/soundfx.h"
@@ -117,6 +118,9 @@ class Resources final {
     static auto                      fallbackImage() -> const Tempest::StorageImage&;
     static Tempest::Texture2d        loadTextureUncached(std::string_view name, bool forceMips = false);
     static const Tempest::Texture2d* loadTexture(std::string_view name, bool forceMips = false);
+    /// loadTexture for later: a thread reads the textures, so the first frame that draws one of them does not wait for it
+    static void                      preloadTextures(const std::vector<std::string>& names);
+    static bool                      hasTexture(std::string_view name);
     static const Tempest::Texture2d* loadUpscaledTexture(std::string_view name, bool tile, const zenkit::Font* font = nullptr);
     static const Tempest::Texture2d* loadTextureWorld(std::string_view name);
     static void                      updateTextureQuality(float quality);
@@ -283,6 +287,13 @@ class Resources final {
     std::atomic<uint32_t>                                              textureMipSkip {0};
     uint64_t                                                          textureVersion = 0;
     std::map<Tempest::Color,std::unique_ptr<Tempest::Texture2d>,Less> pixCache;
+
+    void                                                              preloadMain();
+    static void                                                       stopPreload();
+    std::mutex                                                        preloadSync;
+    std::vector<std::string>                                          preloadList;
+    bool                                                              preloadRuns = false;
+    std::thread                                                       preloadTh;
     std::unordered_map<std::string,std::unique_ptr<ProtoMesh>>        aniMeshCache;
     std::unordered_map<DecalK,std::unique_ptr<ProtoMesh>,Hash>        decalMeshCache;
     std::unordered_map<std::string,std::unique_ptr<Skeleton>>         skeletonCache;

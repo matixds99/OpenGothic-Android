@@ -52,6 +52,9 @@ class GuestMem final {
 
     bool isMapped(ptr32_t address) const { return find(address)!=nullptr; }
 
+    /// the page of an address or nullptr, it stays there as long as the memory
+    const uint8_t* page(ptr32_t address) const { return find(address); }
+
     bool isMapped(ptr32_t address, uint32_t size) const {
       if(size==0)
         return true;

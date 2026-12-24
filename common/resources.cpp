@@ -33,6 +33,7 @@
 #include "dmusic/directmusic.h"
 #include "utils/fileext.h"
 #include "utils/gthfont.h"
+#include "utils/workers.h"
 
 #include "gothic.h"
 #include "commandline.h"
@@ -449,6 +450,7 @@ void Resources::loadVdfs(const std::vector<std::u16string>& modvdfs, bool modFil
   }
 
 void Resources::unloadAll() {
+  stopPreload();
   device().waitIdle();
 
   std::lock_guard musicGuard(inst->musicSync);
@@ -471,6 +473,7 @@ void Resources::unloadAll() {
   }
 
 Resources::~Resources() {
+  stopPreload();
   DmLoader_release(dmLoader);
   inst=nullptr;
   }
@@ -1183,6 +1186,74 @@ Texture2d Resources::loadTextureUncached(std::string_view name, bool forceMips) 
 const Texture2d* Resources::loadTexture(std::string_view name, bool forceMips) {
   std::lock_guard<std::recursive_mutex> g(inst->sync);
   return inst->implLoadTexture(name,forceMips);
+  }
+
+bool Resources::hasTexture(std::string_view name) {
+  std::lock_guard<std::recursive_mutex> g(inst->sync);
+  if(inst->gothicAssets.find(name)!=nullptr)
+    return true;
+  const auto dot = name.rfind('.');
+  return dot!=std::string_view::npos && inst->gothicAssets.find(std::string(name.substr(0,dot))+"-C.TEX")!=nullptr;
+  }
+
+void Resources::preloadTextures(const std::vector<std::string>& names) {
+  std::lock_guard<std::mutex> g(inst->preloadSync);
+  inst->preloadList.insert(inst->preloadList.end(),names.rbegin(),names.rend());
+  if(inst->preloadRuns || inst->preloadList.empty())
+    return;
+  if(inst->preloadTh.joinable())
+    inst->preloadTh.join();                                // it has ended: preloadRuns is false
+  try {
+    inst->preloadTh   = std::thread([]() noexcept { inst->preloadMain(); });
+    inst->preloadRuns = true;
+    }
+  catch(const std::system_error&) {
+    inst->preloadList.clear();                             // no thread: they are loaded when they are drawn
+    }
+  }
+
+void Resources::preloadMain() {
+  Workers::setThreadName("Texture preload");
+  while(true) {
+    std::string name;
+    {
+    std::lock_guard<std::mutex> g(preloadSync);
+    if(preloadList.empty()) {
+      preloadRuns = false;
+      return;
+      }
+    name = std::move(preloadList.back());
+    preloadList.pop_back();
+    }
+    {
+    std::lock_guard<std::recursive_mutex> g(sync);
+    if(texCache.find(name)!=texCache.end())
+      continue;
+    }
+    // without the lock: the game loads and draws its own textures at the same time
+    try {
+      auto tex = implLoadTextureUncached(name,false,0);
+      if(tex.isEmpty())
+        continue;
+      auto ptr = std::make_unique<Texture2d>(std::move(tex));
+      std::lock_guard<std::recursive_mutex> g(sync);
+      texCache.emplace(std::move(name),std::move(ptr));
+      }
+    catch(const std::exception& e) {
+      Log::e("unable to preload a texture: ",e.what());
+      }
+    }
+  }
+
+void Resources::stopPreload() {
+  std::thread th;
+  {
+  std::lock_guard<std::mutex> g(inst->preloadSync);
+  inst->preloadList.clear();
+  th = std::move(inst->preloadTh);
+  }
+  if(th.joinable())
+    th.join();
   }
 
 const Texture2d* Resources::loadUpscaledTexture(std::string_view name, bool tile, const zenkit::Font* font) {

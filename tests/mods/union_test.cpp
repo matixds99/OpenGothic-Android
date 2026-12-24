@@ -234,11 +234,12 @@ const constants = { AIV_PARTYMEMBER: 15, AIV_ATTACKREASON: 1, AIV_NPCSAWPLAYERCO
 let configured = null, speedOn = null, kept = {}, refreshed = 0, near = [], killed = [], sounds = [], age = 0;
 const hero = { id: 1, valid: true, isPlayer: true, dead: false, weaponState: 0, guild: 1, damageType: 4, x: 0, y: 0, z: 0, ammo: { instance: "ITRWARROW", count: 7, crossbow: false } };
 const settings = {};
+let preloaded = null;
 const make = gothic => createTools({ gothic, language: () => "pl", seen: () => { }, value: (s, k) => k in settings ? settings[k] : null, game: {
     player: hero, npcs: { nearby: () => near }, effects: { sound: n => sounds.push(n) }, touch: { fastForward: o => { speedOn = o; }, speed: () => 2.5, toggleSpeed: () => { } },
     hud: { configure: o => { configured = o; }, refreshLabels: () => { ++refreshed; } },
     savegame: { get: (k, d) => k in kept ? kept[k] : d, set: (k, v) => { kept[k] = v; }, age: () => age, quickLoad: () => { } },
-    screen: { size: () => ({ width: 1600, height: 800, gap: null }), textSize: s => ({ width: s.length * 100, height: 200 }), hasImage: n => n === "ICON_CLOCK.TGA" },
+    screen: { size: () => ({ width: 1600, height: 800, gap: null }), textSize: s => ({ width: s.length * 100, height: 200 }), hasImage: n => n === "ICON_CLOCK.TGA", preload: n => { preloaded = n; } },
     world: { isPaused: () => false, time: () => ({ day: 10, hour: 9, minute: 5 }), symbol: n => n in constants ? { index: 1, value: constants[n] } : null }
 } });
 let next = 100;
@@ -248,6 +249,7 @@ const npc = (a, extra = {}, aiv = {}) => ({ id: ++next, isPlayer: false, dead: f
 const seen = (tools, who) => { const e = { kind: "npc", npc: who }; tools.focus(e); return e; };
 
 const g1 = make("G1");
+check("preloaded", preloaded, ["ICON_CLOCK.TGA"]);
 check("a bandit", seen(g1, npc([0, 0, 0])).color, RED);
 check("Diego", seen(g1, npc([2, 2, 2], { npcType: 1 })).color, GREEN);
 check("a friend", seen(g1, npc([3, 3, 2])).color, GREEN);
@@ -319,6 +321,47 @@ hero.x = 30; g1.tick(100);
 check("steps", [killed, sounds.length], [[1], 1]);
 check("Polish", translate({ key: "ColorNpcs", label: "ColorNpcs", hint: "x", items: ["Off", "On"] }, "pl"), { key: "ColorNpcs", label: "Kolory imion", hint: "wr\u00f3g czerwony, przyjaciel zielony", items: ["wy\u0142.", "w\u0142."] });
 console.log("tools: ok");
+)js";
+
+/// Union_XP_Bar: the pictures that the plugin itself has drawn at the same screen
+const char* const barScript = R"js(
+const { createXpBar } = require("./lib/xpbar.js");
+const check = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: ${JSON.stringify(a)} is not ${JSON.stringify(b)}`); };
+let gap = null, settings = {}, hero = { level: 2, experience: 2000, experienceNext: 3000, learningPoints: 10, talking: false };
+const defaults = {};
+const bar = createXpBar({ player: () => hero, chosen: (s, k) => settings[k], seen: (id, v) => { defaults[id] = v; },
+    display: { size: () => ({ width: 1600, height: 900, gap }), textSize: s => ({ width: s.length * 55, height: 230 }) } });
+const near = (a, b) => typeof a === "number" ? Math.abs(a - b) <= 1.5 : a === b;
+function picture(what, expected) {
+    bar.apply();
+    const now = bar.tick(16).map(i => i.image ? [i.image, i.x, i.y, i.width, i.height] : [i.text, i.x, i.y, i.color.toString(16)]);
+    if (now.length !== expected.length || !now.every((r, i) => r.every((v, k) => near(v, expected[i][k])))) check(what, now, expected);
+}
+const twice = texts => [...texts, ...texts];
+const bars = [["BAR_BACK_XP.TGA", 1100, 8000, 1000, 100], ["BAR_XP.TGA", 1150, 8015, 300, 75]];
+picture("the corner", [...bars, ...twice([["500/1500 (33%)", 1215, 7656, "ffffffff"], ["LVL: 2", 2150, 7936, "ff39ac73"], [" LP: 10", 2480, 7936, "ffcc3300"]])]);
+settings = { bNeedShowsLevelAndLPNearXP: 1, bShowTextPercent: 0, bNeedTexturesG3: 1 };
+picture("near", [["G3_" + bars[0][0], ...bars[0].slice(1)], ["G3_" + bars[1][0], ...bars[1].slice(1)], ...twice([["500/1500", 1380, 7656, "ffffffff"], ["LVL: 2", 1000, 7656, "ff39ac73"], ["LP: 10", 1870, 7656, "ffcc3300"]])]);
+settings = { bNeedShowsLevelAndLP: 0, bShowTextDigits: 0, bShowTextPercent: 0 };
+picture("only the bar", bars);
+settings = {};
+gap = { x: 3400, y: 6500, width: 1392, height: 260 };
+picture("a phone", [["BAR_BACK_XP.TGA", 3442, 6500, 1308, 260], ["BAR_XP.TGA", 3507, 6539, 392, 195], ...twice([["500/1500 (33%)", 3711, 6156, "ffffffff"], ["LVL: 2", 3442, 5903, "ff39ac73"], ["LP: 10", 4366, 5903, "ffcc3300"]])]);
+const text = () => bar.tick(16)[2].text;
+Object.assign(hero, { experience: 2999 });
+check("more", text(), "1499/1500 (99%)");
+Object.assign(hero, { level: 3, experience: 3000, experienceNext: 5000 });
+check("a level", text(), "0/2000 (0%)");
+// scripts with levels of their own: the last level is the begin, as soon as it was seen
+Object.assign(hero, { level: 4, experience: 5100, experienceNext: 5200 });
+check("other scripts", text(), "100/200 (50%)");
+hero.talking = true; check("a talk", bar.tick(16), []); hero.talking = false;
+bar.key(); check("the key is off", bar.tick(16).length > 0, true);
+settings = { enableHideMode: 1 }; check("hidden", bar.tick(16), []);
+bar.key(); check("shown", bar.tick(16).length > 0, true);
+hero = null; check("no world", bar.tick(16), []);
+check("defaults", [defaults["UNION_XP_BAR.bShowTextDigits"], bar.options().length], [true, 23]);
+console.log("bar: ok");
 )js";
 
 /// the calls that a plugin makes, at the addresses of Gothic 2
@@ -605,12 +648,19 @@ int main(int argc, char** argv) {
   restart({});
   CHECK(logged("tools: ok"));
   host.stop(*mod);
+  std::ofstream(root/"mods"/"union"/"index.js",std::ios::binary) << barScript;
+  restart({});
+  for(auto& l:host.lines())
+    if(l.level==ModHost::LogLine::Error)
+      std::fprintf(stderr,"%s\n",l.text.c_str());
+  CHECK(logged("bar: ok"));
+  host.stop(*mod);
   fs::copy_file(fs::path(argv[1])/"mods"/"union"/"index.js",root/"mods"/"union"/"index.js",fs::copy_options::overwrite_existing);
 
   // the wisp is made by the mod: it works without the program of the game, and it is called from the page of the plugin
   exe.clear();
   restart({{"UNION_WISP_H.DLL","not read"}});
-  CHECK(logged("UNION_WISP_H.DLL: works") && logged("Gothic2.exe is missing"));
+  CHECK(logged("UNION_WISP_H.DLL: works") && !logged("missing"));
   {
   MenuPage page;
   pageText("pl",page);
@@ -624,6 +674,9 @@ int main(int argc, char** argv) {
   CHECK(pageText("en",page)=="UNION_WISP_H | Enabled=no | Apply now | This plugin has no settings");
   press(page,"Enabled",1);
   }
+  // no plugin runs in the program of the game: it is not read
+  restart({{"UNION_XP_BAR.DLL","not read"},{"ZUNIONUTILS.DLL","not read"},{"ZUTILITIES.DLL","not read"}});
+  CHECK(logged("UNION_XP_BAR.DLL: works") && logged("ZUNIONUTILS.DLL: unneeded") && !logged("missing"));
   restart({{"ZUTILITIES.DLL","not read"}});
   CHECK(logged("ZUTILITIES.DLL: works"));
   {

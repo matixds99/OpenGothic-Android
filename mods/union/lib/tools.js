@@ -102,6 +102,11 @@ function labelOf(i, { missionFirst, isGothic2, constant, isRead }) {
     return i.useFunction !== "" ? [known[0] === "UNKNOWN" ? "USABLE" : known[0], PINK] : known;
 }
 
+// all pictures of labelOf
+const WEAPONS = ["WPN_MANA", "WPN_DEX", "WPN_MACE", "WPN_AXE", "WPN_SWORD"];
+const LABELS = [...WEAPONS, ...WEAPONS.map(w => w + "_2H"), "WPN_BOW", "WPN_CROSSBOW", "MUN_BOW", "MUN_CROSSBOW", "SHIELD", "ARM_HELMET", "ARM_DEX", "ARM_MANA", "ARM_STR", "AMULET", "RING", "BELT", "BRACELET", "SHOES",
+    "FOOD_DRINK", "FOOD_HERB", "FOOD_ELSE", "POTION", "SPELL", "RUNE", "MAGIC", "TABLET", "MAP", "DOCS", "TORCH", "MONEY", "SECRET", "VALUABLES", "TROPHY", "KEY", "UNKNOWN", "USABLE", "MISSION"];
+
 /// the color of a chest or of a door
 function lockColor(l) {
     if (!l.locked) return !l.container ? WHITE : l.empty ? GRAY : OPEN;
@@ -150,6 +155,18 @@ function createTools({ game, gothic, value, seen, language }) {
             quickSave: quick, saveText: print ? t().saved : "", loadText: print ? t().loaded : ""
         });
         game.touch.fastForward(on("UseTimeMultiplier"));
+        preload();
+    }
+
+    /// The pictures are big and packed. Without this the game would stop for a moment at the first hit and at the first look into the inventory.
+    function preload() {
+        if (!game.screen.preload || !game.player.valid) return;
+        const names = [];
+        if ((setting("DamagePopupMode") !== 0 && on("DamagePopupShowIcons")) || setting("ShowTargetProtection") !== 0) names.push(...DAMAGE.map(d => `DMGICON_${d[0]}.TGA`), "ICON_PROTECTIONS.TGA");
+        if (setting("SaveReminder") >= 0 || setting("ShowSystemTime") > 0 || on("ShowGameTime")) names.push("ICON_CLOCK.TGA");
+        if (on("LabelItems")) names.push(...LABELS.map(l => `LABEL_${l}.TGA`));
+        game.screen.preload(names.filter(n => game.screen.hasImage(n)));
+        if (setting("DamagePopupMode") !== 0) game.screen.textSize("0", FONT);       // the font too
     }
 
     // --- the name in the focus
@@ -348,7 +365,7 @@ function createTools({ game, gothic, value, seen, language }) {
     apply();
     return {
         apply, focus, label, damage, tick, key, used,
-        newGame: () => { symbols.clear(); functions.clear(); pictures.clear(); popups = []; step = null; game.hud.refreshLabels(); },
+        newGame: () => { symbols.clear(); functions.clear(); pictures.clear(); popups = []; step = null; game.hud.refreshLabels(); preload(); },
         /// the row of this mod in the page of the plugin, see pages.js
         rows: () => [{ id: "tools reminder", type: "choice", label: t().reminder, hint: t().reminderHint, value: Math.max(0, REMINDERS.indexOf(setting("SaveReminder"))), items: REMINDERS.map(m => m < 0 ? t().off : t().minutes(m)) }],
         reminder: at => REMINDERS[at]

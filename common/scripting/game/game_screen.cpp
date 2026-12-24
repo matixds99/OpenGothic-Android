@@ -111,7 +111,23 @@ JSValue draw(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
 
 /// screen.hasImage(name): there is such a texture in the game or in a volume
 JSValue hasImage(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
-  return JS_NewBool(ctx,argc>0 && Resources::loadTexture(js::str(ctx,argv[0]))!=nullptr);
+  return JS_NewBool(ctx,argc>0 && Resources::hasTexture(js::str(ctx,argv[0])));
+  }
+
+/// screen.preload(names): these textures are drawn soon. They are read in the background, the game does not wait for them
+JSValue preload(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  std::vector<std::string> names;
+  int64_t                  size = 0;
+  if(argc>0 && JS_IsArray(argv[0]) && JS_GetLength(ctx,argv[0],&size)<0)
+    return JS_EXCEPTION;
+  for(int64_t i=0; i<std::min<int64_t>(size,512); ++i) {
+    JSValue v = JS_GetPropertyInt64(ctx,argv[0],i);
+    if(JS_IsString(v))
+      names.push_back(js::str(ctx,v));
+    JS_FreeValue(ctx,v);
+    }
+  Resources::preloadTextures(names);
+  return JS_UNDEFINED;
   }
 
 /// screen.textSize(text, font): {width, height} as drawn by screen.draw, 0..8192 is the whole screen
@@ -158,6 +174,7 @@ void game::installScreen(JSContext* ctx) {
   js::fn(ctx,screen,"textSize",textSize,2);
   js::fn(ctx,screen,"size",size,0);
   js::fn(ctx,screen,"hasImage",hasImage,1);
+  js::fn(ctx,screen,"preload",preload,1);
   JS_SetPropertyStr(ctx,global,"screen",screen);
   JS_FreeValue(ctx,global);
   }

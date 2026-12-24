@@ -3,6 +3,18 @@
 Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu JavaScript, na Androidzie.
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
+## 25.12.2026
+
+### Mod Union 0.5.1: szybszy start, mniej przycięć
+
+- **Start gry**: zestaw XP Bar + zUtilities + Ognik + zUnionUtils uruchamia się w teście na komputerze w ok. 10 ms zamiast ok. 2 s.
+- **Union_XP_Bar** rysuje teraz sam mod. Obraz jest taki sam jak z oryginalnej wtyczki (704 porównane obrazy). Działa też chowanie paska: Shift+H, gdy pozwala na to ustawienie.
+- **zUnionUtils** naprawia okno oryginalnego programu, więc w OpenGothic jest niepotrzebna i nie jest już uruchamiana.
+- Plik exe gry i `Shw32.dll` są wczytywane tylko dla wtyczek, które naprawdę w nich działają.
+- Pozostałe wtyczki DLL startują szybciej: zwykle ok. 70 ms zamiast 400 ms (wymaga nowego APK). zNoFriendlyFire i zViewExtender nadal potrzebują 1-2 s.
+- **W grze** (wymaga nowego APK): liczby obrażeń nie tworzą już nowej czcionki w każdej klatce, a ikony zUtilities wczytują się w tle zaraz po wejściu do świata.
+- Dla modów JS: `screen.preload(names)`.
+
 ## 24.12.2026
 
 ### Mod Union 0.5.0: zUtilities
@@ -75,10 +87,11 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 | ImproveWeaponDamageAssignment | działa |
 | Union_Ognik (UNION_WISP_H) | działa |
 | zUtilities | działa |
-| Union_XP_Bar | działa, klawisz do chowania paska nie |
+| Union_XP_Bar | działa |
 | zNoFriendlyFire | ciosy tak, celowanie jeszcze nie |
 | zBinkFix | niepotrzebna, OpenGothic sam odtwarza filmy |
-| zUnionUtils, Union_Hotbar, Union_TimedOverlays, FreeAim, SplashDamage i inne | ładują się, ale jeszcze nic nie zmieniają w grze |
+| zUnionUtils | niepotrzebna, naprawia okno oryginalnego programu |
+| Union_Hotbar, Union_TimedOverlays, FreeAim, SplashDamage i inne | ładują się, ale jeszcze nic nie zmieniają w grze |
 | zBugFixes, zMarkItems, zMiscUtils, zTorchControl, Union_QuickLoot | nie ładują się, brakuje części biblioteki C++ |
 | FixSoundManager | nie ładuje się |
 

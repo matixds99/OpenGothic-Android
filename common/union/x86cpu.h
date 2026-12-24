@@ -69,7 +69,20 @@ class X86Cpu final {
     void     fpu(uint8_t op);
     bool     sse(uint8_t op);
 
-    template<class T> T fetch() { const T v = mem.read<T>(s.eip); s.eip += uint32_t(sizeof(T)); return v; }
+    // the code is read from the page of the last instruction; a page that is mapped stays where it is
+    template<class T> T fetch() {
+      const uint32_t off = s.eip&(GuestMem::PageSize-1);
+      if((s.eip>>GuestMem::PageBits)!=codePage) {
+        code     = mem.page(s.eip);
+        codePage = code==nullptr ? uint32_t(-1) : s.eip>>GuestMem::PageBits;
+        }
+      T v;
+      if(code!=nullptr && off+sizeof(T)<=GuestMem::PageSize)
+        std::memcpy(&v,code+off,sizeof(T)); else
+        v = mem.read<T>(s.eip);
+      s.eip += uint32_t(sizeof(T));
+      return v;
+      }
     Modrm    modrm();
     template<class T> T    getReg(uint8_t i) const;
     template<class T> void setReg(uint8_t i, T v);
@@ -94,6 +107,8 @@ class X86Cpu final {
     Xmm      rmXmm(const Modrm& m, uint32_t size) const;
     [[noreturn]] void unknown(const char* what) const;
 
+    const uint8_t* code     = nullptr;
+    uint32_t       codePage = uint32_t(-1);
     uint32_t tsc     = 0;
     ptr32_t  begin   = 0;
     ptr32_t  segment = 0;

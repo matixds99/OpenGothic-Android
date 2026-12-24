@@ -5,14 +5,17 @@ const engines = require("./lib/engines.js");
 const { createRuntime } = require("./lib/runtime.js");
 
 const engine = engines[GothicJS.game];
-const suggestions = require("./lib/suggestions.js");
 const { createPages } = require("./lib/pages.js");
 const { createWisp, FILE: WISP, SECTION: WISP_SECTION } = require("./lib/wisp.js");
+const { createXpBar, FILE: XP_BAR } = require("./lib/xpbar.js");
 const { createTools, translate, FILE: TOOLS, SECTION: TOOLS_SECTION } = require("./lib/tools.js");
 let runtime = null, message = "", plugins = [];
 
 // what the plugin repairs does not exist here, so there is nothing to load
-const unneeded = { "ZBINKFIX.DLL": "OpenGothic plays the videos without binkw32.dll." };
+const unneeded = {
+    "ZBINKFIX.DLL": "OpenGothic plays the videos without binkw32.dll.",
+    "ZUNIONUTILS.DLL": "It repairs the window of the original program, OpenGothic has its own."
+};
 
 const isOff = name => storage.get("off", []).includes(name);
 
@@ -74,6 +77,7 @@ function setSetting(id, value) {
     storage.set("settings", all);
     storage.save();
     if (tools !== null) tools.apply();
+    if (bar !== null) bar.apply();
 }
 
 /// what a plugin takes when nothing is set: the menu shows it also before the plugin has asked in this game
@@ -109,6 +113,9 @@ let wisp = null;
 // zUtilities: the same, see lib/tools.js
 let tools = null;
 
+// Union_XP_Bar: the same, see lib/xpbar.js
+let bar = null;
+
 const symbol = name => typeof world === "undefined" ? null : world.symbol(name);
 
 function startWisp() {
@@ -136,6 +143,20 @@ function startTools() {
     events.on("world:change", tools.newGame);
 }
 
+function startXpBar() {
+    const p = plugins.find(x => x.name.toUpperCase() === XP_BAR);
+    if (p === undefined || isOff(p.name)) return;
+    p.own = true;
+    p.state = "works";
+    p.detail = "made by this mod with the settings and the pictures of the plugin";
+    bar = createXpBar({
+        display, seen,
+        player: () => typeof player !== "undefined" && player.valid !== false ? player : null,
+        chosen: (section, key) => { const id = sameId(settings(), `${section.toUpperCase()}.${key}`); return id === undefined ? undefined : settings()[id]; }
+    });
+    events.on("world:change", bar.newGame);
+}
+
 function start() {
     runtime = null;
     message = "";
@@ -143,7 +164,11 @@ function start() {
     plugins = union.list().map(p => ({ ...p, state: "off", detail: "", patches: [], loaded: false, silent: new Set(), error: "" }));
     startWisp();
     startTools();
+    startXpBar();
     if (plugins.length === 0) { message = "No plugins in System/Autorun or in the VDF files."; return; }
+    for (const p of plugins) if (!isOff(p.name) && p.name.toUpperCase() in unneeded) { p.own = true; p.state = "unneeded"; p.detail = unneeded[p.name.toUpperCase()]; }
+    // the program of the game and the core of Union are big: they are read only for a plugin that runs in them
+    if (plugins.every(p => p.own || isOff(p.name))) return;
     try {
         if (!union.open()) {
             message = GothicJS.game === "G1" ? "GothicMod.exe is missing in the System folder." : "Gothic2.exe is missing in the System folder.";
@@ -151,8 +176,7 @@ function start() {
         }
         const r = createRuntime({
             union, engine, symbol, display, log: t => console.warn(t),
-            store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], seen },
-            suggest: (section, key) => suggestions.option(display, section, key)
+            store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], seen }
         });
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
         r.define();
@@ -163,7 +187,6 @@ function start() {
     }
     for (const p of plugins) {
         if (isOff(p.name) || p.own) continue;
-        if (p.name.toUpperCase() in unneeded) { p.state = "unneeded"; p.detail = unneeded[p.name.toUpperCase()]; continue; }
         try {
             p.patches = union.load(p.name).patches;
             p.loaded = true;
@@ -188,7 +211,6 @@ report();
 function enter() {
     const hero = typeof player !== "undefined" && player.valid !== false ? player : null;
     runtime.updatePlayer(hero);
-    for (const [name, content] of suggestions.files(hero)) union.file(name, content);
 }
 
 let drawn = false;
@@ -219,6 +241,7 @@ function frame() {
 
 events.on("tick", e => {
     const picture = frame();
+    if (bar !== null) picture.push(...bar.tick(e && e.dt || 0));
     if (wisp !== null) picture.push(...wisp.tick(e && e.dt || 0));
     if (tools !== null) picture.push(...tools.tick(e && e.dt || 0));
     if (typeof screen !== "undefined" && (picture.length > 0 || drawn)) screen.draw(picture);
@@ -227,6 +250,7 @@ events.on("tick", e => {
 
 events.on("key:down", ({ key }) => {
     if (wisp !== null && key === "F5" && input.isDown("Shift")) wisp.key();
+    if (bar !== null && key === "H" && input.isDown("Shift")) bar.key();
     if (tools !== null) tools.key(key);
 });
 
@@ -289,7 +313,7 @@ if (typeof ui !== "undefined") {
             if (wisp !== null && p.name.toUpperCase() === WISP && ui.checkbox(wisp.rows()[0].label, wisp.isCalled()) !== wisp.isCalled()) wisp.call(!wisp.isCalled());
             ui.separator();
         }
-        const list = runtime === null ? [] : runtime.options.list();
+        const list = [...(runtime === null ? [] : runtime.options.list()), ...(bar === null ? [] : bar.options())];
         if (list.length > 0) ui.text("Settings of the plugins");
         for (const o of list) ui.withId(o.id, () => {
             const label = `${o.key}  (${o.section})`;

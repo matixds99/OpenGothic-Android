@@ -11,7 +11,7 @@ const POINT = 64;                       // DAM_POINT
 const weaponMode = who => who.weaponState < 2 ? who.weaponState : who.weaponState + 1;
 
 /// `symbol(name)` looks into the scripts of the game: {index, value} or null
-function createRuntime({ union, engine, log, symbol, display, store, suggest }) {
+function createRuntime({ union, engine, log, symbol, display, store }) {
     // the characters that the plugins have seen: they remember the addresses, so a character keeps its own
     const objects = new Map();          // id -> address
     const characters = new Map();       // address -> the character of the last call
@@ -36,7 +36,7 @@ function createRuntime({ union, engine, log, symbol, display, store, suggest }) 
         union.call(engine.zstring.create, ptr, textPtr);
     };
     const views = createViews({ union, view: engine.view, text: zstring, makeText, display });
-    const options = createOptions({ union, option: engine.option, text: zstring, makeText, store, suggest });
+    const options = createOptions({ union, option: engine.option, text: zstring, makeText, store });
 
     function define() {
         const { npc, parser, game } = engine;

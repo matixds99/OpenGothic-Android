@@ -82,7 +82,10 @@ void ModOverlay::paint(Painter& p) {
         }
       const Color color(float((i.color>>16)&0xFF)/255.f,float((i.color>>8)&0xFF)/255.f,float(i.color&0xFF)/255.f,float(i.color>>24)/255.f);
       if(!i.font.empty()) {
-        const auto fnt = Resources::font(i.font,Resources::FontType::Normal,fontScale()*i.scale).tinted(color);
+        // a copy with another size: Resources::font keeps a font for every size, and the numbers of the damage grow in every frame
+        auto fnt = Resources::font(i.font,Resources::FontType::Normal,fontScale()).tinted(color);
+        if(i.scale!=1.f)
+          fnt.setScale(fontScale()*i.scale);
         fnt.drawText(p,int(ox),int(oy)+fnt.pixelSize(),i.name);
         continue;
         }
