@@ -74,6 +74,7 @@ A script that works for longer than 400 ms in one call (or 4 s at the start) is 
 | `player:damage` | the health of the player fell | `{damage, health, maxHealth}` |
 | `player:death` | the player died | - |
 | `key:down`, `key:up` | the keyboard | `{key}`, like `"A"`, `"F1"`, `"Space"`, `"Return"`, `"Up"` |
+| `combat:attributes` | a hit with a weapon: what the attributes of the attacker add to the damage. The handler may set `bonus` | `{attacker, victim, type, strength, dexterity, weaponMode, weapon: {condAtr, condValue} or null, bonus}` |
 | `dialog:line` | a line of a dialogue starts | `{text, speaker, voice, player, recorded}`: the text (UTF-8), the name of the speaker, the voice number of the character, whether the player speaks, whether the line has a recording |
 
 ### Timers
@@ -120,6 +121,9 @@ Connections with the games of other players (TCP). Nothing blocks, the answers c
 | `net:error` | `{peer, error}`, the connection could not be made |
 
 A mod can talk to anybody that it connects to, so it should not take the commands of a stranger without checking them, see `mods/coop/lib/protocol.js`.
+
+### `union`
+The plugins (DLL) of Union, see [UNION.md](UNION.md).
 
 ### `world`
 `world.name()`, `world.changeLevel(zen, waypoint)` (the player goes to another world), `world.time()` → `{day, hour, minute}`, `world.setTime(hour, minute)`, `world.waypoint(name)` → `{x, y, z}` or `null`. `world.takeShots()` → the arrows and bolts that were shot since the last call (the first call starts to watch): `[[item, x, y, z, vx, vy, vz, shooter], ...]`, where `shooter` is the number of the character, `0xFFFFFFFE` for the player. `world.shoot(item, x, y, z, vx, vy, vz)` makes an arrow or a bolt fly as it was shot in another game: it makes no damage here, the one who has shot it takes care of that (spells are not shot this way).

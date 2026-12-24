@@ -70,6 +70,8 @@ void game::setup() {
     installTts(ctx);
     };
 
+  setupUnion(host);
+
   registerBuiltinMods(host);
   host.scan();
   host.startEnabled();

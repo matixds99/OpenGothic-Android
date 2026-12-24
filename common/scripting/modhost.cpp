@@ -371,6 +371,24 @@ void ModHost::emit(std::string_view event, const ArgBuilder& builder) {
     }
   }
 
+void ModHost::filter(std::string_view event, const ArgBuilder& builder, const std::function<void(JSContext*,JSValueConst)>& read) {
+  const std::string name(event);
+  for(auto& m:list) {
+    if(!m->isRunning())
+      continue;
+    auto it = m->events.find(name);
+    if(it==m->events.end() || it->second.empty())
+      continue;
+    JSContext* ctx = m->ctx;
+    JSValue    arg = builder(ctx);
+    emitTo(*m,name,arg,true);
+    if(m->ctx==ctx) {
+      read(ctx,arg);
+      JS_FreeValue(ctx,arg);
+      }
+    }
+  }
+
 // --- time
 
 void ModHost::runTimers(Mod& m) {
@@ -504,6 +522,7 @@ void ModHost::release(Mod& mod) {
     return;
 
   api::releaseNet(mod);
+  api::releaseUnion(mod);
   JSContext* ctx = mod.ctx;
   for(auto& e:mod.events) {
     for(auto& h:e.second)
@@ -611,6 +630,7 @@ bool ModHost::start(Mod& mod) {
   api::installStorage(mod.ctx,mod);
   api::installRequire(mod.ctx);
   api::installNet(mod.ctx);
+  api::installUnion(mod.ctx);
   loadStorage(mod);
   if(binder) {
     Mod* prev = running;

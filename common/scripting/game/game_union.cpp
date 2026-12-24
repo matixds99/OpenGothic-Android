@@ -1,0 +1,122 @@
+#include "scripting/gameapi.h"
+
+#include <algorithm>
+#include <cctype>
+#include <filesystem>
+
+#include "gothic.h"
+#include "resources.h"
+#include "scripting/modutil.h"
+#include "world/objects/item.h"
+#include "world/objects/npc.h"
+
+using namespace Scripting;
+
+/// The files of Union for the object `union` of the scripts and the places of the game where the plugins are asked.
+
+namespace {
+
+std::string upper(std::string s) {
+  for(auto& c:s)
+    c = char(std::toupper(static_cast<unsigned char>(c)));
+  return s;
+  }
+
+/// a file of System/Autorun of the folder of the game, in any case
+bool readHostPlugin(const std::string& name, std::string& out) {
+  const auto autorun = Gothic::nestedPath({u"System",u"Autorun"},Tempest::Dir::FT_Dir);
+  if(autorun.empty())
+    return false;
+  std::error_code ec;
+  const std::filesystem::path root(autorun);
+  for(auto it = std::filesystem::recursive_directory_iterator(root,ec); !ec && it!=std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
+    std::error_code ef;
+    const auto file = it->path().filename().generic_u8string();
+    if(it->is_regular_file(ef) && upper(std::string(file.begin(),file.end()))==name)
+      return readFile(it->path(),out);
+    }
+  return false;
+  }
+
+}
+
+void game::setupUnion(ModHost& host) {
+  host.unionExe = [](std::string& out) {
+    // the plugins of Gothic 1 are made for the program of the player kit
+    const std::initializer_list<const char16_t*> names1 = {u"GothicMod.exe",u"Gothic.exe"};
+    const std::initializer_list<const char16_t*> names2 = {u"Gothic2.exe"};
+    for(auto* n:Gothic::inst().version().game==1 ? names1 : names2) {
+      const auto path = Gothic::nestedPath({u"System",n},Tempest::Dir::FT_File);
+      std::error_code ec;
+      if(!path.empty() && std::filesystem::is_regular_file(std::filesystem::path(path),ec) && readFile(std::filesystem::path(path),out))
+        return true;
+      }
+    return false;
+    };
+
+  host.unionPlugins = [] {
+    std::vector<ModHost::UnionFile> ret;
+    for(auto& p:Resources::unionParts().plugins) {
+      // "NAME (where)"
+      const auto at = p.find(" (");
+      const auto name = p.substr(0,at)+".DLL";
+      if(std::any_of(ret.begin(),ret.end(),[&](const ModHost::UnionFile& f){ return f.name==name; }))
+        continue;
+      ret.push_back({name,at==std::string::npos ? "" : p.substr(at+2,p.size()-at-3)});
+      }
+    std::sort(ret.begin(),ret.end(),[](const ModHost::UnionFile& a, const ModHost::UnionFile& b){ return a.name<b.name; });
+    return ret;
+    };
+
+  host.unionRead = [](const std::string& name, std::string& out) {
+    const auto n = upper(name);
+    if(!n.ends_with(".DLL") || n.find_first_of("/\\")!=std::string::npos)
+      return false;
+    if(Resources::hasFile(n)) {
+      const auto d = Resources::getFileData(n);
+      out.assign(d.begin(),d.end());
+      return !out.empty();
+      }
+    return readHostPlugin(n,out);
+    };
+  }
+
+int32_t game::attributeBonus(Npc& attacker, Npc& victim, int32_t damageType, int32_t bonus) {
+  auto& host = ModHost::inst();
+  if(!host.hasHandlers("combat:attributes"))
+    return bonus;
+
+  host.filter("combat:attributes",[&](JSContext* ctx) {
+    JSValue o = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx,o,"attacker",  wrapNpc(ctx,attacker));
+    JS_SetPropertyStr(ctx,o,"victim",    wrapNpc(ctx,victim));
+    JS_SetPropertyStr(ctx,o,"type",      JS_NewInt32(ctx,damageType));
+    JS_SetPropertyStr(ctx,o,"strength",  JS_NewInt32(ctx,attacker.attribute(ATR_STRENGTH)));
+    JS_SetPropertyStr(ctx,o,"dexterity", JS_NewInt32(ctx,attacker.attribute(ATR_DEXTERITY)));
+    JS_SetPropertyStr(ctx,o,"weaponMode",JS_NewInt32(ctx,int32_t(attacker.weaponState())));
+    JS_SetPropertyStr(ctx,o,"bonus",     JS_NewInt32(ctx,bonus));
+    JSValue w = JS_NULL;
+    if(auto* it = attacker.inventory().activeWeapon()) {
+      auto& h = it->handle();
+      JSValue atr = JS_NewArray(ctx), val = JS_NewArray(ctx);
+      for(uint32_t i=0; i<3; ++i) {
+        JS_SetPropertyUint32(ctx,atr,i,JS_NewInt32(ctx,h.cond_atr[i]));
+        JS_SetPropertyUint32(ctx,val,i,JS_NewInt32(ctx,h.cond_value[i]));
+        }
+      w = JS_NewObject(ctx);
+      JS_SetPropertyStr(ctx,w,"condAtr",  atr);
+      JS_SetPropertyStr(ctx,w,"condValue",val);
+      }
+    JS_SetPropertyStr(ctx,o,"weapon",w);
+    return o;
+    },
+    [&](JSContext* ctx, JSValueConst o) {
+      JSValue v = JS_GetPropertyStr(ctx,o,"bonus");
+      double  d = 0;
+      // a broken plugin does not make a hit of a billion
+      if(JS_IsNumber(v) && JS_ToFloat64(ctx,&d,v)==0 && d>=-100000 && d<=100000)
+        bonus = int32_t(d);
+      JS_FreeValue(ctx,v);
+      });
+  return bonus;
+  }

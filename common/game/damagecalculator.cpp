@@ -5,6 +5,7 @@
 #include "world/world.h"
 #include "world/bullet.h"
 #include "gothic.h"
+#include "scripting/gameapi.h"
 
 #include <Tempest/Log>
 
@@ -156,7 +157,7 @@ DamageCalculator::Val DamageCalculator::swordDamage(Npc& nsrc, Npc& nother) {
   // Swords/Fists
   const int dtype      = damageTypeMask(nsrc);
   Talent    tal        = TALENT_UNKNOWN;
-  int       str        = nsrc.attribute(Attribute::ATR_STRENGTH);
+  int       str        = Scripting::game::attributeBonus(nsrc,nother,dtype,nsrc.attribute(Attribute::ATR_STRENGTH));
   int       critChance = int(script.rand(100));
 
   int value = 0;

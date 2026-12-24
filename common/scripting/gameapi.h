@@ -14,6 +14,8 @@ namespace Scripting::game {
 
 /// Connects the mods with the game: folders of the mods, the objects of the game in the scripts
 void setup();
+/// The files of the plugins of Union for the scripts, see game_union.cpp
+void setupUnion(ModHost& host);
 
 // --- objects of the scripts
 void installNpc   (JSContext* ctx);   // the prototype of the characters, see game_npc.cpp
@@ -58,5 +60,7 @@ std::string keyName(int key);
 /// A line of a dialogue starts (dialog:line: text, speaker, voice, player, recorded). True when a mod reads it with tts.speak:
 /// the line then lasts as long as it is read, and its recording is silent.
 bool dialogLine(std::string_view text, int voice, std::string_view speaker, bool isPlayer, bool recorded);
+/// combat:attributes: what the attributes of the attacker add to a hit with a weapon, the plugins of Union may change it
+int32_t attributeBonus(Npc& attacker, Npc& victim, int32_t damageType, int32_t bonus);
 
 }

@@ -202,7 +202,8 @@ See the [JavaScript modding API](docs/MODS.md) for manifests, examples and the a
 ### Compatibility limitations
 
 - Ikarus and LeGo support is incomplete. Mods depending on these libraries may be blocked or may not work correctly.
-- Windows-specific engine extensions such as Union, Ninja, AST and the Gothic DX11 Renderer are not supported by the OpenGothic Android engine.
+- Plugins of Union (DLL) are experimental, see [docs/UNION.md](docs/UNION.md): one plugin works for now.
+- Other Windows-specific engine extensions such as Ninja, AST and the Gothic DX11 Renderer are not supported by the OpenGothic Android engine.
 - New Balance and Gothic 3 use separate ports, with their own compatibility and feature sets.
 - See [Ikarus compatibility notes](docs/IKARUS.md) and [Archolos testing notes](docs/ARCHOLOS_TESTING.md) for known limitations.
 

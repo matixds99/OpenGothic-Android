@@ -110,6 +110,7 @@ class Mod final {
     uint64_t                                   storageSaved = 0;
     uint32_t                                   nextId       = 1;
     std::shared_ptr<void>                      netState;    // connections of the mod, see api/api_net.cpp
+    std::shared_ptr<void>                      unionState;  // the process of the plugins of Union, see api/api_union.cpp
     bool                                       fastForward  = false;   // touch.fastForward(true)
     CombatOptions                              combat;                 // combat.configure(...)
     std::vector<std::string>                   hideVisuals;            // world.setHiddenVisuals(...)
@@ -157,6 +158,15 @@ class ModHost final {
     /// Everything that is written by mods and by the host goes here too
     std::function<void(const LogLine&)>   logSink;
 
+    // --- the plugins of Union (the object `union` of the scripts), the files are found by the game
+    struct UnionFile {
+      std::string                           name;    // ZNOFRIENDLYFIRE.DLL
+      std::string                           where;   // the volume or the folder
+      };
+    std::function<bool(std::string& file)>                          unionExe;
+    std::function<std::vector<UnionFile>()>                         unionPlugins;
+    std::function<bool(const std::string& name, std::string& file)> unionRead;
+
     // --- mods
     /// A mod that comes with the program. It is found by scan() unless a folder or a zip file has a mod of the same id:
     /// so a mod of the program can be replaced by a newer one in the folder of the mods.
@@ -191,6 +201,8 @@ class ModHost final {
     /// Calls handlers of the event in all running mods. arg creates the argument in the context of a mod.
     using ArgBuilder = std::function<JSValue(JSContext*)>;
     void emit(std::string_view event, const ArgBuilder& arg = {});
+    /// As emit, but the handlers may change the argument (the fields of the object): `read` sees it after each mod
+    void filter(std::string_view event, const ArgBuilder& arg, const std::function<void(JSContext*,JSValueConst)>& read);
     bool hasHandlers(std::string_view event) const;
     /// Calls handlers of one mod
     void emitTo(Mod& mod, const std::string& event, JSValueConst arg, bool hasArg);

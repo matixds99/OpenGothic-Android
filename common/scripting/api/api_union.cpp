@@ -1,0 +1,323 @@
+#include "scripting/modjs.h"
+
+#include <cstring>
+#include <memory>
+
+#include "union/unionvm.h"
+
+using namespace Scripting;
+
+/// union: the plugins (DLL) of Union in the scripts. The script decides which plugins are loaded, answers for the
+/// functions of the engine that they call and runs the places of the engine that they change. See docs/UNION.md.
+namespace {
+
+using Cpu = Union::X86Cpu;
+
+struct State {
+  std::unique_ptr<Union::Vm> vm;
+  std::vector<JSValue>       answers;          // the functions of union.define
+  int                        depth = 0;
+  };
+
+State& state(JSContext* ctx) {
+  auto& s = js::mod(ctx).unionState;
+  if(s==nullptr)
+    s = std::make_shared<State>();
+  return *static_cast<State*>(s.get());
+  }
+
+Union::Vm& process(JSContext* ctx) {
+  auto& s = state(ctx);
+  if(s.vm==nullptr)
+    throw Union::Fault("call union.open() first");
+  return *s.vm;
+  }
+
+/// A Fault of the plugin is an Error of the script
+template<class F>
+JSValue guarded(JSContext* ctx, F f) {
+  try {
+    return f();
+    }
+  catch(const std::exception& e) {
+    return JS_ThrowInternalError(ctx,"union: %s",e.what());
+    }
+  }
+
+uint32_t number(JSContext* ctx, JSValueConst v) {
+  if(JS_IsBool(v))
+    return JS_ToBool(ctx,v) ? 1 : 0;
+  if(!JS_IsNumber(v))
+    return 0;
+  uint32_t r = 0;
+  JS_ToUint32(ctx,&r,v);
+  return r;
+  }
+
+uint32_t argument(JSContext* ctx, int argc, JSValueConst* argv, int i) {
+  return i<argc ? number(ctx,argv[i]) : 0;
+  }
+
+/// union.open(): a new process with the program of the game. false when the player has no Gothic.exe in his folder.
+JSValue open(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  return guarded(ctx,[&] {
+    auto& s = state(ctx);
+    if(s.depth>0)
+      throw Union::Fault("a plugin works now");
+    std::string exe;
+    auto& host = ModHost::inst();
+    if(!host.unionExe || !host.unionExe(exe))
+      return JS_FALSE;
+    auto vm = std::make_unique<Union::Vm>();
+    vm->loadExe(exe);
+    for(auto& f:s.answers)
+      JS_FreeValue(ctx,f);
+    s.answers.clear();
+    s.vm = std::move(vm);
+    return JS_TRUE;
+    });
+  }
+
+/// union.list(): the plugins that the game has found: [{name, where}]
+JSValue list(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  JSValue  a = JS_NewArray(ctx);
+  uint32_t n = 0;
+  auto&    host = ModHost::inst();
+  if(host.unionPlugins) {
+    for(auto& p:host.unionPlugins()) {
+      JSValue o = JS_NewObject(ctx);
+      JS_SetPropertyStr(ctx,o,"name", JS_NewString(ctx,p.name.c_str()));
+      JS_SetPropertyStr(ctx,o,"where",JS_NewString(ctx,p.where.c_str()));
+      JS_SetPropertyUint32(ctx,a,n++,o);
+      }
+    }
+  return a;
+  }
+
+/// union.load(name): {name, base, size, patches: [[address, size], ...]}, throws when the plugin does not work here
+JSValue load(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  if(argc<1)
+    return JS_ThrowTypeError(ctx,"union.load(name)");
+  const std::string name = js::str(ctx,argv[0]);
+  return guarded(ctx,[&] {
+    auto&       vm = process(ctx);
+    std::string file;
+    auto&       host = ModHost::inst();
+    if(!host.unionRead || !host.unionRead(name,file))
+      throw Union::Fault("no plugin "+name);
+    auto& s = state(ctx);
+    ++s.depth;
+    const Union::Vm::Plugin* p = nullptr;
+    try { p = &vm.load(name,file); } catch(...) { --s.depth; throw; }
+    --s.depth;
+    JSValue o = JS_NewObject(ctx), a = JS_NewArray(ctx);
+    for(uint32_t i=0; i<p->patches.size(); ++i) {
+      JSValue e = JS_NewArray(ctx);
+      JS_SetPropertyUint32(ctx,e,0,JS_NewUint32(ctx,p->patches[i].address));
+      JS_SetPropertyUint32(ctx,e,1,JS_NewUint32(ctx,p->patches[i].size));
+      JS_SetPropertyUint32(ctx,a,i,e);
+      }
+    JS_SetPropertyStr(ctx,o,"name",   JS_NewString(ctx,p->name.c_str()));
+    JS_SetPropertyStr(ctx,o,"base",   JS_NewUint32(ctx,p->base));
+    JS_SetPropertyStr(ctx,o,"size",   JS_NewUint32(ctx,p->size));
+    JS_SetPropertyStr(ctx,o,"patches",a);
+    return o;
+    });
+  }
+
+/// union.define(address, {args, cdecl, float}, fn): fn answers for a function of the engine. A thiscall (default) gives
+/// (this, ...args), cdecl only the arguments. `float`: the result is a number of the floating point.
+JSValue define(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  if(argc<3 || !JS_IsFunction(ctx,argv[2]))
+    return JS_ThrowTypeError(ctx,"union.define(address, options, function)");
+  const uint32_t address = number(ctx,argv[0]);
+  int  args = 0;
+  bool cdeclCall = false, isFloat = false;
+  if(JS_IsObject(argv[1])) {
+    js::getInt (ctx,argv[1],"args", args);
+    js::getBool(ctx,argv[1],"cdecl",cdeclCall);
+    js::getBool(ctx,argv[1],"float",isFloat);
+    }
+  if(args<0 || args>16)
+    return JS_ThrowRangeError(ctx,"union.define: 0..16 arguments");
+
+  return guarded(ctx,[&] {
+    auto& vm = process(ctx);
+    auto& s  = state(ctx);
+    const size_t index = s.answers.size();
+    vm.define(address,cdeclCall ? 0 : uint32_t(args)*4,[ctx,st = &s,index,args,cdeclCall,isFloat](Cpu& cpu) -> uint32_t {
+      std::vector<JSValue> a;
+      if(!cdeclCall)
+        a.push_back(JS_NewUint32(ctx,cpu.s.r[Cpu::ECX]));
+      for(int i=0; i<args; ++i)
+        a.push_back(JS_NewUint32(ctx,cpu.arg(uint32_t(i))));
+      JSValue r = JS_Call(ctx,st->answers[index],JS_UNDEFINED,int(a.size()),a.data());
+      if(JS_IsException(r))
+        throw Union::Fault(js::exception(ctx));
+      if(isFloat) {
+        double d = 0;
+        JS_ToFloat64(ctx,&d,r);
+        cpu.fpush(d);
+        }
+      const uint32_t v = number(ctx,r);
+      JS_FreeValue(ctx,r);
+      return v;
+      });
+    s.answers.push_back(JS_DupValue(ctx,argv[2]));
+    return JS_UNDEFINED;
+    });
+  }
+
+/// union.allow(address): the original code of the player's program works for this function
+JSValue allow(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  return guarded(ctx,[&] {
+    process(ctx).allow(argument(ctx,argc,argv,0));
+    return JS_UNDEFINED;
+    });
+  }
+
+/// union.call(address, ecx, ...args)
+JSValue call(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  return guarded(ctx,[&] {
+    auto& vm = process(ctx);
+    auto& s  = state(ctx);
+    if(s.depth>=16)
+      throw Union::Fault("too many calls inside of calls");
+    std::vector<uint32_t> args;
+    for(int i=2; i<argc; ++i)
+      args.push_back(number(ctx,argv[i]));
+    uint32_t r = 0;
+    ++s.depth;
+    try { r = vm.call(argument(ctx,argc,argv,0),argument(ctx,argc,argv,1),0,args); } catch(...) { --s.depth; throw; }
+    --s.depth;
+    return JS_NewUint32(ctx,r);
+    });
+  }
+
+constexpr const char* regNames[8] = {"eax","ecx","edx","ebx","esp","ebp","esi","edi"};
+
+/// union.run(start, stop, regs): runs the code of the engine from `start` until `stop`, gives the registers back
+JSValue run(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  return guarded(ctx,[&] {
+    auto&    vm = process(ctx);
+    auto&    s  = state(ctx);
+    uint32_t r[8] = {};
+    if(s.depth>=16)
+      throw Union::Fault("too many calls inside of calls");
+    if(argc>2 && JS_IsObject(argv[2])) {
+      for(int i=0; i<8; ++i) {
+        JSValue v = JS_GetPropertyStr(ctx,argv[2],regNames[i]);
+        r[i] = number(ctx,v);
+        JS_FreeValue(ctx,v);
+        }
+      }
+    ++s.depth;
+    try { vm.run(argument(ctx,argc,argv,0),argument(ctx,argc,argv,1),r); } catch(...) { --s.depth; throw; }
+    --s.depth;
+    JSValue o = JS_NewObject(ctx);
+    for(int i=0; i<8; ++i)
+      JS_SetPropertyStr(ctx,o,regNames[i],JS_NewUint32(ctx,r[i]));
+    return o;
+    });
+  }
+
+/// union.isPatched(address, size): a plugin has changed the code there
+JSValue isPatched(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  return guarded(ctx,[&] {
+    const uint32_t size = argc>1 ? argument(ctx,argc,argv,1) : 5;
+    return JS_NewBool(ctx,process(ctx).isPatched(argument(ctx,argc,argv,0),std::min<uint32_t>(size,65536)));
+    });
+  }
+
+enum Access { U8, U16, U32, I32, F32 };
+
+/// union.u8 / u16 / u32 / i32 / f32 (address[, value]): the memory of the process
+JSValue access(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, int type) {
+  return guarded(ctx,[&] {
+    auto&          mem = process(ctx).mem;
+    const uint32_t a   = argument(ctx,argc,argv,0);
+    if(argc>1) {
+      const uint32_t v = number(ctx,argv[1]);
+      switch(type) {
+        case U8:  mem.write<uint8_t> (a,uint8_t(v));  break;
+        case U16: mem.write<uint16_t>(a,uint16_t(v)); break;
+        case F32: { double d = 0; JS_ToFloat64(ctx,&d,argv[1]); mem.write<float>(a,float(d)); break; }
+        default:  mem.write<uint32_t>(a,v); break;
+        }
+      return JS_UNDEFINED;
+      }
+    switch(type) {
+      case U8:  return JS_NewUint32(ctx,mem.read<uint8_t>(a));
+      case U16: return JS_NewUint32(ctx,mem.read<uint16_t>(a));
+      case I32: return JS_NewInt32(ctx,mem.read<int32_t>(a));
+      case F32: return JS_NewFloat64(ctx,double(mem.read<float>(a)));
+      default:  return JS_NewUint32(ctx,mem.read<uint32_t>(a));
+      }
+    });
+  }
+
+/// union.alloc(size) / union.free(address): zeroed memory of the process
+JSValue alloc(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  return guarded(ctx,[&] {
+    const uint32_t a = process(ctx).heap.alloc(argument(ctx,argc,argv,0));
+    if(a==0)
+      throw Union::Fault("no memory for the plugins");
+    return JS_NewUint32(ctx,a);
+    });
+  }
+
+JSValue release(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  return guarded(ctx,[&] {
+    process(ctx).heap.free(argument(ctx,argc,argv,0));
+    return JS_UNDEFINED;
+    });
+  }
+
+/// union.str(address[, text]): a text that ends with zero
+JSValue text(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  return guarded(ctx,[&] {
+    auto&          mem = process(ctx).mem;
+    const uint32_t a   = argument(ctx,argc,argv,0);
+    if(argc>1) {
+      const auto s = js::str(ctx,argv[1]);
+      mem.copyIn(a,s.c_str(),uint32_t(s.size()+1));
+      return JS_UNDEFINED;
+      }
+    const auto s = mem.cstr(a);
+    return JS_NewStringLen(ctx,s.data(),s.size());
+    });
+  }
+
+}
+
+void api::installUnion(JSContext* ctx) {
+  JSValue global = JS_GetGlobalObject(ctx);
+  JSValue o      = JS_NewObject(ctx);
+  js::fn(ctx,o,"open",     open,     0);
+  js::fn(ctx,o,"list",     list,     0);
+  js::fn(ctx,o,"load",     load,     1);
+  js::fn(ctx,o,"define",   define,   3);
+  js::fn(ctx,o,"allow",    allow,    1);
+  js::fn(ctx,o,"call",     call,     2);
+  js::fn(ctx,o,"run",      run,      3);
+  js::fn(ctx,o,"isPatched",isPatched,2);
+  js::fn(ctx,o,"alloc",    alloc,    1);
+  js::fn(ctx,o,"free",     release,  1);
+  js::fn(ctx,o,"str",      text,     1);
+  js::fnMagic(ctx,o,"u8", access,1,U8);
+  js::fnMagic(ctx,o,"u16",access,1,U16);
+  js::fnMagic(ctx,o,"u32",access,1,U32);
+  js::fnMagic(ctx,o,"i32",access,1,I32);
+  js::fnMagic(ctx,o,"f32",access,1,F32);
+  JS_SetPropertyStr(ctx,global,"union",o);
+  JS_FreeValue(ctx,global);
+  }
+
+void api::releaseUnion(Mod& mod) {
+  if(mod.unionState==nullptr)
+    return;
+  auto* s = static_cast<State*>(mod.unionState.get());
+  for(auto& f:s->answers)
+    JS_FreeValue(mod.ctx,f);
+  mod.unionState.reset();
+  }

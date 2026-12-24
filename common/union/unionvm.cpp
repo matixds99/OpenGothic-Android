@@ -1,0 +1,553 @@
+#include "unionvm.h"
+
+#include <chrono>
+#include <cctype>
+#include <cmath>
+#include <cstdlib>
+
+using namespace Union;
+
+/// The header of a program of Windows. The files come from anywhere: every offset is checked.
+struct Vm::Image {
+  struct Section { uint32_t address, vsize, offset, size; bool code; };
+
+  explicit Image(const std::string& f):file(f) {
+    if(at<uint16_t>(0)!=0x5A4D)
+      throw Fault("not a program of Windows");
+    const uint32_t nt = at<uint32_t>(0x3C);
+    if(at<uint32_t>(nt)!=0x4550 || at<uint16_t>(nt+4)!=0x014C || at<uint16_t>(nt+24)!=0x010B)
+      throw Fault("not a program of 32-bit x86");
+    const uint32_t count = at<uint16_t>(nt+6), opt = nt+24;
+    isDll    = (at<uint16_t>(nt+22)&0x2000)!=0;
+    entry    = at<uint32_t>(opt+16);
+    base     = at<uint32_t>(opt+28);
+    size     = at<uint32_t>(opt+56);
+    headers  = std::min<uint32_t>(at<uint32_t>(opt+60),uint32_t(f.size()));
+    if(size==0 || size>0x08000000 || headers>size)
+      throw Fault("the image is damaged");
+    const uint32_t dirs = std::min<uint32_t>(at<uint32_t>(opt+92),16);
+    for(uint32_t i=0; i<dirs; ++i) {
+      dir[i]     = at<uint32_t>(opt+96+i*8);
+      dirSize[i] = at<uint32_t>(opt+100+i*8);
+      }
+    const uint32_t table = opt+at<uint16_t>(nt+20);
+    for(uint32_t i=0; i<count; ++i) {
+      const uint32_t h = table+i*40;
+      Section s{at<uint32_t>(h+12),at<uint32_t>(h+8),at<uint32_t>(h+20),at<uint32_t>(h+16),(at<uint32_t>(h+36)&0x20)!=0};
+      s.size = s.vsize==0 ? s.size : std::min(s.size,s.vsize);
+      if(s.address>size || s.size>size-s.address || s.offset>f.size() || s.size>f.size()-s.offset)
+        throw Fault("a section of the image is damaged");
+      sections.push_back(s);
+      }
+    }
+
+  template<class T>
+  T at(uint64_t o) const {
+    if(o+sizeof(T)>file.size())
+      throw Fault("the file is too short");
+    T v;
+    std::memcpy(&v,file.data()+o,sizeof(T));
+    return v;
+    }
+
+  const std::string&   file;
+  std::vector<Section> sections;
+  uint32_t             entry = 0, base = 0, size = 0, headers = 0;
+  uint32_t             dir[16] = {}, dirSize[16] = {};
+  bool                 isDll = false;
+  };
+
+static std::string upper(std::string s) {
+  for(auto& c:s)
+    c = char(std::toupper(static_cast<unsigned char>(c)));
+  return s;
+  }
+
+Vm::Vm():cpu(mem), heap(mem,HeapBegin,HeapSize) {
+  mem.map(StackTop-StackSize,StackSize);
+  mem.map(ReturnPad,16);
+  mem.map(Teb,0x2000);
+  mem.write<uint32_t>(Teb,0xFFFFFFFFu);                    // the end of the list of the exception handlers
+  mem.write<uint32_t>(Teb+0x04,StackTop);
+  mem.write<uint32_t>(Teb+0x08,StackTop-StackSize);
+  mem.write<uint32_t>(Teb+0x18,Teb);
+  mem.write<uint32_t>(Teb+0x2C,Teb+0x1000);                // the slots of thread_local, one for a module
+  mem.write<uint32_t>(Teb+0x30,Teb+0x1800);
+  cpu.fsBase   = Teb;
+  cpu.s.r[X86Cpu::ESP] = StackTop-0x1000;
+  cpu.onBranch = [this](ptr32_t from, ptr32_t to, bool call) {
+    if(to-textBase>=textSize)
+      return;
+    if(!call && from-textBase<textSize)
+      return;
+    if(allowed.find(to)==allowed.end())
+      throw Fault("the function of the engine "+hex(to)+" is not answered (called at "+hex(from)+")");
+    };
+  setupWindows();
+  }
+
+ptr32_t Vm::mapImage(const Image& pe, ptr32_t base) {
+  mem.map(base,pe.size);
+  mem.copyIn(base,pe.file.data(),pe.headers);
+  for(auto& s:pe.sections)
+    mem.copyIn(base+s.address,pe.file.data()+s.offset,s.size);
+  return base;
+  }
+
+void Vm::relocate(const Image& pe, ptr32_t base) {
+  const uint32_t delta = base-pe.base;
+  if(delta==0)
+    return;
+  if(pe.dir[5]==0)
+    throw Fault("the DLL cannot be moved to another address");
+  uint32_t       at  = pe.dir[5];
+  const uint32_t end = at+pe.dirSize[5];
+  while(at+8<=end && at+8<=pe.size) {
+    const uint32_t page = mem.read<uint32_t>(base+at), size = mem.read<uint32_t>(base+at+4);
+    if(size<8 || size>end-at)
+      break;
+    for(uint32_t i=8; i+2<=size; i+=2) {
+      const uint16_t e = mem.read<uint16_t>(base+at+i);
+      const uint32_t a = page+(e&0xFFF);
+      if((e>>12)==3 && a+4<=pe.size)
+        mem.write<uint32_t>(base+a,mem.read<uint32_t>(base+a)+delta);
+      }
+    at += size;
+    }
+  }
+
+ptr32_t Vm::importOf(const std::string& dll, const std::string& name) {
+  const std::string key = upper(dll)+"!"+name;
+  auto it = thunks.find(key);
+  if(it!=thunks.end())
+    return it->second;
+  const ptr32_t a = nextThunk;
+  nextThunk += 16;
+  mem.map(a,16);
+  mem.write<uint16_t>(a,0x0B0F);
+  thunks[key] = a;
+  auto w = windows.find(name);
+  if(w==windows.end())
+    cpu.traps[a] = [key](X86Cpu&) { throw Fault("the function of Windows "+key+" is not supported"); };
+  else
+    cpu.traps[a] = [imp = w->second](X86Cpu& c) {
+      const uint32_t r = imp.fn(c);
+      c.s.r[X86Cpu::EAX] = r;
+      c.ret(imp.bytes);
+      };
+  return a;
+  }
+
+void Vm::bindImports(const Image& pe, ptr32_t base) {
+  if(pe.dir[1]==0)
+    return;
+  for(uint32_t d=base+pe.dir[1], n=0; n<256; d+=20, ++n) {
+    const uint32_t names = mem.read<uint32_t>(d), nameAt = mem.read<uint32_t>(d+12), iat = mem.read<uint32_t>(d+16);
+    if(nameAt==0 || iat==0)
+      break;
+    const std::string dll = mem.cstr(base+nameAt,260);
+    if(pe.isDll) {
+      // the core of Union gives objects and not only functions: a plugin that needs it would read rubbish
+      const auto u = upper(dll);
+      if(u=="SHW32.DLL" || u=="ZVIEWEXTENDER.DLL")
+        throw Fault("it needs "+dll+" (the core of Union 1.0), which is not supported yet");
+      }
+    for(uint32_t i=0; i<65536; ++i) {
+      const uint32_t v = mem.read<uint32_t>(base+(names!=0 ? names : iat)+i*4);
+      if(v==0)
+        break;
+      const std::string fn = (v&0x80000000u) ? "#"+std::to_string(v&0xFFFF) : mem.cstr(base+v+2,1024);
+      mem.write<uint32_t>(base+iat+i*4,importOf(dll,fn));
+      }
+    }
+  }
+
+std::vector<uint8_t> Vm::textNow() const {
+  std::vector<uint8_t> t(textSize);
+  if(textSize!=0)
+    mem.copyOut(t.data(),textBase,textSize);
+  return t;
+  }
+
+std::vector<Vm::Patch> Vm::changes(const std::vector<uint8_t>& before) const {
+  std::vector<Patch> r;
+  const auto now = textNow();
+  for(uint32_t i=0; i<now.size(); ++i) {
+    if(now[i]==before[i])
+      continue;
+    const ptr32_t a = textBase+i;
+    // a byte that is the same by chance does not cut a patch in two
+    if(!r.empty() && a-(r.back().address+r.back().size)<4)
+      r.back().size = a-r.back().address+1;
+    else
+      r.push_back({a,1});
+    }
+  return r;
+  }
+
+void Vm::loadExe(const std::string& file) {
+  if(hasExe())
+    throw Fault("the program of the game is loaded already");
+  const Image pe(file);
+  if(pe.isDll || pe.base!=ExeBase || pe.size>0x01000000)
+    throw Fault("not the program of Gothic");
+  const Image::Section* text = nullptr;
+  for(auto& s:pe.sections)
+    if(s.code && text==nullptr)
+      text = &s;
+  if(text==nullptr || text->size==0)
+    throw Fault("the program has no code");
+  mapImage(pe,ExeBase);
+  bindImports(pe,ExeBase);
+  textBase = ExeBase+text->address;
+  textSize = text->size;
+  original = textNow();
+  }
+
+const Vm::Plugin& Vm::load(const std::string& name, const std::string& file) {
+  if(!hasExe())
+    throw Fault("the program of the game is not loaded");
+  for(auto& p:list)
+    if(p.name==name)
+      throw Fault("the plugin is loaded already");
+  const Image pe(file);
+  if(!pe.isDll)
+    throw Fault("not a DLL");
+  if(pe.size>DllEnd-nextDll)
+    throw Fault("no place for the DLL");
+
+  Plugin p;
+  p.name  = name;
+  p.size  = pe.size;
+  p.base  = mapImage(pe,nextDll);
+  p.entry = pe.entry==0 ? 0 : p.base+pe.entry;
+  nextDll += (pe.size+0xFFFFu)&~0xFFFFu;
+
+  const auto before = textNow();
+  try {
+    relocate(pe,p.base);
+    bindImports(pe,p.base);
+    if(pe.dir[9]!=0) {                                     // thread_local
+      const ptr32_t  t     = p.base+pe.dir[9];
+      const uint32_t begin = mem.read<uint32_t>(t), end = mem.read<uint32_t>(t+4), zero = mem.read<uint32_t>(t+16);
+      const uint32_t slot  = uint32_t(list.size())+1;
+      if(end<begin || end-begin>0x100000 || zero>0x100000 || slot>=256)
+        throw Fault("the thread_local data are damaged");
+      const ptr32_t block = heap.alloc(end-begin+zero+16);
+      std::vector<uint8_t> b(end-begin);
+      mem.copyOut(b.data(),begin,uint32_t(b.size()));
+      mem.copyIn(block,b.data(),uint32_t(b.size()));
+      mem.write<uint32_t>(Teb+0x1000+slot*4,block);
+      mem.write<uint32_t>(mem.read<uint32_t>(t+8),slot);
+      }
+    if(p.entry!=0 && call(p.entry,0,0,{p.base,1,0},LoadBudget)==0)
+      throw Fault("its DllMain has refused to work");
+    }
+  catch(const Fault&) {
+    mem.copyIn(textBase,before.data(),textSize);
+    throw;
+    }
+  p.patches = changes(before);
+  list.push_back(std::move(p));
+  return list.back();
+  }
+
+void Vm::define(ptr32_t address, uint32_t bytes, std::function<uint32_t(X86Cpu&)> fn) {
+  if(!hasExe() || address-textBase>=textSize || textSize-(address-textBase)<7)
+    throw Fault(hex(address)+" is not in the code of the game");
+  static constexpr uint8_t code[7] = {0x0F,0x1F,0x44,0x00,0x00, 0x0F,0x0B};
+  // the place of a function that a plugin has hooked already keeps the hook: only the new answer is taken
+  if(cpu.traps.find(address+5)==cpu.traps.end()) {
+    if(isPatched(address,sizeof(code)))
+      throw Fault(hex(address)+" is changed by a plugin: the answers come before the plugins");
+    mem.copyIn(address,code,sizeof(code));
+    std::memcpy(original.data()+(address-textBase),code,sizeof(code));
+    }
+  allowed[address]   = true;
+  allowed[address+5] = true;                               // the way back from a hook at the begin of the function
+  cpu.traps[address+5] = [f = std::move(fn),bytes](X86Cpu& c) {
+    const uint32_t r = f(c);
+    c.s.r[X86Cpu::EAX] = r;
+    c.ret(bytes);
+    };
+  }
+
+uint32_t Vm::call(ptr32_t address, uint32_t ecx, uint32_t edx, const std::vector<uint32_t>& args, uint64_t budget) {
+  const auto saved = cpu.s;
+  try {
+    for(size_t i=args.size(); i>0; --i)
+      cpu.push(args[i-1]);
+    cpu.push(ReturnPad);
+    cpu.s.r[X86Cpu::ECX] = ecx;
+    cpu.s.r[X86Cpu::EDX] = edx;
+    cpu.s.df  = false;
+    cpu.s.eip = address;
+    cpu.run(ReturnPad,budget);
+    }
+  catch(...) {
+    cpu.s = saved;
+    mem.write<uint32_t>(Teb,0xFFFFFFFFu);
+    throw;
+    }
+  const uint32_t r = cpu.s.r[X86Cpu::EAX];
+  cpu.s = saved;
+  return r;
+  }
+
+void Vm::run(ptr32_t start, ptr32_t stop, uint32_t (&regs)[8]) {
+  const auto saved = cpu.s;
+  const uint32_t esp = cpu.s.r[X86Cpu::ESP];
+  std::memcpy(cpu.s.r,regs,sizeof(regs));
+  if(regs[X86Cpu::ESP]==0)
+    cpu.s.r[X86Cpu::ESP] = (esp-0x1000)&~15u;              // the variables of the function of the engine
+  cpu.s.df  = false;
+  cpu.s.eip = start;
+  try {
+    cpu.run(stop,CallBudget);
+    }
+  catch(...) {
+    cpu.s = saved;
+    mem.write<uint32_t>(Teb,0xFFFFFFFFu);
+    throw;
+    }
+  std::memcpy(regs,cpu.s.r,sizeof(regs));
+  cpu.s = saved;
+  }
+
+bool Vm::isPatched(ptr32_t address, uint32_t size) const {
+  for(uint32_t i=0; i<size; ++i)
+    if(address+i-textBase<textSize && mem.read<uint8_t>(address+i)!=original[address+i-textBase])
+      return true;
+  return false;
+  }
+
+// --- Windows
+
+void Vm::bind(const char* name, uint32_t bytes, std::function<uint32_t(X86Cpu&)> fn) {
+  windows[name] = {bytes,std::move(fn)};
+  }
+
+std::string Vm::format(ptr32_t fmt, ptr32_t args) const {
+  const std::string f = mem.cstr(fmt);
+  std::string       r;
+  for(size_t i=0; i<f.size(); ++i) {
+    if(f[i]!='%') { r += f[i]; continue; }
+    if(++i<f.size() && f[i]=='%') { r += '%'; continue; }
+    std::string spec = "%";
+    for(; i<f.size() && (std::strchr("+- #0.",f[i])!=nullptr || std::isdigit(static_cast<unsigned char>(f[i])) || f[i]=='*'); ++i) {
+      if(f[i]=='*') { spec += std::to_string(mem.read<int32_t>(args)); args += 4; }
+      else          spec += f[i];
+      }
+    if(spec.size()>16)
+      throw Fault("a wrong format of a text");
+    bool wide = false;
+    for(; i<f.size() && std::strchr("hlLIwzjt",f[i])!=nullptr; ++i) {
+      if(f[i]=='I' && f.compare(i,3,"I64")==0) { wide = true; i += 2; }
+      if(f[i]=='l' && f.compare(i,2,"ll")==0)  { wide = true; i += 1; }
+      }
+    if(i>=f.size())
+      break;
+    // a width of a million would be a text of a million letters
+    if(std::atoi(spec.c_str()+std::min(spec.size(),spec.find_first_of("123456789")))>4096)
+      throw Fault("a wrong format of a text");
+    char b[4608];
+    const char c = f[i];
+    if(std::strchr("diuxXoc",c)!=nullptr) {
+      long long v = 0;
+      if(wide)                    { v = mem.read<int64_t>(args); args += 8; }
+      else if(c=='d' || c=='i')   { v = mem.read<int32_t>(args); args += 4; }
+      else                        { v = mem.read<uint32_t>(args); args += 4; }
+      if(c=='c') { r += char(v); continue; }
+      std::snprintf(b,sizeof(b),(spec+"ll"+c).c_str(),v);
+      }
+    else if(std::strchr("fFeEgG",c)!=nullptr) {
+      const double v = mem.read<double>(args); args += 8;
+      std::snprintf(b,sizeof(b),(spec+c).c_str(),v);
+      }
+    else if(c=='s') {
+      const ptr32_t p = mem.read<uint32_t>(args); args += 4;
+      const std::string s = p==0 ? "(null)" : mem.cstr(p,4096);
+      std::snprintf(b,sizeof(b),(spec+"s").c_str(),s.c_str());
+      }
+    else if(c=='p') {
+      std::snprintf(b,sizeof(b),"%08X",mem.read<uint32_t>(args)); args += 4;
+      }
+    else
+      throw Fault(std::string("the format %")+c+" is not supported");
+    r += b;
+    }
+  return r;
+  }
+
+void Vm::setupWindows() {
+  using C = X86Cpu;
+  const auto ms = [] {
+    return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+    };
+  const auto constant = [](uint32_t v) { return [v](C&) { return v; }; };
+  const auto stop     = [](const char* what) { return [what](C&) -> uint32_t { throw Fault(what); }; };
+  const auto copyText = [this](ptr32_t dst, uint32_t size, const std::string& s) -> uint32_t {
+    if(size==0 || dst==0)
+      return 0;
+    const uint32_t n = std::min<uint32_t>(uint32_t(s.size()),size-1);
+    mem.copyIn(dst,s.data(),n);
+    mem.write<uint8_t>(dst+n,0);
+    return n;
+    };
+  const auto move = [this](C& c) -> uint32_t {
+    std::vector<uint8_t> b(std::min<uint32_t>(c.arg(2),HeapSize));
+    mem.copyOut(b.data(),c.arg(1),uint32_t(b.size()));
+    mem.copyIn (c.arg(0),b.data(),uint32_t(b.size()));
+    return c.arg(0);
+    };
+
+  // KERNEL32: stdcall
+  bind("VirtualProtect",16,[this](C& c) -> uint32_t {
+    if(!mem.isMapped(c.arg(0),std::max<uint32_t>(c.arg(1),1)))
+      return 0;
+    if(c.arg(3)!=0)
+      mem.write<uint32_t>(c.arg(3),0x20);
+    return 1;
+    });
+  bind("FlushInstructionCache",12,constant(1));
+  bind("GetCurrentProcess",     0,constant(0xFFFFFFFFu));
+  bind("GetCurrentThread",      0,constant(0xFFFFFFFEu));
+  bind("GetCurrentProcessId",   0,constant(4));
+  bind("GetCurrentThreadId",    0,constant(8));
+  bind("IsDebuggerPresent",     0,constant(0));
+  bind("IsProcessorFeaturePresent",4,[](C& c) -> uint32_t { return c.arg(0)==10 ? 1 : 0; });
+  bind("GetModuleHandleA",4,[this](C& c) -> uint32_t {
+    if(c.arg(0)==0)
+      return ExeBase;
+    const auto n = upper(mem.cstr(c.arg(0),260));
+    for(auto& p:list) {
+      const auto u = upper(p.name);
+      if(n==u || n+".DLL"==u)
+        return p.base;
+      }
+    return 0;                                              // no other plugin: it does not look for a conflict with it
+    });
+  bind("GetProcAddress",8,[this](C& c) -> uint32_t {
+    if(c.arg(1)<0x10000)
+      return 0;
+    const auto n = mem.cstr(c.arg(1),260);
+    return windows.find(n)==windows.end() ? 0 : importOf("KERNEL32.DLL",n);
+    });
+  bind("LoadLibraryA",4,constant(0));
+  bind("GetModuleFileNameA",12,[copyText](C& c) { return copyText(c.arg(1),c.arg(2),"C:\\Gothic\\System\\Gothic2.exe"); });
+  bind("GetPrivateProfileIntA",16,[](C& c) { return c.arg(2); });
+  bind("GetPrivateProfileStringA",24,[this,copyText](C& c) { return copyText(c.arg(3),c.arg(4),c.arg(2)==0 ? "" : mem.cstr(c.arg(2),4096)); });
+  bind("WritePrivateProfileStringA",16,constant(1));
+  bind("QueryPerformanceCounter",  4,[this,ms](C& c) -> uint32_t { mem.write<uint64_t>(c.arg(0),ms()*1000); return 1; });
+  bind("QueryPerformanceFrequency",4,[this](C& c) -> uint32_t { mem.write<uint64_t>(c.arg(0),1000000); return 1; });
+  bind("GetSystemTimeAsFileTime",4,[this,ms](C& c) -> uint32_t { mem.write<uint64_t>(c.arg(0),ms()*10000+116444736000000000ull); return 0; });
+  bind("GetTickCount",0,[ms](C&) { return uint32_t(ms()); });
+  bind("GetTickCount64",0,[ms](C& c) { c.s.r[C::EDX] = uint32_t(ms()>>32); return uint32_t(ms()); });
+  bind("timeGetTime",0,[ms](C&) { return uint32_t(ms()); });
+  bind("InitializeSListHead",4,[this](C& c) -> uint32_t { mem.write<uint64_t>(c.arg(0),0); return 0; });
+  bind("SetUnhandledExceptionFilter",4,constant(0));
+  bind("UnhandledExceptionFilter",4,stop("an exception of the plugin"));
+  bind("TerminateProcess",8,stop("the plugin wants to end the game"));
+  bind("DisableThreadLibraryCalls",4,constant(1));
+
+  // USER32, SHLWAPI: stdcall
+  bind("ClipCursor",4,constant(1));
+  bind("ShowCursor",4,constant(0));
+  bind("ShowWindow",8,constant(0));
+  bind("GetClientRect",8,[this](C& c) -> uint32_t {
+    const uint32_t r[4] = {0,0,1280,720};
+    mem.copyIn(c.arg(1),r,sizeof(r));
+    return 1;
+    });
+  bind("PathRemoveFileSpecA",4,[this](C& c) -> uint32_t {
+    const auto s = mem.cstr(c.arg(0),260);
+    const auto p = s.find_last_of("\\/");
+    if(p==std::string::npos)
+      return 0;
+    mem.write<uint8_t>(c.arg(0)+uint32_t(p),0);
+    return 1;
+    });
+
+  // the C library: cdecl
+  bind("malloc",0,[this](C& c) { return heap.alloc(c.arg(0)); });
+  bind("calloc",0,[this](C& c) -> uint32_t { const uint64_t n = uint64_t(c.arg(0))*c.arg(1); return n>HeapSize ? 0 : heap.alloc(uint32_t(n)); });
+  bind("realloc",0,[this](C& c) -> uint32_t {
+    const uint32_t a = heap.alloc(c.arg(1)), n = std::min(heap.sizeOf(c.arg(0)),c.arg(1));
+    if(a==0)
+      return 0;
+    std::vector<uint8_t> b(n);
+    mem.copyOut(b.data(),c.arg(0),n);
+    mem.copyIn(a,b.data(),n);
+    heap.free(c.arg(0));
+    return a;
+    });
+  bind("_aligned_malloc",0,[this](C& c) -> uint32_t { const uint32_t a = c.arg(1); return a==0 || (a&(a-1))!=0 || a>65536 ? 0 : heap.alloc(c.arg(0),a); });
+  for(auto* n:{"free","_aligned_free"})
+    bind(n,0,[this](C& c) -> uint32_t { heap.free(c.arg(0)); return 0; });
+  bind("_callnewh",0,constant(0));
+  bind("memcpy", 0,move);
+  bind("memmove",0,move);
+  bind("memset", 0,[this](C& c) -> uint32_t {
+    const std::vector<uint8_t> b(std::min<uint32_t>(c.arg(2),HeapSize),uint8_t(c.arg(1)));
+    mem.copyIn(c.arg(0),b.data(),uint32_t(b.size()));
+    return c.arg(0);
+    });
+  bind("memchr",0,[this](C& c) -> uint32_t {
+    for(uint32_t i=0; i<c.arg(2); ++i)
+      if(mem.read<uint8_t>(c.arg(0)+i)==uint8_t(c.arg(1)))
+        return c.arg(0)+i;
+    return 0;
+    });
+  bind("strlen",0,[this](C& c) { return uint32_t(mem.cstr(c.arg(0)).size()); });
+  bind("strcmp",0,[this](C& c) { return uint32_t(mem.cstr(c.arg(0)).compare(mem.cstr(c.arg(1)))); });
+  bind("_stricmp",0,[this](C& c) { return uint32_t(upper(mem.cstr(c.arg(0))).compare(upper(mem.cstr(c.arg(1))))); });
+  bind("strcat_s",0,[this](C& c) -> uint32_t {
+    const auto a = mem.cstr(c.arg(0)), b = mem.cstr(c.arg(2));
+    if(a.size()+b.size()+1>c.arg(1))
+      return 34;                                           // ERANGE
+    mem.copyIn(c.arg(0)+uint32_t(a.size()),b.c_str(),uint32_t(b.size()+1));
+    return 0;
+    });
+  bind("atoi",0,[this](C& c) { return uint32_t(std::strtol(mem.cstr(c.arg(0),64).c_str(),nullptr,10)); });
+  bind("atof",0,[this](C& c) -> uint32_t { c.fpush(std::atof(mem.cstr(c.arg(0),64).c_str())); return 0; });
+  bind("ceil", 0,[this](C& c) -> uint32_t { c.fpush(std::ceil (mem.read<double>(c.s.r[C::ESP]+4))); return 0; });
+  bind("floor",0,[this](C& c) -> uint32_t { c.fpush(std::floor(mem.read<double>(c.s.r[C::ESP]+4))); return 0; });
+  // (options of 64 bits, buffer, size, format, locale, args)
+  bind("__stdio_common_vsprintf_s",0,[this](C& c) -> uint32_t {
+    const auto s = format(c.arg(4),c.arg(6));
+    if(s.size()+1>c.arg(3))
+      return uint32_t(-1);
+    mem.copyIn(c.arg(2),s.c_str(),uint32_t(s.size()+1));
+    return uint32_t(s.size());
+    });
+  // the files of the phone are not for the plugins
+  bind("fopen", 0,constant(0));
+  bind("fclose",0,constant(0));
+  bind("fwrite",0,constant(0));
+
+  // the start of a DLL
+  bind("_initterm",0,[this](C& c) -> uint32_t {
+    for(ptr32_t a=c.arg(0), e=c.arg(1); a<e; a+=4)
+      if(const auto f = mem.read<uint32_t>(a))
+        call(f,0,0,{},LoadBudget);
+    return 0;
+    });
+  bind("_initterm_e",0,[this](C& c) -> uint32_t {
+    for(ptr32_t a=c.arg(0), e=c.arg(1); a<e; a+=4)
+      if(const auto f = mem.read<uint32_t>(a))
+        if(const auto r = call(f,0,0,{},LoadBudget))
+          return r;
+    return 0;
+    });
+  for(auto* n:{"_configure_narrow_argv","_initialize_narrow_environment","_initialize_onexit_table","_register_onexit_function",
+               "_execute_onexit_table","_crt_atexit","_cexit","__std_type_info_destroy_list"})
+    bind(n,0,constant(0));
+  bind("__std_exception_copy",0,[this](C& c) -> uint32_t { mem.write<uint64_t>(c.arg(1),mem.read<uint64_t>(c.arg(0))); return 0; });
+  bind("__std_exception_destroy",0,constant(0));
+  bind("_CxxThrowException",8,stop("an exception of C++ of the plugin"));
+  bind("terminate",0,stop("the plugin has stopped itself"));
+  bind("quick_exit",0,stop("the plugin wants to end the game"));
+  bind("_invalid_parameter_noinfo_noreturn",0,stop("the plugin has given a wrong parameter"));
+  bind("?_Xlength_error@std@@YAXPBD@Z",0,stop("the plugin has made a too long text"));
+  bind("?_Xout_of_range@std@@YAXPBD@Z",0,stop("the plugin is out of the range of a container"));
+  }

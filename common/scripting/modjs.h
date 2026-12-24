@@ -39,6 +39,8 @@ namespace api {
   /// Connections of the mod: events of the network are delivered, called every frame
   void pollNet       (Mod& mod);
   void releaseNet    (Mod& mod);
+  void installUnion  (JSContext* ctx);                           // union, the plugins (DLL) of Union
+  void releaseUnion  (Mod& mod);
 
   /// require() of a file in the folder dir of the mod
   JSValue makeRequire(JSContext* ctx, const std::string& dir);
