@@ -5,6 +5,19 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Mod Union 0.6.0: Adv Inventory
+
+- **Union_Adv_Inventory** działa w Gothic 1 i 2, w dotykowym plecaku OpenGothic. Ikony, wygląd kratek i menu pochodzą z paczki gracza, reguły kategorii są takie jak we wtyczce.
+- **Kategorie**: 20 zakładek pod listą (albo obok niej), puste są przygaszone. Działają też w skrzyniach, handlu i przy przeszukiwaniu ciał.
+- **Przyciski przy przedmiocie**: gwiazdka (ulubione), lupa (szukanie po nazwie, bez polskich znaków też), kategoria (przenosi przedmiot do zakładki, której potem dotkniesz; „Wszystkie rzeczy” cofa) i historia (co przybyło i ubyło).
+- **Nowe przedmioty** mają napis „Nowy”, dopóki ich nie wybierzesz. Zakładka z ostatnimi 15 zdobytymi.
+- **Porównanie broni**: obok liczb widać różnicę względem noszonej.
+- Ulubione i własne kategorie są wspólne dla wszystkich zapisów, historia i nowe przedmioty należą do zapisu gry.
+- Ustawienia: **Ustawienia → Pluginy → Union Advanced Inventory**.
+- Nie ma: kursora myszy, zmiany rozmiaru i miejsca list, obracania przedmiotu, listy rzeczy nie na sprzedaż.
+- Wymaga nowego APK. Sprawdzone w testach na komputerze, w grze jeszcze nie.
+- Dla modów JS: obiekt `inventory` i zdarzenia `inventory:*`.
+
 ### Zacięcia na dworze, przy drzewach
 
 - Gra sprawdzała wokół bohatera, co osłania ziemię przed deszczem: co 1,2 m drogi ok. 64 promienie naraz (do 96 w jednej klatce), a do każdego listę koron wszystkich drzew świata. Robiła to też bez deszczu i przy deszczu wyłączonym w ustawieniach.
@@ -101,6 +114,7 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 | Union_Ognik (UNION_WISP_H) | działa |
 | zUtilities | działa |
 | Union_XP_Bar | działa |
+| Union_Adv_Inventory | działa |
 | zNoFriendlyFire | ciosy tak, celowanie jeszcze nie |
 | zBinkFix | niepotrzebna, OpenGothic sam odtwarza filmy |
 | zUnionUtils | niepotrzebna, naprawia okno oryginalnego programu |

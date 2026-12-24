@@ -40,8 +40,7 @@ function createPages({ plugins, sources, game, message, isOff, setOff, value, se
     function menuRows(name) {
         const menu = menus.open(name);
         if (menu === null) return { title: "", rows: [] };
-        const rows = menu.rows.map(source => {
-            const r = translate(source, language);
+        const rows = menu.rows.map(source => translate(source, language)).filter(r => r !== null).map(r => {
             if (r.menu !== undefined) return { id: `menu ${r.menu}`, type: "button", label: r.label, hint: r.hint };
             const now = value(r.section, r.key);
             const row = { id: `set ${r.section}.${r.key}`, label: r.label, hint: r.hint, value: now === null ? null : Number(now), items: r.items };
@@ -85,7 +84,7 @@ function createPages({ plugins, sources, game, message, isOff, setOff, value, se
         else if (what === "menu") {
             const last = path[path.length - 1], from = last && last.menu ? menus.open(last.menu).rows : entriesOf(plugins().find(p => p.name === last.plugin)).flatMap(e => menus.open(e.menu).rows);
             const row = from.find(r => r.menu === name);
-            path.push({ menu: name, title: row ? translate(row, language).label : "" });
+            path.push({ menu: name, title: row ? (translate(row, language) || row).label : "" });
         } else if (what === "enable") { setOff(name, !now); changed = true; }
         else if (what === "set") { const dot = name.indexOf("."); set(name.slice(0, dot), name.slice(dot + 1), now); }
         else if (what === "restart") restart();

@@ -777,8 +777,7 @@ bool AndroidInput::Controller::update(Window& window, Mobile::Mode mode) {
 #endif
   pad.update(controls,mode,Application::tickCount(),padSensitivity);
   if(const int step = pad.takeCategoryStep(); step!=0 && action) {
-    const int count = Mobile::CategoryCount;
-    action(Mobile::Special::FirstCategory+(hud.inventoryCategory+step+count)%count);
+    action(step>0 ? Mobile::Special::NextTab : Mobile::Special::PrevTab);
     }
   for(const auto& input:controls.drain())
     dispatch(window,mode,input);
@@ -938,8 +937,8 @@ int AndroidInput::Controller::iconFor(const Mobile::Button& b) const {
     case Mobile::Special::QuickSave:
       return IconSave;
     default:
-      if(inventory && b.special>=Mobile::Special::FirstCategory)
-        return IconCategoryAll+b.special-Mobile::Special::FirstCategory;
+      if(inventory && b.special>=Mobile::Special::FirstCategory && b.special<Mobile::Special::FirstCategory+Mobile::MaxTabs+Mobile::MaxExtras+64)
+        return IconCategoryAll+std::min(b.special-Mobile::Special::FirstCategory,Mobile::CategoryCount-1);   // drawn by paintInventoryButton
       return NoIcon;
     }
 
@@ -1145,6 +1144,31 @@ void AndroidInput::Controller::paintInventoryButton(Painter& p, Font& font, size
     p.setBrush(Brush(icons[size_t(id)],Color(0.88f,0.92f,0.95f,alpha)));
     p.drawRect(area.x+(area.w-iw)/2,area.y+(area.h-ih)/2,iw,ih,uv.x,uv.y,uv.x+uv.w,uv.y+uv.h);
     };
+
+  auto picture = [&](const Hud::Picture& pic) {
+    const float a = active ? 1.f : pic.dim ? 0.38f : 0.95f;
+    if(pic.image==nullptr) {
+      frame(p,r,border,active);
+      return;
+      }
+    p.setBrush(Brush(*pic.image,Color(1.f,1.f,1.f,a),Painter::Alpha));
+    // the pictures are squares
+    const float side = std::min(r.w,r.h);
+    p.drawRect(r.x+(r.w-side)/2,r.y+(r.h-side)/2,side,side,0.f,0.f,float(pic.image->w()),float(pic.image->h()));
+    if(active)
+      fill(p,{r.x+(r.w-side)/2,r.y+(r.h-side)/2,side,side},Color(1.f,0.85f,0.5f,0.25f));
+    };
+
+  if(b.special>=Mobile::Special::FirstExtra && b.special<Mobile::Special::FirstExtra+Mobile::MaxExtras) {
+    const size_t i = size_t(b.special-Mobile::Special::FirstExtra);
+    picture(i<hud.inventoryExtras.size() ? hud.inventoryExtras[i] : Hud::Picture());
+    return;
+    }
+  if(b.special>=Mobile::Special::FirstCategory && !hud.inventoryTabs.empty()) {
+    const size_t i = size_t(b.special-Mobile::Special::FirstCategory);
+    picture(i<hud.inventoryTabs.size() ? hud.inventoryTabs[i] : Hud::Picture());
+    return;
+    }
 
   if(b.special>=Mobile::Special::FirstCategory) {
     // The selected tab is lit

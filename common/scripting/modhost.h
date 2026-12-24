@@ -15,6 +15,7 @@
 
 #include "scripting/combatoptions.h"
 #include "scripting/hudoptions.h"
+#include "scripting/inventoryoptions.h"
 
 /// JavaScript mods. The host knows nothing about the game, it is told about it by a binder (see ModHost::binder).
 /// The objects of the scripts are in the files of the api/ folder, one file for one object.
@@ -144,6 +145,7 @@ class Mod final {
     bool                                       fastForward  = false;   // touch.fastForward(true)
     CombatOptions                              combat;                 // combat.configure(...)
     HudOptions                                 hud;                    // hud.configure(...)
+    InventoryOptions                           inventory;              // inventory.configure(...)
     std::vector<std::string>                   hideVisuals;            // world.setHiddenVisuals(...)
   };
 
@@ -223,10 +225,13 @@ class ModHost final {
     CombatOptions combatOptions() const;
     /// What the first running mod with hud.configure wants, the vanilla screen without such a mod
     const HudOptions& hudOptions() const;
+    /// The categories of the inventory of the first running mod with inventory.configure
+    const InventoryOptions& inventoryOptions() const;
     /// The speed of the game now (1: the normal one), and the wish of a mod to switch it: see touch.toggleSpeed
     float  speedNow     = 1.f;
     bool   speedToggled = false;
     bool   quickLoadAsked = false;   // savegame.quickLoad(), after the frame of the mods
+    bool   searchAsked    = false;   // inventory.search()
     /// Gives `visualSink` the words of the visuals that the running mods want hidden (world.setHiddenVisuals). Nothing
     /// is hidden without such a mod.
     void   refreshVisualFilter();

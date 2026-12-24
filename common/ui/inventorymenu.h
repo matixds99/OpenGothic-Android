@@ -73,6 +73,20 @@ class InventoryMenu : public Tempest::Widget {
     void  drawCategoryTitle(Tempest::Painter& p, int goldX, int y);
 #endif
     int   category() const;
+
+    // --- the categories of a mod (inventory.configure)
+    bool  modActive() const;
+    /// A tab was chosen, by its place: a category of the mod or of the game
+    void  selectTab(int index);
+    /// The next or the previous tab
+    void  shiftTab(int dir);
+    int   tabIndex() const;
+    int   tabsCount() const;
+    /// Something is in the category, in the list that is used now
+    bool  tabHasItems(int index);
+    void  pressExtra(int index);
+    /// The player types a part of a name
+    bool  wantsText() const { return typing; }
     bool  hasSelectedItem();
     const Item* selectedItem();
     bool  canAssignHotbar();
@@ -84,6 +98,7 @@ class InventoryMenu : public Tempest::Widget {
     void  mobileTouch(float x, float y, int phase);
     bool  mobileTwoLists() const { return pageOth!=nullptr; }
     std::string_view mobileActionLabel();
+    Mobile::InventoryTabs mobileTabs() const;
     void  setTouchSprites(const Tempest::Sprite& slot, const Tempest::Sprite& selected) {
       touchSlot     = slot;
       touchSelected = selected;
@@ -104,6 +119,7 @@ class InventoryMenu : public Tempest::Widget {
     void  tick(uint64_t dt);
     void  draw(Tempest::Encoder<Tempest::CommandBuffer>& cmd);
     void  paintNumOverlay(Tempest::PaintEvent& e);
+    bool  hasSearch() const { return !search.empty() || typing; }
 
     void  keyDownEvent  (Tempest::KeyEvent&   e) override;
     void  keyRepeatEvent(Tempest::KeyEvent&   e) override;
@@ -142,6 +158,11 @@ class InventoryMenu : public Tempest::Widget {
 
     std::unique_ptr<Page>     pageOth, pagePl;
     std::weak_ptr<zenkit::IItem> infoItem;
+    int                       modCategory[2] = {-1,-1};   // of the other list and of the player's one, by the place of the tab
+    std::string               search, searchKey;          // what the player has typed (the code page of the game), and as it is compared
+    bool                      typing = false;
+    std::vector<bool>         filled;                     // tabHasItems
+    uint64_t                  filledAt = 0;
     PageLocal                 pageLocal[2];
 
     uint8_t                   page       =0;
@@ -203,6 +224,15 @@ class InventoryMenu : public Tempest::Widget {
     void          onTakeStuff();
     void          adjustScroll();
     void          syncScriptCategory(bool reset);
+    void          applyModCategory(bool reset);
+    void          setSearch(std::string text);
+    bool          typeKey(Tempest::KeyEvent& e);
+    std::string_view tabTitle() const;
+    /// the weapon that is worn, for the comparison with this one; nullptr: nothing to compare
+    const Item*   wornLike(const Item& it);
+    void          drawModSlot(Tempest::Painter& p, const std::string& image, int x, int y);
+    void          drawTip(Tempest::Painter& p, const Item& it, int x, int y);
+    void          drawPanel(Tempest::Painter& p, int x, int y, int w, int h);
     void          updateItemInfo(const Item& item);
     void          drawAll   (Tempest::Painter& p, Npc& player, DrawPass pass);
     void          drawItems (Tempest::Painter& p, DrawPass pass, const Page &inv, const PageLocal &sel, int x, int y, int wcount, int hcount);

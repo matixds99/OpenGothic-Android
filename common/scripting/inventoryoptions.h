@@ -1,0 +1,51 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+namespace Scripting {
+
+/// The inventory with the categories of a mod (inventory.configure in JS). The inventory is as before until a running mod
+/// sets `active`. Which category an item is in is asked with the event inventory:category, once for an instance.
+struct InventoryOptions {
+  struct Category {
+    std::string id, name;                 // the name is in the code page of the game
+    std::string image, selected;          // the textures of the tab
+    bool        all = false;              // every item is in it
+    };
+  struct Button {
+    std::string id, image, selected;      // the textures of the button, `selected` while it is on
+    bool        on = false;
+    };
+  struct Line {
+    std::string text;                     // in the code page of the game
+    uint32_t    color = 0xFFFFFF;
+    };
+
+  bool                     active  = false;
+  std::vector<Category>    categories;    // at most MaxCategories
+  std::vector<Button>      buttons;       // next to the actions of the item, at most MaxButtons
+  bool                     tabs    = true;
+  bool                     side    = false;   // the tabs are at the side of the list, else under it
+  bool                     sync    = true;    // both lists of a trade show the same category
+  bool                     cycle   = true;    // after the last category comes the first one
+  bool                     compare = false;   // the numbers of a weapon next to the ones of the weapon that is worn
+  bool                     tips    = false;   // the name of the selected item at its slot
+  uint32_t                 tipsColor = 0xE68A00;
+  std::string              slot, slotSelected, slotEquipped, slotEquippedSelected;   // textures of the slots
+  std::string              newText, compareText, searchText;                         // in the code page of the game
+
+  /// categories with a list of their own: the instances (upper case) by the id of the category
+  std::unordered_map<std::string,std::unordered_set<std::string>> lists;
+  std::unordered_set<std::string>                                 marks;      // the items with newText
+  std::string                                                     message;    // instead of the name of the category
+  std::vector<std::vector<Line>>                                  panel;      // columns of text under the item
+
+  static constexpr size_t  MaxCategories = 24;
+  static constexpr size_t  MaxButtons    = 4;
+  };
+
+}

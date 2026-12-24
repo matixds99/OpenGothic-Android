@@ -66,7 +66,10 @@ namespace Special {
     LoadSave      = 49,   // the player is dead: loads the newest save (above the settings, below the categories)
     Language      = 250,  // the settings: the next language of their texts (EN, PL, RU)
     Heading       = 251,  // the settings: the title of a group of rows (drawn, a touch does nothing)
-    FirstCategory = 64
+    FirstCategory = 64,   // the tabs of the inventory, at most MaxTabs
+    FirstExtra    = 96,   // the buttons of a mod in the inventory, at most MaxExtras
+    PrevTab       = 104,  // a gamepad: the previous and the next tab of the inventory
+    NextTab       = 105
     };
   }
 
@@ -97,6 +100,16 @@ enum Setting : int {
   };
 
 constexpr int CategoryCount = 9;
+constexpr int MaxTabs       = 24;
+constexpr int MaxExtras     = 4;
+
+/// The tabs of the categories and the buttons that a mod has added
+struct InventoryTabs {
+  int  count  = CategoryCount;
+  bool side   = true;     // at the side of the player's list, else a row under the lists
+  int  extras = 0;
+  bool operator==(const InventoryTabs& o) const { return count==o.count && side==o.side && extras==o.extras; }
+  };
 
 /// Size of the buttons set by default, in percent/100. The layout is designed for it.
 constexpr float DefaultButtonScale = 1.2f;
@@ -156,12 +169,16 @@ struct InventoryLayout {
   Rect  list[2];                      // slots of the other (chest, trader) and the player's lists
   Rect  header[2];                    // titles of the lists
   Rect  close;
-  Rect  tab[CategoryCount];           // categories, attached to the right of the player's list
+  int   tabs   = CategoryCount;
+  int   extras = 0;                   // how many of them have a place
+  Rect  tab[MaxTabs];                 // categories, attached to the right of the player's list or in a row under the lists
+  Rect  title;                        // the name of the category, next to the title of the player's list
+  Rect  extra[MaxExtras];             // the buttons of a mod, between the actions
   Rect  info;                         // description of the item
   Rect  use, drop, stack;             // actions, below the description
   };
 
-InventoryLayout inventoryLayout(float width, float height, bool twoLists, float gui=1.f);
+InventoryLayout inventoryLayout(float width, float height, bool twoLists, float gui=1.f, const InventoryTabs& tabs={});
 
 struct Button {
   Rect        rect;
@@ -192,6 +209,7 @@ class Controls {
     void  availability(uint64_t keys, bool target, bool spells, bool movement);
     void  preferences(float buttons, float deadzone, float sensitivity);
     void  inventoryLists(bool two);
+    void  inventoryTabs(const InventoryTabs& tabs);
     /// Dialog answers are tapped. The cross with OK is an alternative that is hidden by default.
     void  dialogPad(bool visible);
     /// Scale of the interface, the inventory follows it
@@ -339,6 +357,7 @@ class Controls {
     int      lang         = 0;
     bool     modsOpen     = false;   // the menu of the mods covers the screen
     bool     twoLists = false; // the inventory shows the other list too
+    InventoryTabs invTabs;
     bool     padVisible = false;
     bool     featureSpeed  = false;   // a mod has asked for the fast forward
     bool     featureStrafe = true;    // the step buttons: the side steps and the arrows forward and back

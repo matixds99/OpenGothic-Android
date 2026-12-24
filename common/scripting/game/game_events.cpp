@@ -69,6 +69,7 @@ void game::tick() {
     w.world  = name;
     w.health = -1;
     w.dead   = false;
+    clearInventory();
     host.emit("world:change",[&](JSContext* ctx) {
       JSValue o = JS_NewObject(ctx);
       JS_SetPropertyStr(ctx,o,"from",from.empty() ? JS_NULL : JS_NewString(ctx,from.c_str()));
@@ -96,6 +97,7 @@ void game::tick() {
     w.health = hp;
     }
 
+  inventoryTick(dt);
   if(host.hasHandlers("tick")) {
     host.emit("tick",[&](JSContext* ctx) {
       JSValue o = JS_NewObject(ctx);

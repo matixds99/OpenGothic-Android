@@ -569,6 +569,15 @@ const HudOptions& ModHost::hudOptions() const {
   return vanilla;
   }
 
+const InventoryOptions& ModHost::inventoryOptions() const {
+  static const InventoryOptions vanilla;
+  for(const auto& m:list) {
+    if(m->isRunning() && m->inventory.active)
+      return m->inventory;
+    }
+  return vanilla;
+  }
+
 void ModHost::refreshVisualFilter() {
   std::vector<std::string> all;
   for(const auto& m:list) {
@@ -583,6 +592,7 @@ void ModHost::release(Mod& mod) {
   mod.fastForward = false;
   mod.combat      = CombatOptions();
   mod.hud         = HudOptions();
+  mod.inventory   = InventoryOptions();
   if(!mod.hideVisuals.empty()) {
     mod.hideVisuals.clear();
     refreshVisualFilter();

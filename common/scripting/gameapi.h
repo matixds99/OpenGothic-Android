@@ -34,6 +34,7 @@ void installScreen(JSContext* ctx);   // screen
 void installInput (JSContext* ctx);   // input
 void installTouch (JSContext* ctx);   // touch, the controls of the touch interface, see game_touch.cpp
 void installHud   (JSContext* ctx);   // hud and savegame, see game_hud.cpp
+void installInventory(JSContext* ctx);   // inventory, its categories and buttons, see game_inventory.cpp
 void installCombat(JSContext* ctx);   // combat, numbers of damage and health in a fight, see game_combat.cpp
 void installUi    (JSContext* ctx);   // ui, the tabs of the menu of the mods, see game_ui.cpp
 void installDebug (JSContext* ctx);   // debug, for the developers: the log, the scripts, the triggers, see game_debug.cpp
@@ -92,6 +93,22 @@ bool focusStyle(const Focus& focus, FocusStyle& out);
 /// hud:label: the label of an item in the inventory, nullptr without one. Asked once for an instance
 const HudIcon* itemLabel(const Item& item);
 void clearLabels();
+
+// --- the inventory, see inventory.configure
+/// The item is in the category of the mod (its index), or its name has the text of the search (see searchKey)
+bool inventoryMatches(const Item& item, int category, std::string_view search);
+/// The item has the mark of a new one
+bool inventoryMarked(const Item& item);
+/// A text of the player without the accents and in lower case
+std::string searchKey(std::string_view gameText);
+/// inventory:tab: false when the mod has taken the tap for itself
+bool inventoryTab(int category, const Item* selected);
+/// inventory:button, inventory:select
+void inventoryButton(size_t index, const Item* selected);
+void inventorySelect(const Item* selected);
+void inventoryTick(uint64_t dt);
+/// What is known of the items is asked again
+void clearInventory();
 
 /// combat:attributes: what the attributes of the attacker add to a hit with a weapon, the plugins of Union may change it
 int32_t attributeBonus(Npc& attacker, Npc& victim, int32_t damageType, int32_t bonus);

@@ -1535,7 +1535,7 @@ uint64_t MainWindow::tick() {
   {
     // a field of text of the menu of the mods gets the keyboard of the screen when it gets the focus
     static bool typing = false;
-    const bool  wants  = modMenu.wantsText() || dialogs.wantsText() || rootMenu.wantsText();
+    const bool  wants  = modMenu.wantsText() || dialogs.wantsText() || rootMenu.wantsText() || inventory.wantsText();
     androidControls.modMenu(modMenu.isActive());
     if(dialogs.takeKeyboardRequest()) {
       typing = true;
@@ -2347,9 +2347,19 @@ void MainWindow::onMobileAction(int id) {
     }
 
   const int category = id-Mobile::Special::FirstCategory;
-  if(0<=category && category<Mobile::CategoryCount) {
+  if(0<=category && category<Mobile::MaxTabs) {
     if(mobileContext()==Mobile::Mode::Inventory)
-      inventory.setCategory(category);
+      inventory.selectTab(category);
+    return;
+    }
+  if(id==Mobile::Special::PrevTab || id==Mobile::Special::NextTab) {
+    if(mobileContext()==Mobile::Mode::Inventory)
+      inventory.shiftTab(id==Mobile::Special::NextTab ? 1 : -1);
+    return;
+    }
+  if(id>=Mobile::Special::FirstExtra && id<Mobile::Special::FirstExtra+Mobile::MaxExtras) {
+    if(mobileContext()==Mobile::Mode::Inventory)
+      inventory.pressExtra(id-Mobile::Special::FirstExtra);
     return;
     }
 
@@ -2431,6 +2441,7 @@ void MainWindow::updateMobileControls() {
   updateAutoLock();
   updateMobileAvailability();
   androidControls.inventoryLists(inventory.mobileTwoLists());
+  androidControls.inventoryTabs(inventory.mobileTabs());
   androidControls.gui(Gothic::interfaceScale(this));
   if(androidControls.update(*this,mobileContext())) {
     clearInput();
@@ -2533,7 +2544,17 @@ void MainWindow::updateMobileOverlay() {
 
   auto& hud = androidControls.hud;
   hud = {};
-  hud.inventoryCategory = inventory.category();
+  hud.inventoryCategory = inventory.tabIndex();
+  if(inventory.modActive() && mobileContext()==Mobile::Mode::Inventory) {
+    const auto& o   = Scripting::ModHost::inst().inventoryOptions();
+    const int   sel = inventory.tabIndex();
+    for(size_t i=0; i<o.categories.size(); ++i) {
+      const auto& c = o.categories[i];
+      hud.inventoryTabs.push_back({Resources::loadTexture(int(i)==sel ? c.selected : c.image), int(i)!=sel && !inventory.tabHasItems(int(i))});
+      }
+    for(auto& b:o.buttons)
+      hud.inventoryExtras.push_back({Resources::loadTexture(b.on || (b.id=="search" && inventory.hasSearch()) ? b.selected : b.image),false});
+    }
   hud.inventoryTransfer = inventory.isOpen()!=InventoryMenu::State::Equip;
   hud.targetLocked = player.hasLock();
   hud.fastForward  = fastForward;

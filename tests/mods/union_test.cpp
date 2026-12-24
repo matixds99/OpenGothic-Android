@@ -148,6 +148,7 @@ globalThis.input = { isDown: () => false };
 globalThis.effects = { particles: () => true, add: () => 0, move: () => false, remove: () => false };
 globalThis.hud = { configure: o => { globalThis.configured = o; }, refreshLabels: () => {} };
 globalThis.savegame = { get: (k, d) => d, set: () => true, age: () => 0, quickLoad: () => {} };
+globalThis.inventory = { configure: () => {}, list: () => {}, marks: () => {}, button: () => {}, message: () => {}, panel: () => {}, search: () => {}, refresh: () => {} };
 globalThis.touch = { fastForward: () => {}, speed: () => 1, toggleSpeed: () => {} };
 globalThis.npcs = { nearby: () => [] };
 globalThis.items = { nearby: () => [], corpses: () => [] };
@@ -362,6 +363,74 @@ bar.key(); check("shown", bar.tick(16).length > 0, true);
 hero = null; check("no world", bar.tick(16), []);
 check("defaults", [defaults["UNION_XP_BAR.bShowTextDigits"], bar.options().length], [true, 23]);
 console.log("bar: ok");
+)js";
+
+/// Union_Adv_Inventory: the categories, the lists, the buttons
+const char* const bagsScript = R"js(
+const { createInventory, categoryOf, translate } = require("./lib/inventory.js");
+const check = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: ${JSON.stringify(a)} is not ${JSON.stringify(b)}`); };
+const all = id => true;
+const cat = (instance, category, flags = 0, has = all) => categoryOf({ instance, category, flags }, has);
+check("categories", [cat("ITMW_1H_SWORD", 2, 1 << 14), cat("ITMW_2H_SWORD", 2, 1 << 16), cat("ITMW_2H_AXE", 2, 1 << 17), cat("ITRW_BOW", 4), cat("ITRW_ARROW", 8), cat("ITAR_VLK", 16), cat("ITWR_MAP_NEWWORLD", 64), cat("ITWR_LETTER", 64),
+    cat("ITPO_HEALTH", 128), cat("ITFO_APPLE", 32), cat("ITFO_BEER", 1), cat("ITKE_CHEST", 1), cat("ITSE_GOLDPOCKET", 1), cat("ITAT_WOLFFUR", 1), cat("ITRU_TELEPORTCITY", 512), cat("ITRU_FIREBOLT", 512), cat("ITSC_LIGHT", 512), cat("ITRI_RING", 0x80000000), cat("ITMI_GOLD", 1), cat("ITMI_X", 1, 1 << 12)],
+    ["WEAPON_1H", "WEAPON", "WEAPON", "BOWS", "BOWS", "ARMOR", "MAPS", "DOC", "POTIONS", "FOOD", "FOOD", "KEYS", "BOXES", "TROPHY", "MAGIC_RUNES", "RUNE", "RUNE", "MAGIC", "OTHER", "QUESTS"]);
+check("without a category", [cat("ITMW_1H_SWORD", 2, 0, id => id !== "WEAPON_1H"), cat("ITMI_X", 1, 1 << 12, id => id !== "QUESTS")], ["WEAPON", "OTHER"]);
+
+let conf = null, lists = {}, marks = [], on = {}, message = "", panel = null, refreshed = 0, searched = 0, saved = {}, kept = {}, settings = {}, loaded = [];
+const inventory = { configure: o => { conf = o; }, list: (id, l) => { lists[id] = l; }, marks: l => { marks = l; }, button: (id, v) => { on[id] = v; }, message: t => { message = t; }, panel: p => { panel = p; }, search: () => { ++searched; }, refresh: () => { ++refreshed; } };
+const bags = createInventory({ gothic: "G1", phone: true, language: () => "pl", seen: () => { }, value: (s, k) => k in settings ? settings[k] : null,
+    game: { inventory, savegame: { get: (k, d) => k in saved ? saved[k] : d, set: (k, v) => { saved[k] = v; } }, screen: { preload: l => { loaded = l; } } },
+    keep: { get: (k, d) => k in kept ? kept[k] : d, set: (k, v) => { kept[k] = v; } } });
+check("configured", [conf.categories.length, conf.categories[0].id, conf.categories[1].all, conf.side, conf.tips, conf.slot, conf.slotEquippedSelected, conf.buttons.map(b => b.id)],
+    [20, "CAT_LAST", true, false, false, "INV_ARCH_SLOT.TGA", "INV_NEW_SLOT_ADV_H_SELECT.TGA", ["favorite", "search", "category", "history"]]);
+check("a name", conf.categories[4], { id: "WEAPON_1H", name: "Bro\u0144 jednor\u0119czna", image: "INV_1H_WEAPONS_NOT_SELECT.TGA", selected: "INV_1H_WEAPONS_SELECT.TGA", all: false });
+check("preloaded", loaded.includes("INV_STAR_SELECT.TGA") && loaded.every(n => n.endsWith(".TGA")), true);
+const ask = (instance, category = 1) => { const e = { instance, category, flags: 0 }; bags.category(e); return e.id; };
+
+// favourites
+bags.select({ instance: "ITFO_APPLE" });
+bags.button({ button: "favorite", instance: "ITFO_APPLE", name: "Jab\u0142ko" });
+check("a favourite", [lists.FAVORITE, on.favorite, kept["G1 favorites"]], [["ITFO_APPLE"], true, ["ITFO_APPLE"]]);
+bags.button({ button: "favorite", instance: "ITFO_APPLE", name: "" });
+check("not any more", [lists.FAVORITE, on.favorite], [[], false]);
+
+// another category for an item
+bags.button({ button: "category", instance: "ITFO_APPLE", name: "Jab\u0142ko" });
+check("choose", [message, on.category], ["Jab\u0142ko: wybierz kategori\u0119", true]);
+let tap = { category: "CUSTOM_1", instance: "ITFO_APPLE", allowed: true };
+bags.tab(tap);
+check("chosen", [tap.allowed, lists.CUSTOM_1, message, refreshed, ask("ITFO_APPLE", 32)], [false, ["ITFO_APPLE"], "", 1, "CUSTOM_1"]);
+tap = { category: "FOOD", allowed: true }; bags.tab(tap);
+check("a tap of the tab", tap.allowed, true);
+bags.button({ button: "category", instance: "ITFO_APPLE", name: "x" });
+bags.tab({ category: "ALL", allowed: true });
+check("back", [lists.CUSTOM_1, ask("ITFO_APPLE", 32)], [[], "FOOD"]);
+bags.button({ button: "category", instance: "ITFO_APPLE", name: "x" });
+bags.select({ instance: "ITFO_BEER" });
+check("another item", [message, on.category], ["", false]);
+
+// the latest items, the marks, the history
+bags.changed({ items: [{ instance: "ITMI_NUGGET", name: "Ruda", count: 50, gold: true }, { instance: "ITKE_A", name: "Klucz", count: 1, gold: false }] });
+bags.changed({ items: [{ instance: "ITMI_NUGGET", name: "Ruda", count: -20, gold: true }, { instance: "ITAT_CLAW", name: "Pazury", count: 2, gold: false }] });
+check("latest", [lists.CAT_LAST, marks], [["ITAT_CLAW", "ITKE_A"], ["ITAT_CLAW", "ITKE_A"]]);
+bags.select({ instance: "ITKE_A" });
+check("looked at", [lists.CAT_LAST, marks], [["ITAT_CLAW", "ITKE_A"], ["ITAT_CLAW"]]);
+bags.button({ button: "history", instance: "", name: "" });
+check("history", panel.map(c => c.map(l => l.text)), [["Dodano", "Pazury x2", "Ruda x50", "Klucz"], ["Usuni\u0119to / wydano", "Ruda x20"]]);
+bags.button({ button: "history", instance: "", name: "" });
+check("closed", [panel, on.history], [null, false]);
+bags.button({ button: "search", instance: "" });
+check("search", searched, 1);
+for (let i = 0; i < 30; ++i) bags.changed({ items: [{ instance: `ITMI_${i}`, name: "x", count: 1, gold: false }] });
+check("limits", [lists.CAT_LAST.length, marks.length, saved["inventory in"].length], [15, 10, 12]);
+
+// the settings
+settings = { texturesMode: 0, bVerticalLayoutCategories: 1, bNeedShowNewItems: 0, categoriesOrder: "weapon | FOOD|nothing|FOOD", CustomName1: "Moje" };
+bags.apply();
+check("settings", [conf.categories.map(c => c.id), conf.slot, conf.side, conf.newText, marks], [["ALL", "WEAPON", "FOOD", "OTHER"], "", true, "", []]);
+check("an old sword", ask("ITMW_1H_SWORD", 2), "WEAPON");
+check("rows", [translate({ key: "bAllowShowMouseCursor" }, "pl"), translate({ key: "texturesMode", label: "x" }, "pl").items.length, translate({ key: "Other" }, "pl")], [null, 5, { key: "Other" }]);
+console.log("bags: ok");
 )js";
 
 /// the calls that a plugin makes, at the addresses of Gothic 2
@@ -655,6 +724,12 @@ int main(int argc, char** argv) {
       std::fprintf(stderr,"%s\n",l.text.c_str());
   CHECK(logged("bar: ok"));
   host.stop(*mod);
+  std::ofstream(root/"mods"/"union"/"index.js",std::ios::binary) << bagsScript;
+  if(!host.reset(*mod))
+    for(auto& l:host.lines())
+      std::fprintf(stderr,"%s\n",l.text.c_str());
+  CHECK(logged("bags: ok"));
+  host.stop(*mod);
   fs::copy_file(fs::path(argv[1])/"mods"/"union"/"index.js",root/"mods"/"union"/"index.js",fs::copy_options::overwrite_existing);
 
   // the wisp is made by the mod: it works without the program of the game, and it is called from the page of the plugin
@@ -675,7 +750,8 @@ int main(int argc, char** argv) {
   press(page,"Enabled",1);
   }
   // no plugin runs in the program of the game: it is not read
-  restart({{"UNION_XP_BAR.DLL","not read"},{"ZUNIONUTILS.DLL","not read"},{"ZUTILITIES.DLL","not read"}});
+  restart({{"UNION_ADV_INVENTORY.DLL","not read"},{"ZVIEWEXTENDER.DLL","not read"},{"UNION_XP_BAR.DLL","not read"},{"ZUNIONUTILS.DLL","not read"},{"ZUTILITIES.DLL","not read"}});
+  CHECK(logged("UNION_ADV_INVENTORY.DLL: works") && logged("ZVIEWEXTENDER.DLL: unneeded"));
   CHECK(logged("UNION_XP_BAR.DLL: works") && logged("ZUNIONUTILS.DLL: unneeded") && !logged("missing"));
   restart({{"ZUTILITIES.DLL","not read"}});
   CHECK(logged("ZUTILITIES.DLL: works"));

@@ -120,6 +120,16 @@ void Controls::inventoryLists(bool two) {
     }
   }
 
+void Controls::inventoryTabs(const InventoryTabs& tabs) {
+  if(invTabs==tabs)
+    return;
+  invTabs = tabs;
+  if(current==Mode::Inventory) {
+    cancel();
+    rebuild();
+    }
+  }
+
 void Controls::gui(float scale) {
   scale = std::clamp(scale,0.4f,2.5f);
   if(guiScale==scale)
@@ -188,8 +198,10 @@ void Controls::dialogPad(bool visible) {
     }
   }
 
-InventoryLayout Mobile::inventoryLayout(float W, float H, bool twoLists, float gui) {
+InventoryLayout Mobile::inventoryLayout(float W, float H, bool twoLists, float gui, const InventoryTabs& tabs) {
   InventoryLayout l;
+  l.tabs = std::clamp(tabs.count,0,MaxTabs);
+  const int  columns = !tabs.side || l.tabs==0 ? 0 : l.tabs>12 ? 2 : 1;   // of the tabs at the side
   const float cols = float(InventoryLayout::Columns);
   const float rows = float(InventoryLayout::Rows);
 
@@ -198,25 +210,41 @@ InventoryLayout Mobile::inventoryLayout(float W, float H, bool twoLists, float g
   l.side = std::min(0.128f*H*q,0.095f*W);
   const float side   = l.side;
   const float top    = 0.125f*H;
-  const float tabW   = 0.9f*side;
+  const float tabW   = columns==2 ? 1.2f*side : columns==1 ? 0.9f*side : 0.f;
   const float tabsX  = W-0.03f*W-tabW;
   const float inset  = 0.034f*W;
 
-  const float tabGap = 0.12f*side;
+  const float tabGap = columns>0 ? 0.12f*side : 0.f;
   l.list[1] = {tabsX-tabGap-cols*side,top,cols*side,rows*side};
   l.list[0] = {inset,top,cols*side,rows*side};
 
   // close button over the tabs, the title of the player's list ends before it
   const float closeW = 0.57f*side;
-  l.close = {tabsX+(tabW-closeW)/2,0.046f*H,closeW,closeW};
+  l.close = {columns>0 ? tabsX+(tabW-closeW)/2 : tabsX-closeW,0.046f*H,closeW,closeW};
   l.header[1] = {l.list[1].x,0.053f*H,l.close.x-0.05f*side-l.list[1].x,0.058f*H*q};
   l.header[0] = {l.list[0].x,0.053f*H,cols*side,0.058f*H*q};
 
   const float tabTop    = top+0.042f*H*q;
   const float tabBottom = top+rows*side-0.042f*H*q;
-  const float pitch     = (tabBottom-tabTop)/float(CategoryCount);
-  for(int i=0; i<CategoryCount; ++i)
-    l.tab[i] = {tabsX,tabTop+float(i)*pitch,tabW,pitch*0.9f};
+  if(columns==1) {
+    const float pitch = (tabBottom-tabTop)/float(std::max(l.tabs,CategoryCount));
+    for(int i=0; i<l.tabs; ++i)
+      l.tab[i] = {tabsX,tabTop+float(i)*pitch,tabW,pitch*0.9f};
+    }
+  else if(columns==2) {
+    const int   half  = (l.tabs+1)/2;
+    const float pitch = (tabBottom-tabTop)/float(half);
+    for(int i=0; i<l.tabs; ++i)
+      l.tab[i] = {tabsX+float(i/half)*tabW*0.5f,tabTop+float(i%half)*pitch,tabW*0.48f,pitch*0.94f};
+    }
+  else if(l.tabs>0) {
+    // a row under the lists: squares, as large as the place under the lists and the width of the screen let them be
+    const float y    = top+rows*side+0.012f*H;
+    const float size = std::min(H-0.012f*H-y,(W-2*inset)/float(l.tabs));
+    const float x    = (W-size*float(l.tabs))/2;
+    for(int i=0; i<l.tabs; ++i)
+      l.tab[i] = {x+float(i)*size+size*0.03f,y,size*0.94f,size*0.94f};
+    }
 
   const float gap = 0.03f*W;
   const float x0  = twoLists ? l.list[0].x+l.list[0].w+gap : inset;
@@ -229,6 +257,15 @@ InventoryLayout Mobile::inventoryLayout(float W, float H, bool twoLists, float g
   l.use   = {l.info.x+pad,by,btn,btn};
   l.drop  = {l.info.x+l.info.w-pad-btn,by,btn,btn};
   l.stack = {l.drop.x-pad-btn,by,btn,btn};
+
+  const float between = l.stack.x-pad-(l.use.x+btn+pad);
+  l.extras = std::clamp(int((between+pad)/(btn+pad)),0,std::min(tabs.extras,MaxExtras));
+  const float ex = l.use.x+btn+pad+(between-float(l.extras)*(btn+pad)+pad)/2;
+  for(int i=0; i<l.extras; ++i)
+    l.extra[i] = {ex+float(i)*(btn+pad),by,btn,btn};
+
+  const float titleW = std::min(cols*side,l.info.w);
+  l.title = {l.info.x+l.info.w-titleW,l.header[1].y,titleW,l.header[1].h};
   return l;
   }
 
@@ -559,7 +596,7 @@ void Controls::buildMenu(const Anchor&) {
   }
 
 void Controls::buildInventory() {
-  const auto l = inventoryLayout(width,height,twoLists,guiScale);
+  const auto l = inventoryLayout(width,height,twoLists,guiScale,invTabs);
   auto tile = [&](const Rect& r, const char* label, Key key, int special=0) {
     Button b;
     b.rect    = r;
@@ -580,8 +617,10 @@ void Controls::buildInventory() {
            labels[i],Key(int(Key::Three)+i));
     }
   tile(l.close,"CLOSE",Key::Escape);
-  for(int i=0; i<CategoryCount; ++i)
-    tile(l.tab[i],categories[i],Key::Enter,Special::FirstCategory+i);
+  for(int i=0; i<l.tabs; ++i)
+    tile(l.tab[i],i<CategoryCount ? categories[i] : "",Key::Enter,Special::FirstCategory+i);
+  for(int i=0; i<l.extras; ++i)
+    tile(l.extra[i],"",Key::Enter,Special::FirstExtra+i);
 
   // The lists are scrolled with a finger, so there are no arrows
   tile(l.use,  "USE",  Key::Enter);

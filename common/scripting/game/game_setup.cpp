@@ -70,6 +70,7 @@ void game::setup() {
     installQuests(ctx);
     installScreen(ctx);
     installHud(ctx);
+    installInventory(ctx);
     installInput(ctx);
     installTouch(ctx);
     installCombat(ctx);

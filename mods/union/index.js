@@ -8,12 +8,14 @@ const engine = engines[GothicJS.game];
 const { createPages } = require("./lib/pages.js");
 const { createWisp, FILE: WISP, SECTION: WISP_SECTION } = require("./lib/wisp.js");
 const { createXpBar, FILE: XP_BAR } = require("./lib/xpbar.js");
+const { createInventory, translate: translateInventory, FILE: INVENTORY } = require("./lib/inventory.js");
 const { createTools, translate, FILE: TOOLS, SECTION: TOOLS_SECTION } = require("./lib/tools.js");
 let runtime = null, message = "", plugins = [];
 
 // what the plugin repairs does not exist here, so there is nothing to load
 const unneeded = {
     "ZBINKFIX.DLL": "OpenGothic plays the videos without binkw32.dll.",
+    "ZVIEWEXTENDER.DLL": "A library of windows for other plugins, it does nothing by itself.",
     "ZUNIONUTILS.DLL": "It repairs the window of the original program, OpenGothic has its own."
 };
 
@@ -78,6 +80,7 @@ function setSetting(id, value) {
     storage.save();
     if (tools !== null) tools.apply();
     if (bar !== null) bar.apply();
+    if (bags !== null) bags.apply();
 }
 
 /// what a plugin takes when nothing is set: the menu shows it also before the plugin has asked in this game
@@ -115,6 +118,9 @@ let tools = null;
 
 // Union_XP_Bar: the same, see lib/xpbar.js
 let bar = null;
+
+// Union_Adv_Inventory: the same, see lib/inventory.js
+let bags = null;
 
 const symbol = name => typeof world === "undefined" ? null : world.symbol(name);
 
@@ -157,6 +163,25 @@ function startXpBar() {
     events.on("world:change", bar.newGame);
 }
 
+function startInventory() {
+    const p = plugins.find(x => x.name.toUpperCase() === INVENTORY);
+    if (p === undefined || isOff(p.name)) return;
+    p.own = true;
+    if (typeof inventory === "undefined") { p.state = "old"; return; }
+    p.state = "works";
+    p.detail = "made by this mod with the settings and the pictures of the plugin";
+    bags = createInventory({
+        game: { inventory, savegame, screen }, gothic: GothicJS.game, value: settingOf, seen, language: () => language, phone: GothicJS.platform === "android",
+        keep: { get: (k, normal) => storage.get(k, normal), set: (k, v) => { storage.set(k, v); storage.save(); } }
+    });
+    events.on("inventory:category", bags.category);
+    events.on("inventory:select", bags.select);
+    events.on("inventory:button", bags.button);
+    events.on("inventory:tab", bags.tab);
+    events.on("inventory:change", bags.changed);
+    events.on("world:change", bags.newGame);
+}
+
 function start() {
     runtime = null;
     message = "";
@@ -165,6 +190,7 @@ function start() {
     startWisp();
     startTools();
     startXpBar();
+    startInventory();
     if (plugins.length === 0) { message = "No plugins in System/Autorun or in the VDF files."; return; }
     for (const p of plugins) if (!isOff(p.name) && p.name.toUpperCase() in unneeded) { p.own = true; p.state = "unneeded"; p.detail = unneeded[p.name.toUpperCase()]; }
     // the program of the game and the core of Union are big: they are read only for a plugin that runs in them
@@ -287,7 +313,7 @@ if (typeof menu !== "undefined") {
         value: settingOf,
         set: (section, key, value) => setSetting(`${section.toUpperCase()}.${key}`, value),
         extra: name => wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : tools !== null && name.toUpperCase() === TOOLS ? tools.rows() : [],
-        translate,
+        translate: (row, l) => { const r = translateInventory(row, l); return r === null ? null : translate(r, l); },
         changeExtra: (id, now) => {
             if (id === "wisp call") wisp.call(!!now);
             else if (id === "tools reminder") setSetting(`${TOOLS_SECTION.toUpperCase()}.SaveReminder`, tools.reminder(now));
@@ -296,7 +322,7 @@ if (typeof menu !== "undefined") {
         restart: () => GothicJS.restart(),
         log: t => console.warn(t)
     });
-    menu.page("plugins", "Pluginy", { view: l => { language = l; return pages.view(l); }, change: pages.change });
+    menu.page("plugins", "Pluginy", { view: l => { if (l !== language) { language = l; if (bags !== null) bags.apply(); } return pages.view(l); }, change: pages.change });
 }
 
 if (typeof ui !== "undefined") {
@@ -313,7 +339,7 @@ if (typeof ui !== "undefined") {
             if (wisp !== null && p.name.toUpperCase() === WISP && ui.checkbox(wisp.rows()[0].label, wisp.isCalled()) !== wisp.isCalled()) wisp.call(!wisp.isCalled());
             ui.separator();
         }
-        const list = [...(runtime === null ? [] : runtime.options.list()), ...(bar === null ? [] : bar.options())];
+        const list = [...(runtime === null ? [] : runtime.options.list()), ...(bar === null ? [] : bar.options()), ...(bags === null ? [] : bags.options())];
         if (list.length > 0) ui.text("Settings of the plugins");
         for (const o of list) ui.withId(o.id, () => {
             const label = `${o.key}  (${o.section})`;

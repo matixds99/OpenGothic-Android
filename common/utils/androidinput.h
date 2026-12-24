@@ -89,6 +89,12 @@ class Controller {
       int   active = -1;
       Icon  actionIcon = IconInteract;
       int   inventoryCategory = 0;
+      /// the pictures of a mod for the tabs of the inventory and for its buttons (inventory.configure), empty: the icons of the game
+      struct Picture {
+        const Tempest::Texture2d* image = nullptr;
+        bool                      dim   = false;   // nothing is in the category
+        };
+      std::vector<Picture> inventoryTabs, inventoryExtras;
       bool  inventoryTransfer = false;
       std::string useLabel;           // action of the selected item in the inventory
       bool  targetLocked = false;
@@ -104,6 +110,7 @@ class Controller {
     void  releaseIcons();
     void  cancel();
     void  inventoryLists(bool two) { controls.inventoryLists(two); }
+    void  inventoryTabs(const Mobile::InventoryTabs& t) { controls.inventoryTabs(t); }
     void  gui(float scale) { controls.gui(scale); }
     void  keyboard(bool on) { controls.showKeyboard(on); }
     void  combatLayout(bool armed) { controls.combatLayout(armed); }

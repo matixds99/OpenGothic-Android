@@ -78,6 +78,11 @@ A script that works for longer than 400 ms in one call (or 4 s at the start) is 
 | `combat:damage` | a hit, just before the health falls. `value` is 0 when the protection has stopped it, `type` the mask of the damage, `x, y, z` the feet of the victim | `{attacker, victim, value, type, critical, height, x, y, z}` |
 | `player:use` | the player has read a book or used a thing | `{function}`: the function of the scripts in upper case |
 | `hud:focus` | every frame while something is in the focus. The handler may set `color` (of the name), `nameIcons` and `barIcons` (`[{image, color, text}]`, behind the name and at the bar of the health) | `{kind: "npc", npc}`, `{kind: "lock", lock: {locked, key, hasKey, pick, container, empty}}`, `{kind: "item", item: {dropped, mine, foreignRoom, watched}}` or `{kind: "mob", scheme, useFunction}` |
+| `inventory:category` | the category of an item, asked once for an instance. The handler sets `id` | `{instance, name, category, flags, damageType, gold, id}` |
+| `inventory:select` | another item is selected, `""`: none, or the inventory is closed | `{instance}` |
+| `inventory:button` | a button of `inventory.configure` | `{button, instance, name}` |
+| `inventory:tab` | a tab was tapped. `allowed = false`: the category does not change | `{category, instance, allowed}` |
+| `inventory:change` | the player has got something, or something is gone (looked at four times a second) | `{items: [{instance, name, count, gold}]}`, `count` is negative for what is gone |
 | `hud:label` | the label of an item in the inventory, asked once for an instance (`hud.refreshLabels()` asks again). The handler sets `image` and `color` | `{instance, category, flags, damageType, condition, magicCircle, wear, material, gold, useFunction}` |
 | `combat:attributes` | a hit with a weapon: what the attributes of the attacker add to the damage. The handler may set `bonus` | `{attacker, victim, type, strength, dexterity, weaponMode, weapon: {condAtr, condValue} or null, bonus}` |
 | `dialog:line` | a line of a dialogue starts | `{text, speaker, voice, player, recorded}`: the text (UTF-8), the name of the speaker, the voice number of the character, whether the player speaks, whether the line has a recording |
@@ -189,6 +194,11 @@ The journal. `quests.create(id, title, section)` (section 0 mission, 1 note), `q
 
 ### `hud`
 `hud.configure(options)` changes the screen of the game while the mod runs, the first mod that calls it counts: `barValues` (numbers of the bars: 0 off, 1 over them, 2 beside them, 3 in them), `barNames` (`["Health", "Mana", "Air"]`), `focusBar` (the health over the name), `recovery` (the bars show what the selected item gives back), `usedAmmo`, `largeItem`, `labels`, `labelScale`, `labelBehind`, `keepLock` (a mistake does not reset the code of a lock), `wideDialog`, `logColors` (new and changed topics of the journal), `quickSave` (1, or 2: older ones stay longer), `saveText`, `loadText`, `active`. The colors, the icons and the labels are asked with `hud:focus` and `hud:label`.
+
+### `inventory`
+The inventory of the game with the categories of a mod, the first mod that calls `inventory.configure(options)` counts. `categories`: at most 24 of `{id, name, image, selected, all}` (the textures of the tab, `all`: every item is in it); `buttons`: at most 4 of `{id, image, selected}` next to the actions of the item; `tabs` (`false`: no tabs), `side` (they stand at the side of the list, else in a row under it), `sync` (both lists of a trade show the same category), `cycle`, `compare` (the numbers of a weapon next to the ones of the weapon that is worn), `tips` and `tipsColor` (the name at the selected slot), `slot`, `slotSelected`, `slotEquipped`, `slotEquippedSelected` (textures), `newText`, `compareText`, `searchText`.
+
+`list(id, instances)` - what is in a category that has a list of its own, `marks(instances)` - the items with `newText`, `button(id, on)`, `message(text)` - instead of the name of the category, `panel([[{text, color}, ...], ...])` - columns of text instead of the description (`null`: the description), `search()` - the player types a part of a name (again: all items), `refresh()` - the categories are asked again.
 
 ### `savegame`
 What belongs to the game that runs: `savegame.get(key, default)`, `savegame.set(key, value)` (anything that is JSON, 256 KB of a mod). It is empty in a new game and comes back with the savegame. `savegame.age()` → ms since the game was saved or loaded, `savegame.quickLoad()`.
