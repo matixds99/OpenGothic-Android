@@ -1,8 +1,8 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Builds in Termux one APK with three engines: OpenGothic (libGothic2Notr.so), Gothic II New Balance (submodule nb/,
 # libGothic2NotrNB.so) and Gothic 3 (submodule g3/, libgothic3.so). The launcher shows a card for each engine.
-# The first run configures CMake with the NDK toolchain of an earlier build of OpenGothic-Android
-# (~/OpenGothic-Android/build/android/CMakeCache.txt), as build-g3.sh does.
+# The first run configures CMake with the NDK toolchain of an earlier build on this phone (build/android/CMakeCache.txt of
+# ~/Gothic, ~/OpenGothic-Android or another clone in the home folder), or with ANDROID_NDK.
 #
 # Usage:  bash scripts/build-termux.sh          - everything
 #         bash scripts/build-termux.sh nb       - only rebuild New Balance (then pack the APK)
@@ -16,7 +16,23 @@
 set -e
 OUT=/storage/emulated/0/Download
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
-OG_CACHE=~/OpenGothic-Android/build/android/CMakeCache.txt
+cache_get() { grep "^$2:" "$1" | head -1 | cut -d= -f2-; }
+# the build folders of the clones on this phone
+build_dirs() {
+  local d
+  for d in "$HOME"/Gothic/build/android "$HOME"/OpenGothic-Android/build/android "$HOME"/*/build/android "$HOME"/*/*/build/android; do
+    if [ -d "$d" ] && [ "$d" != "$B" ]; then echo "$d"; fi
+  done
+}
+# the cache of an earlier build whose NDK is still there
+find_cache() {
+  local d t
+  build_dirs | while read -r d; do
+    [ -f "$d/CMakeCache.txt" ] || continue
+    t="$(cache_get "$d/CMakeCache.txt" CMAKE_TOOLCHAIN_FILE)"
+    if [ -n "$t" ] && [ -f "$t" ]; then echo "$d/CMakeCache.txt"; break; fi
+  done
+}
 B="$SRC/build/android"
 export CMAKE_POLICY_VERSION_MINIMUM=3.5
 cd "$SRC"
@@ -56,11 +72,13 @@ echo "== Submoduly (OpenGothic, New Balance, Gothic 3)"
 git submodule update --init --recursive -- lib
 
 if [ ! -f "$B/CMakeCache.txt" ]; then
-  if [ -f "$OG_CACHE" ]; then
-    get() { grep "^$1:" "$OG_CACHE" | head -1 | cut -d= -f2-; }
-    ARGS=(-DCMAKE_TOOLCHAIN_FILE="$(get CMAKE_TOOLCHAIN_FILE)" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release)
+  OG_CACHE="$(find_cache)"
+  # ANDROID_NDK, when it is given, is what the user wants
+  if [ -z "$ANDROID_NDK" ] && [ -n "$OG_CACHE" ]; then
+    echo "== NDK z wczesniejszego buildu: $OG_CACHE"
+    ARGS=(-DCMAKE_TOOLCHAIN_FILE="$(cache_get "$OG_CACHE" CMAKE_TOOLCHAIN_FILE)" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DCMAKE_BUILD_TYPE=Release)
     for k in CMAKE_MAKE_PROGRAM GLSLANGVALIDATOR ANDROID_NDK ANDROID_SDK_ROOT; do
-      v="$(get $k)"; [ -n "$v" ] && ARGS+=("-D$k=$v")
+      v="$(cache_get "$OG_CACHE" $k)"; [ -n "$v" ] && ARGS+=("-D$k=$v")
     done
   elif [ -n "$ANDROID_NDK" ] && [ -f "$ANDROID_NDK/build/cmake/android.toolchain.cmake" ]; then
     # bez OpenGothic-Android: toolchain z ANDROID_NDK (i opcjonalnie ANDROID_SDK_ROOT)
@@ -69,7 +87,7 @@ if [ ! -f "$B/CMakeCache.txt" ]; then
     command -v ninja >/dev/null && ARGS+=(-DCMAKE_MAKE_PROGRAM="$(command -v ninja)")
     command -v glslangValidator >/dev/null && ARGS+=(-DGLSLANGVALIDATOR="$(command -v glslangValidator)")
   else
-    echo "Brak $OG_CACHE i brak ANDROID_NDK." >&2
+    echo "Nie ma wczesniejszego buildu w folderze domowym i brak ANDROID_NDK." >&2
     echo "Uruchom np.: ANDROID_NDK=~/android-ndk ANDROID_SDK_ROOT=~/android-sdk bash scripts/build-termux.sh" >&2
     exit 1
   fi
@@ -80,6 +98,14 @@ else
   echo "== Odswiezam konfiguracje CMake"
   cmake -S . -B "$B"
 fi
+
+# what is set by hand for Gradle on this phone (the places of the SDK and CMake, aapt2 of Termux) is not made by CMake
+for f in local.properties gradle.properties; do
+  if [ ! -f "$B/OpenGothic-apk/$f" ]; then
+    d="$(build_dirs | while read -r d; do if [ -f "$d/OpenGothic-apk/$f" ]; then echo "$d"; break; fi; done)"
+    if [ -n "$d" ]; then echo "== $f z $d"; cp "$d/OpenGothic-apk/$f" "$B/OpenGothic-apk/$f"; fi
+  fi
+done
 
 WHAT="${1:-all}"
 has() { ninja -C "$B" -t targets all 2>/dev/null | grep -q "^$1:"; }
@@ -102,6 +128,7 @@ echo "== OpenGothic + pakowanie APK"
 GRADLE="${GRADLE:-$HOME/gradle-8.9/bin/gradle}"
 [ -x "$GRADLE" ] || GRADLE="$(command -v gradle || true)"
 [ -n "$GRADLE" ] || { echo "Brak Gradle (~/gradle-8.9 albo pkg install gradle)" >&2; exit 1; }
+if [ -z "$ANDROID_SDK_ROOT" ] && [ -z "$ANDROID_HOME" ]; then ANDROID_SDK_ROOT="$(cache_get "$B/CMakeCache.txt" ANDROID_SDK_ROOT)"; fi
 [ -n "$ANDROID_SDK_ROOT" ] && export ANDROID_HOME="$ANDROID_SDK_ROOT"
 # build.gradle of Tempest signs with the key of these variables, without them with the key of ~/.android
 export TEMPEST_KEYSTORE="$KEY" TEMPEST_KEY_ALIAS="$KEY_ALIAS" TEMPEST_STORE_PASSWORD="$STORE_PASS" TEMPEST_KEY_PASSWORD="$KEY_PASS"
