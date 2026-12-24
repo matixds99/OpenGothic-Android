@@ -21,6 +21,7 @@ const hex = v => "0x" + v.toString(16).toUpperCase();
 function start() {
     runtime = null;
     message = "";
+    if (typeof union === "undefined") { message = "This build of the game has no Union: build the APK from the branch Onion. New Balance has an engine of its own, without Union."; return; }
     plugins = union.list().map(p => ({ ...p, state: "off", detail: "" }));
     if (plugins.length === 0) { message = "No plugins in System/Autorun or in the VDF files."; return; }
     try {
