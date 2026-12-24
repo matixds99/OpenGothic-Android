@@ -4,8 +4,8 @@
 #   Nb -> touch-ui
 # a potem uruchamia build w Termux.
 #
-# bash update.sh                    - galaz, na ktorej jest repo (Gothic albo OpenGothic-Onion)
-# bash update.sh OpenGothic-Onion   - przelacza na Onion (Union)
+# bash update.sh                    - galaz, na ktorej jest repo (Gothic albo Onion)
+# bash update.sh Onion              - przelacza na Onion (Union)
 # bash update.sh Gothic             - przelacza na Gothic
 set -euo pipefail
 
@@ -30,13 +30,12 @@ cd "$REPO_DIR"
 
 MAIN_BRANCH="${1:-$(git symbolic-ref --quiet --short HEAD || true)}"
 case "$MAIN_BRANCH" in
-  Gothic|OpenGothic-Onion) ;;
+  Gothic|Onion) ;;
+  OpenGothic-Onion) MAIN_BRANCH="Onion" ;;   # dawna nazwa galezi
   *)
-    if [ $# -gt 0 ]; then
-      warn "Nieznana galaz: $1 (Gothic albo OpenGothic-Onion)"
-      exit 1
-    fi
-    MAIN_BRANCH="Gothic" ;;
+    # nie zgadujemy: APK z innej galezi wyglada tak samo, a nie ma np. Uniona
+    warn "Nieznana galaz: ${MAIN_BRANCH:-brak}. Uzyj: bash update.sh Onion   albo   bash update.sh Gothic"
+    exit 1 ;;
 esac
 
 # 1. Glowne repo na wybranej galezi
@@ -72,7 +71,7 @@ while read -r key path; do
 done < <(git config -f .gitmodules --get-regexp '^submodule\..*\.path$')
 
 # 3. Build
-log "Build"
+log "Build: $MAIN_BRANCH $(git log -1 --format='%h %s')"
 if [ -f scripts/build-termux.sh ]; then
   bash scripts/build-termux.sh
 else
