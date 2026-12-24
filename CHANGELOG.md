@@ -1,0 +1,64 @@
+# Lista zmian: gałąź Onion (Union)
+
+Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu JavaScript, na Androidzie.
+Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
+
+## 24.12.2026
+
+### Mod Union 0.3.0: Pluginy w ustawieniach gry (`6fb34bb6`)
+
+- Nowa kategoria **Pluginy** w ustawieniach: lista wtyczek ze stanem, włączanie i wyłączanie, ustawienia każdej z nich.
+- Opcje i nazwy pochodzą ze skryptów wtyczek (`.D`), tak jak w „Union & Plugins” na PC. Czyta je mały interpreter Daedalusa w JavaScript.
+- Zmiana ustawienia działa od razu po powrocie do gry. Włączenie lub wyłączenie wtyczki zatwierdza przycisk „Zastosuj teraz”.
+- Dla wszystkich modów JS: `menu.page` (własna strona w ustawieniach gry) i `GothicJS.restart()`.
+- Na razie tylko w interfejsie dotykowym.
+
+### Mod Union 0.2.0: pasek doświadczenia i wtyczki Uniona 1.0 (`62085f6e`, `5a3d3264`)
+
+- **Union_XP_Bar** rysuje pasek doświadczenia, poziom i punkty nauki, w Gothic 1 i 2. Na telefonie pasek stoi między życiem a maną.
+- **zNoFriendlyFire**: bohater i jego drużyna nie ranią się nawzajem, w Gothic 1 i 2. Część od celowania jeszcze nie działa. Sprawdzone w teście, w grze jeszcze nie.
+- Wtyczki Uniona 1.0 działają z prawdziwym `Shw32.dll` gracza z folderu `System`.
+- Ustawienia wtyczek w zakładce Union w okienku modów.
+- Szybsze ładowanie wtyczek: zNoFriendlyFire w teście na komputerze 6,7 s → 1,5 s.
+- Dla modów JS: `screen.draw`, `screen.textSize`, `screen.size`, zdarzenie `combat:hit`, `npc.attitude`, `npc.target`, `player.experienceNext`, `player.learningPoints`, `world.symbol`.
+
+### Mod Union 0.1.0: pierwsza wersja (`ab9bb215`, `4df4398b`)
+
+- Własny interpreter x86 i program ładujący DLL. Wtyczki pracują w osobnej pamięci i nie mają dostępu do pamięci gry.
+- Obiekt `union` w skryptach JavaScript i wbudowany mod Union, który uruchamia wtyczki.
+- **ImproveWeaponDamageAssignment** działa w Gothic 1 i 2.
+- Zakładka **Union** pokazuje stan każdej wtyczki. Gdy silnik nie ma Uniona, mod mówi o tym wprost.
+
+### Mody (`92fe480e`)
+
+- Naprawione: stary zip w folderze modów zasłaniał nowszy mod wbudowany w grę. Teraz wygrywa nowsza wersja.
+- Naprawione: usunięcie moda w launcherze wyłączało też wbudowany mod o tej samej nazwie.
+
+### Budowanie w Termux (`ce0e09ac` … `8339f71e`)
+
+- Każdy APK jest podpisany jednym kluczem (`~/.opengothic/gothic.keystore`), więc nowy instaluje się na starym.
+- `update.sh` pobiera i buduje tylko gałąź `Onion`, w folderze, w którym leży. Zmieniony submoduł już go nie zatrzymuje.
+- `build-termux.sh` sam znajduje NDK i ustawienia Gradle z wcześniejszych buildów na telefonie.
+- Gotowy plik to `Download/Gothic-Onion.apk`, poprzedni zostaje jako `Gothic-Onion-poprzedni.apk`.
+- Skrypt sprawdza, czy w APK jest aktualny silnik, a po błędzie podaje krok, który się nie udał.
+- Błąd w New Balance lub Gothic 3 nie blokuje budowania OpenGothic.
+
+## Stan wtyczek
+
+| Wtyczka | Stan |
+|---|---|
+| ImproveWeaponDamageAssignment | działa |
+| Union_XP_Bar | działa, klawisz do chowania paska nie |
+| zNoFriendlyFire | ciosy tak, celowanie jeszcze nie |
+| zBinkFix | niepotrzebna, OpenGothic sam odtwarza filmy |
+| zUtilities, zUnionUtils, Union_Hotbar, Union_TimedOverlays, FreeAim, SplashDamage i inne | ładują się, ale jeszcze nic nie zmieniają w grze |
+| zBugFixes, zMarkItems, zMiscUtils, zTorchControl, Union_QuickLoot | nie ładują się, brakuje części biblioteki C++ |
+| FixSoundManager | nie ładuje się |
+
+## Czego potrzeba na telefonie
+
+- `System/Gothic2.exe` (2.6 fix), dla Gothic 1 `System/GothicMod.exe` (1.08k)
+- `System/Shw32.dll` dla wtyczek Uniona 1.0
+- wtyczki w `Data/Plugins` (`.vdf`) albo w `System/Autorun` (`.dll`)
+
+Te pliki pochodzą z gry i z Uniona gracza. Nie ma ich w repozytorium ani w APK.
