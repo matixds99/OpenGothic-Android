@@ -10,6 +10,7 @@
 #include "graphics/mesh/skeleton.h"
 #include "graphics/visualfx.h"
 #include "game/damagecalculator.h"
+#include "scripting/gameapi.h"
 #include "game/globaleffects.h"
 #include "game/serialize.h"
 #include "game/gamescript.h"
@@ -2597,6 +2598,8 @@ void Npc::commitDamage() {
 void Npc::takeDamage(Npc &other, const Bullet* b) {
   if(isDown())
     return;
+  if(!Scripting::game::canDamage(other,*this,DamageCalculator::damageTypeMask(other)))
+    return;
 
   assert(b==nullptr || !b->isSpell());
   const auto& pose    = visual.pose();
@@ -2628,6 +2631,10 @@ void Npc::takeDamage(Npc &other, const Bullet* b) {
 
 void Npc::takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, int32_t splId) {
   if(isDown())
+    return;
+  // the spells that help or charm are not hits
+  const auto& desc = owner.script().spellDesc(splId);
+  if(SpellCategory(desc.spell_type)==SpellCategory::SPELL_BAD && !Scripting::game::canDamage(other,*this,desc.damage_type))
     return;
 
   lastHitSpell = splId;

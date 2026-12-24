@@ -60,6 +60,9 @@ std::string keyName(int key);
 /// A line of a dialogue starts (dialog:line: text, speaker, voice, player, recorded). True when a mod reads it with tts.speak:
 /// the line then lasts as long as it is read, and its recording is silent.
 bool dialogLine(std::string_view text, int voice, std::string_view speaker, bool isPlayer, bool recorded);
+/// combat:hit: false when a mod does not let the character hurt the other one (the plugins of Union against friendly fire)
+bool canDamage(Npc& attacker, Npc& victim, int32_t damageType);
+
 /// combat:attributes: what the attributes of the attacker add to a hit with a weapon, the plugins of Union may change it
 int32_t attributeBonus(Npc& attacker, Npc& victim, int32_t damageType, int32_t bonus);
 

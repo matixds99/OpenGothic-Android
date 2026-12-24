@@ -17,7 +17,7 @@ namespace {
 
 enum Prop : int {
   Valid, Id, Name, Instance, Level, Health, MaxHealth, Mana, MaxMana, Strength, Dexterity, Experience, Dead, GuildOf,
-  IsPlayer, X, Y, Z, Position, Rotation, Puppet, InstanceId, WeaponState_, WeaponItem, Overlays, Armor, RangedItem, Unconscious, Talking, RangedShots, CompatibilityState
+  IsPlayer, X, Y, Z, Position, Rotation, Puppet, InstanceId, WeaponState_, WeaponItem, Overlays, Armor, RangedItem, Unconscious, Talking, RangedShots, CompatibilityState, Target
   };
 
 constexpr const char* HiddenId    = "__id";
@@ -54,6 +54,10 @@ JSValue get(JSContext* ctx, JSValueConst obj, int prop) {
     case IsPlayer:   return JS_NewBool(ctx,npc->isPlayer());
     case Rotation:   return JS_NewFloat64(ctx,double(npc->rotation()));
     case Puppet:     return JS_NewBool(ctx,npc->isPuppet());
+    case Target: {
+      Npc* t = npc->target();
+      return t==nullptr ? JS_NULL : game::wrapNpc(ctx,*t);
+      }
     case InstanceId: return JS_NewUint32(ctx,npc->instanceSymbol());
     case Overlays: {
       JSValue arr = JS_NewArray(ctx);
@@ -237,6 +241,16 @@ JSValue hurtBy(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
     return JS_UNDEFINED;
   npc->hurtBy(*attacker,int32_t(d));
   return JS_UNDEFINED;
+  }
+
+/// attitude(other): what the character thinks of the other one: 0 hostile, 1 angry, 2 neutral, 3 friendly
+JSValue attitude(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc* npc   = self(ctx,obj);
+  Npc* other = argc<1 ? nullptr : self(ctx,argv[0]);
+  auto* world = Gothic::inst().world();
+  if(npc==nullptr || other==nullptr || world==nullptr)
+    return JS_UNDEFINED;
+  return JS_NewInt32(ctx,int32_t(world->script().personAttitude(*npc,*other)));
   }
 
 /// setEquipment(melee, ranged): a puppet carries the weapons of its owner, also the ones that are not drawn
@@ -561,6 +575,7 @@ void game::installNpc(JSContext* ctx) {
   getter(ctx,proto,"talking",    Talking);
   getter(ctx,proto,"rangedShots",RangedShots);
   getter(ctx,proto,"compatibilityState",CompatibilityState);
+  getter(ctx,proto,"target",     Target);
 
   js::fn(ctx,proto,"setHealth", setHealth,1);
   js::fn(ctx,proto,"heal",      heal,1);
@@ -590,6 +605,7 @@ void game::installNpc(JSContext* ctx) {
   js::fn(ctx,proto,"setFlags",  setFlags,1);
   js::fn(ctx,proto,"aiVar",     aiVar,1);
   js::fn(ctx,proto,"setAiVar",  setAiVar,2);
+  js::fn(ctx,proto,"attitude",  attitude,1);
   js::fn(ctx,proto,"itemCount", itemCount,1);
   js::fn(ctx,proto,"hasItem",   hasItem,1);
 

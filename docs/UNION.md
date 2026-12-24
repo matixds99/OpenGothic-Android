@@ -4,9 +4,13 @@ The mod `union` (`mods/union`, JavaScript, a part of the program) runs the plugi
 `System/Autorun`, in the folder of the game or in a volume (`Data/Plugins/*.vdf`). It is one of the mods of the menu of
 the mods (F10, on a phone *settings → MODS*): start it there, the tab **Union** shows what works of every plugin.
 
-The program of the game of the player is needed in `System`: `Gothic2.exe` (2.6 fix), for Gothic 1 `GothicMod.exe`
-(1.08k). The plugins check it and change its code at fixed addresses. It is only read, and it is never a part of this
-repository.
+Two files of the game of the player are needed in `System`:
+
+- `Gothic2.exe` (2.6 fix), for Gothic 1 `GothicMod.exe` (1.08k). The plugins check it and change its code at fixed addresses.
+- `Shw32.dll`, the core of Union 1.0, for the plugins that are made with Union 1.0 (`zNoFriendlyFire` and most of the ones with
+  a `z`). It is the file that the installer of Union puts there.
+
+They are only read, and they are never a part of this repository.
 
 ## How it works
 
@@ -15,6 +19,8 @@ repository.
 | `common/union/guestmem.h` | an address space for the plugins. They cannot reach the memory of the game |
 | `common/union/x86cpu.*` | an interpreter of 32-bit x86: integers, x87, SSE and SSE2 |
 | `common/union/unionvm.*` | loads the exe and the DLL (relocations, imports, thread_local), answers for a small part of Windows and of the C library |
+| `common/union/winapi.cpp` | more of Windows and of the C++ library, for `Shw32.dll` and the plugins of Union 1.0. Files of `System` can be read (`*.ini`), nothing is written |
+| `common/union/typenames.*` | the names of the C++ types: the core compares the signature of a hook with them |
 | `common/scripting/api/api_union.cpp` | the object `union` for the scripts |
 | `mods/union/lib/engines.js` | the addresses and the layouts of the engines |
 | `mods/union/lib/runtime.js` | the answers for the functions of the engine, the places that OpenGothic runs |
@@ -24,9 +30,15 @@ middle of a function, other bytes. So the code of the original is not replaced b
 
 1. `union.define(address, ...)` puts a NOP of 5 bytes and a trap at the begin of a function of the engine. The trap calls
    the answer in JavaScript. A hook of a plugin overwrites the NOP, and its way back to the original ends in the trap.
-2. When something happens in OpenGothic, the event (`combat:attributes`) goes to the mod. If a plugin has changed the
+2. When something happens in OpenGothic, the event (`combat:attributes`, `combat:hit`) goes to the mod. If a plugin has changed the
    place of the engine for it, `union.run(start, stop, registers)` runs that piece of the original code with the changes.
 3. The result goes back to the game.
+
+A plugin of Union 1.0 is loaded with the real `Shw32.dll`, which places its hooks. It gives a list of functions to the core
+(`Game_Entry`, `Game_Init`, `Game_Loop`, ...): `union.event(name, number)` calls one of them. The mod does it when the game starts,
+when the first world is there and in every frame. zSTRING and the memory are the original code of the exe (`union.allow`), the
+settings (`zCOption`) answer the default, the symbols of the scripts come from the game. A character keeps one address
+as long as the world stays, because the plugins remember it.
 
 The other code of the engine does not run. A call of a function without an answer is an error of the plugin: the place
 is switched off and the game goes on as without the plugin.
@@ -34,8 +46,8 @@ is switched off and the game goes on as without the plugin.
 ## The object `union`
 
 `open()` → `false` without the program of the game, `list()` → `[{name, where}]`, `load(name)` → `{name, base, size, patches: [[address, size], ...]}`,
-`define(address, {args, cdecl, float}, fn)` (`fn(this, ...args)`, before the plugins are loaded), `allow(address)` (the original code of
-this function may run), `call(address, ecx, ...args)`, `run(start, stop, {eax, ecx, edx, ebx, esp, ebp, esi, edi})` → the registers,
+`define(address, {args, cdecl, float}, fn)` (`fn(this, ...args)`, before the plugins are loaded), `allow(address[, end])` (the original code of
+this function or of this range may run), `event(name, number)` → the new patches or `null` (the plugin has no function for it), `call(address, ecx, ...args)`, `run(start, stop, {eax, ecx, edx, ebx, esp, ebp, esi, edi})` → the registers,
 `isPatched(address, size)`, `alloc(size)`, `free(address)`, `str(address[, text])`, `u8`, `u16`, `u32`, `i32`, `f32` `(address[, value])`.
 What a plugin does wrong is an `Error`.
 
@@ -44,9 +56,11 @@ What a plugin does wrong is an `Error`.
 | Plugin | State |
 |---|---|
 | `ImproveWeaponDamageAssignment` | works in Gothic 1 and 2: a hit is stronger by the attribute that the weapon needs |
-| `SplashDamage`, `SoundDialogFocus`, `UnfuckedFlyingCreatures`, `zFastSaveLoadGame`, `HackChest`, `FreeAim`, `EngineFixes`, `Union_Wisp_h`, `DMusic8`, `Gothic1_Fix` | loaded, but OpenGothic does not run the places that they change yet |
-| `FixSoundManager`, `MSAPISynthDialogs` | need more of Windows |
-| plugins of Union 1.0 (`zNoFriendlyFire`, `zBugFixes`, `zUtilities`, ...) | need `Shw32.dll`, the core of Union, not supported yet |
+| `zNoFriendlyFire` | the hits work in Gothic 1 and 2: the hero and the members of his party do not hurt each other. Its part for the focus is not used |
+| `SplashDamage`, `SoundDialogFocus`, `UnfuckedFlyingCreatures`, `zFastSaveLoadGame`, `HackChest`, `FreeAim`, `EngineFixes`, `Union_Wisp_h`, `DMusic8`, `Gothic1_Fix`, `MSAPISynthDialogs`, `zUnionUtils`, `Union_TimedOverlays`, `Union_Hotbar`, `Union_XP_Bar`, `UnionPlugin_AcrobaticSwitch`, `zViewExtender`, `zParserExtender` | loaded, but OpenGothic does not run the places that they change yet |
+| `zBugFixes`, `zMarkItems`, `zMiscUtils`, `zTorchControl`, `Union_QuickLoot` | need the streams of the C++ library |
+| `FixSoundManager`, `Union_Adv_Inventory` | not yet |
+| `zBinkFix` | not needed: OpenGothic plays the videos itself |
 
 To make the next one work: its missing addresses are in the tab Union and in the command `union` of the console. The event is
 added in the game, the piece of the engine to `engines.js` and the functions that it calls to `runtime.js`.

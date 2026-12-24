@@ -69,6 +69,11 @@ JSValue open(JSContext* ctx, JSValueConst, int, JSValueConst*) {
     if(!host.unionExe || !host.unionExe(exe))
       return JS_FALSE;
     auto vm = std::make_unique<Union::Vm>();
+    // 1 and 4 are Gothic 1 and Night of the Raven for the core of Union
+    vm->engine   = host.gameName()=="G1" ? 1 : 4;
+    vm->log      = [](const std::string& t) { ModHost::inst().log(ModHost::LogLine::Debug,"union",t); };
+    vm->library  = [](const std::string& n, std::string& f) { auto& h = ModHost::inst(); return h.unionRead && h.unionRead(n,f); };
+    vm->readFile = [](const std::string& n, std::string& f) { auto& h = ModHost::inst(); return h.unionFile && h.unionFile(n,f); };
     vm->loadExe(exe);
     for(auto& f:s.answers)
       JS_FreeValue(ctx,f);
@@ -94,6 +99,17 @@ JSValue list(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   return a;
   }
 
+JSValue patchList(JSContext* ctx, const std::vector<Union::Vm::Patch>& patches, size_t from) {
+  JSValue a = JS_NewArray(ctx);
+  for(size_t i=from; i<patches.size(); ++i) {
+    JSValue e = JS_NewArray(ctx);
+    JS_SetPropertyUint32(ctx,e,0,JS_NewUint32(ctx,patches[i].address));
+    JS_SetPropertyUint32(ctx,e,1,JS_NewUint32(ctx,patches[i].size));
+    JS_SetPropertyUint32(ctx,a,uint32_t(i-from),e);
+    }
+  return a;
+  }
+
 /// union.load(name): {name, base, size, patches: [[address, size], ...]}, throws when the plugin does not work here
 JSValue load(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   if(argc<1)
@@ -110,13 +126,7 @@ JSValue load(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     const Union::Vm::Plugin* p = nullptr;
     try { p = &vm.load(name,file); } catch(...) { --s.depth; throw; }
     --s.depth;
-    JSValue o = JS_NewObject(ctx), a = JS_NewArray(ctx);
-    for(uint32_t i=0; i<p->patches.size(); ++i) {
-      JSValue e = JS_NewArray(ctx);
-      JS_SetPropertyUint32(ctx,e,0,JS_NewUint32(ctx,p->patches[i].address));
-      JS_SetPropertyUint32(ctx,e,1,JS_NewUint32(ctx,p->patches[i].size));
-      JS_SetPropertyUint32(ctx,a,i,e);
-      }
+    JSValue o = JS_NewObject(ctx), a = patchList(ctx,p->patches,0);
     JS_SetPropertyStr(ctx,o,"name",   JS_NewString(ctx,p->name.c_str()));
     JS_SetPropertyStr(ctx,o,"base",   JS_NewUint32(ctx,p->base));
     JS_SetPropertyStr(ctx,o,"size",   JS_NewUint32(ctx,p->size));
@@ -168,11 +178,42 @@ JSValue define(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     });
   }
 
-/// union.allow(address): the original code of the player's program works for this function
+/// union.allow(address[, end]): the original code of the player's program works for this function, or for all in [address, end)
 JSValue allow(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return guarded(ctx,[&] {
-    process(ctx).allow(argument(ctx,argc,argv,0));
+    if(argc>1)
+      process(ctx).allow(argument(ctx,argc,argv,0),argument(ctx,argc,argv,1));
+    else
+      process(ctx).allow(argument(ctx,argc,argv,0));
     return JS_UNDEFINED;
+    });
+  }
+
+/// union.event(plugin, number): calls the function that the plugin has given to the core of Union for the event (0 Game_Entry,
+/// 1 Game_Init, 4 Game_Loop, ...). null: it has none, else the changes in the exe that it has made in 0 and 1.
+JSValue event(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  if(argc<2)
+    return JS_ThrowTypeError(ctx,"union.event(plugin, number)");
+  const std::string name = js::str(ctx,argv[0]);
+  return guarded(ctx,[&] {
+    auto& vm = process(ctx);
+    auto& s  = state(ctx);
+    if(s.depth>=16)
+      throw Union::Fault("too many calls inside of calls");
+    const auto find = [&]() -> const Union::Vm::Plugin* {
+      for(auto& p:vm.plugins())
+        if(p.name==name)
+          return &p;
+      return nullptr;
+      };
+    const auto*  p    = find();
+    const size_t from = p==nullptr ? 0 : p->patches.size();
+    bool         has  = false;
+    ++s.depth;
+    try { has = vm.event(name,argument(ctx,argc,argv,1)); } catch(...) { --s.depth; throw; }
+    --s.depth;
+    p = find();
+    return !has || p==nullptr ? JS_NULL : patchList(ctx,p->patches,from);
     });
   }
 
@@ -298,6 +339,7 @@ void api::installUnion(JSContext* ctx) {
   js::fn(ctx,o,"load",     load,     1);
   js::fn(ctx,o,"define",   define,   3);
   js::fn(ctx,o,"allow",    allow,    1);
+  js::fn(ctx,o,"event",    event,    2);
   js::fn(ctx,o,"call",     call,     2);
   js::fn(ctx,o,"run",      run,      3);
   js::fn(ctx,o,"isPatched",isPatched,2);

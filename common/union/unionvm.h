@@ -25,6 +25,7 @@ class Vm final {
     static constexpr ptr32_t ThunkBase = 0x70000000;
     static constexpr ptr32_t ReturnPad = 0x6FFF0000;
     static constexpr ptr32_t Teb       = 0x7EFD0000;
+    static constexpr ptr32_t KernelHandle = 0x7DD60000;    // what GetModuleHandle("kernel32") gives, there is nothing
 
     struct Patch { ptr32_t address = 0; uint32_t size = 0; };
 
@@ -36,6 +37,13 @@ class Vm final {
       std::vector<Patch> patches;       // what it has changed in the code of the exe
       };
 
+    /// The functions that a plugin of Union 1.0 gives to the core, in its order (CApplication::CreateRefApplication)
+    enum Event : uint32_t {
+      Game_Entry, Game_Init, Game_Exit, Game_PreLoop, Game_Loop, Game_PostLoop, Game_MenuLoop, Game_SaveBegin, Game_SaveEnd,
+      LoadBegin_NewGame, LoadEnd_NewGame, LoadBegin_SaveGame, LoadEnd_SaveGame, LoadBegin_ChangeLevel, LoadEnd_ChangeLevel,
+      LoadBegin_Trigger, LoadEnd_Trigger, Game_Pause, Game_Unpause, Game_DefineExternals, Game_ApplyOptions, EventCount
+      };
+
     /// the calls of the host to functions of the plugins are limited, a DllMain may look through the whole exe
     static constexpr uint64_t CallBudget = 20'000'000;
     static constexpr uint64_t LoadBudget = 1'500'000'000;
@@ -45,8 +53,14 @@ class Vm final {
     GuestMem  mem;
     X86Cpu    cpu;
     GuestHeap heap;
+    /// what the core of Union calls the engine: 1 Gothic 1, 2 Gothic Sequel, 3 Gothic 2, 4 Night of the Raven
+    uint32_t  engine = 4;
     /// messages: what the plugins do not have here
     std::function<void(const std::string&)> log;
+    /// the file of a DLL that a plugin needs (SHW32.DLL, the core of Union 1.0, or another plugin), false: there is none
+    std::function<bool(const std::string& name, std::string& file)> library;
+    /// a file of the folder of the game, only for reading ("System\\SystemPack.ini"), false: there is none
+    std::function<bool(const std::string& path, std::string& file)> readFile;
 
     /// The image of the program of the game. Throws a Fault if it is not a program of 32 bits at 0x400000.
     void          loadExe(const std::string& file);
@@ -55,12 +69,18 @@ class Vm final {
     /// Loads a DLL and calls its DllMain. Throws a Fault, the image of the exe is then as it was before.
     const Plugin& load(const std::string& name, const std::string& file);
     const std::vector<Plugin>& plugins() const { return list; }
+    /// the address of an export of a loaded DLL, 0: there is none
+    ptr32_t       exportOf(const std::string& module, const std::string& name) const;
+    /// Calls the function of the plugin for the event, false: it has none. What it changes in the exe is added to its patches.
+    bool          event(const std::string& plugin, uint32_t event);
 
     /// The host answers for the function of the engine; `bytes` is what it takes from the stack (the arguments of
     /// thiscall and stdcall, 0 for cdecl). A plugin may hook it: the function begins with a NOP of 5 bytes.
     void          define(ptr32_t address, uint32_t bytes, std::function<uint32_t(X86Cpu&)> fn);
     /// the original code of the exe is used for this function
     void          allow(ptr32_t address) { allowed[address] = true; }
+    /// the same for everything in [begin, end): the C library of the exe
+    void          allow(ptr32_t begin, ptr32_t end) { ranges.emplace_back(begin,end); }
 
     /// a call from the host, with the hooks of the plugins
     uint32_t      call(ptr32_t address, uint32_t ecx, uint32_t edx, const std::vector<uint32_t>& args, uint64_t budget = CallBudget);
@@ -71,26 +91,56 @@ class Vm final {
 
   private:
     struct Image;
+    /// a DLL that is in the memory: a plugin or the core of Union
+    struct Module {
+      std::string                              name;       // upper case
+      ptr32_t                                  base = 0;
+      std::unordered_map<std::string,ptr32_t>  exports;    // by the name and by "#ordinal"
+      };
+    ptr32_t       loadModule(const std::string& name, const std::string& file, Plugin& p);
+    const Module* findModule(const std::string& name) const;
+    const Module* needModule(const std::string& name);
+    void          readExports(const Image& pe, Module& m);
     ptr32_t       mapImage(const Image& pe, ptr32_t base);
     void          relocate(const Image& pe, ptr32_t base);
     void          bindImports(const Image& pe, ptr32_t base);
-    ptr32_t       importOf(const std::string& dll, const std::string& name);
+    ptr32_t       importOf(const std::string& dll, const std::string& name, bool fromExe = false);
     void          setupWindows();
+    void          setupWindows2();
     void          bind(const char* name, uint32_t bytes, std::function<uint32_t(X86Cpu&)> fn);
     std::vector<Patch> changes(const std::vector<uint8_t>& before) const;
     std::vector<uint8_t> textNow() const;
-    std::string   format(ptr32_t fmt, ptr32_t args) const;
+    std::string   format(ptr32_t fmt, ptr32_t args, bool wide = false) const;
+    std::string   wstr(ptr32_t a, uint32_t limit = 65536) const;
+    void          writeWide(ptr32_t dst, const std::string& s);
+    std::string   place(ptr32_t a) const;
+    ptr32_t       dynamicCast(ptr32_t object, int32_t delta, ptr32_t target) const;
+    uint32_t      openFile(const std::string& path, bool write);
+
+    /// an open file of a plugin: its text is in the memory, what is written goes nowhere
+    struct File { std::string data; size_t pos = 0; bool sink = false; bool eof = false; };
 
     struct Import { uint32_t bytes = 0; std::function<uint32_t(X86Cpu&)> fn; };
     std::unordered_map<std::string,Import>  windows;
+    std::unordered_map<uint32_t,File>       files;
+    uint32_t                                nextFile  = 0x5000;
+    uint32_t                                nextHandle= 0x100;
+    uint32_t                                lastError = 0;
+    uint32_t                                tlsNext   = 0;
+    std::vector<uint32_t>                   tls;
     std::unordered_map<std::string,ptr32_t> thunks;
     ptr32_t                                 nextThunk = ThunkBase;
     ptr32_t                                 nextDll   = DllBegin;
 
     std::unordered_map<ptr32_t,bool>        allowed;
+    std::vector<std::pair<ptr32_t,ptr32_t>> ranges;
     std::vector<Plugin>                     list;
+    std::vector<std::unique_ptr<Module>>    modules;
+    std::vector<std::string>                loading;       // DLLs that need each other in a circle are an error
+    uint32_t                                tlsSlots = 0;
     ptr32_t                                 textBase = 0;
     uint32_t                                textSize = 0;
+    uint32_t                                watchSize = 0; // the code and the constants: where the changes are looked for
     std::vector<uint8_t>                    original;    // the code of the exe with the answers of the host in it
   };
 

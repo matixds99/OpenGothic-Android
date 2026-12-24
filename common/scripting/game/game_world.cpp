@@ -20,6 +20,21 @@ JSValue name(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   return JS_NewString(ctx,world==nullptr ? "" : std::string(world->name()).c_str());
   }
 
+/// world.symbol(name): {index, value} of a symbol of the scripts of the game, value is a number or null
+JSValue symbol(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto* world = Gothic::inst().world();
+  if(world==nullptr || argc<1)
+    return JS_NULL;
+  const auto name = js::str(ctx,argv[0]);
+  auto*      s    = name.empty() ? nullptr : world->script().findSymbol(name);
+  if(s==nullptr)
+    return JS_NULL;
+  JSValue o = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx,o,"index",JS_NewUint32(ctx,uint32_t(s->index())));
+  JS_SetPropertyStr(ctx,o,"value",s->type()==zenkit::DaedalusDataType::INT && !s->is_member() && s->count()>0 ? JS_NewInt32(ctx,s->get_int()) : JS_NULL);
+  return o;
+  }
+
 /// world.time(): {day, hour, minute}
 JSValue time(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   auto* world = Gothic::inst().world();
@@ -198,6 +213,7 @@ void game::installWorld(JSContext* ctx) {
   JSValue world  = JS_NewObject(ctx);
   js::fn(ctx,world,"name",    name,0);
   js::fn(ctx,world,"time",    time,0);
+  js::fn(ctx,world,"symbol",  symbol,1);
   js::fn(ctx,world,"setTime", setTime,2);
   js::fn(ctx,world,"waypoint",waypoint,1);
   js::fn(ctx,world,"changeLevel",changeLevel,2);

@@ -1,5 +1,6 @@
 #include "unionvm.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cctype>
 #include <cmath>
@@ -80,10 +81,15 @@ Vm::Vm():cpu(mem), heap(mem,HeapBegin,HeapSize) {
       return;
     if(!call && from-textBase<textSize)
       return;
-    if(allowed.find(to)==allowed.end())
-      throw Fault("the function of the engine "+hex(to)+" is not answered (called at "+hex(from)+")");
+    if(allowed.find(to)!=allowed.end())
+      return;
+    for(auto& r:ranges)
+      if(r.first<=to && to<r.second)
+        return;
+    throw Fault("the function of the engine "+hex(to)+" is not answered (called at "+place(from)+")");
     };
   setupWindows();
+  setupWindows2();
   }
 
 ptr32_t Vm::mapImage(const Image& pe, ptr32_t base) {
@@ -116,16 +122,86 @@ void Vm::relocate(const Image& pe, ptr32_t base) {
     }
   }
 
-ptr32_t Vm::importOf(const std::string& dll, const std::string& name) {
-  const std::string key = upper(dll)+"!"+name;
+const Vm::Module* Vm::findModule(const std::string& name) const {
+  const auto n = upper(name);
+  for(auto& m:modules)
+    if(m->name==n || m->name==n+".DLL")
+      return m.get();
+  return nullptr;
+  }
+
+/// The DLLs that are not a part of Windows are the files of the player
+const Vm::Module* Vm::needModule(const std::string& name) {
+  const auto n = upper(name);
+  if(auto* m = findModule(n))
+    return m;
+  if(n!="SHW32.DLL" && n!="ZVIEWEXTENDER.DLL" && n!="ZPARSEREXTENDER.DLL")
+    return nullptr;
+  std::string file;
+  if(!library || !library(n,file))
+    throw Fault("it needs "+n+", which is missing in the folder System");
+  Plugin p;
+  loadModule(n,file,p);
+  return findModule(n);
+  }
+
+void Vm::readExports(const Image& pe, Module& m) {
+  const uint32_t d = pe.dir[0];
+  if(d==0)
+    return;
+  const ptr32_t  e     = m.base+d;
+  const uint32_t first = mem.read<uint32_t>(e+16), count = mem.read<uint32_t>(e+20), names = mem.read<uint32_t>(e+24);
+  const ptr32_t  funcs = m.base+mem.read<uint32_t>(e+28), nameAt = m.base+mem.read<uint32_t>(e+32), ordAt = m.base+mem.read<uint32_t>(e+36);
+  if(count>65536 || names>65536)
+    throw Fault("the exports are damaged");
+  for(uint32_t i=0; i<count; ++i)
+    if(const uint32_t a = mem.read<uint32_t>(funcs+i*4))
+      m.exports["#"+std::to_string(first+i)] = m.base+a;
+  for(uint32_t i=0; i<names; ++i) {
+    const uint32_t o = mem.read<uint16_t>(ordAt+i*2);
+    if(o<count)
+      m.exports[mem.cstr(m.base+mem.read<uint32_t>(nameAt+i*4),4096)] = m.base+mem.read<uint32_t>(funcs+o*4);
+    }
+  }
+
+/// "?name@scope@@3...": a variable (0..2 a static member, 3 a global one) and not a function
+static bool isData(const std::string& name) {
+  if(name.empty() || name[0]!='?' || name.compare(0,2,"??")==0)
+    return false;
+  const auto at = name.find("@@");
+  return at!=std::string::npos && at+2<name.size() && name[at+2]>='0' && name[at+2]<='3';
+  }
+
+ptr32_t Vm::importOf(const std::string& dll, const std::string& name, bool fromExe) {
+  // the program of the game needs Shw32.dll too (the memory), but its code does not run: nothing is loaded for it
+  const bool        lazy = fromExe && upper(dll)=="SHW32.DLL";
+  const std::string key  = (lazy ? "EXE:" : "")+upper(dll)+"!"+name;
   auto it = thunks.find(key);
   if(it!=thunks.end())
     return it->second;
+  if(auto* m = lazy ? nullptr : needModule(dll)) {
+    auto e = m->exports.find(name);
+    if(e==m->exports.end())
+      throw Fault("another version of "+m->name+" is needed, there is no "+name);
+    return thunks[key] = e->second;
+    }
+  if(isData(name))
+    return thunks[key] = heap.alloc(256);
   const ptr32_t a = nextThunk;
   nextThunk += 16;
   mem.map(a,16);
   mem.write<uint16_t>(a,0x0B0F);
   thunks[key] = a;
+  if(lazy) {
+    // the original code that runs (union.allow) takes the memory from the core, when a plugin has loaded it
+    cpu.traps[a] = [this,name](X86Cpu& c) {
+      const auto f = exportOf("SHW32.DLL",name);
+      if(f==0)
+        throw Fault("the function of Shw32.dll "+name+" is not loaded");
+      c.s.eip = f;
+      };
+    return a;
+    }
   auto w = windows.find(name);
   if(w==windows.end())
     cpu.traps[a] = [key](X86Cpu&) { throw Fault("the function of Windows "+key+" is not supported"); };
@@ -146,26 +222,20 @@ void Vm::bindImports(const Image& pe, ptr32_t base) {
     if(nameAt==0 || iat==0)
       break;
     const std::string dll = mem.cstr(base+nameAt,260);
-    if(pe.isDll) {
-      // the core of Union gives objects and not only functions: a plugin that needs it would read rubbish
-      const auto u = upper(dll);
-      if(u=="SHW32.DLL" || u=="ZVIEWEXTENDER.DLL")
-        throw Fault("it needs "+dll+" (the core of Union 1.0), which is not supported yet");
-      }
     for(uint32_t i=0; i<65536; ++i) {
       const uint32_t v = mem.read<uint32_t>(base+(names!=0 ? names : iat)+i*4);
       if(v==0)
         break;
       const std::string fn = (v&0x80000000u) ? "#"+std::to_string(v&0xFFFF) : mem.cstr(base+v+2,1024);
-      mem.write<uint32_t>(base+iat+i*4,importOf(dll,fn));
+      mem.write<uint32_t>(base+iat+i*4,importOf(dll,fn,!pe.isDll));
       }
     }
   }
 
 std::vector<uint8_t> Vm::textNow() const {
-  std::vector<uint8_t> t(textSize);
-  if(textSize!=0)
-    mem.copyOut(t.data(),textBase,textSize);
+  std::vector<uint8_t> t(watchSize);
+  if(watchSize!=0)
+    mem.copyOut(t.data(),textBase,watchSize);
   return t;
   }
 
@@ -201,36 +271,41 @@ void Vm::loadExe(const std::string& file) {
   bindImports(pe,ExeBase);
   textBase = ExeBase+text->address;
   textSize = text->size;
+  watchSize = textSize;
+  // the constants after the code have the tables of the virtual functions, a plugin changes them too
+  for(auto& x:pe.sections)
+    if(!x.code && x.address>=text->address+text->size && x.address-(text->address+text->size)<0x10000 && x.size!=0) {
+      watchSize = x.address+x.size-text->address;
+      break;
+      }
   original = textNow();
   }
 
-const Vm::Plugin& Vm::load(const std::string& name, const std::string& file) {
-  if(!hasExe())
-    throw Fault("the program of the game is not loaded");
-  for(auto& p:list)
-    if(p.name==name)
-      throw Fault("the plugin is loaded already");
+/// The DLL and the DLLs that it needs, with their DllMain
+ptr32_t Vm::loadModule(const std::string& name, const std::string& file, Plugin& p) {
+  const auto n = upper(name);
+  if(std::find(loading.begin(),loading.end(),n)!=loading.end())
+    throw Fault(n+" needs itself");
   const Image pe(file);
   if(!pe.isDll)
     throw Fault("not a DLL");
   if(pe.size>DllEnd-nextDll)
     throw Fault("no place for the DLL");
 
-  Plugin p;
   p.name  = name;
   p.size  = pe.size;
   p.base  = mapImage(pe,nextDll);
   p.entry = pe.entry==0 ? 0 : p.base+pe.entry;
   nextDll += (pe.size+0xFFFFu)&~0xFFFFu;
 
-  const auto before = textNow();
+  loading.push_back(n);
   try {
     relocate(pe,p.base);
     bindImports(pe,p.base);
     if(pe.dir[9]!=0) {                                     // thread_local
       const ptr32_t  t     = p.base+pe.dir[9];
       const uint32_t begin = mem.read<uint32_t>(t), end = mem.read<uint32_t>(t+4), zero = mem.read<uint32_t>(t+16);
-      const uint32_t slot  = uint32_t(list.size())+1;
+      const uint32_t slot  = ++tlsSlots;
       if(end<begin || end-begin>0x100000 || zero>0x100000 || slot>=256)
         throw Fault("the thread_local data are damaged");
       const ptr32_t block = heap.alloc(end-begin+zero+16);
@@ -240,16 +315,98 @@ const Vm::Plugin& Vm::load(const std::string& name, const std::string& file) {
       mem.write<uint32_t>(Teb+0x1000+slot*4,block);
       mem.write<uint32_t>(mem.read<uint32_t>(t+8),slot);
       }
+    // before DllMain: it may ask for itself
+    auto m = std::make_unique<Module>();
+    m->name = n;
+    m->base = p.base;
+    readExports(pe,*m);
+    if(n=="SHW32.DLL") {
+      // it writes a dynamic_cast for the types of the engine into the C library of the plugin: ours compares the names
+      m->exports["?DefineCRTVersion@CUnion@UnionCore@@QAEXIIII@Z"] = importOf("HOST","DefineCRTVersion");
+      }
+    modules.push_back(std::move(m));
     if(p.entry!=0 && call(p.entry,0,0,{p.base,1,0},LoadBudget)==0)
       throw Fault("its DllMain has refused to work");
+    if(n=="SHW32.DLL") {
+      // the core finds the engine by the checksum of the file of the exe: the host knows it
+      if(const auto u = exportOf(n,"?Union@UnionCore@@3VCUnion@1@A"))
+        mem.write<uint32_t>(u+8,engine);
+      }
+    }
+  catch(const Fault& e) {
+    loading.pop_back();
+    modules.erase(std::remove_if(modules.begin(),modules.end(),[&](const std::unique_ptr<Module>& m) { return m->base==p.base; }),modules.end());
+    // what is loaded for a plugin fails with its own name
+    if(!loading.empty())
+      throw Fault(n+": "+e.what());
+    throw;
+    }
+  loading.pop_back();
+  return p.base;
+  }
+
+const Vm::Plugin& Vm::load(const std::string& name, const std::string& file) {
+  if(!hasExe())
+    throw Fault("the program of the game is not loaded");
+  for(auto& p:list)
+    if(p.name==name)
+      throw Fault("the plugin is loaded already");
+  Plugin     p;
+  const auto before = textNow();
+  try {
+    loadModule(name,file,p);
     }
   catch(const Fault&) {
-    mem.copyIn(textBase,before.data(),textSize);
+    mem.copyIn(textBase,before.data(),watchSize);
     throw;
     }
   p.patches = changes(before);
   list.push_back(std::move(p));
   return list.back();
+  }
+
+ptr32_t Vm::exportOf(const std::string& module, const std::string& name) const {
+  const Module* m = findModule(module);
+  if(m==nullptr)
+    return 0;
+  auto e = m->exports.find(name);
+  return e==m->exports.end() ? 0 : e->second;
+  }
+
+bool Vm::event(const std::string& plugin, uint32_t ev) {
+  const Module* core = findModule("SHW32.DLL");
+  auto          p    = std::find_if(list.begin(),list.end(),[&](const Plugin& x) { return x.name==plugin; });
+  if(core==nullptr || p==list.end() || ev>=EventCount)
+    return false;
+  const auto apps = core->exports.find("?lstApps@CApplication@UnionCore@@2V?$CList@VCApplication@UnionCore@@@Common@@A");
+  if(apps==core->exports.end())
+    throw Fault("another version of Shw32.dll is needed");
+  // a list of {application, next}, the application is a pointer to its functions
+  std::vector<ptr32_t> fn;
+  ptr32_t              node = mem.read<uint32_t>(apps->second+4);
+  for(uint32_t i=0; node!=0 && i<4096; ++i, node = mem.read<uint32_t>(node+4)) {
+    const ptr32_t app = mem.read<uint32_t>(node);
+    if(app==0)
+      continue;
+    const ptr32_t table = mem.read<uint32_t>(app);
+    // the empty functions are 0, the others tell whose they are
+    for(uint32_t e=0; e<EventCount; ++e) {
+      const ptr32_t f = mem.read<uint32_t>(table+e*4);
+      if(f==0)
+        continue;
+      if(f-p->base<p->size && mem.read<uint32_t>(table+ev*4)!=0)
+        fn.push_back(mem.read<uint32_t>(table+ev*4));
+      break;
+      }
+    }
+  const bool start  = ev<=Game_Init;
+  const auto before = start ? textNow() : std::vector<uint8_t>();
+  for(auto f:fn)
+    call(f,0,0,{},start ? LoadBudget : CallBudget);
+  if(start && !fn.empty())
+    for(auto& c:changes(before))
+      p->patches.push_back(c);
+  return !fn.empty();
   }
 
 void Vm::define(ptr32_t address, uint32_t bytes, std::function<uint32_t(X86Cpu&)> fn) {
@@ -272,6 +429,17 @@ void Vm::define(ptr32_t address, uint32_t bytes, std::function<uint32_t(X86Cpu&)
     };
   }
 
+/// "ZNOFRIENDLYFIRE.DLL+0x1234" for the messages
+std::string Vm::place(ptr32_t a) const {
+  const Module* best = nullptr;
+  for(auto& m:modules)
+    if(m->base<=a && (best==nullptr || m->base>best->base))
+      best = m.get();
+  if(a<DllBegin || a>=nextDll || best==nullptr)
+    return hex(a);
+  return best->name+"+"+hex(a-best->base);
+  }
+
 uint32_t Vm::call(ptr32_t address, uint32_t ecx, uint32_t edx, const std::vector<uint32_t>& args, uint64_t budget) {
   const auto saved = cpu.s;
   try {
@@ -284,10 +452,13 @@ uint32_t Vm::call(ptr32_t address, uint32_t ecx, uint32_t edx, const std::vector
     cpu.s.eip = address;
     cpu.run(ReturnPad,budget);
     }
-  catch(...) {
+  catch(const Fault& e) {
+    std::string what = e.what();
+    if(what.find(" [")==std::string::npos)
+      what += " ["+place(cpu.s.eip)+"]";
     cpu.s = saved;
     mem.write<uint32_t>(Teb,0xFFFFFFFFu);
-    throw;
+    throw Fault(what);
     }
   const uint32_t r = cpu.s.r[X86Cpu::EAX];
   cpu.s = saved;
@@ -305,10 +476,13 @@ void Vm::run(ptr32_t start, ptr32_t stop, uint32_t (&regs)[8]) {
   try {
     cpu.run(stop,CallBudget);
     }
-  catch(...) {
+  catch(const Fault& e) {
+    std::string what = e.what();
+    if(what.find(" [")==std::string::npos)
+      what += " ["+place(cpu.s.eip)+"]";
     cpu.s = saved;
     mem.write<uint32_t>(Teb,0xFFFFFFFFu);
-    throw;
+    throw Fault(what);
     }
   std::memcpy(regs,cpu.s.r,sizeof(regs));
   cpu.s = saved;
@@ -316,7 +490,7 @@ void Vm::run(ptr32_t start, ptr32_t stop, uint32_t (&regs)[8]) {
 
 bool Vm::isPatched(ptr32_t address, uint32_t size) const {
   for(uint32_t i=0; i<size; ++i)
-    if(address+i-textBase<textSize && mem.read<uint8_t>(address+i)!=original[address+i-textBase])
+    if(address+i-textBase<watchSize && mem.read<uint8_t>(address+i)!=original[address+i-textBase])
       return true;
   return false;
   }
@@ -327,8 +501,8 @@ void Vm::bind(const char* name, uint32_t bytes, std::function<uint32_t(X86Cpu&)>
   windows[name] = {bytes,std::move(fn)};
   }
 
-std::string Vm::format(ptr32_t fmt, ptr32_t args) const {
-  const std::string f = mem.cstr(fmt);
+std::string Vm::format(ptr32_t fmt, ptr32_t args, bool wideText) const {
+  const std::string f = wideText ? wstr(fmt) : mem.cstr(fmt);
   std::string       r;
   for(size_t i=0; i<f.size(); ++i) {
     if(f[i]!='%') { r += f[i]; continue; }
@@ -366,7 +540,7 @@ std::string Vm::format(ptr32_t fmt, ptr32_t args) const {
       }
     else if(c=='s') {
       const ptr32_t p = mem.read<uint32_t>(args); args += 4;
-      const std::string s = p==0 ? "(null)" : mem.cstr(p,4096);
+      const std::string s = p==0 ? "(null)" : wideText ? wstr(p,4096) : mem.cstr(p,4096);
       std::snprintf(b,sizeof(b),(spec+"s").c_str(),s.c_str());
       }
     else if(c=='p') {
@@ -420,17 +594,22 @@ void Vm::setupWindows() {
     if(c.arg(0)==0)
       return ExeBase;
     const auto n = upper(mem.cstr(c.arg(0),260));
-    for(auto& p:list) {
-      const auto u = upper(p.name);
-      if(n==u || n+".DLL"==u)
-        return p.base;
-      }
+    if(n=="KERNEL32" || n=="KERNEL32.DLL")
+      return KernelHandle;
+    if(auto* m = findModule(n))
+      return m->base;
     return 0;                                              // no other plugin: it does not look for a conflict with it
     });
   bind("GetProcAddress",8,[this](C& c) -> uint32_t {
     if(c.arg(1)<0x10000)
       return 0;
     const auto n = mem.cstr(c.arg(1),260);
+    for(auto& m:modules) {
+      if(m->base!=c.arg(0))
+        continue;
+      auto e = m->exports.find(n);
+      return e==m->exports.end() ? 0 : e->second;
+      }
     return windows.find(n)==windows.end() ? 0 : importOf("KERNEL32.DLL",n);
     });
   bind("LoadLibraryA",4,constant(0));
@@ -520,10 +699,6 @@ void Vm::setupWindows() {
     mem.copyIn(c.arg(2),s.c_str(),uint32_t(s.size()+1));
     return uint32_t(s.size());
     });
-  // the files of the phone are not for the plugins
-  bind("fopen", 0,constant(0));
-  bind("fclose",0,constant(0));
-  bind("fwrite",0,constant(0));
 
   // the start of a DLL
   bind("_initterm",0,[this](C& c) -> uint32_t {

@@ -166,6 +166,7 @@ class ModHost final {
     std::function<bool(std::string& file)>                          unionExe;
     std::function<std::vector<UnionFile>()>                         unionPlugins;
     std::function<bool(const std::string& name, std::string& file)> unionRead;
+    std::function<bool(const std::string& path, std::string& file)> unionFile;   // a file of the folder of the game, "System\\Gothic.ini"
 
     // --- mods
     /// A mod that comes with the program. It is found by scan() unless a folder or a zip file has a mod of the same id:

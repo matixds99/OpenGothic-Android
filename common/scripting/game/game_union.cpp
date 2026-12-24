@@ -77,8 +77,47 @@ void game::setupUnion(ModHost& host) {
       out.assign(d.begin(),d.end());
       return !out.empty();
       }
+    // the core of Union lies next to the program of the game
+    if(n=="SHW32.DLL") {
+      const auto path = Gothic::nestedPath({u"System",u"Shw32.dll"},Tempest::Dir::FT_File);
+      return !path.empty() && readFile(std::filesystem::path(path),out);
+      }
     return readHostPlugin(n,out);
     };
+
+  // the settings that the plugins read, nothing else of the folder
+  host.unionFile = [](const std::string& path, std::string& out) {
+    const auto n = upper(path);
+    const auto at = n.find('\\');
+    if(!n.ends_with(".INI") || at==std::string::npos || n.substr(0,at)!="SYSTEM" || n.find_first_of("/\\",at+1)!=std::string::npos)
+      return false;
+    const std::u16string file(path.begin()+std::ptrdiff_t(at)+1,path.end());
+    const auto p = Gothic::nestedPath({u"System",file.c_str()},Tempest::Dir::FT_File);
+    std::error_code ec;
+    return !p.empty() && std::filesystem::is_regular_file(std::filesystem::path(p),ec) && readFile(std::filesystem::path(p),out);
+    };
+  }
+
+bool game::canDamage(Npc& attacker, Npc& victim, int32_t damageType) {
+  auto& host = ModHost::inst();
+  if(!host.hasHandlers("combat:hit"))
+    return true;
+  bool allowed = true;
+  host.filter("combat:hit",[&](JSContext* ctx) {
+    JSValue o = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx,o,"attacker",wrapNpc(ctx,attacker));
+    JS_SetPropertyStr(ctx,o,"victim",  wrapNpc(ctx,victim));
+    JS_SetPropertyStr(ctx,o,"type",    JS_NewInt32(ctx,damageType));
+    JS_SetPropertyStr(ctx,o,"allowed", JS_NewBool(ctx,allowed));
+    return o;
+    },
+    [&](JSContext* ctx, JSValueConst o) {
+      JSValue v = JS_GetPropertyStr(ctx,o,"allowed");
+      if(JS_IsBool(v))
+        allowed = JS_ToBool(ctx,v)!=0;
+      JS_FreeValue(ctx,v);
+      });
+  return allowed;
   }
 
 int32_t game::attributeBonus(Npc& attacker, Npc& victim, int32_t damageType, int32_t bonus) {
