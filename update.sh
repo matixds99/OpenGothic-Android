@@ -9,7 +9,9 @@
 # bash update.sh Gothic             - przelacza na Gothic
 set -euo pipefail
 
-REPO_DIR="$HOME/Gothic"
+# repo, w ktorym lezy ten skrypt (moze byc kilka kopii, np. ~/Gothic i ~/Union/OpenGothic-Android)
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+[ -e "$REPO_DIR/.git" ] || REPO_DIR="$HOME/Gothic"
 G3_BRANCH="dev"
 NB_BRANCH="touch-ui"
 
@@ -39,7 +41,7 @@ case "$MAIN_BRANCH" in
 esac
 
 # 1. Glowne repo na wybranej galezi
-log "Repo glowne -> $MAIN_BRANCH"
+log "Repo glowne ($REPO_DIR) -> $MAIN_BRANCH"
 git fetch origin
 git checkout "$MAIN_BRANCH"
 git reset --hard "origin/$MAIN_BRANCH"
