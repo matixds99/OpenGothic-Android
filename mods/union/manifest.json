@@ -1,7 +1,7 @@
 {
   "id": "union",
   "name": "Union",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "OpenGothic Onion",
   "description": "Runs the plugins (DLL) of Union: what they change in the engine is given to OpenGothic.",
   "main": "index.js",

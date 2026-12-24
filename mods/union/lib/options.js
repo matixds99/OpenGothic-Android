@@ -4,7 +4,7 @@
 
 const DIR_SYSTEM = 0, DIR_SAVEGAMES = 2;
 
-/// `store` keeps {"SECTION.key": value}, `suggest(section, key)` is a value of this mod or undefined
+/// `store` keeps {"SECTION.key": value} and what the plugins take without one (seen), `suggest(section, key)` is a value of this mod or undefined
 function createOptions({ union, option, text, makeText, store, suggest }) {
     const known = new Map();            // "SECTION.key" -> {section, key, kind, normal, value}
     const bits = new DataView(new ArrayBuffer(4));
@@ -15,7 +15,8 @@ function createOptions({ union, option, text, makeText, store, suggest }) {
         const suggested = suggest(section.toUpperCase(), key);
         if (suggested !== undefined) normal = suggested;
         const set = store.get(id);
-        const value = set === undefined ? normal : set;
+        const value = set === undefined ? normal : kind === "text" ? String(set) : kind === "bool" ? Number(set) !== 0 : kind === "int" ? Math.trunc(Number(set)) || 0 : Number(set) || 0;
+        store.seen(id, normal);
         known.set(id, { id, section, key, kind, normal, value });
         return value;
     }

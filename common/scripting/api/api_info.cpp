@@ -2,6 +2,12 @@
 
 using namespace Scripting;
 
+/// GothicJS.restart(): the mod starts again in the next frame
+static JSValue restart(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  js::mod(ctx).restart = true;
+  return JS_UNDEFINED;
+  }
+
 /// GothicJS: the versions, the game and the mod itself
 void api::installInfo(JSContext* ctx, Mod& m, ModHost& host) {
   JSValue global = JS_GetGlobalObject(ctx);
@@ -19,6 +25,7 @@ void api::installInfo(JSContext* ctx, Mod& m, ModHost& host) {
   JS_SetPropertyStr(ctx,self,"author", JS_NewString(ctx,m.manifest.author.c_str()));
   JS_SetPropertyStr(ctx,info,"mod",self);
 
+  js::fn(ctx,info,"restart",restart,0);
   JS_SetPropertyStr(ctx,global,"GothicJS",info);
   JS_FreeValue(ctx,global);
   }

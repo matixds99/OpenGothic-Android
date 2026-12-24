@@ -421,11 +421,32 @@ void ModHost::runTimers(Mod& m) {
     }
   }
 
+uint64_t ModHost::pauseClock() {
+  if(deadline==0 || clockStands)
+    return 0;
+  const uint64_t t    = steadyMs();
+  const uint64_t left = deadline>t ? deadline-t : 1;
+  deadline    = t+30000;
+  clockStands = true;
+  return left;
+  }
+
+void ModHost::continueClock(uint64_t left) {
+  if(left==0)
+    return;
+  deadline    = steadyMs()+left;
+  clockStands = false;
+  }
+
 void ModHost::tick(uint64_t nowMs) {
   now = nowMs;
   for(auto& m:list) {
     if(!m->isRunning())
       continue;
+    if(m->restart) {
+      reset(*m);
+      continue;
+      }
     api::pollNet(*m);
     if(!m->isRunning())
       continue;
@@ -523,6 +544,8 @@ void ModHost::release(Mod& mod) {
 
   api::releaseNet(mod);
   api::releaseUnion(mod);
+  api::releaseMenu(mod);
+  mod.restart = false;
   JSContext* ctx = mod.ctx;
   for(auto& e:mod.events) {
     for(auto& h:e.second)
@@ -631,6 +654,7 @@ bool ModHost::start(Mod& mod) {
   api::installRequire(mod.ctx);
   api::installNet(mod.ctx);
   api::installUnion(mod.ctx);
+  api::installMenu(mod.ctx);
   loadStorage(mod);
   if(binder) {
     Mod* prev = running;

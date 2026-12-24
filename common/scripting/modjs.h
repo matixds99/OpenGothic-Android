@@ -39,6 +39,8 @@ namespace api {
   /// Connections of the mod: events of the network are delivered, called every frame
   void pollNet       (Mod& mod);
   void releaseNet    (Mod& mod);
+  void installMenu   (JSContext* ctx);                           // menu, the pages in the options of the game
+  void releaseMenu   (Mod& mod);
   void installUnion  (JSContext* ctx);                           // union, the plugins (DLL) of Union
   void releaseUnion  (Mod& mod);
 

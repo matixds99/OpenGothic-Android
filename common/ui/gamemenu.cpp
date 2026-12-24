@@ -15,6 +15,8 @@
 #include "world/objects/npc.h"
 #include "world/world.h"
 #include "ui/menuroot.h"
+#include "ui/panelrows.h"
+#include "ui/scriptpage.h"
 #include "utils/gthfont.h"
 #include "utils/fileutil.h"
 #include "utils/keycodec.h"
@@ -548,6 +550,8 @@ void GameMenu::textKey(const Tempest::KeyEvent& e) {
   }
 
 bool GameMenu::closeInner() {
+  if(optView.host && optView.page!=nullptr)
+    return optView.page->closeInner();
   if(saves==nullptr)
     return false;
   const bool closed = saves->cancel();
@@ -651,6 +655,8 @@ void GameMenu::mobileScroll(float dy) {
   if(optView.host) {
     if(optView.pane!=nullptr)
       optView.pane->mobileScroll(dy);
+    if(optView.page!=nullptr)
+      optView.page->mobileScroll(dy);
     return;
     }
   if(touch.consumed || ctrlInput!=nullptr)
@@ -1581,9 +1587,9 @@ void GameMenu::onKeyboard(KeyCodec::Action key) {
     finishSaves();
     return;
     }
-  if(optView.host && !optView.cats.empty()) {
+  if(optView.host && optionsCount()>0) {
     if(key==KeyCodec::Forward || key==KeyCodec::Back) {
-      const int n = int(optView.cats.size());
+      const int n = optionsCount();
       optionsSelect((optView.active+(key==KeyCodec::Forward ? n-1 : 1))%n);
       } else
     if(optView.pane!=nullptr) {

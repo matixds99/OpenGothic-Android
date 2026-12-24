@@ -17,11 +17,14 @@
 #include "game/questlog.h"
 #include "utils/keycodec.h"
 #include "ui/savescreen.h"
+#include "scripting/modhost.h"
 
 class Gothic;
 class MenuRoot;
 class Npc;
 class GthFont;
+class ScriptPage;
+namespace touchdraw { struct PanelGeom; }
 
 class GameMenu : public Tempest::Widget {
   public:
@@ -142,17 +145,17 @@ class GameMenu : public Tempest::Widget {
       std::vector<uint32_t> cats;                // items of the categories
       int                   active  = -1;
       GameMenu*             pane    = nullptr;
+      std::vector<Scripting::MenuPageRef> pages; // the pages of the mods, under the categories
+      ScriptPage*           page    = nullptr;   // the page of a mod is open, then there is no pane
       };
     OptionsView                           optView;
     bool                                  embedded = false;   // the menu of a category, it is drawn in the panel of the options
     std::string                           panelTitle;
 
-    struct PanelGeom {
-      int rowsTop = 0, rowH = 1, visible = 1, padX = 0, trackX0 = 0, trackX1 = 0, valueR = 0;
-      };
     /// the menu speaks Polish (the setting of the language is -1 when the game takes the language of the scripts)
     bool                                  scanPolish() const;
-    PanelGeom                             panelGeom() const;
+    touchdraw::PanelGeom                  panelGeom() const;
+    int                                   optionsCount() const;
     std::string                           touchRowLabel(uint32_t index, uint32_t controlId) const;
     Tempest::Rect                         optionsSidebar() const;
     Tempest::Rect                         optionsPaneRect() const;

@@ -56,7 +56,7 @@ A script that works for longer than 400 ms in one call (or 4 s at the start) is 
 ## Globals
 
 ### `GothicJS`
-`GothicJS.version`, `GothicJS.api`, `GothicJS.game` (`"G1"`/`"G2"`), `GothicJS.platform` (`"android"`, `"windows"`, `"linux"`, `"macos"`), `GothicJS.mod` (`id`, `name`, `version`, `author`).
+`GothicJS.version`, `GothicJS.api`, `GothicJS.game` (`"G1"`/`"G2"`), `GothicJS.platform` (`"android"`, `"windows"`, `"linux"`, `"macos"`), `GothicJS.mod` (`id`, `name`, `version`, `author`). `GothicJS.restart()` starts the mod again in the next frame.
 
 ### `console`
 `log`, `info`, `warn`, `error`, `debug` - print to the console of the game.
@@ -122,6 +122,21 @@ Connections with the games of other players (TCP). Nothing blocks, the answers c
 | `net:error` | `{peer, error}`, the connection could not be made |
 
 A mod can talk to anybody that it connects to, so it should not take the commands of a stranger without checking them, see `mods/coop/lib/protocol.js`.
+
+### `menu`
+Pages in the options of the game (on a phone: *Ustawienia*, under the categories of the game). The mod says what is on the page, the game draws it in the look of its options.
+
+```js
+let on = true, mode = 0;
+menu.page("hello", "Hello", {
+    view: language => ({ title: "Hello", rows: [
+        { id: "on",   type: "switch", label: "Enabled", hint: "a small text under the label", value: on, items: ["no", "yes"] },
+        { id: "mode", type: "choice", label: "Mode", value: mode, items: ["None", "One", "Two"] }] }),
+    change: (id, value) => { if (id === "on") on = value; if (id === "mode") mode = value; }
+});
+```
+
+`view(language)` (`"pl"`, `"en"`, `"de"`, ...) is asked when the page is opened and after every change, so the mod keeps the state itself. A row is `{id, type, label, hint, value, items}`, the types are `switch` (`value` is `true` or `false`), `choice` (the number of the item), `slider` (0 to 1), `button` (it has no value) and `text`. `value: null` is a value that is not known, it is shown as `-`. `change(id, value)` is called when the player changes a row or presses a button. A page inside of the page: another answer of `view` with `back: true`, then the button *back* calls `change("back")`. `menu.refresh()` when something has changed without the player, `menu.removePage(id)`. The original menu of a computer does not show the pages yet.
 
 ### `union`
 The plugins (DLL) of Union, see [UNION.md](UNION.md).

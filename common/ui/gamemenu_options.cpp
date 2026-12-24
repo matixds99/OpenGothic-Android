@@ -4,8 +4,10 @@
 #include <cstdio>
 
 #include "ui/menuroot.h"
-#include "ui/touchdraw.h"
+#include "ui/panelrows.h"
+#include "ui/scriptpage.h"
 #include "utils/keycodec.h"
+#include "scripting/modutil.h"
 #include "gothic.h"
 #include "resources.h"
 
@@ -17,15 +19,14 @@ using namespace touchdraw;
 namespace {
 
 const Color Inactive(0.78f,0.82f,0.86f,1.00f);
-const Color Track   (0.26f,0.31f,0.36f,0.95f);
-const Color Knob    (0.98f,0.92f,0.76f,1.00f);
 
-/// the place of a category in the list on the left
-Rect categoryRect(const Rect& s, int i) {
-  const int x = s.x+int(float(s.w)*0.065f);
-  const int w = int(float(s.w)*0.872f);
-  const int y = s.y+int(float(s.h)*0.218f)+i*int(float(s.h)*0.116f);
-  return Rect(x,y,w,int(float(s.h)*0.109f));
+/// the place of a category in the list on the left, `count` is how many there are: more than six come closer to each other
+Rect categoryRect(const Rect& s, int i, int count) {
+  const float step = std::min(0.116f,0.755f/float(std::max(1,count)));
+  const int   x    = s.x+int(float(s.w)*0.065f);
+  const int   w    = int(float(s.w)*0.872f);
+  const int   y    = s.y+int(float(s.h)*0.218f)+i*int(float(s.h)*step);
+  return Rect(x,y,w,int(float(s.h)*step*0.94f));
   }
 
 }
@@ -59,18 +60,12 @@ bool GameMenu::scanPolish() const {
   return false;
   }
 
-GameMenu::PanelGeom GameMenu::panelGeom() const {
-  const float W = float(w());
-  const float H = float(h());
-  PanelGeom g;
-  g.rowH    = std::max(1,int(H*0.113f));
-  g.rowsTop = int(H*0.19f);
-  g.visible = std::max(1,int((H-float(g.rowsTop)-H*0.03f)/float(g.rowH)));
-  g.padX    = int(W*0.052f);
-  g.trackX0 = int(W*0.566f);
-  g.trackX1 = int(W*0.876f);
-  g.valueR  = int(W*0.95f);
-  return g;
+PanelGeom GameMenu::panelGeom() const {
+  return PanelGeom(w(),h());
+  }
+
+int GameMenu::optionsCount() const {
+  return int(optView.cats.size()+optView.pages.size());
   }
 
 /// The categories are the buttons of the menu that open another menu. The menu of the chosen one is made as a part of this screen.
@@ -87,7 +82,9 @@ void GameMenu::optionsUpdate() {
           }
         }
       }
-    if(!optView.cats.empty())
+    // the pages of the mods stand under the categories of the game
+    optView.pages = Scripting::ModHost::inst().menuPages();
+    if(optionsCount()>0)
       optionsSelect(0);
     }
 
@@ -96,13 +93,35 @@ void GameMenu::optionsUpdate() {
     optView.pane->setPosition(r.x,r.y);
     optView.pane->resize(r.w,r.h);
     }
+  if(optView.page!=nullptr) {
+    const auto r = optionsPaneRect();
+    optView.page->setPosition(r.x,r.y);
+    optView.page->resize(r.w,r.h);
+    optView.page->onTick();
+    }
   }
 
 void GameMenu::optionsSelect(int category) {
-  if(category<0 || size_t(category)>=optView.cats.size() || vm==nullptr)
+  if(category<0 || category>=optionsCount() || vm==nullptr)
     return;
-  if(category==optView.active && optView.pane!=nullptr)
+  if(category==optView.active && (optView.pane!=nullptr || optView.page!=nullptr))
     return;
+
+  if(size_t(category)>=optView.cats.size()) {
+    removeAllWidgets();
+    optView.pane   = nullptr;
+    optView.active = category;
+    static const char* names[] = {"en","de","pl","ru","fr","es","it","cs"};
+    const int  lang = Gothic::settingsGetI("GAME","language");
+    optView.page = new ScriptPage(optView.pages[size_t(category)-optView.cats.size()],
+                                  scanPolish() ? "pl" : lang>=0 && lang<8 ? names[lang] : "en");
+    addWidget(optView.page);
+    const auto r = optionsPaneRect();
+    optView.page->setPosition(r.x,r.y);
+    optView.page->resize(r.w,r.h);
+    update();
+    return;
+    }
 
   const auto& h = hItems[optView.cats[size_t(category)]].handle;
   std::string target;
@@ -114,6 +133,7 @@ void GameMenu::optionsSelect(int category) {
 
   removeAllWidgets();
   optView.pane   = nullptr;
+  optView.page   = nullptr;
   optView.active = category;
 
   auto* g = new GameMenu(owner,keyCodec,*vm,target,kClose);
@@ -129,14 +149,17 @@ void GameMenu::optionsSelect(int category) {
   }
 
 void GameMenu::optionsTouch(float x, float y, int phase) {
-  if(optView.pane==nullptr)
+  if(optView.pane==nullptr && optView.page==nullptr)
     return;
   const auto r = optionsPaneRect();
   if(phase==0)
     optView.drag = r.contains(int(x),int(y));
   if(!optView.drag)
     return;
-  optView.pane->mobileTouch(x-float(r.x),y-float(r.y),phase);
+  if(optView.page!=nullptr)
+    optView.page->mobileTouch(x-float(r.x),y-float(r.y),phase);
+  else
+    optView.pane->mobileTouch(x-float(r.x),y-float(r.y),phase);
   if(phase>=2)
     optView.drag = false;
   update();
@@ -144,12 +167,12 @@ void GameMenu::optionsTouch(float x, float y, int phase) {
 
 void GameMenu::optionsTap(float x, float y) {
   const auto s = optionsSidebar();
-  for(size_t i=0; i<optView.cats.size(); ++i) {
-    if(!categoryRect(s,int(i)).contains(int(x),int(y)))
+  for(int i=0; i<optionsCount(); ++i) {
+    if(!categoryRect(s,i,optionsCount()).contains(int(x),int(y)))
       continue;
-    if(int(i)!=optView.active) {
+    if(i!=optView.active) {
       Gothic::inst().emitGlobalSound(Gothic::inst().loadSoundFx("MENU_BROWSE"));
-      optionsSelect(int(i));
+      optionsSelect(i);
       }
     return;
     }
@@ -157,6 +180,10 @@ void GameMenu::optionsTap(float x, float y) {
   const auto r = optionsPaneRect();
   if(optView.pane!=nullptr && r.contains(int(x),int(y))) {
     optView.pane->mobileTap(x-float(r.x),y-float(r.y));
+    update();
+    }
+  if(optView.page!=nullptr && r.contains(int(x),int(y))) {
+    optView.page->mobileTap(x-float(r.x),y-float(r.y));
     update();
     }
   }
@@ -192,10 +219,11 @@ void GameMenu::paintOptionsHost(Painter& p) {
 
   auto fItem = fontOf(true,int(float(s.h)*0.052f),Inactive);
   auto fHi   = fontOf(true,int(float(s.h)*0.052f),Cream);
-  for(size_t i=0; i<optView.cats.size(); ++i) {
-    const auto  r      = categoryRect(s,int(i));
+  for(size_t i=0; i<size_t(optionsCount()); ++i) {
+    const auto  r      = categoryRect(s,int(i),optionsCount());
     const bool  active = int(i)==optView.active;
-    const auto& label  = hItems[optView.cats[i]].handle->text[0];
+    const auto  label  = i<optView.cats.size() ? std::string(hItems[optView.cats[i]].handle->text[0]) :
+                                                 Scripting::utf8ToGame(optView.pages[i-optView.cats.size()].label);
     if(active) {
       bar(p,r.x,r.y,r.w,r.h,RowSel);
       bar(p,r.x,r.y,std::max(2,int(float(H)*0.0035f)),r.h,Gold);
@@ -222,13 +250,11 @@ void GameMenu::paintPanel(Painter& p) {
   const auto rows = touchRows();
   touch.offset = std::clamp(touch.offset,0,std::max(0,int(rows.size())-g.visible));
 
-  auto fTitle = fontOf(true,int(float(H)*0.092f),Cream);
-  fTitle.drawText(p,g.padX,int(float(H)*0.074f)+fTitle.pixelSize()/2,fit(fTitle,panelTitle,W-2*g.padX));
+  touchdraw::panelTitle(p,g,W,H,panelTitle);
 
   auto fLabel = fontOf(true,int(float(H)*0.058f),Cream);
   auto fOff   = fontOf(true,int(float(H)*0.058f),Grey);
   auto fValue = fontOf(false,int(float(H)*0.036f),Gold);
-  const int th = std::max(2,int(float(H)*0.0075f));
 
   for(int r=0; r<g.visible && size_t(touch.offset+r)<rows.size(); ++r) {
     const uint32_t index     = rows[size_t(touch.offset+r)];
@@ -249,15 +275,7 @@ void GameMenu::paintPanel(Painter& p) {
     if(type==zenkit::MenuItemType::SLIDER) {
       const float value = int(controlId)==touch.slider ? touch.preview :
         Gothic::settingsGetF(control.handle->on_chg_set_option_section,control.handle->on_chg_set_option);
-      const float v   = std::clamp(value,0.f,1.f);
-      const int   len = g.trackX1-g.trackX0;
-      bar(p,g.trackX0,yc-th/2,len,th,Track);
-      bar(p,g.trackX0,yc-th/2,int(float(len)*v),th,Gold);
-      disc(p,float(g.trackX0)+float(len)*v,float(yc),float(H)*0.017f,Knob);
-
-      char num[16] = {};
-      std::snprintf(num,sizeof(num),"%d%%",int(v*100.f+0.5f));
-      fValue.drawText(p,g.valueR-fValue.textSize(num).w,yc+fValue.pixelSize()/2,num);
+      panelSlider(p,g,fValue,H,yc,value);
       } else
     if(type==zenkit::MenuItemType::CHOICEBOX) {
       getText(control,textBuf);
@@ -265,23 +283,9 @@ void GameMenu::paintPanel(Painter& p) {
       if(strEnumSize(control.handle->text[0])==2) {
         // a switch
         const bool on = Gothic::settingsGetI(control.handle->on_chg_set_option_section,control.handle->on_chg_set_option)!=0;
-        const int  pw = int(float(H)*0.086f);
-        const int  ph = int(float(H)*0.03f);
-        const int  px = g.trackX0;
-        const float rr = float(ph)/2;
-        const Color fill = on ? Gold : Color(0.19f,0.24f,0.29f,1.f);
-        bar(p,px+int(rr),yc-ph/2,pw-int(rr)*2,ph,fill);
-        disc(p,float(px)+rr,float(yc),rr,fill);
-        disc(p,float(px+pw)-rr,float(yc),rr,fill);
-        disc(p,on ? float(px+pw)-rr : float(px)+rr,float(yc),rr*0.72f,on ? Knob : Grey);
-        fValue.drawText(p,px+pw+int(float(W)*0.03f),yc+fValue.pixelSize()/2,text);
+        panelSwitch(p,g,fValue,W,H,yc,on,text);
         } else {
-        const float ch = float(H)*0.03f;
-        const float mid = float(g.trackX0+g.trackX1)/2;
-        chevron(p,float(g.trackX0)+ch*0.5f,float(yc),ch,std::max(2.f,float(H)*0.0035f),false,Gold);
-        chevron(p,float(g.trackX1)-ch*0.5f,float(yc),ch,std::max(2.f,float(H)*0.0035f),true,Gold);
-        const auto shown = fit(fValue,text,g.trackX1-g.trackX0-int(ch*3));
-        fValue.drawText(p,int(mid)-fValue.textSize(shown).w/2,yc+fValue.pixelSize()/2,shown);
+        panelChoice(p,g,fValue,H,yc,text);
         }
       } else
     if(type==zenkit::MenuItemType::INPUT && control.handle->on_chg_set_option_section=="KEYS") {
@@ -289,19 +293,13 @@ void GameMenu::paintPanel(Painter& p) {
       fValue.drawText(p,g.trackX0,yc+fValue.pixelSize()/2,fit(fValue,keys,g.valueR-g.trackX0));
       } else {
       // a button that opens a menu
-      chevron(p,float(g.valueR),float(yc),float(H)*0.034f,std::max(2.f,float(H)*0.0035f),true,Gold);
+      panelButton(p,g,H,yc);
       }
 
     bar(p,g.padX,top+g.rowH-1,W-2*g.padX,1,Hairline);
     }
 
-  if(rows.size()>size_t(g.visible)) {
-    const int bw = std::max(3,int(float(W)*0.004f));
-    const int ah = g.rowH*g.visible;
-    const int bh = std::max(bw*4,int(float(ah)*float(g.visible)/float(rows.size())));
-    const int by = g.rowsTop+int(float(ah-bh)*float(touch.offset)/float(int(rows.size())-g.visible));
-    bar(p,W-bw-4,by,bw,bh,Gold);
-    }
+  panelScroll(p,g,W,int(rows.size()),touch.offset);
   }
 
 #endif

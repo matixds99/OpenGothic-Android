@@ -6,6 +6,7 @@ const { createRuntime } = require("./lib/runtime.js");
 
 const engine = engines[GothicJS.game];
 const suggestions = require("./lib/suggestions.js");
+const { createPages } = require("./lib/pages.js");
 let runtime = null, message = "", plugins = [];
 
 // what the plugin repairs does not exist here, so there is nothing to load
@@ -23,8 +24,8 @@ function setOff(name, off) {
 const hex = v => "0x" + v.toString(16).toUpperCase();
 
 // what the plugins of Union 1.0 give to its core, the numbers are the places in the table of the core, see union.event
-const GAME_ENTRY = 0, GAME_INIT = 1, GAME_LOOP = 3, LOAD_GAME_END = 9, LEVEL_END = 11, PRE_LOOP = 17, POST_LOOP = 18;
-let inWorld = "", initialised = false;
+const GAME_ENTRY = 0, GAME_INIT = 1, GAME_LOOP = 3, LOAD_GAME_END = 9, LEVEL_END = 11, PRE_LOOP = 17, POST_LOOP = 18, APPLY_OPTIONS = 20;
+let inWorld = "", initialised = false, optionsChanged = false;
 
 /// the state of a plugin from the places of the engine that it has changed
 function judge(p) {
@@ -59,11 +60,33 @@ function send(id) {
 // the settings of the plugins that the player has changed: {"SECTION.key": value}
 const settings = () => storage.get("settings", {});
 
+// the names of the settings are the same in upper and in lower case, the menus of the plugins write them as they like
+const sameId = (all, id) => id in all ? id : Object.keys(all).find(k => k.toUpperCase() === id.toUpperCase());
+
 function setSetting(id, value) {
     const all = { ...settings() };
-    if (value === undefined) delete all[id]; else all[id] = value;
+    const old = sameId(all, id);
+    if (old !== undefined) delete all[old];
+    if (value !== undefined) all[id] = value;
+    optionsChanged = true;
     storage.set("settings", all);
     storage.save();
+}
+
+/// what a plugin takes when nothing is set: the menu shows it also before the plugin has asked in this game
+function seen(id, normal) {
+    const all = storage.get("defaults", {});
+    if (all[id] !== normal) storage.set("defaults", { ...all, [id]: normal });
+}
+
+/// the value of a setting for the menu, null: the plugin has never asked for it
+function settingOf(section, key) {
+    const id = `${section.toUpperCase()}.${key}`;
+    for (const all of [settings(), storage.get("defaults", {})]) {
+        const found = sameId(all, id);
+        if (found !== undefined) return all[found];
+    }
+    return null;
 }
 
 // without the game (the tests) there is no screen
@@ -87,7 +110,7 @@ function start() {
         }
         const r = createRuntime({
             union, engine, symbol, display, log: t => console.warn(t),
-            store: { has: id => id in settings(), get: id => settings()[id] },
+            store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], seen },
             suggest: (section, key) => suggestions.option(display, section, key)
         });
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
@@ -147,6 +170,7 @@ events.on("tick", () => {
     if (name === "") return;
     runtime.updatePlayer(typeof player !== "undefined" && player.valid !== false ? player : null);
     runtime.views.begin();
+    if (optionsChanged) { optionsChanged = false; send(APPLY_OPTIONS); }
     for (const id of [PRE_LOOP, GAME_LOOP, POST_LOOP]) send(id);
     const items = runtime.views.end();
     if (typeof screen !== "undefined" && (items.length > 0 || drawn)) screen.draw(items);
@@ -168,6 +192,22 @@ events.on("combat:hit", e => {
 
 console.registerCommand("union", () => report(), "the plugins of Union and what works of them");
 
+// the page in the options of the game (Ustawienia -> Pluginy)
+if (typeof menu !== "undefined") {
+    const pages = createPages({
+        plugins: () => plugins,
+        sources: () => typeof union === "undefined" ? [] : union.scripts().map(s => ({ ...s, text: union.source(s.name) || "" })),
+        game: GothicJS.game,
+        message: () => message,
+        isOff, setOff,
+        value: settingOf,
+        set: (section, key, value) => setSetting(`${section.toUpperCase()}.${key}`, value),
+        restart: () => GothicJS.restart(),
+        log: t => console.warn(t)
+    });
+    menu.page("plugins", "Pluginy", { view: pages.view, change: pages.change });
+}
+
 if (typeof ui !== "undefined") {
     const colors = { works: "#7CD67C", part: "#E8C95A", loaded: "#E8945A", failed: "#E86A5A", idle: "#A0A0A0", off: "#808080", unneeded: "#A0A0A0" };
     const names = { works: "works", part: "works in part", loaded: "loaded, the game does not ask its hooks yet", failed: "not supported", idle: "loaded, changes nothing", off: "off", unneeded: "not needed" };
@@ -185,7 +225,9 @@ if (typeof ui !== "undefined") {
         if (list.length > 0) ui.text("Settings of the plugins");
         for (const o of list) ui.withId(o.id, () => {
             const label = `${o.key}  (${o.section})`;
-            const now = o.id in settings() ? settings()[o.id] : o.normal;
+            const changedId = sameId(settings(), o.id);
+            const kept = changedId !== undefined ? settings()[changedId] : o.normal;
+            const now = o.kind === "bool" ? Number(kept) !== 0 : kept;
             let next = now;
             if (o.kind === "bool") next = ui.checkbox(label, now);
             else {

@@ -4,7 +4,7 @@
 #include <cstdio>
 
 #include "ui/menuroot.h"
-#include "ui/touchdraw.h"
+#include "ui/panelrows.h"
 #include "utils/string_frm.h"
 #include "gothic.h"
 #include "resources.h"

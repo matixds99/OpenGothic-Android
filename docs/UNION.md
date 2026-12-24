@@ -24,7 +24,9 @@ They are only read, and they are never a part of this repository.
 | `common/scripting/api/api_union.cpp` | the object `union` for the scripts |
 | `mods/union/lib/engines.js` | the addresses and the layouts of the engines |
 | `mods/union/lib/views.js` | zCView, the windows, pictures and texts of a plugin: they become `screen.draw` |
-| `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the tab Union |
+| `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
+| `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
+| `mods/union/lib/menus.js`, `daedalus.js` | the menus that the plugins bring (`.D` with `Parser = Menu`), and the part of Daedalus that they need |
 | `mods/union/lib/suggestions.js` | places on the screen of a phone and files of savegames for plugins that need them |
 | `mods/union/lib/runtime.js` | the answers for the functions of the engine, the places that OpenGothic runs |
 
@@ -49,7 +51,7 @@ is switched off and the game goes on as without the plugin.
 
 ## The object `union`
 
-`open()` → `false` without the program of the game, `list()` → `[{name, where}]`, `load(name)` → `{name, base, size, patches: [[address, size], ...]}`,
+`scripts()` → `[{name, where}]` (the `.D` files), `source(name)` → the text of one or `null`, `open()` → `false` without the program of the game, `list()` → `[{name, where}]`, `load(name)` → `{name, base, size, patches: [[address, size], ...]}`,
 `define(address, {args, cdecl, float}, fn)` (`fn(this, ...args)`, before the plugins are loaded), `allow(address[, end])` (the original code of
 this function or of this range may run), `event(name, number)` → the new patches or `null` (the plugin has no function for it), `call(address, ecx, ...args)`, `run(start, stop, {eax, ecx, edx, ebx, esp, ebp, esi, edi})` → the registers,
 `file(name, content)` (a file that the plugins find in any folder, it is not on the disk), `isPatched(address, size)`, `alloc(size)`, `free(address)`, `str(address[, text])`, `u8`, `u16`, `u32`, `i32`, `f32` `(address[, value])`.

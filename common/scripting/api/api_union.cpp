@@ -49,6 +49,11 @@ Union::Vm& process(JSContext* ctx) {
 /// A Fault of the plugin is an Error of the script
 template<class F>
 JSValue guarded(JSContext* ctx, F f) {
+  // the time of the plugin is limited by the number of its instructions, it does not count for the script
+  struct Clock {
+    uint64_t left = ModHost::inst().pauseClock();
+    ~Clock() { ModHost::inst().continueClock(left); }
+    } clock;
   try {
     return f();
     }
@@ -103,12 +108,11 @@ JSValue open(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   }
 
 /// union.list(): the plugins that the game has found: [{name, where}]
-JSValue list(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+JSValue fileList(JSContext* ctx, const std::function<std::vector<ModHost::UnionFile>()>& files) {
   JSValue  a = JS_NewArray(ctx);
   uint32_t n = 0;
-  auto&    host = ModHost::inst();
-  if(host.unionPlugins) {
-    for(auto& p:host.unionPlugins()) {
+  if(files) {
+    for(auto& p:files()) {
       JSValue o = JS_NewObject(ctx);
       JS_SetPropertyStr(ctx,o,"name", JS_NewString(ctx,p.name.c_str()));
       JS_SetPropertyStr(ctx,o,"where",JS_NewString(ctx,p.where.c_str()));
@@ -116,6 +120,28 @@ JSValue list(JSContext* ctx, JSValueConst, int, JSValueConst*) {
       }
     }
   return a;
+  }
+
+JSValue list(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  return fileList(ctx,ModHost::inst().unionPlugins);
+  }
+
+/// union.scripts(): [{name, where}], the scripts (.D) that come with the plugins
+JSValue scripts(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  return fileList(ctx,ModHost::inst().unionScripts);
+  }
+
+/// union.source(name): the text of a script, null: there is none
+JSValue source(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto&       host = ModHost::inst();
+  const auto  name = argc<1 ? std::string() : js::str(ctx,argv[0]);
+  std::string file;
+  if(!upperName(name).ends_with(".D") || !host.unionRead || !host.unionRead(name,file))
+    return JS_NULL;
+  if(file.starts_with("\xEF\xBB\xBF"))
+    file.erase(0,3);
+  const auto t = gameToUtf8(file);
+  return JS_NewStringLen(ctx,t.data(),t.size());
   }
 
 JSValue patchList(JSContext* ctx, const std::vector<Union::Vm::Patch>& patches, size_t from) {
@@ -375,6 +401,8 @@ void api::installUnion(JSContext* ctx) {
   js::fn(ctx,o,"call",     call,     2);
   js::fn(ctx,o,"run",      run,      3);
   js::fn(ctx,o,"isPatched",isPatched,2);
+  js::fn(ctx,o,"scripts",  scripts,  0);
+  js::fn(ctx,o,"source",   source,   1);
   js::fn(ctx,o,"file",     file,     2);
   js::fn(ctx,o,"alloc",    alloc,    1);
   js::fn(ctx,o,"free",     release,  1);

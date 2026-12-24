@@ -54,23 +54,26 @@ void game::setupUnion(ModHost& host) {
     return false;
     };
 
-  host.unionPlugins = [] {
+  // "NAME (where)" of the resources
+  const auto files = [](const std::vector<std::string>& parts, const char* ext) {
     std::vector<ModHost::UnionFile> ret;
-    for(auto& p:Resources::unionParts().plugins) {
-      // "NAME (where)"
-      const auto at = p.find(" (");
-      const auto name = p.substr(0,at)+".DLL";
+    for(auto& p:parts) {
+      const auto at   = p.find(" (");
+      auto       name = p.substr(0,at);
+      name = name.substr(name.find_last_of('/')==std::string::npos ? 0 : name.find_last_of('/')+1)+ext;
       if(std::any_of(ret.begin(),ret.end(),[&](const ModHost::UnionFile& f){ return f.name==name; }))
         continue;
       ret.push_back({name,at==std::string::npos ? "" : p.substr(at+2,p.size()-at-3)});
       }
-    std::sort(ret.begin(),ret.end(),[](const ModHost::UnionFile& a, const ModHost::UnionFile& b){ return a.name<b.name; });
+    std::sort(ret.begin(),ret.end(),[](const ModHost::UnionFile& l, const ModHost::UnionFile& r){ return l.name<r.name; });
     return ret;
     };
+  host.unionPlugins = [files] { return files(Resources::unionParts().plugins,".DLL"); };
+  host.unionScripts = [files] { return files(Resources::unionParts().scripts,""); };
 
   host.unionRead = [](const std::string& name, std::string& out) {
     const auto n = upper(name);
-    if(!n.ends_with(".DLL") || n.find_first_of("/\\")!=std::string::npos)
+    if((!n.ends_with(".DLL") && !n.ends_with(".D")) || n.find_first_of("/\\")!=std::string::npos)
       return false;
     if(Resources::hasFile(n)) {
       const auto d = Resources::getFileData(n);

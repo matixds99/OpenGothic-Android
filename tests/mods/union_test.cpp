@@ -205,6 +205,66 @@ check("font", [call("fontY", main), call("fontSize", main, string("abc"))], [200
 console.log("views: ok");
 )js";
 
+/// a menu that a plugin brings, with what the real ones use: constants, prototypes, instances as functions, a namespace, "Old"
+const char* const menuScript = R"d(
+META
+{
+  Parser = Menu;
+  After = zUnionMenu.d;
+  Namespace = zTest;
+};
+// a comment, "text"
+const int Start_PY = 1400; /* and another */
+const string FontSmall = "font_old_10_white.tga";
+var int Row;
+func void Init() { FontSmall = MENU_FONT_SMALL; if (Row > 5) { Row = 0; } else { Row = Row + 1; }; };
+prototype C_EMPTY_MENU(C_MENU) { Init(); C_MENU_DEF(); items[0] = ""; items[100] = "Union_menuitem_back"; flags = flags | MENU_SHOW_INFO; };
+instance C_TEXT_BASE(C_MENU_ITEM_DEF) { posx = 400; posy = Start_PY; flags = flags | IT_EFFECTS_NEXT; onselaction[0] = SEL_ACTION_UNDEF; };
+instance C_CHOICE_BASE(C_MENU_ITEM_DEF) { type = MENU_ITEM_CHOICEBOX; flags = flags & ~IT_SELECTABLE; };
+instance MenuItem_Union_Auto_zTest(C_MENU_ITEM_DEF)
+{
+  text[0] = "Test plugin"; text[1] = "Configure it";
+  onselaction[0] = SEL_ACTION_STARTMENU; onselaction_s[0] = "zTest:Menu_Opt";
+};
+instance Menu_Opt(C_EMPTY_MENU) { Menu_SearchItems("ZTEST:MENUITEM_OPT_*"); };
+instance Menu_More(C_EMPTY_MENU) { items[0] = "zTest:MenuItem_Volume"; items[1] = "MenuItem_Volume_Slider"; };
+instance MenuItem_Opt_Headline(C_MENU_ITEM_DEF) { flags = flags & ~IT_SELECTABLE; text[0] = "SETTINGS"; };
+instance MenuItem_Opt_On(C_MENU_ITEM) { C_TEXT_BASE(); posy += 550 * 2; text[0] = Str_GetLocalizedString("a", "Bar", "Balken", "Pasek"); };
+instance MenuItem_Opt_On_Choice(C_MENU_ITEM_DEF) { C_CHOICE_BASE(); onchgsetoption = "bBar"; onchgsetoptionsection = "zTest"; text[0] = Str_GetLocalizedString("-|-", "off|on", "aus|ein", "wy\xC5\x82|w\xC5\x82"); };
+instance MenuItem_Opt_Mode(C_MENU_ITEM) { C_TEXT_BASE(); text[0] = "Mode"; text[1] = "one of them"; };
+instance MenuItem_Opt_Mode_Choice(C_MENU_ITEM_DEF) { C_CHOICE_BASE(); onchgsetoption = "Mode"; onchgsetoptionsection = "zTest"; text[0] = "None|One|Two"; };
+instance MenuItem_Opt_Link(C_MENU_ITEM_DEF) { text[0] = "More"; onselaction[0] = SEL_ACTION_STARTMENU; onselaction_s[0] = "zTest:Menu_More"; };
+instance MenuItem_Opt_Page(C_MENU_ITEM_DEF) { C_TEXT_BASE(); oneventaction[1] = Act_Open; text[0] = "Open the page of the project"; };
+func int Act_Open() { Open_Link("https://example.com"); return 0; };
+instance MenuItem_Volume(C_MENU_ITEM_DEF) { C_TEXT_BASE(); text[0] = "Volume"; };
+instance MenuItem_Volume_Slider(C_MENU_ITEM_DEF) { type = MENU_ITEM_SLIDER; onchgsetoption = "Volume"; onchgsetoptionsection = "zTest"; };
+)d";
+
+/// the page of the plugins in the options of the game, as "row | row"
+std::string pageText(const char* language, MenuPage& page) {
+  auto&      host  = ModHost::inst();
+  const auto pages = host.menuPages();
+  CHECK(pages.size()==1 && pages[0].label=="Pluginy");
+  CHECK(host.viewMenu(pages[0],language,page));
+  std::string s = page.title;
+  for(auto& r:page.rows) {
+    s += " | " + r.label;
+    if(r.type==MenuRow::Switch || r.type==MenuRow::Choice)
+      s += "=" + (r.value<0 ? std::string("?") : r.items.at(size_t(r.value)));
+    if(r.type==MenuRow::Slider)
+      s += "=" + std::to_string(int(r.value*100));
+    }
+  return s;
+  }
+
+void press(const MenuPage& page, const std::string& label, double value = 0) {
+  auto& host = ModHost::inst();
+  for(auto& r:page.rows)
+    if(r.label==label)
+      return host.changeMenu(host.menuPages().at(0),r.id,r.type,value);
+  CHECK(false);
+  }
+
 /// a hit: both characters are expressions of JavaScript
 bool isAllowed(const std::string& attacker, const std::string& victim) {
   bool out = true;
@@ -303,6 +363,41 @@ int main(int argc, char** argv) {
   CHECK(!isAllowed("testNpc(1,{2:3})","testNpc(2,{})"));
   CHECK(isAllowed("testNpc(1,{2:0})","testNpc(2,{})"));
   CHECK(bonus({})==50);
+
+  // the menu of the options: the list, the page of a plugin with its settings, a page inside of it
+  std::map<std::string,std::string> script;
+  host.unionScripts = [&] { std::vector<ModHost::UnionFile> r; for(auto& s:script) r.push_back({s.first,s.first=="ZZ_OTHER.D" ? "other" : "test"}); return r; };
+  {
+  auto plain = host.unionRead;
+  host.unionRead = [&](const std::string& n, std::string& f) { auto i = script.find(n); if(i!=script.end()) { f = i->second; return true; } return plain(n,f); };
+  script = {{"ZTEST_MENU.D",menuScript},{"ZZ_OTHER.D","META { Parser = Menu; Namespace = zTest; }; instance MenuItem_Union_Auto_zTest(C_MENU_ITEM_DEF) { text[0] = \"Other\"; onselaction[0] = SEL_ACTION_STARTMENU; onselaction_s[0] = \"Menu_Opt\"; };"},{"BROKEN.D","META { Parser = Menu; }; instance ;"},{"GAME.D","META { Parser = Game; }; func void X() {};"}};
+  restart({{"SITE.DLL",fakeDll(CallSite)}});
+  MenuPage page;
+  CHECK(pageText("pl",page)=="Pluginy | Test plugin" && !page.back && page.rows[0].hint=="dzia\xC5\x82" "a");
+  press(page,"Test plugin");
+  CHECK(pageText("pl",page)=="Test plugin | W\xC5\x82\xC4\x85" "czona=tak | Pasek=? | Mode=? | More" && page.back);
+  CHECK(page.rows[2].hint=="one of them");
+  press(page,"Pasek",1);
+  press(page,"Mode",2);
+  CHECK(pageText("en",page)=="Test plugin | Enabled=yes | Bar=on | Mode=Two | More");
+  press(page,"More");
+  CHECK(pageText("en",page)=="More | Volume=0" && page.back);
+  press(page,"Volume",0.5);
+  CHECK(pageText("en",page)=="More | Volume=50");
+  host.changeMenu(host.menuPages()[0],"back",MenuRow::Button,0);
+  press((pageText("en",page),page),"Enabled",0);
+  CHECK(pageText("en",page)=="Test plugin | Enabled=no | Apply now | Bar=on | Mode=Two | More");
+  const auto before = host.menuRevision();
+  press(page,"Apply now");
+  host.tick(16);
+  CHECK(host.menuRevision()!=before && pageText("en",page)=="Pluginy | Test plugin" && page.rows[0].hint=="off");
+  CHECK(bonus({})==50);
+  press(page,"Test plugin");
+  press((pageText("en",page),page),"Enabled",1);
+  CHECK(logged("BROKEN.D: line 1") && !logged("GAME.D"));
+  script.clear();
+  host.unionRead = plain;
+  }
 
   // plugins that fail: the game goes on, the other plugin works
   restart({{"A.DLL",fakeDll(Refuses)},{"B.DLL","rubbish"},{"SITE.DLL",fakeDll(CallSite)}});

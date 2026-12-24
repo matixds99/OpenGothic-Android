@@ -56,6 +56,25 @@ struct Manifest {
   static bool parse(std::string_view json, Manifest& out, std::string& error);
   };
 
+/// A row of a page of the options that a mod makes
+struct MenuRow {
+  enum Type : uint8_t { Text, Button, Switch, Choice, Slider };
+  Type                     type = Text;
+  std::string              id, label, hint;
+  std::vector<std::string> items;
+  double                   value = -1;     // -1: not known
+  };
+
+struct MenuPage {
+  std::string              title;
+  bool                     back = false;   // a page inside of the page: the button "back" goes to the one before
+  std::vector<MenuRow>     rows;
+  };
+
+struct MenuPageRef {
+  std::string              mod, id, label;
+  };
+
 class Mod final {
   public:
     enum class State : uint8_t {
@@ -99,11 +118,20 @@ class Mod final {
       bool        failed = false;   // it has thrown: it is not drawn again until the mod is reset
       };
 
+    /// A page in the options of the game: see menu.page and ModHost::viewMenu
+    struct Page {
+      std::string id, label;
+      JSValue     view   = JS_UNDEFINED;
+      JSValue     change = JS_UNDEFINED;
+      };
+
     JSContext*                                 ctx = nullptr;
     std::map<std::string,std::vector<Handler>> events;
     std::vector<Timer>                         timers;
     std::map<std::string,Command>              commands;
     std::vector<Tab>                           tabs;
+    std::vector<Page>                          pages;
+    bool                                       restart = false;   // GothicJS.restart(): in the next frame
     std::map<std::string,JSValue>              modules;     // files loaded with require
     JSValue                                    storage      = JS_UNDEFINED;
     bool                                       storageDirty = false;
@@ -166,7 +194,8 @@ class ModHost final {
     std::function<bool(std::string& file)>                          unionExe;
     std::function<std::vector<UnionFile>()>                         unionPlugins;
     std::function<bool(const std::string& name, std::string& file)> unionRead;
-    std::function<bool(const std::string& path, std::string& file)> unionFile;   // a file of the folder of the game, "System\\Gothic.ini"
+    std::function<bool(const std::string& path, std::string& file)> unionFile;
+    std::function<std::vector<UnionFile>()>                        unionScripts;   // the .D files, unionRead reads them too   // a file of the folder of the game, "System\\Gothic.ini"
 
     // --- mods
     /// A mod that comes with the program. It is found by scan() unless a folder or a zip file has a mod of the same id:
@@ -219,6 +248,20 @@ class ModHost final {
     void drawTab(Mod& mod, size_t index);
     bool isDrawing() const { return drawing; }
 
+    // --- the pages of the mods in the options of the game, see api/api_menu.cpp. The texts are UTF-8.
+    std::vector<MenuPageRef> menuPages() const;
+    bool     viewMenu  (const MenuPageRef& page, std::string_view language, MenuPage& out);
+    /// the player has changed a row; the value is the one of the type: 0 or 1, the number of the item, 0..1
+    void     changeMenu(const MenuPageRef& page, const std::string& id, MenuRow::Type type, double value);
+    void     refreshMenu() { ++menuSerial; }
+    /// another number: the pages have to be asked again
+    uint64_t menuRevision() const { return menuSerial; }
+
+    /// The code of a plugin of Union works: it is not the time of the script, the clock of it stands (and of the answers in
+    /// JavaScript, they get a limit of their own). 0: it stands already.
+    uint64_t pauseClock();
+    void     continueClock(uint64_t left);
+
     // --- console
     void execute(std::string_view line);
     std::string evaluate(Mod& mod, std::string_view code, bool& ok);
@@ -230,6 +273,8 @@ class ModHost final {
     void clearLog() { history.clear(); }
 
   private:
+    uint64_t                           menuSerial = 0;
+
     ModHost();
     ~ModHost();
     ModHost(const ModHost&) = delete;
@@ -267,6 +312,7 @@ class ModHost final {
     bool                               drawing  = false;
     Mod*                               running  = nullptr;
     uint64_t                           deadline = 0;
+    bool                               clockStands = false;
     uint64_t                           now      = 0;
   };
 
