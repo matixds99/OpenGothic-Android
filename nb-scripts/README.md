@@ -1,6 +1,8 @@
 # Skrypty New Balance (kopia)
 
-Pliki z folderu `Data` gry Gothic II: New Balance, spakowane w ZIP (`AB_Scripts.vdf` ma 189 MB, a GitHub przyjmuje pliki do 100 MB):
+Pliki z folderu `Data` gry Gothic II: New Balance, spakowane w ZIP (`AB_Scripts.vdf` ma 189 MB, a GitHub przyjmuje pliki do 100 MB).
+
+**Usunięte z gałęzi 24.12.2026** – ostatnia wersja jest w historii gita, w commicie `12e78e0` (`git show 12e78e0:nb-scripts/AB_Scripts.zip > AB_Scripts.zip`). Były tu:
 
 | Plik | W środku | Rozmiar po rozpakowaniu |
 |---|---|---|
