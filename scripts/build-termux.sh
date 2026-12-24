@@ -8,6 +8,11 @@
 #         bash scripts/build-termux.sh nb       - only rebuild New Balance (then pack the APK)
 #         bash scripts/build-termux.sh g3       - only rebuild Gothic 3 (then pack the APK)
 #         bash scripts/build-termux.sh og       - only OpenGothic (then pack the APK)
+#
+# Every APK is signed with one key, so a new one installs over the old one: ~/.opengothic/gothic.keystore. The first run takes the
+# key that has signed the APKs until now (~/.android/debug.keystore) or makes a new one. Keep a copy of this file: without it
+# (Termux installed again) Android refuses the update. It is private, never put it in the repository.
+# Another key: GOTHIC_KEYSTORE, GOTHIC_KEY_ALIAS, GOTHIC_STORE_PASSWORD, GOTHIC_KEY_PASSWORD (default: the same as the store).
 set -e
 OUT=/storage/emulated/0/Download
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
@@ -15,6 +20,37 @@ OG_CACHE=~/OpenGothic-Android/build/android/CMakeCache.txt
 B="$SRC/build/android"
 export CMAKE_POLICY_VERSION_MINIMUM=3.5
 cd "$SRC"
+
+echo "== Klucz podpisu"
+KEY="${GOTHIC_KEYSTORE:-$HOME/.opengothic/gothic.keystore}"
+KEY_ALIAS="${GOTHIC_KEY_ALIAS:-androiddebugkey}"
+STORE_PASS="${GOTHIC_STORE_PASSWORD:-android}"
+KEY_PASS="${GOTHIC_KEY_PASSWORD:-$STORE_PASS}"
+command -v keytool >/dev/null || { echo "Brak keytool (pkg install openjdk-17)" >&2; exit 1; }
+if [ ! -f "$KEY" ]; then
+  # a wrong path must not end with an APK that is signed with another key
+  [ -z "$GOTHIC_KEYSTORE" ] || { echo "Brak pliku klucza GOTHIC_KEYSTORE: $KEY" >&2; exit 1; }
+  mkdir -p "$(dirname "$KEY")"
+  chmod 700 "$(dirname "$KEY")"
+  # through a temporary file: a run that is stopped here does not leave half of a key
+  rm -f "$KEY.tmp"
+  if [ -f "$HOME/.android/debug.keystore" ]; then
+    echo "Biore dotychczasowy klucz z ~/.android/debug.keystore"
+    cp "$HOME/.android/debug.keystore" "$KEY.tmp"
+  else
+    echo "Tworze nowy klucz"
+    keytool -genkeypair -keystore "$KEY.tmp" -storetype PKCS12 -storepass "$STORE_PASS" -keypass "$STORE_PASS" -alias "$KEY_ALIAS" \
+      -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=OpenGothic Android"
+  fi
+  chmod 600 "$KEY.tmp"
+  mv "$KEY.tmp" "$KEY"
+  echo "!! Zrob kopie pliku $KEY - bez niego nowy APK nie zainstaluje sie na starym"
+fi
+KEY="$(cd "$(dirname "$KEY")" && pwd)/$(basename "$KEY")"
+KEY_INFO="$(LC_ALL=C keytool -J-Duser.language=en -list -v -keystore "$KEY" -storepass "$STORE_PASS" -alias "$KEY_ALIAS")" ||
+  { echo "Nie moge otworzyc klucza $KEY (haslo albo alias): $KEY_INFO" >&2; exit 1; }
+echo "$KEY"
+echo "$KEY_INFO" | grep -m1 'SHA256:' || true
 
 echo "== Submoduly (OpenGothic, New Balance, Gothic 3)"
 git submodule update --init --recursive -- lib
@@ -67,8 +103,25 @@ GRADLE="${GRADLE:-$HOME/gradle-8.9/bin/gradle}"
 [ -x "$GRADLE" ] || GRADLE="$(command -v gradle || true)"
 [ -n "$GRADLE" ] || { echo "Brak Gradle (~/gradle-8.9 albo pkg install gradle)" >&2; exit 1; }
 [ -n "$ANDROID_SDK_ROOT" ] && export ANDROID_HOME="$ANDROID_SDK_ROOT"
+# build.gradle of Tempest signs with the key of these variables, without them with the key of ~/.android
+export TEMPEST_KEYSTORE="$KEY" TEMPEST_KEY_ALIAS="$KEY_ALIAS" TEMPEST_STORE_PASSWORD="$STORE_PASS" TEMPEST_KEY_PASSWORD="$KEY_PASS"
 "$GRADLE" -p "$B/OpenGothic-apk" --no-daemon --max-workers=2 "-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8" assembleRelease
+APK="$B/OpenGothic-apk/build/outputs/apk/release/OpenGothic-apk-release.apk"
+
+APKSIGNER="$(command -v apksigner || ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | tail -1 || true)"
+if [ -n "$APKSIGNER" ]; then
+  want="$(echo "$KEY_INFO" | grep -m1 'SHA256:' | sed 's/.*SHA256://' | tr -d ' :' | tr 'A-F' 'a-f')"
+  if got="$("$APKSIGNER" verify --print-certs "$APK")"; then
+    case "$got" in
+      *"$want"*) echo "== Podpis sprawdzony" ;;
+      *) echo "APK jest podpisany innym kluczem niz $KEY" >&2; exit 1 ;;
+    esac
+  else
+    echo "!! apksigner nie sprawdzil podpisu" >&2
+  fi
+fi
+
 mkdir -p "$OUT"
-cp -f "$B/OpenGothic-apk/build/outputs/apk/release/OpenGothic-apk-release.apk" "$OUT/Gothic.apk"
+cp -f "$APK" "$OUT/Gothic.apk"
 echo "== Gotowe: $OUT/Gothic.apk"
 ls -l "$OUT/Gothic.apk"
