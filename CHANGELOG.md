@@ -5,12 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Zacięcia na dworze, przy drzewach
+
+- Gra sprawdzała wokół bohatera, co osłania ziemię przed deszczem: co 1,2 m drogi ok. 64 promienie naraz (do 96 w jednej klatce), a do każdego listę koron wszystkich drzew świata. Robiła to też bez deszczu i przy deszczu wyłączonym w ustawieniach.
+- Teraz robi to tylko wtedy, gdy pada albo ziemia jeszcze schnie, najwyżej 48 promieni w klatce i tylko z drzewami w pobliżu.
+- Wymaga nowego APK. W grze jeszcze niesprawdzone.
+
 ### Archiwa gry w wolnej pamięci RAM
 
 - Po starcie gra wczytuje w tle archiwa (dźwięki, animacje, tekstury, dialogi) do wolnego RAM-u, od najmniejszych. Pierwszy cios, dźwięk czy dialog nie czeka już wtedy na pamięć telefonu.
 - Zajmuje najwyżej ćwierć wolnego RAM-u (do 1,5 GB). Gdy wolnego jest mniej niż 1 GB, nie robi nic. System sam odzyskuje tę pamięć, gdy potrzebuje jej inna aplikacja.
 - W logu: `read ahead: ... MB of the archives are in the memory`.
-- Wymaga nowego APK. Sprawdzone w teście na komputerze, w grze jeszcze nie.
+- Wymaga nowego APK. Działa na telefonie: w RAM-ie jest 916 MB archiwów, przycięć jest wyraźnie mniej.
 
 ### Mod Union 0.5.1: szybszy start, mniej przycięć
 

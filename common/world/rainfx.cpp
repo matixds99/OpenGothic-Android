@@ -247,7 +247,7 @@ void RainFx::updateShelter(const Vec3& cam) {
   }
 
 /// The highest surface over every cell of the grid around the camera (a ray from 35 m over the camera down): the ground where the sky is open,
-/// a roof where it is not. Only the cells that came into the window of the grid are made (at most 96 rays in a tick), the rest is kept.
+/// a roof where it is not. Only the cells that came into the window of the grid are made (at most 48 rays in a tick), the rest is kept.
 void RainFx::updateCover(const Vec3& cam) {
   auto* dyn = owner.physic();
   if(dyn==nullptr)
@@ -258,7 +258,12 @@ void RainFx::updateCover(const Vec3& cam) {
   const int     minX  = RainCover::cellOf(cam.x) - N/2;
   const int     minZ  = RainCover::cellOf(cam.z) - N/2;
 
-  int budget = 96;
+  // only the trees that can be over the window of the grid
+  static thread_local std::vector<World::TreeCrown> crowns;
+  crowns.clear();
+  bool ready = false;
+
+  int budget = 48;
   int s      = coverScan;
   for(int k=0; k<total && budget>0; ++k, s=(s+1)%total) {
     const int i  = s/N, j = s%N;
@@ -269,6 +274,13 @@ void RainFx::updateCover(const Vec3& cam) {
     if(int(slot.cx)==cx && int(slot.cz)==cz)
       continue;
     --budget;
+    if(!ready) {
+      ready = true;
+      const float half = (float(N)*0.5f+1.f)*RainCover::Cell;
+      for(const auto& c:owner.treeCrowns())
+        if(std::abs(c.at.x-cam.x)<half+c.radius && std::abs(c.at.z-cam.z)<half+c.radius)
+          crowns.push_back(c);
+      }
 
     const float x = (float(cx)+0.5f)*RainCover::Cell;
     const float z = (float(cz)+0.5f)*RainCover::Cell;
@@ -276,7 +288,7 @@ void RainFx::updateCover(const Vec3& cam) {
     float top  = r.hasCol ? r.v.y : RainCover::Open;
     // the crown of a tree: the rain ends at the top of it, the ground under it is wet (it is not a roof of the physics)
     float crown = RainCover::Open;
-    for(const auto& c:owner.treeCrowns()) {
+    for(const auto& c:crowns) {
       const float dx = x-c.at.x, dz = z-c.at.z;
       if(dx*dx+dz*dz<c.radius*c.radius && c.top>crown && c.at.y<cam.y+3500.f && c.top>r.v.y+150.f)
         crown = c.top;
@@ -429,17 +441,24 @@ void RainFx::tick(uint64_t dt) {
       Log::d("[rain] day ",day,": dry");
     }
 
-  shelterTimer += dt;
-  if(shelterTimer>=250) {
-    shelterTimer = 0;
-    updateShelter(pos);
-    }
-  updateCover(pos);
-
   // the weather comes and goes slowly
   const float target = (level>0 && outdoor) ? scheduled() : 0.f;
   const float step   = float(dt)/8000.f;
   weather += std::clamp(target-weather,-step,step);
+
+  // The rays that look for the roofs are not cheap: a step of the player brought a whole row of new cells, up to 96 rays in one frame, and
+  // among the trees every one of them goes through the branches. Without the rain and with a dry ground nobody asks for them, the grid is
+  // filled in a second when the rain begins.
+  if(weather>0.f || target>0.f || wet>0.f) {
+    shelterTimer += dt;
+    if(shelterTimer>=250) {
+      shelterTimer = 0;
+      updateShelter(pos);
+      }
+    updateCover(pos);
+    } else {
+    shelterTimer = 250;
+    }
 
   const float cover = std::min(1.f, float(dt)/500.f);
   shelter += ((inRoom ? 1.f : roofShare)-shelter)*cover;
