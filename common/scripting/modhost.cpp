@@ -142,6 +142,38 @@ void ModHost::saveEnabled() const {
   writeFile(data/"mods.json","{\"enabled\":["+on+"],\"disabled\":["+off+"]}\n");
   }
 
+std::string ModHost::builtinVersion(const std::string& id) const {
+  for(auto& b:builtins) {
+    if(b.id!=id)
+      continue;
+    std::string json, error;
+    Manifest    manifest;
+    manifest.id = b.id;
+    if(b.source->read("manifest.json",json) && Manifest::parse(json,manifest,error))
+      return manifest.version;
+    }
+  return "";
+  }
+
+/// 0.9.0 is older than 0.10; something that is not a number is 0
+static bool isOlder(std::string_view l, std::string_view r) {
+  const auto next = [](std::string_view& v) {
+    uint64_t n = 0;
+    size_t   i = 0;
+    for(; i<v.size() && v[i]!='.'; ++i)
+      if(v[i]>='0' && v[i]<='9' && n<1000000)
+        n = n*10+uint64_t(v[i]-'0');
+    v.remove_prefix(std::min(i+1,v.size()));
+    return n;
+    };
+  while(!l.empty() || !r.empty()) {
+    const uint64_t a = next(l), b = next(r);
+    if(a!=b)
+      return a<b;
+    }
+  return false;
+  }
+
 void ModHost::scan() {
   std::vector<fs::path> found;
   for(auto& root:rootDirs) {
@@ -190,6 +222,12 @@ void ModHost::scan() {
     manifest.id = toUtf8(path.stem());
     if(!Manifest::parse(json,manifest,error)) {
       log(LogLine::Warn,"mods",toUtf8(path.filename())+": "+error);
+      continue;
+      }
+    // an old copy of a mod of the program (a zip that was put there before an update) does not hide the newer one
+    if(const auto own = builtinVersion(manifest.id); !own.empty() && isOlder(manifest.version,own)) {
+      if(skipped.insert(path).second)
+        log(LogLine::Warn,"mods",toUtf8(path.filename())+": version "+manifest.version+" is older than "+own+" of the program, it is not used");
       continue;
       }
     if(auto* other = find(manifest.id)) {

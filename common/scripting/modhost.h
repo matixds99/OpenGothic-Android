@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -305,6 +306,8 @@ class ModHost final {
       std::shared_ptr<ModSource> source;
       };
     std::vector<Builtin>               builtins;
+    std::set<std::filesystem::path>    skipped;    // old copies of the mods of the program, told once
+    std::string                        builtinVersion(const std::string& id) const;
 
     std::deque<LogLine>                history;
     uint64_t                           nextSerial = 1;

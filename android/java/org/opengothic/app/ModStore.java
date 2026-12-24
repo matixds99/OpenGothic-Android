@@ -75,6 +75,11 @@ final class ModStore {
     }
 
     void setEnabled(Mod mod, boolean on) {
+        setState(mod, on ? Boolean.TRUE : Boolean.FALSE);
+    }
+
+    /** null: nothing is kept about the mod, as if it had never been here. */
+    private void setState(Mod mod, Boolean on) {
         Set<String> enabled = enabledIds();
         Set<String> disabled = new HashSet<>();
         try {
@@ -84,13 +89,10 @@ final class ModStore {
         } catch (JSONException | IOException ignored) {
         }
 
-        if (on) {
-            enabled.add(mod.id);
-            disabled.remove(mod.id);
-        } else {
-            enabled.remove(mod.id);
-            disabled.add(mod.id);
-        }
+        enabled.remove(mod.id);
+        disabled.remove(mod.id);
+        if (on != null)
+            (on ? enabled : disabled).add(mod.id);
 
         try {
             JSONObject json = new JSONObject();
@@ -101,7 +103,7 @@ final class ModStore {
             try (OutputStream out = new FileOutputStream(state)) {
                 out.write((json.toString() + "\n").getBytes(StandardCharsets.UTF_8));
             }
-            mod.enabled = on;
+            mod.enabled = on != null && on;
         } catch (JSONException | IOException ignored) {
         }
     }
@@ -146,7 +148,8 @@ final class ModStore {
 
     void delete(Mod mod) {
         remove(mod.file);
-        setEnabled(mod, false);
+        // not "off": a mod of the program can have the same id (union, coop), and it would stay off without its file
+        setState(mod, null);
     }
 
     // ----------------------------------------------------------------------------------------------------

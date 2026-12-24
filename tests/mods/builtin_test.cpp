@@ -83,6 +83,15 @@ int main() {
   CHECK(host.mods().size()==2);
   CHECK(host.find("embedded")->isRunning());
 
+  // an old copy in the folder of the mods does not hide it, 1.10 is newer than 1.9 but not than 2.0.0
+  for(const char* v:{"1.9","1.10.5","0"}) {
+    write(root/"mods"/"embedded"/"manifest.json",std::string(R"({"id":"embedded","name":"Older","version":")")+v+"\"}");
+    write(root/"mods"/"embedded"/"index.js","console.log('the older one runs');");
+    host.scan();
+    CHECK(host.mods().size()==2 && host.find("embedded")->manifest.version=="2.0.0" && host.find("embedded")->isRunning());
+    }
+  CHECK(logged(host,"version 1.9 is older than 2.0.0"));
+
   // a mod of the same id in the folder of the mods replaces it
   write(root/"mods"/"embedded"/"manifest.json",R"({"id":"embedded","name":"Newer","version":"3.0.0"})");
   write(root/"mods"/"embedded"/"index.js","console.log('the newer one runs');");
