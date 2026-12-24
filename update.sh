@@ -1,17 +1,12 @@
 #!/usr/bin/env bash
-# Aktualizuje repo Gothic oraz submoduly:
+# Aktualizuje repo Gothic (galaz Gothic) oraz submoduly:
 #   g3 -> dev
 #   Nb -> touch-ui
 # a potem uruchamia build w Termux.
-#
-# bash update.sh                    - galaz, na ktorej jest repo (Gothic albo Onion)
-# bash update.sh Onion              - przelacza na Onion (Union)
-# bash update.sh Gothic             - przelacza na Gothic
 set -euo pipefail
 
-# repo, w ktorym lezy ten skrypt (moze byc kilka kopii, np. ~/Gothic i ~/Union/OpenGothic-Android)
-REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-[ -e "$REPO_DIR/.git" ] || REPO_DIR="$HOME/Gothic"
+REPO_DIR="$HOME/Gothic"
+MAIN_BRANCH="Gothic"
 G3_BRANCH="dev"
 NB_BRANCH="touch-ui"
 
@@ -30,18 +25,8 @@ branch_for() {
 
 cd "$REPO_DIR"
 
-MAIN_BRANCH="${1:-$(git symbolic-ref --quiet --short HEAD || true)}"
-case "$MAIN_BRANCH" in
-  Gothic|Onion) ;;
-  OpenGothic-Onion) MAIN_BRANCH="Onion" ;;   # dawna nazwa galezi
-  *)
-    # nie zgadujemy: APK z innej galezi wyglada tak samo, a nie ma np. Uniona
-    warn "Nieznana galaz: ${MAIN_BRANCH:-brak}. Uzyj: bash update.sh Onion   albo   bash update.sh Gothic"
-    exit 1 ;;
-esac
-
-# 1. Glowne repo na wybranej galezi
-log "Repo glowne ($REPO_DIR) -> $MAIN_BRANCH"
+# 1. Glowne repo na galezi Gothic
+log "Repo glowne -> $MAIN_BRANCH"
 git fetch origin
 git checkout "$MAIN_BRANCH"
 git reset --hard "origin/$MAIN_BRANCH"
@@ -73,7 +58,7 @@ while read -r key path; do
 done < <(git config -f .gitmodules --get-regexp '^submodule\..*\.path$')
 
 # 3. Build
-log "Build: $MAIN_BRANCH $(git log -1 --format='%h %s')"
+log "Build"
 if [ -f scripts/build-termux.sh ]; then
   bash scripts/build-termux.sh
 else
