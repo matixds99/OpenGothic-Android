@@ -809,7 +809,7 @@ static const std::vector<std::vector<size_t>>& nbStatGroupTabs() {
   }
 
 #ifdef OPENGOTHIC_TOUCH_UI
-// the art of the panel: the frame of the PC version (android/assets/touch-icons/nbstat_*.png), the shields in two states
+// the art of the panel (android/assets/touch-icons/nbstat_*.png, drawn by tools/nbstat_art.py), the shields in two states
 struct NbStatArt {
   Tempest::Texture2d frame, slate, banner, shOff[5], shOn[5];
   bool ok = false;
@@ -937,7 +937,7 @@ void GameMenu::paintNbStatus(Painter& p) {
     return;
     }
 
-  // the slate of the panel (cut from the PC version), the frame goes over it
+  // the slate of the panel, the frame goes over it
   p.setBrush(Brush(art.slate));
   p.drawRect(g.cut.x,g.cut.y,g.cut.w,g.cut.h,0,0,int(art.slate.w()),int(art.slate.h()));
 
@@ -965,7 +965,7 @@ void GameMenu::paintNbStatus(Painter& p) {
       const int base = yy+g.pitch/2+fLabel.pixelSize()/3;   // the baseline of the row
       if(yy+lh>=g.content.y && yy<=g.content.y+g.content.h) {
         if(l.header) {
-          // the black bar with the arrows (the caps of 152 pixels of the PC screenshot, the middle is stretched)
+          // the black bar with the arrows (the caps of 152 pixels, the middle is stretched)
           const int bh = int(78.f*g.k), bw = int(834.f*g.k), cap = int(152.f*g.k);
           const int bx = centerX-bw/2, by = yy+g.pitch/2-bh/2;
           p.setBrush(Brush(art.banner));
@@ -1005,7 +1005,7 @@ void GameMenu::paintNbStatus(Painter& p) {
       }
     }
 
-  // the frame with the dragons
+  // the frame
   p.setBrush(Brush(art.frame));
   p.drawRect(g.ring.x,g.ring.y,g.ring.w,g.ring.h,0,0,int(art.frame.w()),int(art.frame.h()));
 
