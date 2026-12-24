@@ -35,6 +35,11 @@ JSValue symbol(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return o;
   }
 
+/// world.isPaused(): nothing moves in the world now (a menu, the inventory of the touch interface)
+JSValue isPaused(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  return JS_NewBool(ctx,Gothic::inst().isPause());
+  }
+
 /// world.time(): {day, hour, minute}
 JSValue time(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   auto* world = Gothic::inst().world();
@@ -213,6 +218,7 @@ void game::installWorld(JSContext* ctx) {
   JSValue world  = JS_NewObject(ctx);
   js::fn(ctx,world,"name",    name,0);
   js::fn(ctx,world,"time",    time,0);
+  js::fn(ctx,world,"isPaused",isPaused,0);
   js::fn(ctx,world,"symbol",  symbol,1);
   js::fn(ctx,world,"setTime", setTime,2);
   js::fn(ctx,world,"waypoint",waypoint,1);

@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 24.12.2026
 
+### Mod Union 0.4.0: Ognik (Płomyk)
+
+- **Union_Ognik** działa w Gothic 1 i 2: ognik lata za bohaterem, zbiera przedmioty w promieniu 20 m i przynosi rzeczy z ciał.
+- Przywołanie: **Shift+F5** (jak na PC), **Ustawienia → Pluginy → Płomyk → Przywołany** albo komenda `ognik`. Amulet nie jest potrzebny, tak jak w oryginalnej wtyczce.
+- Prędkość, zasięg, kategorie i wygląd są takie jak we wtyczce. Przełączniki „Zbiera…” z jej menu działają. Z pomieszczeń domyślnie nie zbiera.
+- Dodatkowy przełącznik „Świeci w ciemności” (tego oryginał nie ma).
+- Ognik to efekt, a nie postać: nikt go nie atakuje i nie trafia do zapisu gry. Po wczytaniu i zmianie świata wraca sam.
+- Wystarczy sama wtyczka `Union_Ognik.vdf`: do ognika nie trzeba pliku exe ani `Shw32.dll`.
+- Sprawdzone w teście na komputerze, w grze jeszcze nie.
+- Dla modów JS: obiekt `effects` (cząsteczki i światła w świecie), `items.nearby` wokół dowolnego miejsca, `items.pickup` z `fetched`, `world.isPaused`.
+
 ### Mod Union 0.3.0: Pluginy w ustawieniach gry (`6fb34bb6`)
 
 - Nowa kategoria **Pluginy** w ustawieniach: lista wtyczek ze stanem, włączanie i wyłączanie, ustawienia każdej z nich.
@@ -48,6 +59,7 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 | Wtyczka | Stan |
 |---|---|
 | ImproveWeaponDamageAssignment | działa |
+| Union_Ognik (UNION_WISP_H) | działa |
 | Union_XP_Bar | działa, klawisz do chowania paska nie |
 | zNoFriendlyFire | ciosy tak, celowanie jeszcze nie |
 | zBinkFix | niepotrzebna, OpenGothic sam odtwarza filmy |

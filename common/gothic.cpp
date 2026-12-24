@@ -377,6 +377,10 @@ const ParticleFx* Gothic::loadParticleFx(const ParticleFx* base, const VisualFx:
   return particleDef->get(base,key);
   }
 
+void Gothic::defineParticleFx(std::string_view name, const zenkit::IParticleEffect& decl) {
+  particleDef->define(name,decl);
+  }
+
 void Gothic::emitGlobalSound(std::string_view sfx) {
   emitGlobalSound(loadSoundFx(sfx));
   }

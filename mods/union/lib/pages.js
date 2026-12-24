@@ -6,11 +6,11 @@ const { createMenus } = require("./menus.js");
 
 const TEXT = {
     pl: {
-        works: "działa", part: "działa częściowo", loaded: "wczytana, jeszcze nic nie zmienia w grze", failed: "nieobsługiwana", idle: "wczytana, nic nie zmienia", off: "wyłączona", unneeded: "niepotrzebna",
+        works: "działa", part: "działa częściowo", loaded: "wczytana, jeszcze nic nie zmienia w grze", failed: "nieobsługiwana", idle: "wczytana, nic nie zmienia", off: "wyłączona", unneeded: "niepotrzebna", old: "wymaga nowszego APK z gałęzi Onion",
         enabled: "Włączona", yes: "tak", no: "nie", restart: "Zastosuj teraz", restartHint: "wtyczki uruchomią się od nowa", none: "Ta wtyczka nie ma ustawień", noPlugins: "Brak wtyczek"
     },
     en: {
-        works: "works", part: "works in part", loaded: "loaded, it changes nothing in the game yet", failed: "not supported", idle: "loaded, changes nothing", off: "off", unneeded: "not needed",
+        works: "works", part: "works in part", loaded: "loaded, it changes nothing in the game yet", failed: "not supported", idle: "loaded, changes nothing", off: "off", unneeded: "not needed", old: "needs a newer APK of the branch Onion",
         enabled: "Enabled", yes: "yes", no: "no", restart: "Apply now", restartHint: "the plugins start again", none: "This plugin has no settings", noPlugins: "No plugins"
     }
 };
@@ -18,7 +18,8 @@ const TEXT = {
 const plain = s => s.toUpperCase().replace(/\.[A-Z]+$/, "").replace(/[^A-Z0-9]/g, "");
 
 /// `plugins()` is the list of index.js, `value(section, key)` a setting or null when it is not known, `set(section, key, value)`
-function createPages({ plugins, sources, game, message, isOff, setOff, value, set, restart, log }) {
+/// `extra(name)` are rows of this mod for a plugin, `changeExtra(id, value)` a change of one of them
+function createPages({ plugins, sources, game, message, isOff, setOff, value, set, restart, log, extra = () => [], changeExtra = () => { } }) {
     let path = [], changed = false, menus = null, language = "";
 
     /// the menu of a plugin: it comes in the same volume, or has the name of it
@@ -67,9 +68,11 @@ function createPages({ plugins, sources, game, message, isOff, setOff, value, se
         if (p === undefined) { path = []; return view(lang); }
         const on = !isOff(p.name);
         const rows = [{ id: `enable ${p.name}`, type: "switch", label: t().enabled, hint: t()[on ? p.state : "off"] || "", value: on, items: [t().no, t().yes] }, ...apply];
+        const own = on ? extra(p.name) : [];
+        rows.push(...own);
         const entries = entriesOf(p);
         for (const e of entries) rows.push(...menuRows(e.menu).rows);
-        if (entries.length === 0) rows.push({ id: "", type: "text", label: t().none });
+        if (entries.length === 0 && own.length === 0) rows.push({ id: "", type: "text", label: t().none });
         return { title: label(p), back: true, rows };
     }
 
@@ -84,6 +87,7 @@ function createPages({ plugins, sources, game, message, isOff, setOff, value, se
         } else if (what === "enable") { setOff(name, !now); changed = true; }
         else if (what === "set") { const dot = name.indexOf("."); set(name.slice(0, dot), name.slice(dot + 1), now); }
         else if (what === "restart") restart();
+        else changeExtra(id, now);
     }
 
     return { view, change, setChanged() { changed = true; } };

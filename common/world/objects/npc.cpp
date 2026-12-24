@@ -4681,16 +4681,16 @@ void Npc::notifyItemTaken(Item* it) {
     owner.script().dmaItemTaken(*this,*it);
   }
 
-bool Npc::takeItem(Item& item, bool animate) {
-  if(interactive()!=nullptr)
+bool Npc::takeItem(Item& item, bool animate, bool fetched) {
+  if(interactive()!=nullptr && !fetched)
     return false;
-  if(item.isTorchBurn() && (isUsingTorch() || weaponState()!=WeaponState::NoWeapon))
+  if(item.isTorchBurn() && (fetched || isUsingTorch() || weaponState()!=WeaponState::NoWeapon))
     return false;
 
   auto state = bodyStateMasked();
   // without the animation (a mod picks the item up "on the move") the player can walk or run, it does not have to stop
   const bool onTheMove = !animate && (state==BS_WALK || state==BS_RUN || state==BS_SPRINT);
-  if(state!=BS_STAND && state!=BS_SNEAK && state!=BS_SWIM && state!=BS_DIVE && !onTheMove) {
+  if(state!=BS_STAND && state!=BS_SNEAK && state!=BS_SWIM && state!=BS_DIVE && !onTheMove && !fetched) {
     return false;
     }
 

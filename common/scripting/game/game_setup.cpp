@@ -10,6 +10,7 @@
 #include "gothic.h"
 #include "scripting/modutil.h"
 #include "world/visualfilter.h"
+#include "world/world.h"
 
 using namespace Scripting;
 
@@ -53,6 +54,11 @@ void game::setup() {
     VisualFilter::inst().set(std::move(words));
     };
 
+  host.stopSink = [](const std::string& mod) {
+    if(auto* world = Gothic::inst().world())
+      world->modEffects().clear(mod);
+    };
+
   host.binder = [](JSContext* ctx, Mod&) {
     // the prototype of the characters goes first, the others use it
     installNpc(ctx);
@@ -60,6 +66,7 @@ void game::setup() {
     installNpcs(ctx);
     installItems(ctx);
     installWorld(ctx);
+    installEffects(ctx);
     installQuests(ctx);
     installScreen(ctx);
     installInput(ctx);

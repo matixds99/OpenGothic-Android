@@ -521,6 +521,7 @@ void World::tick(uint64_t dt) {
   if(auto pl = player())
     wsound.tick(*pl);
   globFx->tick(dt);
+  modFx.tick(dt);
   if(wview!=nullptr) {
     if(rain==nullptr)
       rain.reset(new RainFx(*this));
@@ -1301,6 +1302,11 @@ int32_t World::guildOfRoom(const Tempest::Vec3& pos) {
       return room->guild;
     }
   return GIL_NONE;
+  }
+
+bool World::isOwnedRoom(const Tempest::Vec3& pos) {
+  auto room = portalAt(roomAt(pos));
+  return room!=nullptr && room->guild>GIL_NONE;
   }
 
 int32_t World::guildOfRoom(std::string_view portalName) {

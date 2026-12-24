@@ -445,7 +445,8 @@ class Npc final {
     Item*     getItem    (size_t id);
     Item*     addItem    (size_t id, size_t amount);
     Item*     addItem    (std::unique_ptr<Item>&& i);
-    bool      takeItem   (Item& i, bool animate = true);
+    /// `fetched`: something else brings the item (the wisp of a mod), so it does not matter what the character does now
+    bool      takeItem   (Item& i, bool animate = true, bool fetched = false);
     bool      headBlocked(const Tempest::Vec3& at) const;
     bool      columnBlocked(const Tempest::Vec3& at, float from, float to, bool objectsOnly) const;
     void      onWldItemRemoved(const Item& itm);

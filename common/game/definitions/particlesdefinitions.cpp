@@ -2,11 +2,20 @@
 
 #include <Tempest/Log>
 
+#include <cctype>
+
 #include "graphics/pfx/particlefx.h"
 #include "utils/fileext.h"
 #include "gothic.h"
 
 using namespace Tempest;
+
+static std::string upper(std::string_view name) {
+  std::string s(name);
+  for(auto& c:s)
+    c = char(std::toupper(static_cast<unsigned char>(c)));
+  return s;
+  }
 
 ParticlesDefinitions::ParticlesDefinitions() {
   vm = Gothic::inst().createPhoenixVm("ParticleFx.dat");
@@ -26,6 +35,15 @@ const ParticleFx* ParticlesDefinitions::get(std::string_view name, bool relaxed)
   return implGet(name,relaxed);
   }
 
+void ParticlesDefinitions::define(std::string_view name, const zenkit::IParticleEffect& decl) {
+  std::lock_guard<std::recursive_mutex> guard(sync);
+  auto  p   = std::make_unique<ParticleFx>(decl,name);
+  auto& dst = own[upper(name)];
+  if(dst!=nullptr)
+    replaced.push_back(std::move(dst));
+  dst = std::move(p);
+  }
+
 const ParticleFx* ParticlesDefinitions::get(const ParticleFx* base, const VisualFx::Key* key) {
   if(base==nullptr || key==nullptr)
     return base;
@@ -34,6 +52,11 @@ const ParticleFx* ParticlesDefinitions::get(const ParticleFx* base, const Visual
   }
 
 const ParticleFx* ParticlesDefinitions::implGet(std::string_view name, bool relaxed) {
+  if(!own.empty()) {
+    auto it = own.find(upper(name));
+    if(it!=own.end())
+      return it->second.get();
+    }
   auto cname = std::string(name);
   auto it    = pfx.find(cname);
   if(it!=pfx.end())

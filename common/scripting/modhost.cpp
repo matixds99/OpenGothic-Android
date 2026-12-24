@@ -579,6 +579,8 @@ void ModHost::release(Mod& mod) {
     }
   if(mod.ctx==nullptr)
     return;
+  if(stopSink)
+    stopSink(mod.manifest.id);
 
   api::releaseNet(mod);
   api::releaseUnion(mod);

@@ -7,6 +7,7 @@ const { createRuntime } = require("./lib/runtime.js");
 const engine = engines[GothicJS.game];
 const suggestions = require("./lib/suggestions.js");
 const { createPages } = require("./lib/pages.js");
+const { createWisp, FILE: WISP, SECTION: WISP_SECTION } = require("./lib/wisp.js");
 let runtime = null, message = "", plugins = [];
 
 // what the plugin repairs does not exist here, so there is nothing to load
@@ -95,13 +96,32 @@ const display = {
     textSize: (text, font) => typeof screen === "undefined" ? { width: text.length * 90, height: 230 } : screen.textSize(text, font)
 };
 
+const sources = () => typeof union === "undefined" ? [] : union.scripts().map(s => ({ ...s, text: union.source(s.name) || "" }));
+
+// the language of the options of the game, the plugins of the players of this mod are Polish until it is known
+let language = "pl";
+
+// The wisp of Union_Ognik: it is made here and not by the plugin, see lib/wisp.js. It needs neither the exe nor Shw32.dll.
+let wisp = null;
+
 const symbol = name => typeof world === "undefined" ? null : world.symbol(name);
+
+function startWisp() {
+    const p = plugins.find(x => x.name.toUpperCase() === WISP);
+    if (p === undefined || isOff(p.name)) return;
+    p.own = true;
+    if (typeof effects === "undefined") { p.state = "old"; return; }        // a newer zip of the mod in an older program
+    p.state = "works";
+    p.detail = "made by this mod with the settings and the scripts of the plugin";
+    wisp = createWisp({ game: { effects, items, screen, world, player }, value: settingOf, seen, sources, language: () => language, log: t => console.warn(t) });
+}
 
 function start() {
     runtime = null;
     message = "";
     if (typeof union === "undefined") { message = "This build of the game has no Union: build the APK from the branch Onion. New Balance has an engine of its own, without Union."; return; }
     plugins = union.list().map(p => ({ ...p, state: "off", detail: "", patches: [], loaded: false, silent: new Set(), error: "" }));
+    startWisp();
     if (plugins.length === 0) { message = "No plugins in System/Autorun or in the VDF files."; return; }
     try {
         if (!union.open()) {
@@ -121,7 +141,7 @@ function start() {
         return;
     }
     for (const p of plugins) {
-        if (isOff(p.name)) continue;
+        if (isOff(p.name) || p.own) continue;
         if (p.name.toUpperCase() in unneeded) { p.state = "unneeded"; p.detail = unneeded[p.name.toUpperCase()]; continue; }
         try {
             p.patches = union.load(p.name).patches;
@@ -152,8 +172,9 @@ function enter() {
 
 let drawn = false;
 
-events.on("tick", () => {
-    if (runtime === null || typeof world === "undefined") return;
+/// what the plugins draw in this frame
+function frame() {
+    if (runtime === null || typeof world === "undefined") return [];
     const name = world.name();
     if (name !== inWorld) {
         const first = inWorld === "";
@@ -167,14 +188,23 @@ events.on("tick", () => {
             send(first ? LOAD_GAME_END : LEVEL_END);
         }
     }
-    if (name === "") return;
+    if (name === "") return [];
     runtime.updatePlayer(typeof player !== "undefined" && player.valid !== false ? player : null);
     runtime.views.begin();
     if (optionsChanged) { optionsChanged = false; send(APPLY_OPTIONS); }
     for (const id of [PRE_LOOP, GAME_LOOP, POST_LOOP]) send(id);
-    const items = runtime.views.end();
-    if (typeof screen !== "undefined" && (items.length > 0 || drawn)) screen.draw(items);
-    drawn = items.length > 0;
+    return runtime.views.end();
+}
+
+events.on("tick", e => {
+    const picture = frame();
+    if (wisp !== null) picture.push(...wisp.tick(e && e.dt || 0));
+    if (typeof screen !== "undefined" && (picture.length > 0 || drawn)) screen.draw(picture);
+    drawn = picture.length > 0;
+});
+
+events.on("key:down", ({ key }) => {
+    if (wisp !== null && key === "F5" && input.isDown("Shift")) wisp.key();
 });
 
 // a hit with a weapon: the plugins may change how much of the strength and of the dexterity is added
@@ -190,27 +220,39 @@ events.on("combat:hit", e => {
     e.allowed = runtime.isHitAllowed(e, typeof player === "undefined" ? null : player);
 });
 
+if (wisp !== null) {
+    console.registerCommand("ognik", ({ args }) => {
+        const a = String(args[0] || "").toLowerCase();
+        wisp.call(a === "on" || a === "1" ? true : a === "off" || a === "0" ? false : !wisp.isCalled());
+    }, "ognik [on|off] - the wisp of Union_Ognik");
+}
+
 console.registerCommand("union", () => report(), "the plugins of Union and what works of them");
 
 // the page in the options of the game (Ustawienia -> Pluginy)
 if (typeof menu !== "undefined") {
     const pages = createPages({
         plugins: () => plugins,
-        sources: () => typeof union === "undefined" ? [] : union.scripts().map(s => ({ ...s, text: union.source(s.name) || "" })),
+        sources,
         game: GothicJS.game,
         message: () => message,
         isOff, setOff,
         value: settingOf,
         set: (section, key, value) => setSetting(`${section.toUpperCase()}.${key}`, value),
+        extra: name => wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : [],
+        changeExtra: (id, now) => {
+            if (id === "wisp call") wisp.call(!!now);
+            else if (id === "wisp light") setSetting(`${WISP_SECTION.toUpperCase()}.Light`, now ? 1 : 0);
+        },
         restart: () => GothicJS.restart(),
         log: t => console.warn(t)
     });
-    menu.page("plugins", "Pluginy", { view: pages.view, change: pages.change });
+    menu.page("plugins", "Pluginy", { view: l => { language = l; return pages.view(l); }, change: pages.change });
 }
 
 if (typeof ui !== "undefined") {
-    const colors = { works: "#7CD67C", part: "#E8C95A", loaded: "#E8945A", failed: "#E86A5A", idle: "#A0A0A0", off: "#808080", unneeded: "#A0A0A0" };
-    const names = { works: "works", part: "works in part", loaded: "loaded, the game does not ask its hooks yet", failed: "not supported", idle: "loaded, changes nothing", off: "off", unneeded: "not needed" };
+    const colors = { works: "#7CD67C", part: "#E8C95A", loaded: "#E8945A", failed: "#E86A5A", idle: "#A0A0A0", off: "#808080", unneeded: "#A0A0A0", old: "#E8945A" };
+    const names = { works: "works", part: "works in part", loaded: "loaded, the game does not ask its hooks yet", failed: "not supported", idle: "loaded, changes nothing", off: "off", unneeded: "not needed", old: "needs a newer APK of the branch Onion" };
     let changed = false;
     ui.tab("Union", () => {
         if (message) ui.textWrapped(message);
@@ -219,6 +261,7 @@ if (typeof ui !== "undefined") {
             if (ui.checkbox(p.name, on) !== on) { setOff(p.name, on); changed = true; }
             ui.textColored(colors[p.state], names[p.state]);
             if (p.detail) ui.textWrapped(p.detail);
+            if (wisp !== null && p.own && ui.checkbox(wisp.rows()[0].label, wisp.isCalled()) !== wisp.isCalled()) wisp.call(!wisp.isCalled());
             ui.separator();
         }
         const list = runtime === null ? [] : runtime.options.list();

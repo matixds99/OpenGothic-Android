@@ -224,6 +224,8 @@ class ModHost final {
     void   refreshVisualFilter();
     /// The game takes the words here (VisualFilter)
     std::function<void(std::vector<std::string>)> visualSink;
+    /// A mod has stopped (its id): the game takes away what it has put in the world
+    std::function<void(const std::string&)> stopSink;
 
     // --- frame
     void tick(uint64_t nowMs);

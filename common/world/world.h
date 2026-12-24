@@ -15,6 +15,7 @@
 #include "game/gamescript.h"
 #include "physics/dynamicworld.h"
 #include "worldobjects.h"
+#include "modeffects.h"
 #include "worldsound.h"
 #include "waypoint.h"
 #include "waymatrix.h"
@@ -108,6 +109,9 @@ class World final {
     void                 assignRoomToGuild(std::string_view room, int32_t guildId);
     int32_t              guildOfRoom(const Tempest::Vec3& pos);
     int32_t              guildOfRoom(std::string_view portalName);
+    /// the place is in a room that belongs to a guild (Wld_AssignRoomToGuild)
+    bool                 isOwnedRoom(const Tempest::Vec3& pos);
+    ModEffects&          modEffects() { return modFx; }
 
     void                 runEffect(Effect&& e);
     void                 stopEffect(const VisualFx& vfx);
@@ -266,6 +270,7 @@ class World final {
     WorldObjects                          wobj;
     std::unique_ptr<Npc>                  lvlInspector;
     std::unique_ptr<RainFx>               rain;           // after wview: its particles are in the view of the world
+    ModEffects                            modFx{*this};   // after wview too
 
     auto         roomAt(const zenkit::BspNode &node) -> std::string_view;
     auto         portalAt(std::string_view tag) -> BspSector*;

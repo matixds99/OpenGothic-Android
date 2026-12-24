@@ -142,9 +142,82 @@ globalThis.drawn = [];
 globalThis.screen = {
   size: () => ({ width: 2400, height: 1080, gap: { x: 3400, y: 6500, width: 1392, height: 260 } }),
   textSize: (text, font) => ({ width: text.length * 55, height: 230 }),
-  draw: items => { drawn = items; if (globalThis.onDraw) onDraw(items); }
+  print: () => {}, draw: items => { drawn = items; if (globalThis.onDraw) onDraw(items); }
 };
-globalThis.world = { name: () => "TEST.ZEN", symbol: n => n === "AIV_PARTYMEMBER" ? { index: 7, value: 15 } : null };
+globalThis.input = { isDown: () => false };
+globalThis.effects = { particles: () => true, add: () => 0, move: () => false, remove: () => false };
+globalThis.items = { nearby: () => [], corpses: () => [] };
+globalThis.world = { isPaused: () => false, name: () => "TEST.ZEN", symbol: n => n === "AIV_PARTYMEMBER" ? { index: 7, value: 15 } : null };
+)js";
+
+/// the wisp in a world of its own: things on the ground, a body, a room of a guild
+const char* const wispScript = R"js(
+const { createWisp } = require("./lib/wisp.js");
+const check = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: ${JSON.stringify(a)} is not ${JSON.stringify(b)}`); };
+const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const near = (list, radius, from) => list.map(i => ({ ...i, distance: far(i, from) })).filter(i => i.distance <= radius).sort((a, b) => a.distance - b.distance);
+let ground, bodies, alive = new Map(), last = 0, said = [], bag = [], paused = false, settings = {}, defaults = {}, made = {}, refuse = 0;
+const player = { valid: true, x: 0, y: 0, z: 0, rotation: 0, guild: 1, dead: false, unconscious: false, talking: false };
+const game = {
+    player,
+    effects: {
+        particles: (name, f) => { made[name] = f; return true; },
+        add: (name, x, y, z, o) => { if (!(name in made)) return 0; if (o.loop !== false) alive.set(++last, { x, y, z, light: o.light || 0 }); return last; },
+        move: (id, x, y, z) => alive.has(id) && !!Object.assign(alive.get(id), { x, y, z }),
+        remove: id => alive.delete(id)
+    },
+    items: {
+        nearby: (r, o) => near(ground, r, o).filter(i => (!o.category || (i.category & o.category) !== 0) && (o.rooms !== false || !i.room) && (!o.visible || !i.hidden)).slice(0, o.limit || 99),
+        pickup: (index, o) => { const i = ground.find(i => i.index === index); if (i.instanceId === refuse || !o.fetched) return false; ground = ground.filter(x => x !== i); bag.push(i.name); return true; },
+        corpses: (r, unconscious, o) => near(bodies, r, o).filter(b => b.loot.length > 0),
+        lootCorpse: (id, instanceId, o) => { const b = bodies.find(b => b.id === id), i = b.loot.find(i => i.instanceId === instanceId); b.loot = b.loot.filter(x => x !== i); bag.push(i.name); return true; }
+    },
+    screen: { print: s => said.push(s), textSize: s => ({ width: s.length * 50, height: 200 }), size: () => ({ width: 1600, height: 900, gap: null }) },
+    world: { isPaused: () => paused }
+};
+const source = "META { Parser = PFX; }; instance LIGHTSTAR_WISP(C_PARTICLEFX) { ppsvalue = 25; }; instance OGNIKKING(C_PARTICLEFX) { ppsvalue = 200; visname_s = \"AURA.TGA\"; velavg = 0.0001; };";
+const wisp = createWisp({ game, value: (s, k) => k in settings ? settings[k] : null, seen: (id, v) => { defaults[id] = v; }, sources: () => [{ name: "P.D", text: source }], language: () => "pl", log: t => { throw new Error(t); } });
+const run = ms => { let r = []; for (let t = 0; t < ms; t += 16) r = wisp.tick(16); return r; };
+const thing = (index, name, x, category, extra) => ({ index, instanceId: 100 + index, name, count: 1, x, y: 10, z: 0, category, ...extra });
+const one = () => { check("one wisp", alive.size, 1); return [...alive.values()][0]; };
+
+check("defaults", [defaults["OGNIK.TakeWeapons"], defaults["OGNIK.TakeRooms"]], [1, 0]);
+ground = [thing(1, "sword", 900, 2), thing(2, "key", 1500, 1, { count: 3 }), thing(3, "potion of the guard", 700, 128, { room: true }), thing(4, "behind a wall", 600, 1, { hidden: true }), thing(5, "far", 9000, 1)];
+bodies = [{ id: 7, x: -800, y: 50, z: 0, loot: [{ instanceId: 50, name: "claw", count: 2 }, { instanceId: 51, name: "meat", count: 1 }] }];
+check("asleep", [run(500), alive.size], [[], 0]);
+wisp.key();
+wisp.key();                                     // too fast
+check("called", [wisp.isCalled(), said], [true, ["Ognik przywo\u0142any"]]);
+wisp.tick(16);
+check("behind the hero", [Math.round(one().x), Math.round(one().z), one().light], [-200, 0, 900]);
+check("particles", made.OGNIKKING, { ppsvalue: 200, visname_s: "AURA.TGA", velavg: 0.0001 });
+const text = run(9000);
+check("text", text.map(i => [i.text, i.x]), [["Szukanie.", 7992 - 450]]);
+check("bag", bag.slice().sort(), ["claw", "key", "meat", "sword"]);
+check("said", said.includes("P\u0142omyk: claw x2") && said.includes("P\u0142omyk: key x3") && said.includes("P\u0142omyk: sword"), true);
+check("near the hero", far(one(), { x: 0, y: 100, z: 0 }) < 215, true);
+
+// the settings of the menu; what cannot be taken does not stop it
+settings = { TakeRooms: 1, TakeWeapons: 0, Light: 0 };
+refuse = 109;
+ground.push(thing(8, "axe", 300, 2), thing(9, "stuck", 300, 1), thing(10, "gold", 400, 1));
+bag = [];
+run(4000);
+check("settings", [bag.sort(), one().light], [["gold", "potion of the guard"], 0]);
+ground = [];
+
+// nothing in the pause and in a talk, the hero that goes far away has it at once
+ground = [thing(11, "herb", 500, 32)];
+player.talking = true; run(1000); check("talk", ground.length, 1); player.talking = false;
+paused = true; run(1000); check("pause", ground.length, 1); paused = false;
+run(1500); check("herb", ground.length, 0);
+player.x = 20000; wisp.tick(16);
+check("far", Math.round(one().x), 19800);
+alive.clear(); wisp.tick(16);                  // another world
+check("another world", Math.round(one().x), 19800);
+wisp.call(false);
+check("sent away", [run(100), alive.size, said[said.length - 1]], [[], 0, "Ognik odes\u0142any"]);
+console.log("wisp: ok");
 )js";
 
 /// the calls that a plugin makes, at the addresses of Gothic 2
@@ -423,7 +496,30 @@ int main(int argc, char** argv) {
   restart({});
   CHECK(logged("views: ok"));
   host.stop(*mod);
+  std::ofstream(root/"mods"/"union"/"index.js",std::ios::binary) << wispScript;
+  restart({});
+  CHECK(logged("wisp: ok"));
+  host.stop(*mod);
   fs::copy_file(fs::path(argv[1])/"mods"/"union"/"index.js",root/"mods"/"union"/"index.js",fs::copy_options::overwrite_existing);
+
+  // the wisp is made by the mod: it works without the program of the game, and it is called from the page of the plugin
+  exe.clear();
+  restart({{"UNION_WISP_H.DLL","not read"}});
+  CHECK(logged("UNION_WISP_H.DLL: works") && logged("Gothic2.exe is missing"));
+  {
+  MenuPage page;
+  pageText("pl",page);
+  press(page,"UNION_WISP_H");
+  CHECK(pageText("pl",page)=="UNION_WISP_H | W\xC5\x82\xC4\x85" "czona=tak | Przywo\xC5\x82" "any=nie | \xC5\x9Awieci w ciemno\xC5\x9B" "ci=tak");
+  press(page,"Przywo\xC5\x82" "any",1);
+  press(page,"\xC5\x9Awieci w ciemno\xC5\x9B" "ci",0);
+  CHECK(pageText("en",page)=="UNION_WISP_H | Enabled=yes | Called=yes | Shines in the dark=no");
+  host.emit("tick",[](JSContext* ctx) { return JS_NewObject(ctx); });
+  press(page,"Enabled",0);
+  CHECK(pageText("en",page)=="UNION_WISP_H | Enabled=no | Apply now | This plugin has no settings");
+  press(page,"Enabled",1);
+  }
+  exe = fakeExe();
 
   // Shw32.dll next to the exe is the core of Union for the plugins that need it
   if(argc>3)

@@ -28,6 +28,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
 | `mods/union/lib/menus.js`, `daedalus.js` | the menus that the plugins bring (`.D` with `Parser = Menu`), and the part of Daedalus that they need |
 | `mods/union/lib/suggestions.js` | places on the screen of a phone and files of savegames for plugins that need them |
+| `mods/union/lib/wisp.js` | the wisp of `Union_Ognik`, made of the effects and the items of OpenGothic with the numbers of the plugin |
 | `mods/union/lib/runtime.js` | the answers for the functions of the engine, the places that OpenGothic runs |
 
 A plugin hooks the engine by writing to its code: a jump at the begin of a function, another address in a `CALL` in the
@@ -63,8 +64,9 @@ What a plugin does wrong is an `Error`.
 |---|---|
 | `ImproveWeaponDamageAssignment` | works in Gothic 1 and 2: a hit is stronger by the attribute that the weapon needs |
 | `zNoFriendlyFire` | the hits work in Gothic 1 and 2: the hero and the members of his party do not hurt each other. Its part for the focus is not used |
+| `Union_Wisp_h` (`Union_Ognik`) | works in Gothic 1 and 2, made by the mod itself (`lib/wisp.js`), so it needs neither the exe nor `Shw32.dll`. Shift+F5, *Ustawienia → Pluginy → Płomyk* or `ognik [on\|off]` in the console calls it and sends it away. It takes the things and the bodies in 20 m, as the settings of the plugin say. It is particles and a light, not a character: nobody attacks it and it is not in the savegame. After another world or a savegame it comes again |
 | `Union_XP_Bar` | works in Gothic 1 and 2: the bar of the experience, the level and the points for learning. On a phone it is between the bars of the life and of the mana. The key that hides it does not work |
-| `SplashDamage`, `SoundDialogFocus`, `UnfuckedFlyingCreatures`, `zFastSaveLoadGame`, `HackChest`, `FreeAim`, `EngineFixes`, `Union_Wisp_h`, `DMusic8`, `Gothic1_Fix`, `MSAPISynthDialogs`, `zUnionUtils`, `Union_TimedOverlays`, `Union_Hotbar`, `zUtilities`, `UnionPlugin_AcrobaticSwitch`, `zViewExtender`, `zParserExtender` | loaded, but OpenGothic does not run the places that they change yet |
+| `SplashDamage`, `SoundDialogFocus`, `UnfuckedFlyingCreatures`, `zFastSaveLoadGame`, `HackChest`, `FreeAim`, `EngineFixes`, `DMusic8`, `Gothic1_Fix`, `MSAPISynthDialogs`, `zUnionUtils`, `Union_TimedOverlays`, `Union_Hotbar`, `zUtilities`, `UnionPlugin_AcrobaticSwitch`, `zViewExtender`, `zParserExtender` | loaded, but OpenGothic does not run the places that they change yet |
 | `zBugFixes`, `zMarkItems`, `zMiscUtils`, `zTorchControl`, `Union_QuickLoot` | need the streams of the C++ library |
 | `FixSoundManager`, `Union_Adv_Inventory` | not yet |
 | `zBinkFix` | not needed: OpenGothic plays the videos itself |

@@ -10,7 +10,7 @@ so it is tested alone. Six programs:
 | `builtin_test.cpp` | mods that come with the program, replaced by a mod of the same id in a folder, `net.localAddresses` |
 | `coop_test.cpp` | the co-op mod (mods/coop): a host and a guest, the characters of the host in the game of the guest, the players see each other, hits, deaths, a new world, leaving, bad messages |
 | `devtools_test.cpp` | the developer tools (mods/devtools): the tab Debug on a pretended `ui` and a pretended `debug` (`fakedebug.js`): the log and its filter, calling a function of the scripts, variables, teleports, triggers, spawns, the report for Ikarus |
-| `union_test.cpp` | the plugins of Union (mods/union): a pretended Gothic2.exe and plugins, hooks of a CALL, of a function and of a virtual function, broken files, the page of the plugins in the options. With `Gothic2.exe` or `GothicMod.exe` and DLL files as arguments it tries them too (with the `Shw32.dll` next to the exe) |
+| `union_test.cpp` | the plugins of Union (mods/union): a pretended Gothic2.exe and plugins, hooks of a CALL, of a function and of a virtual function, broken files, the page of the plugins in the options, the wisp in a pretended world. With `Gothic2.exe` or `GothicMod.exe` and DLL files as arguments it tries them too (with the `Shw32.dll` next to the exe) |
 
 `coop_test` also draws the tab of the menu on a pretended `ui` (`fakeui.js`) and presses its buttons: a game is hosted and joined that way.
 

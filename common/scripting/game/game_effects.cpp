@@ -1,0 +1,178 @@
+#include "scripting/gameapi.h"
+
+#include <cmath>
+#include <variant>
+
+#include "game/constants.h"
+#include "gothic.h"
+#include "scripting/modjs.h"
+#include "scripting/modutil.h"
+#include "world/world.h"
+
+using namespace Scripting;
+
+namespace {
+
+using P = zenkit::IParticleEffect;
+
+/// the fields of C_PARTICLEFX, the names of the scripts in lower case
+struct Field {
+  const char* name;
+  std::variant<float P::*,int32_t P::*,std::string P::*> at;
+  };
+
+const Field fields[] = {
+  {"ppsvalue",&P::pps_value},
+  {"ppsscalekeys_s",&P::pps_scale_keys_s},
+  {"ppsislooping",&P::pps_is_looping},
+  {"ppsissmooth",&P::pps_is_smooth},
+  {"ppsfps",&P::pps_fps},
+  {"ppscreateem_s",&P::pps_create_em_s},
+  {"ppscreateemdelay",&P::pps_create_em_delay},
+  {"shptype_s",&P::shp_type_s},
+  {"shpfor_s",&P::shp_for_s},
+  {"shpoffsetvec_s",&P::shp_offset_vec_s},
+  {"shpdistribtype_s",&P::shp_distrib_type_s},
+  {"shpdistribwalkspeed",&P::shp_distrib_walk_speed},
+  {"shpisvolume",&P::shp_is_volume},
+  {"shpdim_s",&P::shp_dim_s},
+  {"shpmesh_s",&P::shp_mesh_s},
+  {"shpmeshrender_b",&P::shp_mesh_render_b},
+  {"shpscalekeys_s",&P::shp_scale_keys_s},
+  {"shpscaleislooping",&P::shp_scale_is_looping},
+  {"shpscaleissmooth",&P::shp_scale_is_smooth},
+  {"shpscalefps",&P::shp_scale_fps},
+  {"dirmode_s",&P::dir_mode_s},
+  {"dirfor_s",&P::dir_for_s},
+  {"dirmodetargetfor_s",&P::dir_mode_target_for_s},
+  {"dirmodetargetpos_s",&P::dir_mode_target_pos_s},
+  {"diranglehead",&P::dir_angle_head},
+  {"dirangleheadvar",&P::dir_angle_head_var},
+  {"dirangleelev",&P::dir_angle_elev},
+  {"dirangleelevvar",&P::dir_angle_elev_var},
+  {"velavg",&P::vel_avg},
+  {"velvar",&P::vel_var},
+  {"lsppartavg",&P::lsp_part_avg},
+  {"lsppartvar",&P::lsp_part_var},
+  {"flygravity_s",&P::fly_gravity_s},
+  {"flycolldet_b",&P::fly_colldet_b},
+  {"visname_s",&P::vis_name_s},
+  {"visorientation_s",&P::vis_orientation_s},
+  {"vistexisquadpoly",&P::vis_tex_is_quadpoly},
+  {"vistexanifps",&P::vis_tex_ani_fps},
+  {"vistexaniislooping",&P::vis_tex_ani_is_looping},
+  {"vistexcolorstart_s",&P::vis_tex_color_start_s},
+  {"vistexcolorend_s",&P::vis_tex_color_end_s},
+  {"vissizestart_s",&P::vis_size_start_s},
+  {"vissizeendscale",&P::vis_size_end_scale},
+  {"visalphafunc_s",&P::vis_alpha_func_s},
+  {"visalphastart",&P::vis_alpha_start},
+  {"visalphaend",&P::vis_alpha_end},
+  {"trlfadespeed",&P::trl_fade_speed},
+  {"trltexture_s",&P::trl_texture_s},
+  {"trlwidth",&P::trl_width},
+  {"mrkfadespeed",&P::mrk_fades_peed},
+  {"mrktexture_s",&P::mrkt_exture_s},
+  {"mrksize",&P::mrk_size},
+  {"flockmode",&P::flock_mode},
+  {"flockstrength",&P::flock_strength},
+  {"useemittersfor",&P::use_emitters_for},
+  {"timestartend_s",&P::time_start_end_s},
+  {"m_bisambientpfx",&P::m_bis_ambient_pfx},
+  };
+
+bool vec3(JSContext* ctx, JSValueConst* argv, Tempest::Vec3& out) {
+  double v[3] = {};
+  for(int i=0; i<3; ++i)
+    if(JS_ToFloat64(ctx,&v[i],argv[i])<0 || !std::isfinite(v[i]))
+      return false;
+  out = Tempest::Vec3(float(v[0]),float(v[1]),float(v[2]));
+  return true;
+  }
+
+/// effects.particles(name, fields): a particle effect as an instance of C_PARTICLEFX: {ppsvalue: 200, visname_s: "AURA.TGA", ...},
+/// the names of the fields in lower case. It goes before the one of the game with the same name.
+JSValue particles(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  const auto name = argc>0 ? js::str(ctx,argv[0]) : std::string();
+  if(name.empty() || argc<2 || !JS_IsObject(argv[1]))
+    return JS_FALSE;
+
+  P decl{};   // zeros, as in the scripts
+  decl.vis_tex_is_quadpoly = 1;
+  for(auto& f:fields) {
+    JSValue v = JS_GetPropertyStr(ctx,argv[1],f.name);
+    if(!JS_IsUndefined(v) && !JS_IsNull(v)) {
+      std::visit([&](auto at) {
+        using T = std::decay_t<decltype(decl.*at)>;
+        if constexpr(std::is_same_v<T,std::string>) {
+          decl.*at = js::str(ctx,v);
+          } else {
+          double d = 0;
+          if(JS_ToFloat64(ctx,&d,v)<0)
+            JS_FreeValue(ctx,JS_GetException(ctx)); else
+          if(std::isfinite(d) && std::abs(d)<1e9)
+            decl.*at = T(d);
+          }
+        },f.at);
+      }
+    JS_FreeValue(ctx,v);
+    }
+  // too many particles would stop the game
+  decl.pps_value    = std::min(decl.pps_value,   2000.f);
+  decl.lsp_part_avg = std::min(decl.lsp_part_avg,10000.f);
+  Gothic::inst().defineParticleFx(name,decl);
+  return JS_TRUE;
+  }
+
+/// effects.add(particles, x, y, z, {loop: true, light: 0, color: "#ffffff"}): particles in the world, with a light of a radius
+/// of `light` cm. Returns the number of the effect, 0 if there are no such particles. It is gone with the world and with the mod.
+JSValue add(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto*         world = Gothic::inst().world();
+  Tempest::Vec3 pos;
+  if(world==nullptr || argc<4 || !vec3(ctx,argv+1,pos))
+    return JS_NewUint32(ctx,0);
+
+  ModEffects::Options opt;
+  if(argc>4 && JS_IsObject(argv[4])) {
+    int      range = 0;
+    uint32_t color = 0xFFFFFF;
+    js::getBool (ctx,argv[4],"loop", opt.loop);
+    js::getInt  (ctx,argv[4],"light",range);
+    js::getColor(ctx,argv[4],"color",color);
+    opt.lightRange = float(std::max(0,std::min(range,5000)));
+    opt.lightColor = Tempest::Vec3(float((color>>16)&0xFF),float((color>>8)&0xFF),float(color&0xFF))/255.f;
+    }
+  return JS_NewUint32(ctx,world->modEffects().add(js::mod(ctx).manifest.id,js::str(ctx,argv[0]),pos,opt));
+  }
+
+/// effects.move(id, x, y, z): false if the effect is gone
+JSValue move(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto*         world = Gothic::inst().world();
+  uint32_t      id    = 0;
+  Tempest::Vec3 pos;
+  if(world==nullptr || argc<4 || JS_ToUint32(ctx,&id,argv[0])<0 || !vec3(ctx,argv+1,pos))
+    return JS_FALSE;
+  return JS_NewBool(ctx,world->modEffects().move(js::mod(ctx).manifest.id,id,pos));
+  }
+
+JSValue remove(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto*    world = Gothic::inst().world();
+  uint32_t id    = 0;
+  if(world==nullptr || argc<1 || JS_ToUint32(ctx,&id,argv[0])<0)
+    return JS_FALSE;
+  return JS_NewBool(ctx,world->modEffects().remove(js::mod(ctx).manifest.id,id));
+  }
+
+}
+
+/// effects: particles and lights that a mod puts in the world
+void game::installEffects(JSContext* ctx) {
+  JSValue global  = JS_GetGlobalObject(ctx);
+  JSValue effects = JS_NewObject(ctx);
+  js::fn(ctx,effects,"particles",particles,2);
+  js::fn(ctx,effects,"add",      add,      5);
+  js::fn(ctx,effects,"move",     move,     4);
+  js::fn(ctx,effects,"remove",   remove,   1);
+  JS_SetPropertyStr(ctx,global,"effects",effects);
+  JS_FreeValue(ctx,global);
+  }

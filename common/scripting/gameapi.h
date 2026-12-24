@@ -23,6 +23,7 @@ void installPlayer(JSContext* ctx);   // player
 void installNpcs  (JSContext* ctx);   // npcs
 void installItems (JSContext* ctx);   // items, the things that lie on the ground, see game_items.cpp
 void installWorld (JSContext* ctx);   // world
+void installEffects(JSContext* ctx);  // effects, particles and lights in the world, see game_effects.cpp
 void installQuests(JSContext* ctx);   // quests
 void installScreen(JSContext* ctx);   // screen
 void installInput (JSContext* ctx);   // input

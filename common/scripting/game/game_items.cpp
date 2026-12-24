@@ -21,6 +21,8 @@ namespace {
 /// for show), so a mod cannot be allowed to pull the items from the other end of the world.
 /// 15 m: enough for a whole room of a tower, the walls are checked by `visible` (see below).
 constexpr float MaxPickupDistance = 1500.f;
+/// What a companion of the player brings (the wisp of a mod, see Around): it flies up to 35 m from the player and sees 20 m
+constexpr float MaxFetchDistance  = 6000.f;
 
 void put(JSContext* ctx, JSValueConst obj, const char* name, double v) {
   JS_SetPropertyStr(ctx,obj,name,JS_NewFloat64(ctx,v));
@@ -34,14 +36,39 @@ void put(JSContext* ctx, JSValueConst obj, const char* name, const std::string& 
   JS_SetPropertyStr(ctx,obj,name,JS_NewString(ctx,gameToUtf8(v).c_str()));
   }
 
+constexpr uint32_t NoFocus = 1u<<23;   // ITEM_NFOCUS of the scripts
+
+/// Where a search is made: around the player, or {x, y, z} of the script
+struct Around {
+  Tempest::Vec3 pos;          // the distances are from here
+  Tempest::Vec3 eye;          // the walls are checked from here
+  bool          moved = false;
+
+  Around(JSContext* ctx, Npc& pl, JSValueConst opt):pos(pl.position()),eye(pl.centerPosition()) {
+    double v[3] = {};
+    const char* keys[3] = {"x","y","z"};
+    for(int i=0; i<3; ++i) {
+      if(!JS_IsObject(opt))
+        return;
+      JSValue p  = JS_GetPropertyStr(ctx,opt,keys[i]);
+      const bool ok = JS_IsNumber(p) && JS_ToFloat64(ctx,&v[i],p)==0 && std::isfinite(v[i]);
+      JS_FreeValue(ctx,p);
+      if(!ok)
+        return;
+      }
+    pos   = Tempest::Vec3(float(v[0]),float(v[1]),float(v[2]));
+    eye   = pos;
+    moved = true;
+    }
+  };
+
 /// true if nothing of the level (walls, the floor, closed doors) is between the chest of the player and the point
-bool lineOfSight(World& world, Npc& pl, const Tempest::Vec3& to) {
-  const auto from = pl.centerPosition();
-  const auto r    = world.physic()->ray(from,to);
+bool lineOfSight(World& world, const Tempest::Vec3& from, const Tempest::Vec3& to) {
+  const auto r = world.physic()->ray(from,to);
   return !r.hasCol;
   }
 
-bool lineOfSight(World& world, Npc& pl, Item& it) {
+bool lineOfSight(World& world, const Tempest::Vec3& pl, Item& it) {
   // the middle of the item can be inside of the shelf or the table that it lies on, so a few points are tried
   const auto mid = it.midPosition();
   if(lineOfSight(world,pl,mid))
@@ -56,6 +83,9 @@ bool lineOfSight(World& world, Npc& pl, Item& it) {
 /// [{index, instance, instanceId, name, count, x, y, z, distance, gold, mission, owned, flags, visible}, ...]
 /// `visible` is false if a wall or the floor is between the player and the item (no taking through the walls).
 /// `index` is only good for items.pickup() in the same call of the script: it changes when an item is taken.
+/// items.nearby(radius, {x, y, z, category, visible: true, rooms: false, limit}): around another place, only the items of these
+/// categories (the bits of `category`), only the visible ones, without the ones in the rooms of a guild. Also `focus: true`:
+/// without the items that the player cannot aim at.
 JSValue nearby(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   JSValue arr   = JS_NewArray(ctx);
   auto*   world = Gothic::inst().world();
@@ -66,7 +96,23 @@ JSValue nearby(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   double radius = 300;
   if(argc>0)
     JS_ToFloat64(ctx,&radius,argv[0]);
-  radius = std::clamp(radius,0.0,double(MaxPickupDistance));
+  JSValueConst opt = argc>1 ? argv[1] : JS_UNDEFINED;
+  const Around from(ctx,*pl,opt);
+  radius = std::clamp(radius,0.0,double(from.moved ? MaxFetchDistance : MaxPickupDistance));
+
+  bool     visible = false, rooms = true, focus = false;
+  int      limit    = 0;
+  uint32_t category = 0;
+  if(JS_IsObject(opt)) {
+    js::getBool(ctx,opt,"visible",visible);
+    js::getBool(ctx,opt,"rooms",  rooms);
+    js::getBool(ctx,opt,"focus",  focus);
+    js::getInt (ctx,opt,"limit",  limit);
+    JSValue c = JS_GetPropertyStr(ctx,opt,"category");
+    if(JS_IsNumber(c))
+      JS_ToUint32(ctx,&category,c);
+    JS_FreeValue(ctx,c);
+    }
 
   struct Found {
     uint32_t index;
@@ -74,7 +120,7 @@ JSValue nearby(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     float    dist2;
     };
 
-  const auto         pos = pl->position();
+  const auto         pos = from.pos;
   const float        r2  = float(radius*radius);
   std::vector<Found> found;
   for(uint32_t i=0; ; ++i) {
@@ -82,14 +128,24 @@ JSValue nearby(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     if(it==nullptr)
       break;
     const float d2 = (it->position()-pos).quadLength();
-    if(d2<=r2)
-      found.push_back({i,it,d2});
+    if(d2>r2 || (category!=0 && (uint32_t(it->mainFlag())&category)==0))
+      continue;
+    if(focus && ((uint32_t(it->itemFlag())|uint32_t(it->mainFlag()))&NoFocus)!=0)
+      continue;
+    found.push_back({i,it,d2});
     }
   std::sort(found.begin(),found.end(),[](const Found& a, const Found& b) { return a.dist2<b.dist2; });
 
   uint32_t n = 0;
   for(auto& f:found) {
     Item& it = *f.item;
+    if(limit>0 && int(n)>=limit)
+      break;
+    if(!rooms && world->isOwnedRoom(it.position()))
+      continue;
+    const bool seen = lineOfSight(*world,from.eye,it);
+    if(visible && !seen)
+      continue;
     JSValue o = JS_NewObject(ctx);
     const auto p = it.position();
     put(ctx,o,"index",     double(f.index));
@@ -107,7 +163,8 @@ JSValue nearby(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     // an item of somebody: taking it is a theft, the characters around may see it
     put(ctx,o,"owned",     it.handle().owner!=0 || it.handle().owner_guild!=0);
     put(ctx,o,"flags",     double(uint32_t(it.itemFlag())));
-    put(ctx,o,"visible",   lineOfSight(*world,*pl,it));
+    put(ctx,o,"category",  double(uint32_t(it.mainFlag())));
+    put(ctx,o,"visible",   seen);
     JS_SetPropertyUint32(ctx,arr,n++,o);
     }
   return arr;
@@ -117,6 +174,8 @@ JSValue nearby(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
 /// the theft that the characters can see). true if the item is taken. It is not taken in a talk, in the pause, when the
 /// player is down or busy, or when the item is farther than 15 m. With `animate` false the player does not stop and
 /// does not play the animation: the item just goes to the inventory (the player can walk or run).
+/// items.pickup(index, {fetched: true}): a companion of the player brings the item: it can be farther (60 m), and it does not
+/// matter what the player does, he only has to be up.
 JSValue pickup(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto* world = Gothic::inst().world();
   auto* pl    = Gothic::inst().player();
@@ -129,15 +188,18 @@ JSValue pickup(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     return JS_FALSE;
   if(Gothic::inst().isPause() || Gothic::inst().isInDialog() || pl->isDown())
     return JS_FALSE;
-  if((it->position()-pl->position()).quadLength()>MaxPickupDistance*MaxPickupDistance)
-    return JS_FALSE;
-  bool animate = true;
+  bool animate = true, fetched = false;
+  if(argc>1 && JS_IsObject(argv[1]))
+    js::getBool(ctx,argv[1],"fetched",fetched); else
   if(argc>1)
     animate = JS_ToBool(ctx,argv[1])>0;
-  return JS_NewBool(ctx,pl->takeItem(*it,animate));
+  const float max = fetched ? MaxFetchDistance : MaxPickupDistance;
+  if((it->position()-pl->position()).quadLength()>max*max)
+    return JS_FALSE;
+  return JS_NewBool(ctx,pl->takeItem(*it,animate && !fetched,fetched));
   }
 
-/// items.corpses(radius, unconscious=false): the dead characters around the player (and the unconscious ones, if asked)
+/// items.corpses(radius, unconscious=false, {x, y, z}): the dead characters around the player (and the unconscious ones, if asked)
 /// with the things that the game lets to take from them (the same as searching a body: what the character wears and
 /// holds is not in the list). The nearest first.
 /// [{id, name, distance, visible, loot: [{instanceId, instance, name, count, flags, gold, mission}, ...]}, ...]
@@ -151,12 +213,13 @@ JSValue corpses(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   double radius = 300;
   if(argc>0)
     JS_ToFloat64(ctx,&radius,argv[0]);
-  radius = std::clamp(radius,0.0,double(MaxPickupDistance));
+  const Around from(ctx,*pl,argc>2 ? argv[2] : JS_UNDEFINED);
+  radius = std::clamp(radius,0.0,double(from.moved ? MaxFetchDistance : MaxPickupDistance));
   bool unconscious = false;
   if(argc>1)
     unconscious = JS_ToBool(ctx,argv[1])>0;
 
-  const auto        pos = pl->position();
+  const auto        pos = from.pos;
   std::vector<Npc*> found;
   world->detectNpc(pos,float(radius),[&](Npc& n) {
     if(&n==pl || n.isPlayer())
@@ -200,7 +263,7 @@ JSValue corpses(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     put(ctx,o,"x",        double(npc->centerPosition().x));
     put(ctx,o,"y",        double(npc->centerPosition().y));
     put(ctx,o,"z",        double(npc->centerPosition().z));
-    put(ctx,o,"visible",  lineOfSight(*world,*pl,npc->centerPosition()));
+    put(ctx,o,"visible",  lineOfSight(*world,from.eye,npc->centerPosition()));
     JS_SetPropertyStr(ctx,o,"loot",loot);
     JS_SetPropertyUint32(ctx,arr,n++,o);
     }
@@ -208,7 +271,7 @@ JSValue corpses(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   }
 
 /// items.lootCorpse(id, instanceId): the player takes all the items of an instance from a dead (or unconscious)
-/// character, with no animation. true if something is taken. The same limits as items.pickup.
+/// character, with no animation. true if something is taken. The same limits as items.pickup, also with {fetched: true}.
 JSValue lootCorpse(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto* world = Gothic::inst().world();
   auto* pl    = Gothic::inst().player();
@@ -221,7 +284,11 @@ JSValue lootCorpse(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     return JS_FALSE;
   if(Gothic::inst().isPause() || Gothic::inst().isInDialog() || pl->isDown())
     return JS_FALSE;
-  if((npc->position()-pl->position()).quadLength()>MaxPickupDistance*MaxPickupDistance)
+  bool fetched = false;
+  if(argc>2 && JS_IsObject(argv[2]))
+    js::getBool(ctx,argv[2],"fetched",fetched);
+  const float max = fetched ? MaxFetchDistance : MaxPickupDistance;
+  if((npc->position()-pl->position()).quadLength()>max*max)
     return JS_FALSE;
 
   // only what the game shows when the body is searched: not what the body wears
@@ -252,11 +319,11 @@ JSValue count(JSContext* ctx, JSValueConst, int, JSValueConst*) {
 void game::installItems(JSContext* ctx) {
   JSValue global = JS_GetGlobalObject(ctx);
   JSValue items  = JS_NewObject(ctx);
-  js::fn(ctx,items,"nearby",    nearby,    1);
+  js::fn(ctx,items,"nearby",    nearby,    2);
   js::fn(ctx,items,"pickup",    pickup,    2);
   js::fn(ctx,items,"count",     count,     0);
-  js::fn(ctx,items,"corpses",   corpses,   2);
-  js::fn(ctx,items,"lootCorpse",lootCorpse,2);
+  js::fn(ctx,items,"corpses",   corpses,   3);
+  js::fn(ctx,items,"lootCorpse",lootCorpse,3);
   JS_SetPropertyStr(ctx,global,"items",items);
   JS_FreeValue(ctx,global);
   }
