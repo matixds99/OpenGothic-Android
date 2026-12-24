@@ -17,6 +17,7 @@
 
 #include "graphics/material.h"
 #include "sound/soundfx.h"
+#include "utils/readahead.h"
 
 struct DmSegment;
 struct DmLoader;
@@ -294,6 +295,7 @@ class Resources final {
     std::vector<std::string>                                          preloadList;
     bool                                                              preloadRuns = false;
     std::thread                                                       preloadTh;
+    ReadAhead                                                         readAhead;
     std::unordered_map<std::string,std::unique_ptr<ProtoMesh>>        aniMeshCache;
     std::unordered_map<DecalK,std::unique_ptr<ProtoMesh>,Hash>        decalMeshCache;
     std::unordered_map<std::string,std::unique_ptr<Skeleton>>         skeletonCache;

@@ -5,6 +5,13 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Archiwa gry w wolnej pamięci RAM
+
+- Po starcie gra wczytuje w tle archiwa (dźwięki, animacje, tekstury, dialogi) do wolnego RAM-u, od najmniejszych. Pierwszy cios, dźwięk czy dialog nie czeka już wtedy na pamięć telefonu.
+- Zajmuje najwyżej ćwierć wolnego RAM-u (do 1,5 GB). Gdy wolnego jest mniej niż 1 GB, nie robi nic. System sam odzyskuje tę pamięć, gdy potrzebuje jej inna aplikacja.
+- W logu: `read ahead: ... MB of the archives are in the memory`.
+- Wymaga nowego APK. Sprawdzone w teście na komputerze, w grze jeszcze nie.
+
 ### Mod Union 0.5.1: szybszy start, mniej przycięć
 
 - **Start gry**: zestaw XP Bar + zUtilities + Ognik + zUnionUtils uruchamia się w teście na komputerze w ok. 10 ms zamiast ok. 2 s.

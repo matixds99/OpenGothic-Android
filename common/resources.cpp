@@ -426,6 +426,13 @@ void Resources::loadVdfs(const std::vector<std::u16string>& modvdfs, bool modFil
       }
     }
 
+  {
+  std::vector<std::filesystem::path> files;
+  for(auto& i:archives)
+    files.emplace_back(i.name);
+  inst->readAhead.start(std::move(files));
+  }
+
   inst->collectUnionHost();
   {
   // the parts of Union and Ninja that the mod brings: OpenGothic does not run them (yet), the log of a player tells what
@@ -451,6 +458,7 @@ void Resources::loadVdfs(const std::vector<std::u16string>& modvdfs, bool modFil
 
 void Resources::unloadAll() {
   stopPreload();
+  inst->readAhead.stop();
   device().waitIdle();
 
   std::lock_guard musicGuard(inst->musicSync);
