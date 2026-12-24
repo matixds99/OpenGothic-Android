@@ -2,8 +2,13 @@
 
 #include "modjs.h"
 
+#include <string>
+#include <vector>
+
 class Npc;
 class World;
+class Item;
+class Focus;
 
 namespace Tempest {
   class KeyEvent;
@@ -28,6 +33,7 @@ void installQuests(JSContext* ctx);   // quests
 void installScreen(JSContext* ctx);   // screen
 void installInput (JSContext* ctx);   // input
 void installTouch (JSContext* ctx);   // touch, the controls of the touch interface, see game_touch.cpp
+void installHud   (JSContext* ctx);   // hud and savegame, see game_hud.cpp
 void installCombat(JSContext* ctx);   // combat, numbers of damage and health in a fight, see game_combat.cpp
 void installUi    (JSContext* ctx);   // ui, the tabs of the menu of the mods, see game_ui.cpp
 void installDebug (JSContext* ctx);   // debug, for the developers: the log, the scripts, the triggers, see game_debug.cpp
@@ -63,6 +69,29 @@ std::string keyName(int key);
 bool dialogLine(std::string_view text, int voice, std::string_view speaker, bool isPlayer, bool recorded);
 /// combat:hit: false when a mod does not let the character hurt the other one (the plugins of Union against friendly fire)
 bool canDamage(Npc& attacker, Npc& victim, int32_t damageType);
+
+/// combat:damage: a hit has taken `value` of health
+void onDamage(Npc& attacker, Npc& victim, int32_t value, int32_t damageType, bool critical);
+/// player:use: the player has read a book or used a thing, the name of the function of the scripts
+void onUseFunction(std::string_view name);
+
+// --- the screen, see hud.configure
+struct HudIcon {
+  std::string image;
+  std::string text;               // in the code page of the game
+  uint32_t    color = 0xFFFFFF;
+  };
+struct FocusStyle {
+  bool                 hasColor = false;
+  uint32_t             color    = 0xFFFFFF;
+  std::vector<HudIcon> nameIcons; // behind the name
+  std::vector<HudIcon> barIcons;  // at the bar of the health
+  };
+/// hud:focus: how the thing in the focus looks, false when no mod asks for it
+bool focusStyle(const Focus& focus, FocusStyle& out);
+/// hud:label: the label of an item in the inventory, nullptr without one. Asked once for an instance
+const HudIcon* itemLabel(const Item& item);
+void clearLabels();
 
 /// combat:attributes: what the attributes of the attacker add to a hit with a weapon, the plugins of Union may change it
 int32_t attributeBonus(Npc& attacker, Npc& victim, int32_t damageType, int32_t bonus);

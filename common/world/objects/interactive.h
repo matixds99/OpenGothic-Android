@@ -67,6 +67,8 @@ class Interactive : public Vob {
     bool                isLadder() const;
     std::string_view    pickLockCode() const { return pickLockStr; }
     std::string_view    keyName() const { return keyInstance; }
+    /// the function of the scripts without the state: "USEBOOK" of USEBOOK_S1
+    std::string_view    stateFunction() const { return onStateFunc; }
     void                setAsCracked(bool c) { isLockCracked = c; }
     void                setPickLockCode(std::string_view s) { pickLockStr = s; }
     bool                isCracked() const { return isLockCracked; }

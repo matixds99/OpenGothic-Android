@@ -62,7 +62,7 @@ std::string string(JSContext* ctx, JSValueConst obj, const char* key) {
   }
 
 /// screen.draw(items): the picture of the mod for this frame, it must be given again in every frame (in "tick").
-/// {image, x, y, width, height, color, add} or {text, font, x, y, color}; 0..8192 is the whole screen, color is 0xAARRGGBB
+/// {image, x, y, width, height, color, add} or {text, font, x, y, color, scale}; world: {x, y, z, side} puts it at a place of the world; 0..8192 is the whole screen, color is 0xAARRGGBB
 JSValue draw(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   std::vector<ModOverlay::Item> items;
   int64_t                       size = 0;
@@ -89,6 +89,17 @@ JSValue draw(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
         it.h = real(ctx,o,"height");
         js::getBool(ctx,o,"add",it.add);
         }
+      JSValue sc = JS_GetPropertyStr(ctx,o,"scale");
+      if(JS_IsNumber(sc))
+        it.scale = std::clamp(real(ctx,o,"scale"),0.1f,8.f);
+      JS_FreeValue(ctx,sc);
+      JSValue at = JS_GetPropertyStr(ctx,o,"world");
+      if(JS_IsObject(at)) {
+        it.inWorld = true;
+        it.at      = Tempest::Vec3(real(ctx,at,"x"),real(ctx,at,"y"),real(ctx,at,"z"));
+        it.side    = real(ctx,at,"side");
+        }
+      JS_FreeValue(ctx,at);
       if(!it.name.empty())
         items.push_back(std::move(it));
       }
@@ -96,6 +107,11 @@ JSValue draw(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     }
   ModOverlay::inst().set(js::mod(ctx).manifest.id,std::move(items));
   return JS_UNDEFINED;
+  }
+
+/// screen.hasImage(name): there is such a texture in the game or in a volume
+JSValue hasImage(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  return JS_NewBool(ctx,argc>0 && Resources::loadTexture(js::str(ctx,argv[0]))!=nullptr);
   }
 
 /// screen.textSize(text, font): {width, height} as drawn by screen.draw, 0..8192 is the whole screen
@@ -141,6 +157,7 @@ void game::installScreen(JSContext* ctx) {
   js::fn(ctx,screen,"draw",draw,1);
   js::fn(ctx,screen,"textSize",textSize,2);
   js::fn(ctx,screen,"size",size,0);
+  js::fn(ctx,screen,"hasImage",hasImage,1);
   JS_SetPropertyStr(ctx,global,"screen",screen);
   JS_FreeValue(ctx,global);
   }

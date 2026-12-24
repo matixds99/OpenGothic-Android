@@ -1304,9 +1304,9 @@ int32_t World::guildOfRoom(const Tempest::Vec3& pos) {
   return GIL_NONE;
   }
 
-bool World::isOwnedRoom(const Tempest::Vec3& pos) {
+int32_t World::roomGuild(const Tempest::Vec3& pos) {
   auto room = portalAt(roomAt(pos));
-  return room!=nullptr && room->guild>GIL_NONE;
+  return room!=nullptr ? std::max(0,room->guild) : 0;
   }
 
 int32_t World::guildOfRoom(std::string_view portalName) {

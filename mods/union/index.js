@@ -8,6 +8,7 @@ const engine = engines[GothicJS.game];
 const suggestions = require("./lib/suggestions.js");
 const { createPages } = require("./lib/pages.js");
 const { createWisp, FILE: WISP, SECTION: WISP_SECTION } = require("./lib/wisp.js");
+const { createTools, translate, FILE: TOOLS, SECTION: TOOLS_SECTION } = require("./lib/tools.js");
 let runtime = null, message = "", plugins = [];
 
 // what the plugin repairs does not exist here, so there is nothing to load
@@ -72,6 +73,7 @@ function setSetting(id, value) {
     optionsChanged = true;
     storage.set("settings", all);
     storage.save();
+    if (tools !== null) tools.apply();
 }
 
 /// what a plugin takes when nothing is set: the menu shows it also before the plugin has asked in this game
@@ -104,6 +106,9 @@ let language = "pl";
 // The wisp of Union_Ognik: it is made here and not by the plugin, see lib/wisp.js. It needs neither the exe nor Shw32.dll.
 let wisp = null;
 
+// zUtilities: the same, see lib/tools.js
+let tools = null;
+
 const symbol = name => typeof world === "undefined" ? null : world.symbol(name);
 
 function startWisp() {
@@ -116,12 +121,28 @@ function startWisp() {
     wisp = createWisp({ game: { effects, items, screen, world, player }, value: settingOf, seen, sources, language: () => language, log: t => console.warn(t) });
 }
 
+function startTools() {
+    const p = plugins.find(x => x.name.toUpperCase() === TOOLS);
+    if (p === undefined || isOff(p.name)) return;
+    p.own = true;
+    if (typeof hud === "undefined") { p.state = "old"; return; }
+    p.state = "works";
+    p.detail = "made by this mod with the settings and the pictures of the plugin";
+    tools = createTools({ game: { hud, savegame, screen, world, player, npcs, effects, touch }, gothic: GothicJS.game, value: settingOf, seen, language: () => language });
+    events.on("hud:focus", tools.focus);
+    events.on("hud:label", tools.label);
+    events.on("combat:damage", tools.damage);
+    events.on("player:use", e => tools.used(e.function));
+    events.on("world:change", tools.newGame);
+}
+
 function start() {
     runtime = null;
     message = "";
     if (typeof union === "undefined") { message = "This build of the game has no Union: build the APK from the branch Onion. New Balance has an engine of its own, without Union."; return; }
     plugins = union.list().map(p => ({ ...p, state: "off", detail: "", patches: [], loaded: false, silent: new Set(), error: "" }));
     startWisp();
+    startTools();
     if (plugins.length === 0) { message = "No plugins in System/Autorun or in the VDF files."; return; }
     try {
         if (!union.open()) {
@@ -199,12 +220,14 @@ function frame() {
 events.on("tick", e => {
     const picture = frame();
     if (wisp !== null) picture.push(...wisp.tick(e && e.dt || 0));
+    if (tools !== null) picture.push(...tools.tick(e && e.dt || 0));
     if (typeof screen !== "undefined" && (picture.length > 0 || drawn)) screen.draw(picture);
     drawn = picture.length > 0;
 });
 
 events.on("key:down", ({ key }) => {
     if (wisp !== null && key === "F5" && input.isDown("Shift")) wisp.key();
+    if (tools !== null) tools.key(key);
 });
 
 // a hit with a weapon: the plugins may change how much of the strength and of the dexterity is added
@@ -239,9 +262,11 @@ if (typeof menu !== "undefined") {
         isOff, setOff,
         value: settingOf,
         set: (section, key, value) => setSetting(`${section.toUpperCase()}.${key}`, value),
-        extra: name => wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : [],
+        extra: name => wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : tools !== null && name.toUpperCase() === TOOLS ? tools.rows() : [],
+        translate,
         changeExtra: (id, now) => {
             if (id === "wisp call") wisp.call(!!now);
+            else if (id === "tools reminder") setSetting(`${TOOLS_SECTION.toUpperCase()}.SaveReminder`, tools.reminder(now));
             else if (id === "wisp light") setSetting(`${WISP_SECTION.toUpperCase()}.Light`, now ? 1 : 0);
         },
         restart: () => GothicJS.restart(),
@@ -261,7 +286,7 @@ if (typeof ui !== "undefined") {
             if (ui.checkbox(p.name, on) !== on) { setOff(p.name, on); changed = true; }
             ui.textColored(colors[p.state], names[p.state]);
             if (p.detail) ui.textWrapped(p.detail);
-            if (wisp !== null && p.own && ui.checkbox(wisp.rows()[0].label, wisp.isCalled()) !== wisp.isCalled()) wisp.call(!wisp.isCalled());
+            if (wisp !== null && p.name.toUpperCase() === WISP && ui.checkbox(wisp.rows()[0].label, wisp.isCalled()) !== wisp.isCalled()) wisp.call(!wisp.isCalled());
             ui.separator();
         }
         const list = runtime === null ? [] : runtime.options.list();

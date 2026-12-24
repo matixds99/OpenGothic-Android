@@ -30,6 +30,7 @@
 #include "commandline.h"
 #include "game/compatibility/gaplog.h"
 #include "mainwindow.h"
+#include "scripting/modhost.h"
 
 using namespace Tempest;
 using namespace FileUtil;
@@ -648,6 +649,16 @@ void Gothic::updateAnimation(uint64_t dt) {
 
 int Gothic::quickSave() {
   std::string file;
+  const auto& hud = Scripting::ModHost::inst().hudOptions();
+  if(hud.active && hud.quickSave>0) {
+    int          number = 0;
+    const size_t slot   = SaveStore::nextQuick(file,hud.quickSave==2,number);
+    const auto   name   = "QuickSave "+std::to_string(number);
+    save(file,name);
+    if(!hud.saveText.empty())
+      onPrint(hud.saveText+" '"+name+"' #"+std::to_string(slot));
+    return int(slot);
+    }
   const size_t n = SaveStore::nextQuick(file);
   save(file,"Quick save "+std::to_string(n));
   return int(n);
@@ -659,7 +670,16 @@ void Gothic::quickLoad() {
     onPrint("No quick save");
     return;
     }
+  const auto& hud = Scripting::ModHost::inst().hudOptions();
+  loadedText = hud.active && !hud.loadText.empty() ? hud.loadText+" '"+e.hdr.name+"' #"+std::to_string(e.quick) : std::string();
   load(e.file);
+  }
+
+void Gothic::printLoaded() {
+  if(loadedText.empty())
+    return;
+  onPrint(loadedText);
+  loadedText.clear();
   }
 
 void Gothic::save(std::string_view slot, std::string_view name) {

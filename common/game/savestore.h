@@ -39,6 +39,9 @@ class SaveStore final {
     static std::string        quickFile(size_t n);
     /// takes the next quick slot in turn (1..QuickSlots), the file name is in `file`
     static size_t             nextQuick(std::string& file);
+    /// the same with a number that goes on (the name is "QuickSave <number>"). `spread`: the first slot takes every second save,
+    /// the next one every fourth, ... - so there are fresh saves and also old ones
+    static size_t             nextQuick(std::string& file, bool spread, int& number);
     /// the newest quick save that can be read (the old slot 0 too), false when there is none
     static bool               newestQuick(Entry& out);
 

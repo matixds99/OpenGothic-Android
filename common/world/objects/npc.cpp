@@ -2727,6 +2727,9 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
     mvAlgo.accessDamFly(x-other.x, z-other.z, lastHitType);
     }
 
+  if(hitResult.hasHit && (!isSpell || splCat==SpellCategory::SPELL_BAD))
+    Scripting::game::onDamage(other,*this,isImmortal() ? 0 : hitResult.value,damageType,hitResult.critical);
+
   if(hitResult.value>0) {
     currentOther = &other;
     CombatFx::inst().onHit(*this,other,hitResult.value);
@@ -3082,6 +3085,16 @@ void Npc::hurtBy(Npc& other, int32_t dmg) {
 
   currentOther = &other;
   changeAttribute(ATR_HITPOINTS,-dmg,true,&other);
+  }
+
+void Npc::killBy(Npc& killer) {
+  if(isDown() || puppet)
+    return;
+  lastHitType  = 'A';
+  lastHit      = &killer;
+  currentOther = &killer;
+  setOther(&killer);
+  changeAttribute(ATR_HITPOINTS,-attribute(ATR_HITPOINTS),false,&killer);
   }
 
 int32_t Npc::takePuppetDamage() {

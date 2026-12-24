@@ -13,6 +13,7 @@
 #include "sound/soundfx.h"
 #include "serialize.h"
 #include "camera.h"
+#include "modsave.h"
 #include "gothic.h"
 
 using namespace Tempest;
@@ -67,6 +68,7 @@ void GameSession::HeroStorage::putToWorld(World& owner, std::string_view wayPoin
 
 
 GameSession::GameSession(std::string file) {
+  ModSave::inst().clear();
   cam.reset(new Camera());
 
   Gothic::inst().setLoadingProgress(0);
@@ -117,6 +119,7 @@ GameSession::GameSession(std::string file) {
   }
 
 GameSession::GameSession(Serialize &fin) {
+  ModSave::inst().clear();
   Gothic::inst().setLoadingProgress(0);
   setupSettings();
 
@@ -174,6 +177,10 @@ GameSession::GameSession(Serialize &fin) {
   fin.setStage("game/quests");
   fin.requireEntry("game/quests");
   vm->loadQuests(fin);
+  if(fin.setEntry("game/questmarks"))
+    vm->loadQuestMarks(fin);
+  if(fin.setEntry("game/mods"))
+    ModSave::inst().load(fin);
 
   fin.setStage("game/daedalus");
   fin.requireEntry("game/daedalus");
@@ -262,6 +269,13 @@ void GameSession::save(Serialize &fout, std::string_view name, const Pixmap& scr
 
   fout.setEntry("game/quests");
   vm->saveQuests(fout);
+
+  // what the mods keep, and the topics of the journal that the player has not read: older versions do not look at these files
+  fout.setEntry("game/questmarks");
+  vm->saveQuestMarks(fout);
+  fout.setEntry("game/mods");
+  ModSave::inst().save(fout);
+  ModSave::inst().touch();
 
   fout.setEntry("game/daedalus");
   vm->saveVar(fout);

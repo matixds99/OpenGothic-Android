@@ -146,6 +146,10 @@ globalThis.screen = {
 };
 globalThis.input = { isDown: () => false };
 globalThis.effects = { particles: () => true, add: () => 0, move: () => false, remove: () => false };
+globalThis.hud = { configure: o => { globalThis.configured = o; }, refreshLabels: () => {} };
+globalThis.savegame = { get: (k, d) => d, set: () => true, age: () => 0, quickLoad: () => {} };
+globalThis.touch = { fastForward: () => {}, speed: () => 1, toggleSpeed: () => {} };
+globalThis.npcs = { nearby: () => [] };
 globalThis.items = { nearby: () => [], corpses: () => [] };
 globalThis.world = { isPaused: () => false, name: () => "TEST.ZEN", symbol: n => n === "AIV_PARTYMEMBER" ? { index: 7, value: 15 } : null };
 )js";
@@ -218,6 +222,103 @@ check("another world", Math.round(one().x), 19800);
 wisp.call(false);
 check("sent away", [run(100), alive.size, said[said.length - 1]], [[], 0, "Ognik odes\u0142any"]);
 console.log("wisp: ok");
+)js";
+
+/// zUtilities: the colors of the names, the labels, the numbers of the damage
+const char* const toolsScript = R"js(
+const { createTools, labelOf, lockColor, translate } = require("./lib/tools.js");
+const check = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: ${JSON.stringify(a)} is not ${JSON.stringify(b)}`); };
+const RED = 0xFF0000, ORANGE = 0xFFB400, GREEN = 0x00FF00, CYAN = 0x33EBFF, WHITE = 0xFFFFFF, GRAY = 0xAFAFAF, PALE = 0xAFFFAF, YELLOW = 0xFFC864, OPEN = 0x1EDC1E;
+const constants = { AIV_PARTYMEMBER: 15, AIV_ATTACKREASON: 1, AIV_NPCSAWPLAYERCOMMIT: 2, AIV_NPCSAWPLAYERCOMMITDAY: 3, AIV_CRIMEABSOLUTIONLEVEL: 4, AIV_DROPDEADANDKILL: 5,
+    NPCTYPE_FRIEND: 1, CRIME_MURDER: 4, GIL_MIL: 2, ABSOLUTIONLEVEL_CITY: 9, GIL_MEATBUG: 30, USEBOOK_S1: null, USEOLDBOOK: null };
+let configured = null, speedOn = null, kept = {}, refreshed = 0, near = [], killed = [], sounds = [], age = 0;
+const hero = { id: 1, valid: true, isPlayer: true, dead: false, weaponState: 0, guild: 1, damageType: 4, x: 0, y: 0, z: 0, ammo: { instance: "ITRWARROW", count: 7, crossbow: false } };
+const settings = {};
+const make = gothic => createTools({ gothic, language: () => "pl", seen: () => { }, value: (s, k) => k in settings ? settings[k] : null, game: {
+    player: hero, npcs: { nearby: () => near }, effects: { sound: n => sounds.push(n) }, touch: { fastForward: o => { speedOn = o; }, speed: () => 2.5, toggleSpeed: () => { } },
+    hud: { configure: o => { configured = o; }, refreshLabels: () => { ++refreshed; } },
+    savegame: { get: (k, d) => k in kept ? kept[k] : d, set: (k, v) => { kept[k] = v; }, age: () => age, quickLoad: () => { } },
+    screen: { size: () => ({ width: 1600, height: 800, gap: null }), textSize: s => ({ width: s.length * 100, height: 200 }), hasImage: n => n === "ICON_CLOCK.TGA" },
+    world: { isPaused: () => false, time: () => ({ day: 10, hour: 9, minute: 5 }), symbol: n => n in constants ? { index: 1, value: constants[n] } : null }
+} });
+let next = 100;
+/// attitudes: with the temporary one, the permanent one, the one of the guilds
+const npc = (a, extra = {}, aiv = {}) => ({ id: ++next, isPlayer: false, dead: false, bodyEmpty: false, state: "ZS_TALK", target: null, npcType: 0, guild: 5, maxHealth: 100, protection: [0, 10, 25, 0, 0, 0, -1, 0],
+    attitude: () => a[0], permAttitude: () => a[1], guildAttitude: () => a[2], canPickpocket: () => true, flags: () => 0, aiVar: i => aiv[i] || 0, ...extra });
+const seen = (tools, who) => { const e = { kind: "npc", npc: who }; tools.focus(e); return e; };
+
+const g1 = make("G1");
+check("a bandit", seen(g1, npc([0, 0, 0])).color, RED);
+check("Diego", seen(g1, npc([2, 2, 2], { npcType: 1 })).color, GREEN);
+check("a friend", seen(g1, npc([3, 3, 2])).color, GREEN);
+check("a friendly guild", seen(g1, npc([2, 2, 3])).color, PALE);
+check("a companion", seen(g1, npc([3, 3, 3], {}, { 15: 1 })).color, CYAN);
+check("nobody", seen(g1, npc([2, 2, 2])).color, WHITE);
+check("beats the hero", seen(g1, npc([1, 2, 2], { state: "ZS_Attack", target: hero })).color, ORANGE);
+check("kills the hero", seen(g1, npc([2, 2, 2], { state: "ZS_Attack", target: hero }, { 1: 3 })).color, RED);
+check("dead", [seen(g1, npc([0, 0, 0], { dead: true })).color, seen(g1, npc([0, 0, 0], { dead: true, bodyEmpty: true })).color], [WHITE, GRAY]);
+check("no stealing in Gothic 1", seen(g1, npc([2, 2, 2])).nameIcons, undefined);
+const g2 = make("G2");
+check("a witness", seen(g2, npc([2, 2, 2], { guild: 2 }, { 2: 3, 3: 9, 4: 9 })).color, ORANGE);
+check("a paid crime", seen(g2, npc([2, 2, 2], { guild: 2 }, { 2: 3, 3: 9, 4: 8 })).color, WHITE);
+check("an old crime", seen(g2, npc([2, 2, 2], { guild: 2 }, { 2: 3, 3: 2, 4: 9 })).color, WHITE);
+check("angry", seen(g2, npc([1, 2, 2])).color, ORANGE);
+check("the purse", seen(g2, npc([2, 2, 2])).nameIcons.map(i => i.image), ["LABEL_MONEY.TGA"]);
+settings.ColorNpcs = 0;
+check("no color", seen(g2, npc([0, 0, 0])).color, null);
+delete settings.ColorNpcs;
+
+// the protections
+check("no fight", seen(g1, npc([0, 0, 0])).barIcons, []);
+hero.weaponState = 3;
+check("the sword", seen(g1, npc([0, 0, 0])).barIcons.map(i => [i.image, i.text]), [["DMGICON_EDGE.TGA", "25"]]);
+settings.ShowTargetProtection = 2;
+check("all", seen(g1, npc([0, 0, 0])).barIcons.map(i => i.text), ["25", "10", "ODP"]);
+check("immortal", seen(g1, npc([0, 0, 0], { flags: () => 2 })).barIcons.map(i => i.image), ["ICON_PROTECTIONS.TGA"]);
+
+// chests, things, books
+const lock = o => lockColor({ locked: true, key: false, hasKey: false, pick: false, container: true, empty: false, ...o });
+check("locks", [lock({ locked: false }), lock({ locked: false, empty: true }), lock({ key: true }), lock({ key: true, hasKey: true }), lock({ pick: true }), lock({})], [OPEN, GRAY, 0xFF1414, 0xC800C8, 0xFFAF00, 0x4B4B4B]);
+const item = (tools, o) => { const e = { kind: "item", item: { dropped: false, mine: false, foreignRoom: false, watched: true, ...o } }; tools.focus(e); return e.color; };
+check("things", [item(g1, {}), item(g1, { watched: false }), item(g2, {}), item(g2, { foreignRoom: true }), item(g2, { foreignRoom: true, mine: true })], [YELLOW, WHITE, WHITE, YELLOW, WHITE]);
+const book = () => { const e = { kind: "mob", scheme: "BOOK", useFunction: "USEBOOK_S1" }; g1.focus(e); return e.color; };
+check("a new book", book(), OPEN);
+g1.used("USEBOOK_S0"); g1.used("USEBOOK_S1");
+check("a known book", [book(), kept.read, refreshed], [WHITE, ["USEBOOK_S1"], 1]);
+
+// labels
+const label = (o, more = {}) => labelOf({ instance: "ITMI_X", category: 1, flags: 0, damageType: 0, condition: 4, magicCircle: 0, wear: 0, material: 0, gold: false, useFunction: "", ...o },
+    { missionFirst: false, isGothic2: true, constant: n => n in constants ? constants[n] : null, isRead: f => f === "KNOWN", ...more })[0];
+check("labels", [label({ category: 2, damageType: 4, flags: 1 << 14 }), label({ category: 2, damageType: 4, flags: 1 << 17 }), label({ category: 2, damageType: 2, flags: 1 << 15 }), label({ category: 4, flags: 1 << 19 }), label({ category: 8, flags: 1 << 20 }),
+    label({ category: 0x80000000, flags: 1 << 11 }), label({ category: 32, instance: "ITPL_HEALTH_HERB_01" }), label({ category: 32, material: 5 }), label({ category: 128 }), label({ category: 512, flags: 1 << 21 }), label({ category: 64 }), label({ instance: "ITKE_CHEST" }), label({ gold: true }), label({ useFunction: "X" })],
+    ["WPN_SWORD", "WPN_AXE_2H", "WPN_MACE", "WPN_BOW", "MUN_CROSSBOW", "RING", "FOOD_HERB", "FOOD_DRINK", "POTION", "SPELL", "DOCS", "KEY", "MONEY", "USABLE"]);
+
+// the numbers of the damage
+hero.weaponState = 0;
+settings.SaveReminder = -1;
+const victim = npc([0, 0, 0]), hit = o => g1.damage({ attacker: hero, victim, value: 20, type: 4, critical: false, height: 180, x: 1, y: 2, z: 3, ...o });
+hit({}); hit({ type: 8, critical: true }); hit({ victim: hero }); hit({ attacker: npc([0, 0, 0]) }); hit({ attacker: npc([3, 3, 3], {}, { 15: 1 }), value: 0 });
+let drawn = g1.tick(600);
+check("damage", drawn.map(i => [i.text || i.image, (i.color & 0xFFFFFF).toString(16)]), [["20", "f0dcc2"], ["DMGICON_EDGE.TGA", "f0dcc2"], ["20", "e74c3c"], ["DMGICON_FIRE.TGA", "e74c3c"], ["0", "949088"], ["DMGICON_EDGE.TGA", "949088"]]);
+check("in the world", [drawn[0].world.x, drawn[0].world.y > 200, drawn[1].width * 2 - drawn[1].height < 1, drawn[0].color >>> 24], [1, true, true, 255]);
+for (let i = 0; i < 20; ++i) drawn = g1.tick(100);
+check("gone", drawn, []);
+
+// the lines at the side
+Object.assign(settings, { ShowGameTime: 1, ShowMunitionAmount: 1, UseTimeMultiplier: 1, SaveReminder: 5, StatusBarValueMode: 3, PrintQuickSaveLoadInfo: 1 });
+g1.apply();
+age = 367000;
+check("lines", g1.tick(16).map(i => i.text || i.image), ["ICON_CLOCK.TGA", "9:05 x2.5", "LABEL_MUN_BOW.TGA", "7", "ICON_CLOCK.TGA", "06:07"]);
+check("configured", [configured.barValues, configured.saveText, speedOn], [3, "Gra zapisana.", true]);
+
+// a meatbug is stepped on, but not by a hero who stands
+near = [{ id: 7, guild: 30, dead: false, x: 10, y: 0, z: 0, flags: () => 0, kill(by) { killed.push(by.id); near = []; } }];
+g1.tick(100); g1.tick(100);
+check("stands", killed, []);
+hero.x = 30; g1.tick(100);
+check("steps", [killed, sounds.length], [[1], 1]);
+check("Polish", translate({ key: "ColorNpcs", label: "ColorNpcs", hint: "x", items: ["Off", "On"] }, "pl"), { key: "ColorNpcs", label: "Kolory imion", hint: "wr\u00f3g czerwony, przyjaciel zielony", items: ["wy\u0142.", "w\u0142."] });
+console.log("tools: ok");
 )js";
 
 /// the calls that a plugin makes, at the addresses of Gothic 2
@@ -500,6 +601,10 @@ int main(int argc, char** argv) {
   restart({});
   CHECK(logged("wisp: ok"));
   host.stop(*mod);
+  std::ofstream(root/"mods"/"union"/"index.js",std::ios::binary) << toolsScript;
+  restart({});
+  CHECK(logged("tools: ok"));
+  host.stop(*mod);
   fs::copy_file(fs::path(argv[1])/"mods"/"union"/"index.js",root/"mods"/"union"/"index.js",fs::copy_options::overwrite_existing);
 
   // the wisp is made by the mod: it works without the program of the game, and it is called from the page of the plugin
@@ -518,6 +623,18 @@ int main(int argc, char** argv) {
   press(page,"Enabled",0);
   CHECK(pageText("en",page)=="UNION_WISP_H | Enabled=no | Apply now | This plugin has no settings");
   press(page,"Enabled",1);
+  }
+  restart({{"ZUTILITIES.DLL","not read"}});
+  CHECK(logged("ZUTILITIES.DLL: works"));
+  {
+  MenuPage page;
+  pageText("en",page);
+  press(page,"ZUTILITIES");
+  CHECK(pageText("en",page)=="ZUTILITIES | Enabled=yes | Save reminder=5 min");
+  press(page,"Save reminder",0);
+  CHECK(pageText("en",page)=="ZUTILITIES | Enabled=yes | Save reminder=off");
+  for(int i=0; i<3; ++i)
+    host.emit("tick",[](JSContext* ctx) { return JS_NewObject(ctx); });
   }
   exe = fakeExe();
 

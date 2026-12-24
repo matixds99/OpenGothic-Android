@@ -2,9 +2,11 @@
 #include "scripting/modutil.h"
 
 #include "game/constants.h"
+#include "game/damagecalculator.h"
 #include "game/gamescript.h"
 #include "game/globaleffects.h"
 #include "gothic.h"
+#include "world/objects/item.h"
 #include "world/objects/npc.h"
 #include "world/world.h"
 
@@ -17,7 +19,8 @@ namespace {
 
 enum Prop : int {
   Valid, Id, Name, Instance, Level, Health, MaxHealth, Mana, MaxMana, Strength, Dexterity, Experience, Dead, GuildOf,
-  IsPlayer, X, Y, Z, Position, Rotation, Puppet, InstanceId, WeaponState_, WeaponItem, Overlays, Armor, RangedItem, Unconscious, Talking, RangedShots, CompatibilityState, Target, ExperienceNext, LearningPoints
+  IsPlayer, X, Y, Z, Position, Rotation, Puppet, InstanceId, WeaponState_, WeaponItem, Overlays, Armor, RangedItem, Unconscious, Talking, RangedShots, CompatibilityState, Target, ExperienceNext, LearningPoints,
+  NpcType, State, Protections, BodyEmpty, DamageTypes, Ammo
   };
 
 constexpr const char* HiddenId    = "__id";
@@ -106,6 +109,38 @@ JSValue get(JSContext* ctx, JSValueConst obj, int prop) {
       JS_SetPropertyStr(ctx,p,"z",JS_NewFloat64(ctx,double(pos.z)));
       return p;
       }
+    case NpcType:    return JS_NewInt32(ctx,int32_t(npc->handle().type));
+    case State: {
+      const auto fn  = npc->stateFunction();
+      auto*      sym = fn.isValid() ? npc->world().script().findSymbol(size_t(fn.ptr)) : nullptr;
+      return JS_NewString(ctx,sym==nullptr ? "" : sym->name().c_str());
+      }
+    case Protections: {
+      JSValue arr = JS_NewArray(ctx);
+      for(uint32_t i=0; i<uint32_t(zenkit::DamageType::NUM); ++i)
+        JS_SetPropertyUint32(ctx,arr,i,JS_NewInt32(ctx,npc->handle().protection[i]));
+      return arr;
+      }
+    case BodyEmpty:  return JS_NewBool(ctx,!npc->inventory().iterator(Inventory::T_Ransack).isValid());
+    case DamageTypes: {
+      // the weapon or the spell in the hands, without them the fists
+      if(npc->weaponState()==WeaponState::Mage) {
+        const auto* it = npc->activeWeapon();
+        return JS_NewInt32(ctx,it!=nullptr && it->isSpellOrRune() ? npc->world().script().spellDesc(it->spellId()).damage_type : 0);
+        }
+      return JS_NewInt32(ctx,DamageCalculator::damageTypeMask(*npc));
+      }
+    case Ammo: {
+      const auto* bow = npc->currentRangedWeapon();
+      if(bow==nullptr || bow->handle().munition<=0)
+        return JS_NULL;
+      const auto cls = size_t(bow->handle().munition);
+      JSValue o = JS_NewObject(ctx);
+      JS_SetPropertyStr(ctx,o,"instance",JS_NewString(ctx,game::instanceName(npc->world(),cls).c_str()));
+      JS_SetPropertyStr(ctx,o,"count",   JS_NewUint32(ctx,uint32_t(npc->inventory().itemCount(cls))));
+      JS_SetPropertyStr(ctx,o,"crossbow",JS_NewBool(ctx,bow->isCrossbow()));
+      return o;
+      }
     default: break;
     }
   return JS_UNDEFINED;
@@ -161,8 +196,13 @@ JSValue setMana(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) 
   return JS_UNDEFINED;
   }
 
-JSValue kill(JSContext* ctx, JSValueConst obj, int, JSValueConst*) {
+/// kill(killer): dies, with a killer as by his hand (the experience, the scripts)
+JSValue kill(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   Npc* npc = self(ctx,obj);
+  if(Npc* killer = argc>0 && JS_IsObject(argv[0]) ? self(ctx,argv[0]) : nullptr; npc!=nullptr && killer!=nullptr && killer!=npc) {
+    npc->killBy(*killer);
+    return JS_UNDEFINED;
+    }
   if(npc!=nullptr && !npc->isDead()) {
     if(npc->isPuppet()) {
       npc->puppetSetHealth(0);
@@ -253,6 +293,32 @@ JSValue attitude(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv)
   if(npc==nullptr || other==nullptr || world==nullptr)
     return JS_UNDEFINED;
   return JS_NewInt32(ctx,int32_t(world->script().personAttitude(*npc,*other)));
+  }
+
+/// permAttitude(other): without the temporary anger, guildAttitude(other): only what the guilds think
+JSValue permAttitude(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc*  npc   = self(ctx,obj);
+  Npc*  other = argc<1 ? nullptr : self(ctx,argv[0]);
+  if(npc==nullptr || other==nullptr)
+    return JS_UNDEFINED;
+  return JS_NewInt32(ctx,int32_t(npc->world().script().personAttitudeNoTemp(*npc,*other)));
+  }
+
+JSValue guildAttitude(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc*  npc   = self(ctx,obj);
+  Npc*  other = argc<1 ? nullptr : self(ctx,argv[0]);
+  if(npc==nullptr || other==nullptr)
+    return JS_UNDEFINED;
+  return JS_NewInt32(ctx,int32_t(npc->world().script().guildAttitude(*npc,*other)));
+  }
+
+/// canPickpocket(thief): the dialog to steal is there now
+JSValue canPickpocket(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc*  npc   = self(ctx,obj);
+  Npc*  other = argc<1 ? nullptr : self(ctx,argv[0]);
+  if(npc==nullptr || other==nullptr || npc->isDown())
+    return JS_FALSE;
+  return JS_NewBool(ctx,npc->world().script().canPickpocket(*other,*npc));
   }
 
 /// setEquipment(melee, ranged): a puppet carries the weapons of its owner, also the ones that are not drawn
@@ -580,11 +646,17 @@ void game::installNpc(JSContext* ctx) {
   getter(ctx,proto,"target",     Target);
   getter(ctx,proto,"experienceNext",ExperienceNext);
   getter(ctx,proto,"learningPoints",LearningPoints);
+  getter(ctx,proto,"npcType",    NpcType);
+  getter(ctx,proto,"state",      State);
+  getter(ctx,proto,"protection", Protections);
+  getter(ctx,proto,"bodyEmpty",  BodyEmpty);
+  getter(ctx,proto,"damageType", DamageTypes);
+  getter(ctx,proto,"ammo",       Ammo);
 
   js::fn(ctx,proto,"setHealth", setHealth,1);
   js::fn(ctx,proto,"heal",      heal,1);
   js::fn(ctx,proto,"setMana",   setMana,1);
-  js::fn(ctx,proto,"kill",      kill,0);
+  js::fn(ctx,proto,"kill",      kill,1);
   js::fn(ctx,proto,"setPosition",setPosition,3);
   js::fn(ctx,proto,"teleport",  teleport,1);
   js::fn(ctx,proto,"setRotation",setRotation,1);
@@ -610,6 +682,9 @@ void game::installNpc(JSContext* ctx) {
   js::fn(ctx,proto,"aiVar",     aiVar,1);
   js::fn(ctx,proto,"setAiVar",  setAiVar,2);
   js::fn(ctx,proto,"attitude",  attitude,1);
+  js::fn(ctx,proto,"permAttitude", permAttitude,1);
+  js::fn(ctx,proto,"guildAttitude",guildAttitude,1);
+  js::fn(ctx,proto,"canPickpocket",canPickpocket,1);
   js::fn(ctx,proto,"itemCount", itemCount,1);
   js::fn(ctx,proto,"hasItem",   hasItem,1);
 

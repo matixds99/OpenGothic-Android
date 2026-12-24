@@ -13,6 +13,7 @@
 #include "utils/keycodec.h"
 #include "gothic.h"
 #include "resources.h"
+#include "scripting/gameapi.h"
 
 using namespace Tempest;
 
@@ -816,12 +817,14 @@ void InventoryMenu::drawSlot(Painter &p, DrawPass pass, const Inventory::Iterato
 #endif
       }
 
-    if(it.isEquipped() && selU!=nullptr) {
+    if((it.isEquipped() || isUsedAmmo(*it,page)) && selU!=nullptr) {
       p.setBrush(*selU);
       p.drawRect(x,y,slotSize().w,slotSize().h,
                  0,0,selU->w(),selU->h());
       }
 
+    if(Scripting::ModHost::inst().hudOptions().labelBehind)
+      drawLabel(p,*it,x,y,id==sel.sel);
     const int dsz = (id==sel.sel ? 5 : 0);
 #ifdef OPENGOTHIC_TOUCH_UI
     renderer.drawItem(x-dsz, y-dsz, slotSize().w+2*dsz, slotSize().h+2*dsz, *it, &touchClip);
@@ -829,6 +832,8 @@ void InventoryMenu::drawSlot(Painter &p, DrawPass pass, const Inventory::Iterato
     renderer.drawItem(x-dsz, y-dsz, slotSize().w+2*dsz, slotSize().h+2*dsz, *it);
 #endif
     } else {
+    if(!Scripting::ModHost::inst().hudOptions().labelBehind)
+      drawLabel(p,*it,x,y,id==sel.sel);
     auto fnt = Resources::font(scale);
 
     if(it.count()>1) {
@@ -855,6 +860,31 @@ void InventoryMenu::drawSlot(Painter &p, DrawPass pass, const Inventory::Iterato
                    vint);
       }
     }
+  }
+
+/// a sign of the kind of the item in the corner of its slot, a mod chooses it (hud:label)
+void InventoryMenu::drawLabel(Painter& p, const Item& it, int x, int y, bool selected) {
+  const auto* l = Scripting::game::itemLabel(it);
+  if(l==nullptr)
+    return;
+  auto* t = Resources::loadTexture(l->image);
+  if(t==nullptr)
+    return;
+  // the units of the original: 2000 of 8192 of the slot
+  const float side = float(slotSize().w);
+  const int   at   = int(side*(selected ? 500.f : 250.f)/8192.f);
+  const int   size = int(side*2000.f/8192.f*Scripting::ModHost::inst().hudOptions().labelScale);
+  p.setBrush(Brush(*t,Color(float((l->color>>16)&0xFF)/255.f,float((l->color>>8)&0xFF)/255.f,float(l->color&0xFF)/255.f,1.f),Painter::Alpha));
+  p.drawRect(x+at,y+at,size,size,0,0,t->w(),t->h());
+  p.setBrush(Color(1.0));
+  }
+
+/// the arrows or the bolts of the bow that the player carries
+bool InventoryMenu::isUsedAmmo(const Item& it, const Page& page) const {
+  if(!Scripting::ModHost::inst().hudOptions().usedAmmo || player==nullptr || state==State::Trade || !page.is(&player->inventory()))
+    return false;
+  const auto* bow = player->currentRangedWeapon();
+  return bow!=nullptr && bow->handle().munition>0 && size_t(bow->handle().munition)==it.clsId();
   }
 
 void InventoryMenu::drawGold(Painter &p, Npc &player, int x, int y) {
@@ -954,6 +984,12 @@ void InventoryMenu::drawInfo(Painter &p) {
     }
 
   const int sz = dh;
+  if(Scripting::ModHost::inst().hudOptions().largeItem) {
+    // in the middle of the screen, next to the list of a chest or of a trader
+    const int big = std::min(dh*5/2,h()/2);
+    renderer.drawItem((w()-big)/2,(h()-big)/2,big,big,r);
+    return;
+    }
   renderer.drawItem(x+dw-sz-sz/2,y,sz,sz,r);
 #endif
   }
@@ -1226,9 +1262,10 @@ void InventoryMenu::drawInfoTouch(Painter& p) {
 
   // The model fills the space between the title and the properties
   const int top = y+title.pixelSize()*2;
-  const int sz  = std::min({propsTop-top,int(float(lay.info.h)*0.55f),dw/2});
+  const bool large = Scripting::ModHost::inst().hudOptions().largeItem;
+  const int sz  = large ? std::min(propsTop-top,dw) : std::min({propsTop-top,int(float(lay.info.h)*0.55f),dw/2});
   if(sz>int(H*0.05f))
-    renderer.drawItem(x+(dw-sz)/2,top,sz,sz,item);
+    renderer.drawItem(x+(dw-sz)/2,top+(large ? (propsTop-top-sz)/2 : 0),sz,sz,item);
   }
 
 std::string_view InventoryMenu::mobileActionLabel() {
@@ -1274,6 +1311,13 @@ bool InventoryMenu::canAssignHotbar() {
     return false;
   auto it = activePage().get(activePageSel().sel);
   return it.isValid() && ((it->mainFlag()&(ITM_CAT_FOOD|ITM_CAT_POTION)) || it->isSpellOrRune());
+  }
+
+const Item* InventoryMenu::selectedItem() {
+  if(player==nullptr || state==State::Closed || state==State::LockPicking)
+    return nullptr;
+  auto it = activePage().get(activePageSel().sel);
+  return it.isValid() ? &*it : nullptr;
   }
 
 bool InventoryMenu::hasSelectedItem() {

@@ -69,6 +69,7 @@ void game::setup() {
     installEffects(ctx);
     installQuests(ctx);
     installScreen(ctx);
+    installHud(ctx);
     installInput(ctx);
     installTouch(ctx);
     installCombat(ctx);

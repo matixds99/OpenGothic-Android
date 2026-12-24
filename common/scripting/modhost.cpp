@@ -560,6 +560,15 @@ CombatOptions ModHost::combatOptions() const {
   return CombatOptions();
   }
 
+const HudOptions& ModHost::hudOptions() const {
+  static const HudOptions vanilla;
+  for(const auto& m:list) {
+    if(m->isRunning() && m->hud.active)
+      return m->hud;
+    }
+  return vanilla;
+  }
+
 void ModHost::refreshVisualFilter() {
   std::vector<std::string> all;
   for(const auto& m:list) {
@@ -573,6 +582,7 @@ void ModHost::refreshVisualFilter() {
 void ModHost::release(Mod& mod) {
   mod.fastForward = false;
   mod.combat      = CombatOptions();
+  mod.hud         = HudOptions();
   if(!mod.hideVisuals.empty()) {
     mod.hideVisuals.clear();
     refreshVisualFilter();

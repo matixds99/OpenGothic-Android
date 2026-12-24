@@ -74,6 +74,7 @@ class InventoryMenu : public Tempest::Widget {
 #endif
     int   category() const;
     bool  hasSelectedItem();
+    const Item* selectedItem();
     bool  canAssignHotbar();
     /// for the checks of the mods console (debug.uiInventory): the state, the category and the items of both lists (JSON)
     std::string debugState() const;
@@ -207,6 +208,8 @@ class InventoryMenu : public Tempest::Widget {
     void          drawItems (Tempest::Painter& p, DrawPass pass, const Page &inv, const PageLocal &sel, int x, int y, int wcount, int hcount);
     void          drawSlot  (Tempest::Painter& p, DrawPass pass, const Inventory::Iterator& it,
                              const Page& page, const PageLocal &sel, int x, int y, size_t id);
+    void          drawLabel (Tempest::Painter& p, const Item& it, int x, int y, bool selected);
+    bool          isUsedAmmo(const Item& it, const Page& page) const;
     void          drawGold  (Tempest::Painter& p, Npc &player, int x, int y);
     void          drawHeader(Tempest::Painter& p, std::string_view title, int x, int y);
     void          drawInfo  (Tempest::Painter& p);

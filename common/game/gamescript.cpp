@@ -1270,6 +1270,30 @@ const VisualFx* GameScript::spellVfx(int32_t splId) {
   return Gothic::inst().loadVisualFx(name);
   }
 
+bool GameScript::canPickpocket(Npc& player, Npc& npc) {
+  ScopeVar self (*vm.global_self(),  npc.handlePtr());
+  ScopeVar other(*vm.global_other(), player.handlePtr());
+  for(auto& info : dialogsInfo) {
+    if(info->npc!=static_cast<int>(npc.handle().symbol_index()) || info->condition==0)
+      continue;
+    auto* sym = vm.find_symbol_by_instance(*info);
+    if(sym==nullptr)
+      continue;
+    std::string name(sym->name());
+    for(auto& c:name)
+      c = char(std::toupper(static_cast<unsigned char>(c)));
+    const auto has = [&](const char* s) { return name.find(s)!=std::string::npos; };
+    if((!has("PICKPOCKET") && !has("_STEAL") && !has("PICKME")) || has("_DOIT") || has("_TRY"))
+      continue;
+    // the ones of the teachers and of the quests have no answers to do it
+    if(vm.find_symbol_by_name(name+"_DOIT")==nullptr && vm.find_symbol_by_name(name+"_TRY")==nullptr)
+      continue;
+    auto* condition = vm.find_symbol_by_index(uint32_t(info->condition));
+    return condition!=nullptr && vm.call_function<int>(condition)!=0;
+    }
+  return false;
+  }
+
 std::vector<GameScript::DlgChoice> GameScript::dialogChoices(std::shared_ptr<zenkit::INpc> player,
                                                              std::shared_ptr<zenkit::INpc> hnpc,
                                                              const std::vector<uint32_t>& except,
@@ -1886,6 +1910,12 @@ Attitude GameScript::guildAttitude(const Npc &p0, const Npc &p1) const {
   auto npcG  = std::min<size_t>(gilCount-1,p1.guild());
   auto ret   = gilAttitudes[selfG*gilCount+npcG];
   return Attitude(ret);
+  }
+
+Attitude GameScript::guildAttitude(int32_t guild, const Npc& p1) const {
+  if(guild<0 || size_t(guild)>=gilCount)
+    return ATT_NEUTRAL;
+  return Attitude(gilAttitudes[size_t(guild)*gilCount+std::min<size_t>(gilCount-1,p1.guild())]);
   }
 
 Attitude GameScript::personAttitude(const Npc &p0, const Npc &p1) const {

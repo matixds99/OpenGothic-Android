@@ -34,6 +34,8 @@ void QuestLog::setStatus(std::string_view name, QuestLog::Status s) {
 void QuestLog::addEntry(std::string_view name, std::string_view entry) {
   if(auto m = find(name)) {
     m->entry.emplace_back(entry);
+    if(m->mark==Mark::Read)
+      m->mark = m->entry.size()==1 ? Mark::New : Mark::Changed;
     touched(*m);
     }
   }
@@ -59,6 +61,28 @@ void QuestLog::save(Serialize &fout) {
   fout.write(sz);
   for(auto& i:quests){
     fout.write(i.name,uint8_t(i.section),uint8_t(i.status),i.entry);
+    }
+  }
+
+void QuestLog::saveMarks(Serialize &fout) const {
+  uint32_t n = 0;
+  for(auto& i:quests)
+    n += i.mark!=Mark::Read ? 1 : 0;
+  fout.write(n);
+  for(auto& i:quests)
+    if(i.mark!=Mark::Read)
+      fout.write(i.name,uint8_t(i.mark));
+  }
+
+void QuestLog::loadMarks(Serialize &fin) {
+  uint32_t n = 0;
+  fin.read(n);
+  for(uint32_t i=0; i<n; ++i) {
+    std::string name;
+    uint8_t     mark = 0;
+    fin.read(name,mark);
+    if(auto q = find(name))
+      q->mark = mark==uint8_t(Mark::New) ? Mark::New : Mark::Changed;
     }
   }
 

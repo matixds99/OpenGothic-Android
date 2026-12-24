@@ -18,6 +18,17 @@ JSValue isFastForward(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   return JS_NewBool(ctx,js::mod(ctx).fastForward);
   }
 
+/// touch.speed(): how fast the game runs now, 1 is normal. touch.toggleSpeed(): as the button of the speed
+JSValue speed(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  return JS_NewFloat64(ctx,double(ModHost::inst().speedNow));
+  }
+
+JSValue toggleSpeed(JSContext*, JSValueConst, int, JSValueConst*) {
+  if(ModHost::inst().fastForwardWanted())
+    ModHost::inst().speedToggled = true;
+  return JS_UNDEFINED;
+  }
+
 }
 
 /// touch: the controls of the touch interface (Android). On a computer the calls do nothing.
@@ -26,6 +37,8 @@ void game::installTouch(JSContext* ctx) {
   JSValue touch  = JS_NewObject(ctx);
   js::fn(ctx,touch,"fastForward",   fastForward,   1);
   js::fn(ctx,touch,"isFastForward", isFastForward, 0);
+  js::fn(ctx,touch,"speed",         speed,         0);
+  js::fn(ctx,touch,"toggleSpeed",   toggleSpeed,   0);
   JS_SetPropertyStr(ctx,global,"touch",touch);
   JS_FreeValue(ctx,global);
   }

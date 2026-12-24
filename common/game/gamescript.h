@@ -79,6 +79,10 @@ class GameScript final {
     void         initDialogs();
     void         saveQuests(Serialize& fout);
     void         loadQuests(Serialize& fin);
+    void         saveQuestMarks(Serialize& fout) { quests.saveMarks(fout); }
+    void         loadQuestMarks(Serialize& fin)  { quests.loadMarks(fin); }
+    /// the character has a dialog to steal from his pocket now (Gothic 2: the name of it has the word PICKPOCKET)
+    bool         canPickpocket(Npc& player, Npc& npc);
     void         saveVar(Serialize& fout);
     void         loadVar(Serialize& fin);
     void         savePerc(Serialize& fout);
@@ -277,6 +281,7 @@ class GameScript final {
     float    tradeValueMultiplier() const { return tradeValMult; }
     void     useInteractive(const std::shared_ptr<zenkit::INpc>& hnpc, std::string_view func);
     Attitude guildAttitude(const Npc& p0,const Npc& p1) const;
+    Attitude guildAttitude(int32_t guild,const Npc& p1) const;
     Attitude personAttitude(const Npc& p0,const Npc& p1) const;
     Attitude personAttitudeNoTemp(const Npc& p0,const Npc& p1) const;
     bool     isFriendlyFire(const Npc& src, const Npc& dst) const;

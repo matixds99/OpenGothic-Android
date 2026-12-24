@@ -5,6 +5,20 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 24.12.2026
 
+### Mod Union 0.5.0: zUtilities
+
+- **zUtilities** działa w Gothic 1 i 2. Obrazki i menu pochodzą z paczki gracza, zasady są napisane od nowa.
+- **Kolory**: imiona (wróg czerwony, zły na bohatera pomarańczowy, przyjaciel zielony, towarzysz błękitny, przyjazna gildia jasnozielony), skrzynie i drzwi (klucz, wytrych, otwarte, puste), przedmioty, których zabranie ktoś zauważy, i nieprzeczytane księgi na pulpitach.
+- **Obrażenia**: wyskakujące liczby z ikoną i kolorem rodzaju obrażeń, w dwóch stylach. Trafienia krytyczne są czerwone.
+- **Paski**: pasek życia nad postacią, liczby na paskach, ochrona celu, podgląd leczenia w plecaku.
+- **Plecak**: ikony rodzajów przedmiotów, oznaczona amunicja noszonego łuku, większy model przedmiotu.
+- **Reszta**: kolory nowych i zmienionych wpisów w dzienniku, godzina telefonu i gry, liczba strzał, przypomnienie o zapisie, ikona kradzieży kieszonkowej (Gothic 2), zamek, który pamięta kombinację, szerokie okna dialogów, deptanie chrząszczy, przyspieszanie czasu, alternatywny szybki zapis.
+- Menu wtyczki (**Ustawienia → Pluginy → zUtilities**) ma polskie nazwy i opisy.
+- Nie ma: wczytania zapisu od razu po starcie gry, koloru zaznaczonej kwestii, przesuwania pasków i poleceń konsoli.
+- Zapis gry przechowuje też dane modów i nieprzeczytane wpisy dziennika. Starsze zapisy działają.
+- Sprawdzone w teście na komputerze, w grze jeszcze nie.
+- Dla modów JS: `hud`, `savegame`, zdarzenia `hud:focus`, `hud:label`, `combat:damage`, `player:use`, `effects.sound`, teksty i obrazki w miejscu świata w `screen.draw`.
+
 ### Mod Union 0.4.0: Ognik (Płomyk) (`87ceca2e`)
 
 - **Union_Ognik** działa w Gothic 1 i 2: ognik lata za bohaterem, zbiera przedmioty w promieniu 20 m i przynosi rzeczy z ciał.
@@ -60,10 +74,11 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 |---|---|
 | ImproveWeaponDamageAssignment | działa |
 | Union_Ognik (UNION_WISP_H) | działa |
+| zUtilities | działa |
 | Union_XP_Bar | działa, klawisz do chowania paska nie |
 | zNoFriendlyFire | ciosy tak, celowanie jeszcze nie |
 | zBinkFix | niepotrzebna, OpenGothic sam odtwarza filmy |
-| zUtilities, zUnionUtils, Union_Hotbar, Union_TimedOverlays, FreeAim, SplashDamage i inne | ładują się, ale jeszcze nic nie zmieniają w grze |
+| zUnionUtils, Union_Hotbar, Union_TimedOverlays, FreeAim, SplashDamage i inne | ładują się, ale jeszcze nic nie zmieniają w grze |
 | zBugFixes, zMarkItems, zMiscUtils, zTorchControl, Union_QuickLoot | nie ładują się, brakuje części biblioteki C++ |
 | FixSoundManager | nie ładuje się |
 

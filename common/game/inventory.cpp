@@ -9,6 +9,7 @@
 #include "world/world.h"
 #include "game/gamescript.h"
 #include "serialize.h"
+#include "scripting/gameapi.h"
 #include "gothic.h"
 
 using namespace Tempest;
@@ -964,6 +965,9 @@ bool Inventory::use(size_t cls, Npc &owner, uint8_t slotHint, bool force) {
   if(itData.on_state[0]!=0){
     auto& vm = owner.world().script();
     vm.invokeItem(&owner,uint32_t(itData.on_state[0]),it);
+    if(owner.isPlayer())
+      if(auto* fn = vm.findSymbol(size_t(itData.on_state[0])))
+        Scripting::game::onUseFunction(fn->name());
     }
 
   if(deleteLater)

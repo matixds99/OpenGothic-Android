@@ -1,6 +1,8 @@
 #pragma once
 
+#include <Tempest/Matrix4x4>
 #include <Tempest/Painter>
+#include <Tempest/Vec>
 
 #include <cstdint>
 #include <map>
@@ -20,11 +22,17 @@ class ModOverlay final {
       float       x = 0, y = 0, w = 0, h = 0;
       uint32_t    color = 0xFFFFFFFF;   // ARGB
       bool        add   = false;
+      float       scale = 1.f;          // of a text
+      // a place in the world: x and y are added to where it is seen, `side` is to the right of the camera (cm)
+      bool          inWorld = false;
+      Tempest::Vec3 at;
+      float         side = 0;
       };
 
     void set(const std::string& mod, std::vector<Item>&& items);
     /// the size of the window, and the place between the bars of the touch interface (empty: there is none)
     void setScreen(int w, int h, const Tempest::Rect& gap);
+    void setCamera(const Tempest::Matrix4x4& viewProj, const Tempest::Matrix4x4& view);
     void paint(Tempest::Painter& p);
     /// something is drawn at the place between the bars
     bool isGapUsed() const;
@@ -45,4 +53,6 @@ class ModOverlay final {
     std::map<std::string,Picture> pictures;
     Tempest::Rect                 free;
     int                           w = 0, h = 0;
+    Tempest::Matrix4x4            viewProj;
+    Tempest::Vec3                 right;
   };

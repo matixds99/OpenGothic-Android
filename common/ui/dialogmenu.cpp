@@ -723,7 +723,8 @@ DialogMenu::TouchGeometry DialogMenu::touchGeometry() const {
   ReadingFont fnt(30*scale);
   const int   padd  = std::max(6,int(float(fnt.pixelSize())*0.35f));
   const int   gap   = std::max(4,int(float(h())*0.008f));
-  const int   cw    = int(float(w())*0.76f);
+  const bool  wide  = Scripting::ModHost::inst().hudOptions().wideDialog;
+  const int   cw    = wide ? w() : int(float(w())*0.76f);
   const int   minH  = int(float(fnt.pixelSize())*1.9f);
 
   int y = 0;
@@ -787,7 +788,8 @@ void DialogMenu::paintTouchChoice(PaintEvent& e) {
     ReadingFont fnt(30*geo.scale,selected ? Color(1.f,0.88f,0.64f) : Color(1.f));
     const int tw = cw-2*geo.padd;
     const int th = fnt.textSize(tw,choice[i].title).h;
-    fnt.drawText(p,x+geo.padd,y+(ch-th)/2+fnt.pixelSize(),tw,0,choice[i].title,AlignLeft);
+    const bool wide = Scripting::ModHost::inst().hudOptions().wideDialog;
+    fnt.drawText(p,x+geo.padd,y+(ch-th)/2+fnt.pixelSize(),tw,0,choice[i].title,wide ? AlignHCenter : AlignLeft);
     }
 
   // the list can be scrolled
@@ -873,7 +875,8 @@ void DialogMenu::paintChoice(PaintEvent &e) {
 
   const float scale    = Gothic::interfaceScale(this);
   const int   padd     = int(20*scale);
-  const int   dw       = std::min(w(),int(600*scale));
+  const bool  wide     = Scripting::ModHost::inst().hudOptions().wideDialog;
+  const int   dw       = wide ? w() : std::min(w(),int(600*scale));
   const bool  isActive = isChoiceMenuActive();
 
   int  dh = padd*2;
@@ -912,7 +915,7 @@ void DialogMenu::paintChoice(PaintEvent &e) {
 
     int x = (w()-dw)/2;
     Size choiceTextSize = fnt.textSize(dw-padd, choice[i].title);
-    fnt.drawText(p,x+padd,y+padd+textHeightOffset,dw-padd,0,choice[i].title,AlignLeft);
+    fnt.drawText(p,x+padd,y+padd+textHeightOffset,wide ? dw-2*padd : dw-padd,0,choice[i].title,wide ? AlignHCenter : AlignLeft);
     textHeightOffset += choiceTextSize.h;
     }
 #endif

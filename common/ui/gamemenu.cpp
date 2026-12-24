@@ -26,6 +26,7 @@
 #include "gothic.h"
 #include "resources.h"
 #include "build.h"
+#include "scripting/modhost.h"
 
 using namespace Tempest;
 
@@ -380,6 +381,14 @@ GameMenu::QuestStat GameMenu::toStatus(std::string_view str) {
   if(str=="LOG")
     return QuestStat::Log;
   return QuestStat::Log;
+  }
+
+/// a mod colors the topics that the player has not read: green a new one, orange one with a new entry
+static const Tempest::Color* logColor(const QuestLog::Quest& q) {
+  static const Tempest::Color fresh(0.f,1.f,0.f), changed(1.f,160.f/255.f,0.f);
+  if(!Scripting::ModHost::inst().hudOptions().logColors)
+    return nullptr;
+  return q.mark==QuestLog::Mark::New ? &fresh : q.mark==QuestLog::Mark::Changed ? &changed : nullptr;
   }
 
 bool GameMenu::isCompatible(const QuestLog::Quest& q, QuestStat st) {
@@ -1193,7 +1202,9 @@ void GameMenu::paintTouchLog(Painter& p) {
       if(ry+rh<a.y || ry>a.y+a.h)
         continue;
       const int th = fnt.textSize(a.w-2*pad,quests[i]->name).h;
-      fnt.drawText(p,a.x+pad,ry+(rh-th)/2+fnt.pixelSize(),a.w-2*pad,0,quests[i]->name,Tempest::AlignLeft);
+      if(auto mark = logColor(*quests[i]); mark!=nullptr)
+        ReadingFont(textPx,*mark).drawText(p,a.x+pad,ry+(rh-th)/2+fnt.pixelSize(),a.w-2*pad,0,quests[i]->name,Tempest::AlignLeft); else
+        fnt.drawText(p,a.x+pad,ry+(rh-th)/2+fnt.pixelSize(),a.w-2*pad,0,quests[i]->name,Tempest::AlignLeft);
       touchBar(p,a.x+pad,ry+rh,a.x+a.w-pad,1,Hairline);
       }
     p.setScissor(0,0,W,H);
@@ -1212,6 +1223,7 @@ void GameMenu::paintTouchLog(Painter& p) {
   ReadingFont head(textPx,Gold);
   ReadingFont fnt(textPx);
   auto& q   = *quests[size_t(touchLog.sel)];
+  q.mark = QuestLog::Mark::Read;
 
   // the way back to the list
   {
@@ -1463,7 +1475,9 @@ void GameMenu::drawQuestList(Painter& p, Item& it, int x, int y, int w, int h,
       break;
       }
 
-    fnt.drawText(p,x,itY+int(fnt.pixelSize()),w,sz.h,quest.name,Tempest::AlignLeft);
+    if(auto mark = logColor(quest); mark!=nullptr)
+      fnt.tinted(*mark).drawText(p,x,itY+int(fnt.pixelSize()),w,sz.h,quest.name,Tempest::AlignLeft); else
+      fnt.drawText(p,x,itY+int(fnt.pixelSize()),w,sz.h,quest.name,Tempest::AlignLeft);
     itY+=sz.h;
     }
 

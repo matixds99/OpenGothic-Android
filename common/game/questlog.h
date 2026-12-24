@@ -22,12 +22,20 @@ class QuestLog final {
       Note    = 1
       };
 
+    /// what the player has not read yet
+    enum class Mark : uint8_t {
+      Read    = 0,
+      New     = 1,
+      Changed = 2
+      };
+
     struct Quest {
       std::string name;
       Section     section=Section::Mission;
       Status      status =Status::Running;
 
       std::vector<std::string> entry;
+      mutable Mark             mark = Mark::Read;   // the journal of the screen changes it
       };
 
     Quest& add      (std::string_view name, Section s);
@@ -38,6 +46,8 @@ class QuestLog final {
 
     void   save(Serialize &fout);
     void   load(Serialize &fin);
+    void   saveMarks(Serialize &fout) const;
+    void   loadMarks(Serialize &fin);
 
     /// The topic of the journal that has changed last (a new topic, a new entry or a new status), empty when there is none.
     /// A save is named after it, the player knows what he has been doing.

@@ -100,6 +100,8 @@ class Gothic final {
 
     auto         loadParticleFx(std::string_view name, bool relaxed=false) -> const ParticleFx*;
     auto         loadParticleFx(const ParticleFx* base, const VisualFx::Key* key) -> const ParticleFx*;
+    /// the text of a mod after a quick save was loaded
+    void         printLoaded();
     void         defineParticleFx(std::string_view name, const zenkit::IParticleEffect& decl);
     auto         loadVisualFx  (std::string_view name) -> const VisualFx*;
 
@@ -266,6 +268,7 @@ class Gothic final {
     std::string                             loadFailure;   // written by the loading thread before it changes loadingFlag
 
     std::unique_ptr<GameSession>            game, pendingGame;
+    std::string                             loadedText;   // see printLoaded
     std::unique_ptr<FightAi>                fight;
     std::unique_ptr<CameraDefinitions>      camDef;
     std::unique_ptr<SoundDefinitions>       soundDef;

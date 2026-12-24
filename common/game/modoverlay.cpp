@@ -3,6 +3,7 @@
 #include <Tempest/Application>
 
 #include <algorithm>
+#include <cmath>
 
 #include "resources.h"
 #include "utils/gthfont.h"
@@ -33,6 +34,11 @@ void ModOverlay::setScreen(int iw, int ih, const Rect& gap) {
   free = gap;
   }
 
+void ModOverlay::setCamera(const Matrix4x4& vp, const Matrix4x4& view) {
+  viewProj = vp;
+  right    = Vec3(view.at(0,0),view.at(1,0),view.at(2,0));
+  }
+
 bool ModOverlay::isFresh(const Picture& p) const {
   return Application::tickCount()-p.time<LifeTime;
   }
@@ -49,7 +55,7 @@ bool ModOverlay::isGapUsed() const {
     if(!isFresh(p))
       continue;
     for(auto& i:p.items)
-      if(i.font.empty() && i.x*sx<float(free.x+free.w) && (i.x+i.w)*sx>float(free.x) &&
+      if(i.font.empty() && !i.inWorld && i.x*sx<float(free.x+free.w) && (i.x+i.w)*sx>float(free.x) &&
          i.y*sy<float(free.y+free.h) && (i.y+i.h)*sy>float(free.y))
         return true;
     }
@@ -64,10 +70,20 @@ void ModOverlay::paint(Painter& p) {
       continue;
       }
     for(auto& i:it->second.items) {
+      float ox = i.x*sx, oy = i.y*sy;
+      if(i.inWorld) {
+        Vec3  pos = i.at+right*i.side;
+        float pw  = 1.f;
+        viewProj.project(pos.x,pos.y,pos.z,pw);
+        if(pw<=0.f || std::abs(pos.x/pw)>1.3f || std::abs(pos.y/pw)>1.3f)
+          continue;
+        ox += (0.5f*pos.x/pw+0.5f)*float(w);
+        oy += (0.5f*pos.y/pw+0.5f)*float(h);
+        }
       const Color color(float((i.color>>16)&0xFF)/255.f,float((i.color>>8)&0xFF)/255.f,float(i.color&0xFF)/255.f,float(i.color>>24)/255.f);
       if(!i.font.empty()) {
-        const auto fnt = Resources::font(i.font,Resources::FontType::Normal,fontScale()).tinted(color);
-        fnt.drawText(p,int(i.x*sx),int(i.y*sy)+fnt.pixelSize(),i.name);
+        const auto fnt = Resources::font(i.font,Resources::FontType::Normal,fontScale()*i.scale).tinted(color);
+        fnt.drawText(p,int(ox),int(oy)+fnt.pixelSize(),i.name);
         continue;
         }
       const int  iw  = int(i.w*sx), ih = int(i.h*sy);
@@ -75,7 +91,7 @@ void ModOverlay::paint(Painter& p) {
       if(tex==nullptr)
         continue;
       p.setBrush(Brush(*tex,color,i.add ? Painter::Add : Painter::Alpha));
-      p.drawRect(int(i.x*sx),int(i.y*sy),iw,ih,0,0,tex->w(),tex->h());
+      p.drawRect(int(ox),int(oy),iw,ih,0,0,tex->w(),tex->h());
       }
     ++it;
     }

@@ -147,6 +147,8 @@ class Npc final {
     bool       isRemotePlayer() const { return remotePlayer; }
     /// Another game says that a character of this world has been hit by its player (the avatar is the attacker)
     void       hurtBy(Npc& attacker, int32_t damage);
+    /// dies at once, as killed by `killer` (his experience, the reaction of the scripts)
+    void       killBy(Npc& killer);
     void       tickPuppet(uint64_t dt);
 
     /// What the character plays and the weapon in its hand, to tell the other games
@@ -405,6 +407,8 @@ class Npc final {
     void      setDetectedMob(Interactive* id);
 
     bool      isInState  (ScriptFn stateFn) const;
+    /// the function of the state (ZS_ATTACK), also after a savegame was loaded
+    ScriptFn         stateFunction() const { return aiState.funcIni; }
     std::string_view stateName() const { return aiState.funcIni.isValid() ? std::string_view(aiState.hint) : std::string_view("none"); }
     bool      isInRoutine(ScriptFn stateFn) const;
     bool      wasInState (ScriptFn stateFn) const;

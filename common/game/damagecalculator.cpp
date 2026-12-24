@@ -196,7 +196,9 @@ DamageCalculator::Val DamageCalculator::swordDamage(Npc& nsrc, Npc& nother) {
         value = (value-1)/10;
       }
 
-    return Val(value,true,invincible);
+    Val ret(value,true,invincible);
+    ret.critical = tal!=TALENT_UNKNOWN && src.hitchance[tal]>critChance;
+    return ret;
     } else {
     bool invincible = true;
     const int32_t mul = script.criticalDamageMultiplyer();
@@ -213,7 +215,9 @@ DamageCalculator::Val DamageCalculator::swordDamage(Npc& nsrc, Npc& nother) {
         }
       }
 
-    return Val(value,true,invincible);
+    Val ret(value,true,invincible);
+    ret.critical = tal!=TALENT_UNKNOWN && nsrc.talentValue(tal)>critChance;
+    return ret;
     }
   }
 

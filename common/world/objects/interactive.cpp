@@ -12,6 +12,7 @@
 #include "world/world.h"
 #include "utils/dbgpainter.h"
 #include "gothic.h"
+#include "scripting/gameapi.h"
 
 static Npc::Anim toNpcAnim(Interactive::Anim dir) {
   switch(dir) {
@@ -525,6 +526,8 @@ void Interactive::invokeStateFunc(Npc& npc) {
   string_frm func(onStateFunc,"_S",state);
   auto& sc = npc.world().script();
   sc.useInteractive(npc.handlePtr(), func);
+  if(npc.isPlayer())
+    Scripting::game::onUseFunction(func);
   }
 
 void Interactive::emitTriggerEvent(TriggerEvent::Type type, const Npc& npc) const {

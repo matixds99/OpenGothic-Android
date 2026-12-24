@@ -110,7 +110,9 @@ class World final {
     int32_t              guildOfRoom(const Tempest::Vec3& pos);
     int32_t              guildOfRoom(std::string_view portalName);
     /// the place is in a room that belongs to a guild (Wld_AssignRoomToGuild)
-    bool                 isOwnedRoom(const Tempest::Vec3& pos);
+    bool                 isOwnedRoom(const Tempest::Vec3& pos) { return roomGuild(pos)>0; }
+    /// the guild of the room, 0 outside of the rooms
+    int32_t              roomGuild(const Tempest::Vec3& pos);
     ModEffects&          modEffects() { return modFx; }
 
     void                 runEffect(Effect&& e);

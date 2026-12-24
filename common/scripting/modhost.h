@@ -14,6 +14,7 @@
 #include <quickjs.h>
 
 #include "scripting/combatoptions.h"
+#include "scripting/hudoptions.h"
 
 /// JavaScript mods. The host knows nothing about the game, it is told about it by a binder (see ModHost::binder).
 /// The objects of the scripts are in the files of the api/ folder, one file for one object.
@@ -142,6 +143,7 @@ class Mod final {
     std::shared_ptr<void>                      unionState;  // the process of the plugins of Union, see api/api_union.cpp
     bool                                       fastForward  = false;   // touch.fastForward(true)
     CombatOptions                              combat;                 // combat.configure(...)
+    HudOptions                                 hud;                    // hud.configure(...)
     std::vector<std::string>                   hideVisuals;            // world.setHiddenVisuals(...)
   };
 
@@ -219,6 +221,12 @@ class ModHost final {
     bool   fastForwardWanted() const;
     /// Options of the first running mod that has switched the combat display on (active==false when there is none)
     CombatOptions combatOptions() const;
+    /// What the first running mod with hud.configure wants, the vanilla screen without such a mod
+    const HudOptions& hudOptions() const;
+    /// The speed of the game now (1: the normal one), and the wish of a mod to switch it: see touch.toggleSpeed
+    float  speedNow     = 1.f;
+    bool   speedToggled = false;
+    bool   quickLoadAsked = false;   // savegame.quickLoad(), after the frame of the mods
     /// Gives `visualSink` the words of the visuals that the running mods want hidden (world.setHiddenVisuals). Nothing
     /// is hidden without such a mod.
     void   refreshVisualFilter();

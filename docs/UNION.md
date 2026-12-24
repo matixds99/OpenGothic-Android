@@ -29,6 +29,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/menus.js`, `daedalus.js` | the menus that the plugins bring (`.D` with `Parser = Menu`), and the part of Daedalus that they need |
 | `mods/union/lib/suggestions.js` | places on the screen of a phone and files of savegames for plugins that need them |
 | `mods/union/lib/wisp.js` | the wisp of `Union_Ognik`, made of the effects and the items of OpenGothic with the numbers of the plugin |
+| `mods/union/lib/tools.js` | the rules of `zUtilities`, OpenGothic draws it (`hud`, `screen.draw`) |
 | `mods/union/lib/runtime.js` | the answers for the functions of the engine, the places that OpenGothic runs |
 
 A plugin hooks the engine by writing to its code: a jump at the begin of a function, another address in a `CALL` in the
@@ -65,8 +66,9 @@ What a plugin does wrong is an `Error`.
 | `ImproveWeaponDamageAssignment` | works in Gothic 1 and 2: a hit is stronger by the attribute that the weapon needs |
 | `zNoFriendlyFire` | the hits work in Gothic 1 and 2: the hero and the members of his party do not hurt each other. Its part for the focus is not used |
 | `Union_Wisp_h` (`Union_Ognik`) | works in Gothic 1 and 2, made by the mod itself (`lib/wisp.js`), so it needs neither the exe nor `Shw32.dll`. Shift+F5, *Ustawienia → Pluginy → Płomyk* or `ognik [on\|off]` in the console calls it and sends it away. It takes the things and the bodies in 20 m, as the settings of the plugin say. It is particles and a light, not a character: nobody attacks it and it is not in the savegame. After another world or a savegame it comes again |
+| `zUtilities` | works in Gothic 1 and 2, made by the mod itself (`lib/tools.js`) with the pictures and the menu of the plugin: the colors of the names, of the chests, of the things and of the bookstands, the numbers and the icons of the damage, the numbers of the bars, the bar over the name, the protections, the labels of the inventory, the preview of the healing, the journal, the time, the arrows, the reminder to save, locks, dialogs, meatbugs, quick saves (the button of the phone; `F12` loads, `F10` stays the window of the mods), the speed of the time (the button of the speed). `QuickLoadAfterGameStart`, `SelectedDialogueColor`, the places of the bars and the console commands are not there |
 | `Union_XP_Bar` | works in Gothic 1 and 2: the bar of the experience, the level and the points for learning. On a phone it is between the bars of the life and of the mana. The key that hides it does not work |
-| `SplashDamage`, `SoundDialogFocus`, `UnfuckedFlyingCreatures`, `zFastSaveLoadGame`, `HackChest`, `FreeAim`, `EngineFixes`, `DMusic8`, `Gothic1_Fix`, `MSAPISynthDialogs`, `zUnionUtils`, `Union_TimedOverlays`, `Union_Hotbar`, `zUtilities`, `UnionPlugin_AcrobaticSwitch`, `zViewExtender`, `zParserExtender` | loaded, but OpenGothic does not run the places that they change yet |
+| `SplashDamage`, `SoundDialogFocus`, `UnfuckedFlyingCreatures`, `zFastSaveLoadGame`, `HackChest`, `FreeAim`, `EngineFixes`, `DMusic8`, `Gothic1_Fix`, `MSAPISynthDialogs`, `zUnionUtils`, `Union_TimedOverlays`, `Union_Hotbar`, `UnionPlugin_AcrobaticSwitch`, `zViewExtender`, `zParserExtender` | loaded, but OpenGothic does not run the places that they change yet |
 | `zBugFixes`, `zMarkItems`, `zMiscUtils`, `zTorchControl`, `Union_QuickLoot` | need the streams of the C++ library |
 | `FixSoundManager`, `Union_Adv_Inventory` | not yet |
 | `zBinkFix` | not needed: OpenGothic plays the videos itself |

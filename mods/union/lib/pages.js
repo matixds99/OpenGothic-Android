@@ -18,8 +18,9 @@ const TEXT = {
 const plain = s => s.toUpperCase().replace(/\.[A-Z]+$/, "").replace(/[^A-Z0-9]/g, "");
 
 /// `plugins()` is the list of index.js, `value(section, key)` a setting or null when it is not known, `set(section, key, value)`
-/// `extra(name)` are rows of this mod for a plugin, `changeExtra(id, value)` a change of one of them
-function createPages({ plugins, sources, game, message, isOff, setOff, value, set, restart, log, extra = () => [], changeExtra = () => { } }) {
+/// `extra(name)` are rows of this mod for a plugin, `changeExtra(id, value)` a change of one of them,
+/// `translate(row, language)` the names of the menus that a plugin has only in English
+function createPages({ plugins, sources, game, message, isOff, setOff, value, set, restart, log, extra = () => [], changeExtra = () => { }, translate = row => row }) {
     let path = [], changed = false, menus = null, language = "";
 
     /// the menu of a plugin: it comes in the same volume, or has the name of it
@@ -39,7 +40,8 @@ function createPages({ plugins, sources, game, message, isOff, setOff, value, se
     function menuRows(name) {
         const menu = menus.open(name);
         if (menu === null) return { title: "", rows: [] };
-        const rows = menu.rows.map(r => {
+        const rows = menu.rows.map(source => {
+            const r = translate(source, language);
             if (r.menu !== undefined) return { id: `menu ${r.menu}`, type: "button", label: r.label, hint: r.hint };
             const now = value(r.section, r.key);
             const row = { id: `set ${r.section}.${r.key}`, label: r.label, hint: r.hint, value: now === null ? null : Number(now), items: r.items };
@@ -83,7 +85,7 @@ function createPages({ plugins, sources, game, message, isOff, setOff, value, se
         else if (what === "menu") {
             const last = path[path.length - 1], from = last && last.menu ? menus.open(last.menu).rows : entriesOf(plugins().find(p => p.name === last.plugin)).flatMap(e => menus.open(e.menu).rows);
             const row = from.find(r => r.menu === name);
-            path.push({ menu: name, title: row ? row.label : "" });
+            path.push({ menu: name, title: row ? translate(row, language).label : "" });
         } else if (what === "enable") { setOff(name, !now); changed = true; }
         else if (what === "set") { const dot = name.indexOf("."); set(name.slice(0, dot), name.slice(dot + 1), now); }
         else if (what === "restart") restart();

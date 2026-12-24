@@ -184,6 +184,23 @@ size_t SaveStore::nextQuick(std::string& file) {
   return last;
   }
 
+size_t SaveStore::nextQuick(std::string& file, bool spread, int& number) {
+  static const std::string_view tag = "QuickSave ";
+  int last = 0;
+  for(auto& e:list())
+    if(e.quick>0 && e.hdr.name.compare(0,tag.size(),tag)==0)
+      last = std::max(last,std::atoi(e.hdr.name.c_str()+tag.size()));
+  number = last>0 && last<1000000000 ? last+1 : 1;
+  if(!spread)
+    return nextQuick(file);
+  size_t slot = 0;
+  for(int n=number; (n&1)==0; n>>=1)
+    ++slot;
+  slot = slot%QuickSlots+1;
+  file = quickFile(slot);
+  return slot;
+  }
+
 bool SaveStore::newestQuick(Entry& out) {
   bool found = false;
   for(auto& e:list()) {
