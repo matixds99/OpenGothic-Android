@@ -5,7 +5,7 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 24.12.2026
 
-### Mod Union 0.4.0: Ognik (Płomyk)
+### Mod Union 0.4.0: Ognik (Płomyk) (`87ceca2e`)
 
 - **Union_Ognik** działa w Gothic 1 i 2: ognik lata za bohaterem, zbiera przedmioty w promieniu 20 m i przynosi rzeczy z ciał.
 - Przywołanie: **Shift+F5** (jak na PC), **Ustawienia → Pluginy → Płomyk → Przywołany** albo komenda `ognik`. Amulet nie jest potrzebny, tak jak w oryginalnej wtyczce.
@@ -13,7 +13,7 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 - Dodatkowy przełącznik „Świeci w ciemności” (tego oryginał nie ma).
 - Ognik to efekt, a nie postać: nikt go nie atakuje i nie trafia do zapisu gry. Po wczytaniu i zmianie świata wraca sam.
 - Wystarczy sama wtyczka `Union_Ognik.vdf`: do ognika nie trzeba pliku exe ani `Shw32.dll`.
-- Sprawdzone w teście na komputerze, w grze jeszcze nie.
+- Sprawdzone w grze na telefonie.
 - Dla modów JS: obiekt `effects` (cząsteczki i światła w świecie), `items.nearby` wokół dowolnego miejsca, `items.pickup` z `fetched`, `world.isPaused`.
 
 ### Mod Union 0.3.0: Pluginy w ustawieniach gry (`6fb34bb6`)
