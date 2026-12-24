@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Aktualizuje repo Gothic (galaz Gothic) oraz submoduly:
+# Aktualizuje repo Gothic oraz submoduly:
 #   g3 -> dev
 #   Nb -> touch-ui
 # a potem uruchamia build w Termux.
+#
+# bash update.sh                    - galaz, na ktorej jest repo (Gothic albo OpenGothic-Onion)
+# bash update.sh OpenGothic-Onion   - przelacza na Onion (Union)
+# bash update.sh Gothic             - przelacza na Gothic
 set -euo pipefail
 
 REPO_DIR="$HOME/Gothic"
-MAIN_BRANCH="Gothic"
 G3_BRANCH="dev"
 NB_BRANCH="touch-ui"
 
@@ -25,7 +28,18 @@ branch_for() {
 
 cd "$REPO_DIR"
 
-# 1. Glowne repo na galezi Gothic
+MAIN_BRANCH="${1:-$(git symbolic-ref --quiet --short HEAD || true)}"
+case "$MAIN_BRANCH" in
+  Gothic|OpenGothic-Onion) ;;
+  *)
+    if [ $# -gt 0 ]; then
+      warn "Nieznana galaz: $1 (Gothic albo OpenGothic-Onion)"
+      exit 1
+    fi
+    MAIN_BRANCH="Gothic" ;;
+esac
+
+# 1. Glowne repo na wybranej galezi
 log "Repo glowne -> $MAIN_BRANCH"
 git fetch origin
 git checkout "$MAIN_BRANCH"
