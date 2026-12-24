@@ -1,0 +1,48 @@
+#pragma once
+
+#include <Tempest/Painter>
+
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+/// Pictures and texts that the mods put on the screen of the game (screen.draw of the scripts). The coordinates are the ones
+/// of the views of the original, 0..8192 in both directions. A mod gives its picture again in every frame: a picture that
+/// is not given for a moment is gone, so nothing stays of a mod that has stopped.
+class ModOverlay final {
+  public:
+    static ModOverlay& inst();
+
+    struct Item {
+      std::string name;                 // the texture, or the text in the code page of the game
+      std::string font;                 // a text when there is one
+      float       x = 0, y = 0, w = 0, h = 0;
+      uint32_t    color = 0xFFFFFFFF;   // ARGB
+      bool        add   = false;
+      };
+
+    void set(const std::string& mod, std::vector<Item>&& items);
+    /// the size of the window, and the place between the bars of the touch interface (empty: there is none)
+    void setScreen(int w, int h, const Tempest::Rect& gap);
+    void paint(Tempest::Painter& p);
+    /// something is drawn at the place between the bars
+    bool isGapUsed() const;
+
+    int                  width()  const { return w; }
+    int                  height() const { return h; }
+    const Tempest::Rect& gap()    const { return free; }
+    /// the scale of the fonts, as for the views of the scripts of the game
+    float                fontScale() const;
+
+  private:
+    struct Picture {
+      uint64_t          time = 0;
+      std::vector<Item> items;
+      };
+    bool isFresh(const Picture& p) const;
+
+    std::map<std::string,Picture> pictures;
+    Tempest::Rect                 free;
+    int                           w = 0, h = 0;
+  };

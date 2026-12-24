@@ -39,9 +39,10 @@ class Vm final {
 
     /// The functions that a plugin of Union 1.0 gives to the core, in its order (CApplication::CreateRefApplication)
     enum Event : uint32_t {
-      Game_Entry, Game_Init, Game_Exit, Game_PreLoop, Game_Loop, Game_PostLoop, Game_MenuLoop, Game_SaveBegin, Game_SaveEnd,
-      LoadBegin_NewGame, LoadEnd_NewGame, LoadBegin_SaveGame, LoadEnd_SaveGame, LoadBegin_ChangeLevel, LoadEnd_ChangeLevel,
-      LoadBegin_Trigger, LoadEnd_Trigger, Game_Pause, Game_Unpause, Game_DefineExternals, Game_ApplyOptions, EventCount
+      Game_Entry, Game_Init, Game_Exit, Game_Loop, Game_SaveBegin, Game_SaveEnd, Game_LoadBegin_NewGame, Game_LoadEnd_NewGame,
+      Game_LoadBegin_SaveGame, Game_LoadEnd_SaveGame, Game_LoadBegin_ChangeLevel, Game_LoadEnd_ChangeLevel, Game_LoadBegin_Trigger,
+      Game_LoadEnd_Trigger, Game_Pause, Game_Unpause, Game_DefineExternals, Game_PreLoop, Game_PostLoop, Game_MenuLoop, Game_ApplyOptions,
+      EventCount
       };
 
     /// the calls of the host to functions of the plugins are limited, a DllMain may look through the whole exe
@@ -107,6 +108,7 @@ class Vm final {
     ptr32_t       importOf(const std::string& dll, const std::string& name, bool fromExe = false);
     void          setupWindows();
     void          setupWindows2();
+    void          searchInHost(ptr32_t core);
     void          bind(const char* name, uint32_t bytes, std::function<uint32_t(X86Cpu&)> fn);
     std::vector<Patch> changes(const std::vector<uint8_t>& before) const;
     std::vector<uint8_t> textNow() const;

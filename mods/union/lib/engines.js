@@ -14,19 +14,44 @@ exports.G2 = {
         getEquippedMelee: 0x737930,
         getEquippedRanged: 0x737A40,
         getAttitude: 0x72FAB0,
-        isAPlayer: 0x7425A0
+        isAPlayer: 0x7425A0,
+        attributes: 0x1B8, level: 0x234, experience: 0x42C, experienceNext: 0x430, learningPoints: 0x434,
+        inventory: 0x668, inventoryVtable: 0x83C714, isInventoryOpen: 0x709200, getInstance: 0x72E380
     },
     item: { size: 0x400, condAtr: 0x1B4, condValue: 0x1C0 },
     damage: { size: 0x100, attacker: 0x08, victim: 0x0C, type: 0x28 },
     // oCNpc::OnDamage_Hit: the damage of a weapon gets the strength (the first piece) or the dexterity (the second one, for
     // points) of the attacker. `descriptor` is the register with the oSDamageDescriptor.
     attributes: { descriptor: "edi", begin: 0x66AE50, strength: 0x66AE65, dexterity: 0x66AE81, calls: [0x66AE60, 0x66AE7C] },
-    // zCOption, the text for a name is a zSTRING or a char*
+    // zCOption
     option: {
-        read: [0x462160, 0x462390, 0x4624F0, 0x463A00, 0x463A20, 0x463A40], readFloat: [0x462650, 0x463A60], readText: [0x4627E0, 0x463A90],
+        // the functions of the second line take the name as a zSTRING
+        read: { bool: 0x462160, int: 0x462390, dword: 0x4624F0, float: 0x462650, text: 0x4627E0 },
+        readNamed: { bool: 0x463A00, int: 0x463A20, dword: 0x463A40, float: 0x463A60, text: 0x463A90 },
+        getDir: 0x465260, rootDir: 24,
         write: [0x461DE0, 0x461E30, 0x461E60, 0x461F90, 0x4638A0, 0x4638C0, 0x4638E0, 0x463900], exists: [0x462950]
     },
     parser: { getIndex: 0x793470, getSymbol: 0x7938D0, defineExternal: 0x7A0190, getValue: 0x7A1FE0 },
+    // zCView, the windows of the interface: `screen` is the variable with the one that has all others
+    view: {
+        screen: 0xAB6468, vtable: 0x83E30C, inputVtable: 0x83E304, size: 0x100, color: 0x78AEF0,
+        flags: 0x14, blend: 0x20, x: 0x44, y: 0x48, width: 0x4C, height: 0x50, pixelX: 0x54, pixelY: 0x58, pixelWidth: 0x5C, pixelHeight: 0x60,
+        functions: {
+            baseCreate: 0x68DEE0, baseDestroy: 0x68DF70, inputCreate: 0x7A53F0, inputDestroy: 0x7A5400,
+            create: 0x7A5640, createAt: 0x7A5700, init: 0x7A5990, initAt: 0x7A5B20, destroy: 0x7A57C0,
+            remove: 0x7A56E0, nax: 0x7A5E00, nay: 0x7A5E40, anx: 0x7A5E80, any: 0x7A5EC0, setTransparency: 0x7A6060,
+            setBlend: 0x7A6070, setColor: 0x7A6080, getColor: 0x7A6090, setFlags: 0x7A60A0, clearFlags: 0x7A60B0,
+            hasFlag: 0x7A60D0, insertBack: 0x7A6130, blitText: 0x7A62A0, blit: 0x7A63C0, drawItems: 0x7A6750, top: 0x7A6790,
+            setPos: 0x7A75B0, getPos: 0x7A7660, getPixelPos: 0x7A76C0, move: 0x7A76E0, setSize: 0x7A77A0,
+            getSize: 0x7A7810, getPixelSize: 0x7A7830, printTimed: 0x7A7D20, printTimedCX: 0x7A7DB0,
+            printTimedCY: 0x7A7F00, printTimedCXY: 0x7A7FC0, setFontColor: 0x7A9910, setFont: 0x7A9920,
+            getFontName: 0x7A9960, fontY: 0x7A99F0, fontSize: 0x7A9A10, print: 0x7A9A40, printCX: 0x7A9E50,
+            printCY: 0x7A9F40, printCXY: 0x7AA030, clear: 0x7AA140, insertItem: 0x7ABAD0, removeItem: 0x7ABD10
+        }
+    },
+    game: { pointer: 0xAB0884, input: 0x8D1650, inputVtable: 0x830B64,
+        information: 0x65F790, informationFinished: 0x6609D0, slotDir: 0x4397B0,
+        keyPressed: 0x4D51C0, keyToggled: 0x4D51D0 },
     // the original code that runs: zSTRING, the memory (Shw32.dll has it) and the C library
     zstring: { create: 0x4010C0, methods: [
         0x4010C0, 0x401160, 0x402AF0, 0x416500, 0x435870, 0x435970, 0x445A20, 0x454680, 0x461E90, 0x4639D0, 0x46A9F0,
@@ -49,19 +74,44 @@ exports.G1 = {
         getEquippedMelee: 0x694580,
         getEquippedRanged: 0x694690,
         getAttitude: 0x68D340,
-        isAPlayer: 0x69E9D0
+        isAPlayer: 0x69E9D0,
+        attributes: 0x184, level: 0x1EC, experience: 0x31C, experienceNext: 0x320, learningPoints: 0x324,
+        inventory: 0x550, inventoryVtable: 0x7DD004, isInventoryOpen: 0x668F30, getInstance: 0x68BE50
     },
     item: { size: 0x400, condAtr: 0x194, condValue: 0x1A0 },
     damage: { size: 0x100, attacker: 0x08, victim: 0x0C, type: 0x24 },
     // oCNpc::OnDamage_Hit: the damage of a weapon gets the strength (the first piece) or the dexterity (the second one, for
     // points) of the attacker. `descriptor` is the register with the oSDamageDescriptor.
     attributes: { descriptor: "ebp", begin: 0x735E6B, strength: 0x735E80, dexterity: 0x735E9C, calls: [0x735E7B, 0x735E97] },
-    // zCOption, the text for a name is a zSTRING or a char*
+    // zCOption
     option: {
-        read: [0x45CB80, 0x45CDB0, 0x45CEA0, 0x45E310, 0x45E330, 0x45E350], readFloat: [0x45CF90, 0x45E370], readText: [0x45D080, 0x45E3A0],
+        // the functions of the second line take the name as a zSTRING
+        read: { bool: 0x45CB80, int: 0x45CDB0, dword: 0x45CEA0, float: 0x45CF90, text: 0x45D080 },
+        readNamed: { bool: 0x45E310, int: 0x45E330, dword: 0x45E350, float: 0x45E370, text: 0x45E3A0 },
+        getDir: 0x45FC00, rootDir: 23,
         write: [0x45C900, 0x45C950, 0x45C980, 0x45C9B0, 0x45E1B0, 0x45E1D0, 0x45E1F0, 0x45E210], exists: [0x45D1F0]
     },
     parser: { getIndex: 0x6EA0C0, getSymbol: 0x6EA520, defineExternal: 0x6F6840, getValue: 0x6F86E0 },
+    // zCView, the windows of the interface: `screen` is the variable with the one that has all others
+    view: {
+        screen: 0x8DE1BC, vtable: 0x7DEA20, inputVtable: 0x7DEA18, size: 0x100, color: 0x6E1BC0,
+        flags: 0x10, blend: 0x1C, x: 0x40, y: 0x44, width: 0x48, height: 0x4C, pixelX: 0x50, pixelY: 0x54, pixelWidth: 0x58, pixelHeight: 0x5C,
+        functions: {
+            baseCreate: 0x752E70, baseDestroy: 0x752F00, inputCreate: 0x6FB800, inputDestroy: 0x6FB810,
+            create: 0x6FBB60, createAt: 0x6FBC20, init: 0x6FBEB0, initAt: 0x6FC040, destroy: 0x6FBCE0,
+            remove: 0x6FBC00, nax: 0x6FC320, nay: 0x6FC360, anx: 0x6FC3A0, any: 0x6FC3E0, setTransparency: 0x6FC570,
+            setBlend: 0x6FC580, setColor: 0x6FC590, getColor: 0x6FC5A0, setFlags: 0x6FC5B0, clearFlags: 0x6FC5C0,
+            hasFlag: 0x6FC5E0, insertBack: 0x6FC640, blitText: 0x6FC7B0, blit: 0x6FC8C0, drawItems: 0x6FCBD0, top: 0x6FCC10,
+            setPos: 0x6FDA10, getPos: 0x6FDAC0, getPixelPos: 0x6FDB20, move: 0x6FDB40, setSize: 0x6FDC00,
+            getSize: 0x6FDC70, getPixelSize: 0x6FDC90, printTimed: 0x6FE1A0, printTimedCX: 0x6FE230,
+            printTimedCY: 0x6FE380, printTimedCXY: 0x6FE440, setFontColor: 0x6FFD80, setFont: 0x6FFD90,
+            getFontName: 0x6FFDD0, fontY: 0x6FFE60, fontSize: 0x6FFE80, print: 0x6FFEB0, printCX: 0x700280,
+            printCY: 0x700370, printCXY: 0x700460, clear: 0x700570, insertItem: 0x701EA0, removeItem: 0x7020E0
+        }
+    },
+    game: { pointer: 0x8DA6BC, input: 0x86CCA0, inputVtable: 0x7D2A0C,
+        information: 0x72ABD0, informationFinished: 0x72BCC0, slotDir: 0x436260,
+        keyPressed: 0x4C87A0, keyToggled: 0x4C87B0 },
     // the original code that runs: zSTRING, the memory (Shw32.dll has it) and the C library
     zstring: { create: 0x4013A0, methods: [
         0x401260, 0x4013A0, 0x402B30, 0x415F40, 0x441AC0, 0x45E2E0, 0x465280, 0x465390, 0x4654A0, 0x4655F0, 0x465810,

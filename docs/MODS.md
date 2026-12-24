@@ -88,7 +88,7 @@ Values of a mod that stay between the games (JSON, saved when the mod stops, eve
 ### `player` and characters
 `player` is a character that always follows the player. `npcs.find()` and `npcs.nearby()` return objects of the same kind. A character object keeps only the number of the character, so it can be stored; `valid` tells whether it is still there.
 
-Properties: `valid`, `id`, `name`, `instance`, `instanceId` (the number of the instance), `level`, `health`, `maxHealth`, `mana`, `maxMana`, `strength`, `dexterity`, `experience`, `guild`, `dead`, `isPlayer`, `x`, `y`, `z`, `position` (`{x, y, z}`), `rotation` (degrees), `puppet`, `weaponState` (0 none, 1 fists, 2 one-handed, 3 two-handed, 4 bow, 5 crossbow, 6 magic), `weaponItem` (the instance of the melee weapon, `""` if none), `rangedItem` (the instance of the ranged weapon), `overlays` (names of the mds files of the animations that the character has), `armor` (the instance of the armor, `""` if none), `unconscious`, `talking` (in a talk with a player), `target` (the character that it fights or looks at, or `null`).
+Properties: `valid`, `id`, `name`, `instance`, `instanceId` (the number of the instance), `level`, `health`, `maxHealth`, `mana`, `maxMana`, `strength`, `dexterity`, `experience`, `experienceNext` (for the next level), `learningPoints`, `guild`, `dead`, `isPlayer`, `x`, `y`, `z`, `position` (`{x, y, z}`), `rotation` (degrees), `puppet`, `weaponState` (0 none, 1 fists, 2 one-handed, 3 two-handed, 4 bow, 5 crossbow, 6 magic), `weaponItem` (the instance of the melee weapon, `""` if none), `rangedItem` (the instance of the ranged weapon), `overlays` (names of the mds files of the animations that the character has), `armor` (the instance of the armor, `""` if none), `unconscious`, `talking` (in a talk with a player), `target` (the character that it fights or looks at, or `null`).
 
 Methods: `setHealth(n)`, `heal(n)` (negative hurts), `setMana(n)`, `kill()`, `setPosition(x, y, z)`, `setRotation(degrees)`, `teleport(waypoint)`, `addItem(instance, count)`, `removeItem(instance, count)`, `itemCount(instance)`, `hasItem(instance)`, `aiVar(index)`, `setAiVar(index, value)` (the AIVAR of the scripts), `flags()`, `setFlags(value)` (NPC_FLAG_* of the scripts), `openTrade(trader)` (the player only: the trade window with a character, no dialog is needed), `remove()` (takes the character out of the world, not the player), `animation()` (what the character plays: `[[sequence, ms since it has started, comb, body state], ...]`). The names of instances are the names of the scripts of the game (`ITFO_APPLE` in Gothic 2, `ITFOAPPLE` in Gothic 1).
 
@@ -159,6 +159,8 @@ The journal. `quests.create(id, title, section)` (section 0 mission, 1 note), `q
 
 ### `screen`
 `screen.print(text)` - a message on the screen.
+
+`screen.draw(items)` - a picture of the mod for this frame: call it in every `tick`, it is gone half a second after the last call. An item is `{image, x, y, width, height, color, add}` (a texture of the game or of a volume) or `{text, font, x, y, color}`. The whole screen is 0..8192 in both directions, as for the scripts of the game, and `color` is `0xAARRGGBB`. `screen.textSize(text, font)` → `{width, height}` in the same units, `screen.size()` → `{width, height, gap}`: the pixels, and the free place between the bars of the touch interface (`{x, y, width, height}`, `null` without it). The picture is hidden with the bars of the game: in the inventory, in a talk, in a menu.
 
 ### `input`
 `input.isDown(key)`.

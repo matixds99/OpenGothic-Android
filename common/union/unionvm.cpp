@@ -323,6 +323,7 @@ ptr32_t Vm::loadModule(const std::string& name, const std::string& file, Plugin&
     if(n=="SHW32.DLL") {
       // it writes a dynamic_cast for the types of the engine into the C library of the plugin: ours compares the names
       m->exports["?DefineCRTVersion@CUnion@UnionCore@@QAEXIIII@Z"] = importOf("HOST","DefineCRTVersion");
+      searchInHost(p.base);
       }
     modules.push_back(std::move(m));
     if(p.entry!=0 && call(p.entry,0,0,{p.base,1,0},LoadBudget)==0)
@@ -438,6 +439,116 @@ std::string Vm::place(ptr32_t a) const {
   if(a<DllBegin || a>=nextDll || best==nullptr)
     return hex(a);
   return best->name+"+"+hex(a-best->base);
+  }
+
+/// The core makes a list of all addresses in the code of the exe and looks through it, or through all bytes, for every hook that
+/// a plugin places. That is a long time in an interpreter: the host goes to the next place of these loops that matters, where
+/// the code of the core goes on. Another version of the core works as it is, only slower.
+void Vm::searchInHost(ptr32_t core) {
+  using C = X86Cpu;
+  // the begin of a loop becomes a trap, `length` is the first instruction. The function does what it did
+  const auto loop = [&](uint32_t at, std::initializer_list<uint8_t> code, uint32_t length, std::function<void(C&)> fn) {
+    std::vector<uint8_t> now(code.size());
+    if(!mem.isMapped(core+at,uint32_t(now.size())))
+      return;
+    mem.copyOut(now.data(),core+at,uint32_t(now.size()));
+    if(!std::equal(code.begin(),code.end(),now.begin()))
+      return;
+    std::vector<uint8_t> trap(length,0x90);
+    trap[0] = 0x0F;
+    trap[1] = 0x0B;
+    mem.copyIn(core+at,trap.data(),length);
+    cpu.traps[core+at] = [f = std::move(fn),next = core+at+length](C& c) { f(c); c.s.eip = next; };
+    };
+
+  // all bytes: mov eax,[ebp-4]; mov esi,[ebp+0xC]; add eax,edx; ... cmp eax,[esi]; jne
+  loop(0x2F350,{0x8B,0x45,0xFC, 0x8B,0x75,0x0C, 0x03,0xC2, 0x89,0x45,0xF8, 0x8B,0x00, 0x3B,0x06, 0x75,0x7F},6,[this](C& c) {
+    const ptr32_t  ebp   = c.s.r[C::EBP];
+    const ptr32_t  image = mem.read<uint32_t>(ebp-4);
+    const uint32_t end   = mem.read<uint32_t>(ebp-0xC);
+    const uint32_t value = mem.read<uint32_t>(mem.read<uint32_t>(ebp+0xC));
+    uint32_t       at    = c.s.r[C::EDX];
+    std::vector<uint8_t> part(0x10000+3);
+    while(at+1<end) {
+      const uint32_t n = std::min<uint32_t>(end-1-at,0x10000);
+      mem.copyOut(part.data(),image+at,n+3);
+      uint32_t i = 0;
+      for(uint32_t v; i<n; ++i) {
+        std::memcpy(&v,part.data()+i,4);
+        if(v==value)
+          break;
+        }
+      at += i;
+      if(i<n)
+        break;
+      }
+    c.s.r[C::EDX] = at;
+    mem.write<uint32_t>(ebp+8,at);
+    c.s.r[C::EAX] = image;
+    c.s.r[C::ESI] = mem.read<uint32_t>(ebp+0xC);
+    });
+
+  // the lists of the addresses: mov edx,[ecx+list]; mov edx,[edx]; mov edx,[edx+eax*4]; add edx,[ebp-8]; ...
+  for(const auto& [at,list]:{std::pair<uint32_t,uint8_t>{0x2F0C8,uint8_t(0x44)},{0x2F1A8,uint8_t(0x2C)}})
+    loop(at,{0x8B,0x51,list, 0x8B,0x12, 0x8B,0x14,0x82, 0x03,0x55,0xF8, 0x8B,0x5D,0x0C, 0x8B,0x3A},3,[this,list](C& c) {
+      const ptr32_t  ebp   = c.s.r[C::EBP];
+      const ptr32_t  base  = mem.read<uint32_t>(ebp-8);
+      const uint32_t value = mem.read<uint32_t>(mem.read<uint32_t>(ebp+0xC));
+      const ptr32_t  items = mem.read<uint32_t>(c.s.r[C::ECX]+list);
+      const ptr32_t  first = mem.read<uint32_t>(items);
+      uint32_t       i     = c.s.r[C::EAX];
+      while(i+1<c.s.r[C::ESI] && mem.read<uint32_t>(mem.read<uint32_t>(first+i*4)+base)!=value)
+        ++i;
+      c.s.r[C::EAX] = i;
+      mem.write<uint32_t>(ebp-4,i);
+      c.s.r[C::EDX] = items;
+      });
+
+  // the list of the calls: mov esi,[ecx+0x38]; mov esi,[esi]; mov ebx,[esi+edx*4]; add ebx,[ebp-8]; ...
+  loop(0x2F267,{0x8B,0x71,0x38, 0x8B,0x36, 0x8B,0x1C,0x96, 0x03,0x5D,0xF8, 0x8B,0x75,0x0C, 0x8B,0x36, 0x2B,0xF3},3,[this](C& c) {
+    const ptr32_t  ebp   = c.s.r[C::EBP];
+    const ptr32_t  base  = mem.read<uint32_t>(ebp-8);
+    const uint32_t value = mem.read<uint32_t>(mem.read<uint32_t>(ebp+0xC));
+    const ptr32_t  items = mem.read<uint32_t>(c.s.r[C::ECX]+0x38);
+    const ptr32_t  first = mem.read<uint32_t>(items);
+    uint32_t       i     = c.s.r[C::EDX];
+    for(; i+1<c.s.r[C::EAX]; ++i) {
+      const ptr32_t from = mem.read<uint32_t>(first+i*4)+base;
+      if(mem.read<uint32_t>(from)==value-from-4)
+        break;
+      }
+    c.s.r[C::EDX] = i;
+    mem.write<uint32_t>(ebp-4,i);
+    c.s.r[C::ESI] = items;
+    });
+
+  // a text in a table of texts: mov eax,[eax]; mov ecx,[ebp+8]; add eax,edi; push ecx; mov ecx,eax; call CompareI
+  loop(0x63A10,{0x8B,0x00, 0x8B,0x4D,0x08, 0x03,0xC7, 0x51, 0x8B,0xC8, 0xE8},2,[this](C& c) {
+    const ptr32_t  table = c.s.r[C::EAX];
+    const ptr32_t  first = mem.read<uint32_t>(table);
+    const uint32_t count = mem.read<uint32_t>(table+4);
+    const uint32_t size  = mem.read<uint32_t>(mem.read<uint32_t>(c.s.r[C::EBP]+8)+0xC);
+    while(c.s.r[C::ESI]+1<count && mem.read<uint32_t>(first+c.s.r[C::EDI]+0xC)!=size) {
+      ++c.s.r[C::ESI];
+      c.s.r[C::EDI] += 0x20;
+      }
+    c.s.r[C::EAX] = first;
+    });
+
+  // the making of the lists: mov edi,[ebp-0x18]; mov al,[ebx]; cmp al,0x90; je
+  loop(0x2FB50,{0x8B,0x7D,0xE8, 0x8A,0x03, 0x3C,0x90, 0x0F,0x84,0xC1,0,0,0, 0x3C,0xFF, 0x75,0x55},3,[this](C& c) {
+    const ptr32_t ebp  = c.s.r[C::EBP];
+    uint32_t      left = mem.read<uint32_t>(ebp-0x14);
+    ptr32_t       at   = c.s.r[C::EBX];
+    for(; left>1; --left, ++at) {
+      const uint8_t b = mem.read<uint8_t>(at);
+      if(b==0xFF || b==0x8B || b==0xA1 || (b>=0xB8 && b<=0xBF) || b==0x68 || b==0xE8 || b==0xE9)
+        break;
+      }
+    c.s.r[C::EBX] = at;
+    mem.write<uint32_t>(ebp-0x14,left);
+    c.s.r[C::EDI] = mem.read<uint32_t>(ebp-0x18);
+    });
   }
 
 uint32_t Vm::call(ptr32_t address, uint32_t ecx, uint32_t edx, const std::vector<uint32_t>& args, uint64_t budget) {

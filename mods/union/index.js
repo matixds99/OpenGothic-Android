@@ -5,6 +5,7 @@ const engines = require("./lib/engines.js");
 const { createRuntime } = require("./lib/runtime.js");
 
 const engine = engines[GothicJS.game];
+const suggestions = require("./lib/suggestions.js");
 let runtime = null, message = "", plugins = [];
 
 // what the plugin repairs does not exist here, so there is nothing to load
@@ -21,14 +22,15 @@ function setOff(name, off) {
 
 const hex = v => "0x" + v.toString(16).toUpperCase();
 
-// what the plugins of Union 1.0 give to its core, see union.event
-const GAME_ENTRY = 0, GAME_INIT = 1, GAME_LOOP = 4, LOAD_GAME_END = 12, LEVEL_END = 14;
+// what the plugins of Union 1.0 give to its core, the numbers are the places in the table of the core, see union.event
+const GAME_ENTRY = 0, GAME_INIT = 1, GAME_LOOP = 3, LOAD_GAME_END = 9, LEVEL_END = 11, PRE_LOOP = 17, POST_LOOP = 18;
 let inWorld = "", initialised = false;
 
 /// the state of a plugin from the places of the engine that it has changed
 function judge(p) {
     const missing = p.patches.filter(x => !runtime.isServed(x));
     const works = p.patches.length - missing.length;
+    if (p.draws) { p.state = "works"; p.detail = "draws on the screen" + (p.error ? `\n${p.error}` : ""); return; }
     p.state = p.patches.length === 0 ? "idle" : missing.length === 0 ? "works" : works > 0 ? "part" : "loaded";
     p.detail = `${works}/${p.patches.length} hooks` + (missing.length > 0 ? ", missing: " + missing.slice(0, 8).map(x => hex(x[0])).join(" ") : "") +
         (p.error ? `\n${p.error}` : "");
@@ -37,19 +39,38 @@ function judge(p) {
 /// an event for all plugins; the ones without a function for it are not asked again
 function send(id) {
     for (const p of plugins) {
-        if (!p.loaded || p.silent.has(id)) continue;
+        if (!p.loaded || p.broken || p.silent.has(id)) continue;
         try {
+            const drawn = runtime.views.count;
             const patches = union.event(p.name, id);
+            if (!p.draws && runtime.views.count > drawn) { p.draws = true; judge(p); report(); }
             if (patches === null) { p.silent.add(id); continue; }
             if (patches.length > 0) { p.patches.push(...patches); judge(p); }
         } catch (e) {
             p.silent.add(id);
+            if (id === GAME_INIT) p.broken = true;      // it has not made its things: nothing more can work
             p.error = `event ${id}: ${e.message}`;
             judge(p);
             console.warn(`${p.name}: ${p.error}`);
         }
     }
 }
+
+// the settings of the plugins that the player has changed: {"SECTION.key": value}
+const settings = () => storage.get("settings", {});
+
+function setSetting(id, value) {
+    const all = { ...settings() };
+    if (value === undefined) delete all[id]; else all[id] = value;
+    storage.set("settings", all);
+    storage.save();
+}
+
+// without the game (the tests) there is no screen
+const display = {
+    size: () => typeof screen === "undefined" ? { width: 800, height: 600, gap: null } : screen.size(),
+    textSize: (text, font) => typeof screen === "undefined" ? { width: text.length * 90, height: 230 } : screen.textSize(text, font)
+};
 
 const symbol = name => typeof world === "undefined" ? null : world.symbol(name);
 
@@ -64,7 +85,11 @@ function start() {
             message = GothicJS.game === "G1" ? "GothicMod.exe is missing in the System folder." : "Gothic2.exe is missing in the System folder.";
             return;
         }
-        const r = createRuntime({ union, engine, symbol, log: t => console.warn(t) });
+        const r = createRuntime({
+            union, engine, symbol, display, log: t => console.warn(t),
+            store: { has: id => id in settings(), get: id => settings()[id] },
+            suggest: (section, key) => suggestions.option(display, section, key)
+        });
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
         r.define();
         runtime = r;
@@ -95,6 +120,15 @@ function report() {
 start();
 report();
 
+/// the player is in a world: a new one, or a savegame
+function enter() {
+    const hero = typeof player !== "undefined" && player.valid !== false ? player : null;
+    runtime.updatePlayer(hero);
+    for (const [name, content] of suggestions.files(hero)) union.file(name, content);
+}
+
+let drawn = false;
+
 events.on("tick", () => {
     if (runtime === null || typeof world === "undefined") return;
     const name = world.name();
@@ -102,13 +136,21 @@ events.on("tick", () => {
         const first = inWorld === "";
         inWorld = name;
         runtime.forget();
+        runtime.setGame(name !== "");
         if (name !== "") {
+            enter();
             // the plugins ask for the scripts of the game in Game_Init, so it waits for them
             if (!initialised) { initialised = true; send(GAME_INIT); report(); }
             send(first ? LOAD_GAME_END : LEVEL_END);
         }
     }
-    if (name !== "") send(GAME_LOOP);
+    if (name === "") return;
+    runtime.updatePlayer(typeof player !== "undefined" && player.valid !== false ? player : null);
+    runtime.views.begin();
+    for (const id of [PRE_LOOP, GAME_LOOP, POST_LOOP]) send(id);
+    const items = runtime.views.end();
+    if (typeof screen !== "undefined" && (items.length > 0 || drawn)) screen.draw(items);
+    drawn = items.length > 0;
 });
 
 // a hit with a weapon: the plugins may change how much of the strength and of the dexterity is added
@@ -139,6 +181,20 @@ if (typeof ui !== "undefined") {
             if (p.detail) ui.textWrapped(p.detail);
             ui.separator();
         }
+        const list = runtime === null ? [] : runtime.options.list();
+        if (list.length > 0) ui.text("Settings of the plugins");
+        for (const o of list) ui.withId(o.id, () => {
+            const label = `${o.key}  (${o.section})`;
+            const now = o.id in settings() ? settings()[o.id] : o.normal;
+            let next = now;
+            if (o.kind === "bool") next = ui.checkbox(label, now);
+            else {
+                ui.setNextWidth(ui.fontSize() * 8);
+                const typed = ui.inputText(label, String(now));
+                if (typed !== String(now)) next = o.kind === "text" ? typed : typed.trim() === "" ? o.normal : Number(typed);
+            }
+            if (next !== now && !Number.isNaN(next)) { setSetting(o.id, next === o.normal ? undefined : next); changed = true; }
+        });
         if (changed) ui.textWrapped("Reset the mod Union in the tab Mods to use the change.");
     });
 }

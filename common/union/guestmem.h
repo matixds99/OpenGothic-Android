@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <set>
+#include <utility>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -144,23 +146,25 @@ class GuestMem final {
 /// malloc of the plugins
 class GuestHeap final {
   public:
-    GuestHeap(GuestMem& mem, ptr32_t begin, uint32_t size):mem(mem), limit(begin+size) { unused[begin] = size; }
+    GuestHeap(GuestMem& mem, ptr32_t begin, uint32_t size):mem(mem), limit(begin+size) { add(begin,size); }
 
     ptr32_t alloc(uint32_t size, uint32_t align=16) {
       if(size>limit)
         return 0;
       size = (std::max<uint32_t>(size,1)+15u)&~15u;
       align = std::max<uint32_t>(align,16);
-      for(auto it=unused.begin(); it!=unused.end(); ++it) {
-        const ptr32_t  b = it->first, e = b+it->second;
+      // the smallest piece that is big enough
+      for(auto it=bySize.lower_bound({size,0}); it!=bySize.end(); ++it) {
+        const ptr32_t  b = it->second, e = b+it->first;
         const ptr32_t  a = (b+align-1)&~(align-1);
         if(a<b || a>e || e-a<size)
           continue;
-        unused.erase(it);
+        bySize.erase(it);
+        unused.erase(b);
         if(a>b)
-          unused[b] = a-b;
+          add(b,a-b);
         if(e>a+size)
-          unused[a+size] = e-a-size;
+          add(a+size,e-a-size);
         used[a] = size;
         mem.map(a,size);
         for(uint32_t i=0; i<size; i+=8)
@@ -180,16 +184,17 @@ class GuestHeap final {
       auto next = unused.lower_bound(b);
       if(next!=unused.end() && b+s==next->first) {
         s   += next->second;
-        next = unused.erase(next);
+        next = take(next);
         }
       if(next!=unused.begin()) {
         auto prev = std::prev(next);
         if(prev->first+prev->second==b) {
-          prev->second += s;
-          return;
+          b  = prev->first;
+          s += prev->second;
+          take(prev);
           }
         }
-      unused[b] = s;
+      add(b,s);
       }
 
     uint32_t sizeOf(ptr32_t a) const {
@@ -198,9 +203,19 @@ class GuestHeap final {
       }
 
   private:
-    GuestMem&                  mem;
-    ptr32_t                    limit;
-    std::map<ptr32_t,uint32_t> unused, used;
+    void add(ptr32_t a, uint32_t size) {
+      unused[a] = size;
+      bySize.emplace(size,a);
+      }
+    std::map<ptr32_t,uint32_t>::iterator take(std::map<ptr32_t,uint32_t>::iterator it) {
+      bySize.erase({it->second,it->first});
+      return unused.erase(it);
+      }
+
+    GuestMem&                            mem;
+    ptr32_t                              limit;
+    std::map<ptr32_t,uint32_t>           unused, used;
+    std::set<std::pair<uint32_t,ptr32_t>> bySize;            // the same as unused
   };
 
 }

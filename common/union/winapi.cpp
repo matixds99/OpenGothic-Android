@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
+#include <random>
 
 #include "typenames.h"
 
@@ -139,9 +140,9 @@ void Vm::setupWindows2() {
           {"Sleep",4},{"RtlUnwind",16},{"OutputDebugStringA",4},{"OutputDebugStringW",4},{"FreeEnvironmentStringsA",4},
           {"InterlockedFlushSList",4},{"InterlockedPushEntrySList",8},{"WaitForSingleObject",8},{"WaitForSingleObjectEx",12},
           {"GetConsoleWindow",0},{"AllocConsole",0},{"AttachConsole",4},{"FreeConsole",0},{"SetConsoleTitleW",4},{"SetConsoleTextAttribute",8},
-          {"GetConsoleMode",8},{"GetConsoleCP",0},{"GetConsoleOutputCP",0},{"GetFileType",4},{"GetThreadPriority",4},
+          {"GetConsoleMode",8},{"GetConsoleCP",0},{"GetConsoleOutputCP",0},{"GetThreadPriority",4},
           {"OpenProcess",12},{"CreateProcessA",40},{"WinExec",8},{"FindResourceA",12},{"FindResourceW",12},{"LoadResource",8},{"LockResource",4},{"SizeofResource",8},
-          {"CreateToolhelp32Snapshot",8},{"Module32First",8},{"Module32Next",8},{"LoadLibraryW",4},{"LoadLibraryExW",12},{"FreeResource",4},
+          {"CreateToolhelp32Snapshot",8},{"Module32First",8},{"Module32Next",8},{"LoadLibraryW",4},{"FreeResource",4},
           {"FindNextFileA",8},{"FindNextFileW",8},{"FormatMessageA",28},{"GetThreadContext",8},{"SetThreadContext",8},
           {"IsBadReadPtr",8},{"GetTimeZoneInformation",4},{"HeapSetInformation",16}});
   many(1,{{"InitializeCriticalSectionAndSpinCount",8},{"InitializeCriticalSectionEx",12},{"FindClose",4},{"SetEvent",4},{"ResetEvent",4},
@@ -149,7 +150,7 @@ void Vm::setupWindows2() {
           {"FreeLibrary",4},{"FlushFileBuffers",4},{"SetStdHandle",8},{"SetHandleCount",4},{"FreeEnvironmentStringsW",4},{"SetEnvironmentVariableW",8},
           {"CreateDirectoryA",8},{"CreateDirectoryW",8},{"DeleteFileA",4},{"MoveFileA",8},{"CopyFileA",12},{"RemoveDirectoryA",4},{"SetFileAttributesA",8},
           {"SetEndOfFile",4},{"IsValidCodePage",4},{"IsValidLocale",8},{"VerifyVersionInfoW",16}});
-  many(0xFFFFFFFFu,{{"GetStdHandle",4},{"FindFirstFileA",8},{"FindFirstFileExW",24},{"GetFileAttributesA",4},{"GetFileAttributesW",4},{"SetFilePointerEx",20}});
+  many(0xFFFFFFFFu,{{"GetStdHandle",4},{"FindFirstFileA",8},{"FindFirstFileExW",24},{"GetFileAttributesA",4},{"GetFileAttributesW",4}});
   many(0x409,{{"GetUserDefaultLCID",0},{"GetSystemDefaultLangID",0}});
   many(1250,{{"GetACP",0},{"GetOEMCP",0}});
   bind("GetVersion",0,constant(0x1DB10106));               // Windows 7
@@ -178,10 +179,13 @@ void Vm::setupWindows2() {
   interlocked("InterlockedExchangeAdd",    8,[](uint32_t v, C& c) { return v+c.arg(1); },true);
   interlocked("InterlockedCompareExchange",12,[](uint32_t v, C& c) { return v==c.arg(2) ? c.arg(1) : v; },true);
 
+  // Fls: the same, for fibers. The function that a plugin gives for the end of a thread is not needed
   bind("TlsAlloc",0,[this](C&) { tls.resize(++tlsNext); return tlsNext-1; });
-  bind("TlsFree", 4,constant(1));
-  bind("TlsGetValue",4,[this](C& c) -> uint32_t { lastError = 0; return c.arg(0)<tls.size() ? tls[c.arg(0)] : 0; });
-  bind("TlsSetValue",8,[this](C& c) -> uint32_t { if(c.arg(0)>=tls.size()) return 0; tls[c.arg(0)] = c.arg(1); return 1; });
+  bind("FlsAlloc",4,[this](C&) { tls.resize(++tlsNext); return tlsNext-1; });
+  for(auto* n:{"TlsFree","FlsFree"})
+    bind(n,4,constant(1));
+  for(auto* n:{"TlsGetValue","FlsGetValue"}) bind(n,4,[this](C& c) -> uint32_t { lastError = 0; return c.arg(0)<tls.size() ? tls[c.arg(0)] : 0; });
+  for(auto* n:{"TlsSetValue","FlsSetValue"}) bind(n,8,[this](C& c) -> uint32_t { if(c.arg(0)>=tls.size()) return 0; tls[c.arg(0)] = c.arg(1); return 1; });
 
   // the memory
   many(0x20000,{{"GetProcessHeap",0},{"HeapCreate",12}});
@@ -262,6 +266,14 @@ void Vm::setupWindows2() {
       return KernelHandle;
     auto* m = findModule(n);
     return m==nullptr ? 0 : m->base;
+    });
+  // the C library looks for the random numbers of Windows there (std::random_device)
+  bind("LoadLibraryExW",12,[this](C& c) -> uint32_t { return upper(wstr(c.arg(0),260)).starts_with("ADVAPI32") ? KernelHandle : 0; });
+  bind("SystemFunction036",8,[this](C& c) -> uint32_t {
+    std::random_device rnd;
+    for(uint32_t i=0; i<std::min<uint32_t>(c.arg(1),65536); ++i)
+      mem.write<uint8_t>(c.arg(0)+i,uint8_t(rnd()));
+    return 1;
     });
   bind("GetModuleHandleExW",12,[this](C& c) -> uint32_t { mem.write<uint32_t>(c.arg(2),0); return 0; });
   bind("SystemTimeToFileTime",8,[this](C& c) -> uint32_t { mem.write<uint64_t>(c.arg(1),134000000000000000ull); return 1; });
@@ -382,6 +394,20 @@ void Vm::setupWindows2() {
     };
   bind("ReadFile",20,[this,take](C& c) -> uint32_t { const auto n = take(c.arg(0),c.arg(1),c.arg(2)); if(c.arg(3)!=0) mem.write<uint32_t>(c.arg(3),n); return files.count(c.arg(0))!=0 ? 1 : 0; });
   bind("SetFilePointer",16,[seek](C& c) { return seek(c.arg(0),int32_t(c.arg(1)),c.arg(3)); });
+  // a file of the disk, the others are unknown
+  bind("GetFileType",4,[this](C& c) -> uint32_t { return files.count(c.arg(0))!=0 ? 1 : 0; });
+  bind("SetFilePointerEx",20,[this,seek](C& c) -> uint32_t {
+    if(files.count(c.arg(0))==0) {
+      lastError = 6;
+      return 0;
+      }
+    const uint32_t at = seek(c.arg(0),int32_t(c.arg(1)),c.arg(4));
+    if(c.arg(3)!=0) {
+      mem.write<uint32_t>(c.arg(3),at);
+      mem.write<uint32_t>(c.arg(3)+4,0);
+      }
+    return 1;
+    });
   bind("GetFileSize",8,[this](C& c) -> uint32_t { auto it = files.find(c.arg(0)); return it==files.end() ? uint32_t(-1) : uint32_t(it->second.data.size()); });
   for(Fn f:{Fn{"WriteFile",20},{"WriteConsoleA",20},{"WriteConsoleW",20}})
     bind(f.name,f.bytes,[this](C& c) -> uint32_t { if(c.arg(3)!=0) mem.write<uint32_t>(c.arg(3),c.arg(2)); return 1; });

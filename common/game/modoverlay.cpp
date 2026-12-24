@@ -1,0 +1,83 @@
+#include "modoverlay.h"
+
+#include <Tempest/Application>
+
+#include <algorithm>
+
+#include "resources.h"
+#include "utils/gthfont.h"
+
+using namespace Tempest;
+
+static constexpr float    Virtual  = 8192.f;
+static constexpr uint64_t LifeTime = 500;      // ms, a slow frame does not make the picture blink
+
+ModOverlay& ModOverlay::inst() {
+  static ModOverlay m;
+  return m;
+  }
+
+void ModOverlay::set(const std::string& mod, std::vector<Item>&& items) {
+  if(items.empty()) {
+    pictures.erase(mod);
+    return;
+    }
+  auto& p = pictures[mod];
+  p.time  = Application::tickCount();
+  p.items = std::move(items);
+  }
+
+void ModOverlay::setScreen(int iw, int ih, const Rect& gap) {
+  w    = iw;
+  h    = ih;
+  free = gap;
+  }
+
+bool ModOverlay::isFresh(const Picture& p) const {
+  return Application::tickCount()-p.time<LifeTime;
+  }
+
+float ModOverlay::fontScale() const {
+  return std::max(0.1f,std::min(float(w)/800.f,float(h)/600.f));
+  }
+
+bool ModOverlay::isGapUsed() const {
+  if(free.w<=0 || free.h<=0)
+    return false;
+  const float sx = float(w)/Virtual, sy = float(h)/Virtual;
+  for(auto& [mod,p]:pictures) {
+    if(!isFresh(p))
+      continue;
+    for(auto& i:p.items)
+      if(i.font.empty() && i.x*sx<float(free.x+free.w) && (i.x+i.w)*sx>float(free.x) &&
+         i.y*sy<float(free.y+free.h) && (i.y+i.h)*sy>float(free.y))
+        return true;
+    }
+  return false;
+  }
+
+void ModOverlay::paint(Painter& p) {
+  const float sx = float(w)/Virtual, sy = float(h)/Virtual;
+  for(auto it=pictures.begin(); it!=pictures.end();) {
+    if(!isFresh(it->second)) {
+      it = pictures.erase(it);
+      continue;
+      }
+    for(auto& i:it->second.items) {
+      const Color color(float((i.color>>16)&0xFF)/255.f,float((i.color>>8)&0xFF)/255.f,float(i.color&0xFF)/255.f,float(i.color>>24)/255.f);
+      if(!i.font.empty()) {
+        const auto fnt = Resources::font(i.font,Resources::FontType::Normal,fontScale()).tinted(color);
+        fnt.drawText(p,int(i.x*sx),int(i.y*sy)+fnt.pixelSize(),i.name);
+        continue;
+        }
+      const int  iw  = int(i.w*sx), ih = int(i.h*sy);
+      const auto tex = iw>0 && ih>0 ? Resources::loadTexture(i.name) : nullptr;
+      if(tex==nullptr)
+        continue;
+      p.setBrush(Brush(*tex,color,i.add ? Painter::Add : Painter::Alpha));
+      p.drawRect(int(i.x*sx),int(i.y*sy),iw,ih,0,0,tex->w(),tex->h());
+      }
+    ++it;
+    }
+  p.setBrush(Color(1.0));
+  }

@@ -23,6 +23,9 @@ They are only read, and they are never a part of this repository.
 | `common/union/typenames.*` | the names of the C++ types: the core compares the signature of a hook with them |
 | `common/scripting/api/api_union.cpp` | the object `union` for the scripts |
 | `mods/union/lib/engines.js` | the addresses and the layouts of the engines |
+| `mods/union/lib/views.js` | zCView, the windows, pictures and texts of a plugin: they become `screen.draw` |
+| `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the tab Union |
+| `mods/union/lib/suggestions.js` | places on the screen of a phone and files of savegames for plugins that need them |
 | `mods/union/lib/runtime.js` | the answers for the functions of the engine, the places that OpenGothic runs |
 
 A plugin hooks the engine by writing to its code: a jump at the begin of a function, another address in a `CALL` in the
@@ -36,8 +39,9 @@ middle of a function, other bytes. So the code of the original is not replaced b
 
 A plugin of Union 1.0 is loaded with the real `Shw32.dll`, which places its hooks. It gives a list of functions to the core
 (`Game_Entry`, `Game_Init`, `Game_Loop`, ...): `union.event(name, number)` calls one of them. The mod does it when the game starts,
-when the first world is there and in every frame. zSTRING and the memory are the original code of the exe (`union.allow`), the
-settings (`zCOption`) answer the default, the symbols of the scripts come from the game. A character keeps one address
+when the first world is there and in every frame. The numbers are the places in the table of the core
+(`unionvm.h`). zSTRING and the memory are the original code of the exe (`union.allow`), the
+settings (`zCOption`) answer what is set in the tab Union or the default, the symbols of the scripts come from the game. A character keeps one address
 as long as the world stays, because the plugins remember it.
 
 The other code of the engine does not run. A call of a function without an answer is an error of the plugin: the place
@@ -48,7 +52,7 @@ is switched off and the game goes on as without the plugin.
 `open()` → `false` without the program of the game, `list()` → `[{name, where}]`, `load(name)` → `{name, base, size, patches: [[address, size], ...]}`,
 `define(address, {args, cdecl, float}, fn)` (`fn(this, ...args)`, before the plugins are loaded), `allow(address[, end])` (the original code of
 this function or of this range may run), `event(name, number)` → the new patches or `null` (the plugin has no function for it), `call(address, ecx, ...args)`, `run(start, stop, {eax, ecx, edx, ebx, esp, ebp, esi, edi})` → the registers,
-`isPatched(address, size)`, `alloc(size)`, `free(address)`, `str(address[, text])`, `u8`, `u16`, `u32`, `i32`, `f32` `(address[, value])`.
+`file(name, content)` (a file that the plugins find in any folder, it is not on the disk), `isPatched(address, size)`, `alloc(size)`, `free(address)`, `str(address[, text])`, `u8`, `u16`, `u32`, `i32`, `f32` `(address[, value])`.
 What a plugin does wrong is an `Error`.
 
 ## What works
@@ -57,7 +61,8 @@ What a plugin does wrong is an `Error`.
 |---|---|
 | `ImproveWeaponDamageAssignment` | works in Gothic 1 and 2: a hit is stronger by the attribute that the weapon needs |
 | `zNoFriendlyFire` | the hits work in Gothic 1 and 2: the hero and the members of his party do not hurt each other. Its part for the focus is not used |
-| `SplashDamage`, `SoundDialogFocus`, `UnfuckedFlyingCreatures`, `zFastSaveLoadGame`, `HackChest`, `FreeAim`, `EngineFixes`, `Union_Wisp_h`, `DMusic8`, `Gothic1_Fix`, `MSAPISynthDialogs`, `zUnionUtils`, `Union_TimedOverlays`, `Union_Hotbar`, `Union_XP_Bar`, `UnionPlugin_AcrobaticSwitch`, `zViewExtender`, `zParserExtender` | loaded, but OpenGothic does not run the places that they change yet |
+| `Union_XP_Bar` | works in Gothic 1 and 2: the bar of the experience, the level and the points for learning. On a phone it is between the bars of the life and of the mana. The key that hides it does not work |
+| `SplashDamage`, `SoundDialogFocus`, `UnfuckedFlyingCreatures`, `zFastSaveLoadGame`, `HackChest`, `FreeAim`, `EngineFixes`, `Union_Wisp_h`, `DMusic8`, `Gothic1_Fix`, `MSAPISynthDialogs`, `zUnionUtils`, `Union_TimedOverlays`, `Union_Hotbar`, `zUtilities`, `UnionPlugin_AcrobaticSwitch`, `zViewExtender`, `zParserExtender` | loaded, but OpenGothic does not run the places that they change yet |
 | `zBugFixes`, `zMarkItems`, `zMiscUtils`, `zTorchControl`, `Union_QuickLoot` | need the streams of the C++ library |
 | `FixSoundManager`, `Union_Adv_Inventory` | not yet |
 | `zBinkFix` | not needed: OpenGothic plays the videos itself |

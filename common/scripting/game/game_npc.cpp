@@ -17,7 +17,7 @@ namespace {
 
 enum Prop : int {
   Valid, Id, Name, Instance, Level, Health, MaxHealth, Mana, MaxMana, Strength, Dexterity, Experience, Dead, GuildOf,
-  IsPlayer, X, Y, Z, Position, Rotation, Puppet, InstanceId, WeaponState_, WeaponItem, Overlays, Armor, RangedItem, Unconscious, Talking, RangedShots, CompatibilityState, Target
+  IsPlayer, X, Y, Z, Position, Rotation, Puppet, InstanceId, WeaponState_, WeaponItem, Overlays, Armor, RangedItem, Unconscious, Talking, RangedShots, CompatibilityState, Target, ExperienceNext, LearningPoints
   };
 
 constexpr const char* HiddenId    = "__id";
@@ -49,6 +49,8 @@ JSValue get(JSContext* ctx, JSValueConst obj, int prop) {
     case Strength:   return JS_NewInt32(ctx,npc->attribute(ATR_STRENGTH));
     case Dexterity:  return JS_NewInt32(ctx,npc->attribute(ATR_DEXTERITY));
     case Experience: return JS_NewInt32(ctx,npc->experience());
+    case ExperienceNext: return JS_NewInt32(ctx,npc->experienceNext());
+    case LearningPoints: return JS_NewInt32(ctx,npc->learningPoints());
     case Dead:       return JS_NewBool(ctx,npc->isDead());
     case GuildOf:      return JS_NewUint32(ctx,npc->guild());
     case IsPlayer:   return JS_NewBool(ctx,npc->isPlayer());
@@ -576,6 +578,8 @@ void game::installNpc(JSContext* ctx) {
   getter(ctx,proto,"rangedShots",RangedShots);
   getter(ctx,proto,"compatibilityState",CompatibilityState);
   getter(ctx,proto,"target",     Target);
+  getter(ctx,proto,"experienceNext",ExperienceNext);
+  getter(ctx,proto,"learningPoints",LearningPoints);
 
   js::fn(ctx,proto,"setHealth", setHealth,1);
   js::fn(ctx,proto,"heal",      heal,1);

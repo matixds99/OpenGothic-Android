@@ -23,6 +23,7 @@
 #include "world/triggers/abstracttrigger.h"
 #include "world/objects/npc.h"
 #include "world/objects/item.h"
+#include "game/modoverlay.h"
 #include "game/originalsave.h"
 #include "game/serialize.h"
 #include "game/globaleffects.h"
@@ -221,6 +222,7 @@ void MainWindow::paintEvent(PaintEvent& event) {
   dmaModels[cmdId].reset();
   Painter p(event);
   auto world = Gothic::inst().world();
+  ModOverlay::inst().setScreen(w(),h(),touchBarsGap());
   auto st    = Gothic::inst().checkLoading();
 
   if(!Gothic::inst().isInGame() && st==Gothic::LoadState::Idle && background.isEmpty()) {
@@ -293,6 +295,7 @@ void MainWindow::paintEvent(PaintEvent& event) {
         drawTouchBars(p,*pl);
 #endif
         if (screenBars) {
+          ModOverlay::inst().paint(p);
           auto& opt = Gothic::options();
           float hp  = float(pl->attribute(ATR_HITPOINTS))/float(pl->attribute(ATR_HITPOINTSMAX));
           float mp  = float(pl->attribute(ATR_MANA))     /float(pl->attribute(ATR_MANAMAX));
@@ -955,6 +958,23 @@ void MainWindow::drawBar(Painter &p, const Tempest::Texture2d* bar, int x, int y
              0,0,bar->w(),bar->h());
   }
 
+/// The place between the bars over the hotbar of the touch interface, see drawTouchBars
+Rect MainWindow::touchBarsGap() const {
+#ifdef OPENGOTHIC_TOUCH_UI
+  if(barBack==nullptr)
+    return Rect();
+  const float s     = std::min(float(w())/1000.f,float(h())/440.f);
+  const float slot  = Mobile::hotbarSlot(float(AndroidInput::preferences().buttons)/100.f);
+  const int   half  = int(slot*5*s);
+  const int   width = int(slot*3.2f*s);
+  const int   y     = h()-int((Mobile::HotbarBottom+slot+9)*s);
+  const int   bh    = int(float(barBack->h())*float(width)/float(std::max(barBack->w(),1)));
+  return Rect(w()/2-half+width,y-bh,2*(half-width),bh);
+#else
+  return Rect();
+#endif
+  }
+
 #ifdef OPENGOTHIC_TOUCH_UI
 /// The bars of the original interface: life on the left above the hotbar, mana on the right, oxygen under water
 void MainWindow::drawTouchBars(Painter& p, Npc& pl) {
@@ -1023,6 +1043,10 @@ void MainWindow::drawTouchBars(Painter& p, Npc& pl) {
     drawBar(p,barMana,xr,y,width,mp,AlignLeft | AlignBottom);
     }
 
+  // what the mods draw, a bar of the experience of a plugin takes the place of the number
+  ModOverlay::inst().paint(p);
+  const bool xpFree = !ModOverlay::inst().isGapUsed();
+
   const int bh = barHeight(width);
   if(numbers) {
     hudFont.fit(hpText,width,h());
@@ -1038,7 +1062,7 @@ void MainWindow::drawTouchBars(Painter& p, Npc& pl) {
     if(!pl.isDive())
       drawText(mpText,xr+(width-hudFont.textSize(mpText).w)/2,top);
     }
-  if(xp) {
+  if(xp && xpFree) {
     // between the bars, on the level of the frames
     drawText(xpText,w()/2-hudFont.textSize(xpText).w/2,y-(bh-th)/2);
     }

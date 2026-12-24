@@ -4,6 +4,7 @@
 #include "scripting/modhost.h"
 #include "union/unionvm.h"
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -136,7 +137,72 @@ const char* const npcScript = R"js(
 globalThis.testNpc = (id, attitudes, extra) => Object.assign({ id, attitudes, isPlayer: false, strength: 50, dexterity: 20, health: 10, maxHealth: 10,
   weaponState: 0, instanceId: 100 + id, target: null, aiVar: i => 0, attitude(o) { return o.id in this.attitudes ? this.attitudes[o.id] : 2; } }, extra);
 globalThis.player = testNpc(0, {}, { isPlayer: true });
+Object.assign(player, { level: 7, experience: 15200, experienceNext: 18000, learningPoints: 10, mana: 5, maxMana: 5, talking: false });
+globalThis.drawn = [];
+globalThis.screen = {
+  size: () => ({ width: 2400, height: 1080, gap: { x: 3400, y: 6500, width: 1392, height: 260 } }),
+  textSize: (text, font) => ({ width: text.length * 55, height: 230 }),
+  draw: items => { drawn = items; if (globalThis.onDraw) onDraw(items); }
+};
 globalThis.world = { name: () => "TEST.ZEN", symbol: n => n === "AIV_PARTYMEMBER" ? { index: 7, value: 15 } : null };
+)js";
+
+/// the calls that a plugin makes, at the addresses of Gothic 2
+const char* const viewScript = R"js(
+const { createViews } = require("./lib/views.js");
+const { view } = require("./lib/engines.js").G2;
+const f = view.functions;
+const check = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: ${JSON.stringify(a)} is not ${JSON.stringify(b)}`); };
+if (!union.open()) throw new Error("no exe");
+const string = s => { const p = union.alloc(20), t = union.alloc(64); union.str(t, s); union.u32(p + 8, t); return p; };
+const text = p => union.str(union.u32(p + 8));
+const display = { size: () => ({ width: 1600, height: 900 }), textSize: (t, font) => ({ width: t.length * 100, height: 200 }) };
+const views = createViews({ union, view, text, makeText: (p, v) => union.u32(p + 8, union.u32(string(v) + 8)), display });
+views.define();
+const call = (name, self, ...a) => union.call(f[name], self, ...a);
+const main = union.u32(view.screen);
+check("table", union.u32(main), view.vtable);
+
+const bar = union.alloc(view.size), number = union.alloc(4), color = union.alloc(4);
+call("createAt", bar, 0, 0, 8191, 8191, 2);
+check("size", [union.i32(bar + view.width), union.i32(bar + view.height)], [8192, 8192]);
+call("setPos", bar, 1024, 4096);
+call("setSize", bar, 4096, 2048);
+call("insertBack", bar, string("bar_xp"));
+union.u32(number, 3);
+call("setBlend", bar, number);
+call("setTransparency", bar, 128);
+union.call(view.color, color, 1, 2, 3, 255);
+check("color", union.u32(color), 0xFF010203);
+call("setFontColor", bar, color);
+call("print", bar, 4096, 0, string("LP: \u0142"));
+call("printCXY", bar, string("ab"));
+views.begin();
+call("insertItem", main, bar, 0);
+call("blit", bar);
+call("removeItem", main, bar);
+const picture = [
+    { image: "BAR_XP.TGA", x: 1024, y: 4096, width: 4096, height: 2048, color: 0x80FFFFFF, add: true },
+    { text: "LP: \u0142", font: "FONT_OLD_10_WHITE.TGA", x: 3072, y: 4096, color: 0xFF010203 },
+    { text: "ab", font: "FONT_OLD_10_WHITE.TGA", x: 1024 + 1948, y: 4096 + 924, color: 0xFF010203 }];
+check("drawn", views.end(), picture);
+
+// a window that stays is drawn in every frame, the one in it is moved with it; the texts of the screen are for one frame
+const inner = union.alloc(view.size);
+call("createAt", inner, 0, 0, 4095, 4095, 2);
+call("insertBack", inner, string("X.TGA"));
+call("clear", bar);
+call("insertItem", main, bar, 0);
+call("insertItem", bar, inner, 0);
+views.begin();
+call("print", main, 10, 20, string("once"));
+check("stays", views.end().map(i => [i.image || i.text, i.x, i.width || 0]), [["BAR_XP.TGA", 1024, 4096], ["X.TGA", 1024, 2048], ["once", 10, 0]]);
+views.begin();
+call("destroy", bar);
+check("gone", views.end(), []);
+check("pixels", call("nax", main, 4096), 800);
+check("font", [call("fontY", main), call("fontSize", main, string("abc"))], [200, 300]);
+console.log("views: ok");
 )js";
 
 /// a hit: both characters are expressions of JavaScript
@@ -256,6 +322,14 @@ int main(int argc, char** argv) {
   host.stop(*mod);
   CHECK(bonus({})==50);
 
+  // the windows of the interface (zCView): a plugin makes one, puts a picture and texts in it and draws it
+  std::ofstream(root/"mods"/"union"/"index.js",std::ios::binary) << viewScript;
+  exe = fakeExe();
+  restart({});
+  CHECK(logged("views: ok"));
+  host.stop(*mod);
+  fs::copy_file(fs::path(argv[1])/"mods"/"union"/"index.js",root/"mods"/"union"/"index.js",fs::copy_options::overwrite_existing);
+
   // Shw32.dll next to the exe is the core of Union for the plugins that need it
   if(argc>3)
     dll.clear();
@@ -276,7 +350,26 @@ int main(int argc, char** argv) {
     const Hit strong, quick{4,50,20,3,{5,0,0},{30,0,0},true}, both{4,50,20,3,{4,5,0},{30,30,0},true}, fist{2,50,20,1,{},{},false};
     std::printf("  strength 50, dexterity 20: a weapon of strength %d, of dexterity %d, of both %d, fists %d\n",bonus(strong),bonus(quick),bonus(both),bonus(fist));
     }
+  const auto frame = [&] { host.emit("tick",[](JSContext* ctx) { return JS_NewObject(ctx); }); };
+  if(argc>4) {
+    // all of them together, and what a frame costs
+    std::map<std::string,std::string> all;
+    for(int i=3; i<argc; ++i)
+      all[fs::path(argv[i]).filename().string()] = slurp(argv[i]);
+    exe = slurp(argv[2]);
+    restart(all);
+    frame();
+    std::printf("together:\n");
+    for(auto& l:host.lines())
+      if(l.source=="union")
+        std::printf("%s\n",l.text.c_str());
+    const auto t = std::chrono::steady_clock::now();
+    for(int i=0; i<200; ++i)
+      frame();
+    std::printf("  a frame: %.3f ms\n",std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count()/200);
+    }
   if(argc>3) {
+    host.logSink = {};
     const auto say = [](const char* what, bool v) { std::printf("  %s: %s\n",what,v ? "hurts" : "nothing"); };
     say("player -> friend in the party",isAllowed("player.attitudes={5:3}; player.weaponState=3; player","testNpc(5,{0:3},{aiVar:i=>i===15?1:0})"));
     say("player -> friend",isAllowed("player.attitudes={6:3}; player","testNpc(6,{0:3},{})"));

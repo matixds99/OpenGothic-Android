@@ -1,9 +1,16 @@
 #include "scripting/gameapi.h"
 
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
 #include "scripting/modjs.h"
 #include "scripting/modutil.h"
+#include "game/modoverlay.h"
 #include "game/worldmarkers.h"
 #include "gothic.h"
+#include "resources.h"
+#include "utils/gthfont.h"
 
 using namespace Scripting;
 
@@ -38,6 +45,91 @@ JSValue marker(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return JS_UNDEFINED;
   }
 
+float real(JSContext* ctx, JSValueConst obj, const char* key) {
+  JSValue v = JS_GetPropertyStr(ctx,obj,key);
+  double  d = 0;
+  if(JS_IsNumber(v))
+    JS_ToFloat64(ctx,&d,v);
+  JS_FreeValue(ctx,v);
+  return std::isfinite(d) ? float(std::clamp(d,-1e6,1e6)) : 0.f;
+  }
+
+std::string string(JSContext* ctx, JSValueConst obj, const char* key) {
+  JSValue     v = JS_GetPropertyStr(ctx,obj,key);
+  std::string s = JS_IsString(v) ? js::str(ctx,v) : std::string();
+  JS_FreeValue(ctx,v);
+  return s;
+  }
+
+/// screen.draw(items): the picture of the mod for this frame, it must be given again in every frame (in "tick").
+/// {image, x, y, width, height, color, add} or {text, font, x, y, color}; 0..8192 is the whole screen, color is 0xAARRGGBB
+JSValue draw(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  std::vector<ModOverlay::Item> items;
+  int64_t                       size = 0;
+  if(argc>0 && JS_IsArray(argv[0]) && JS_GetLength(ctx,argv[0],&size)<0)
+    return JS_EXCEPTION;
+  for(int64_t i=0; i<std::min<int64_t>(size,4096); ++i) {
+    JSValue o = JS_GetPropertyInt64(ctx,argv[0],i);
+    if(JS_IsObject(o)) {
+      ModOverlay::Item it;
+      it.x = real(ctx,o,"x");
+      it.y = real(ctx,o,"y");
+      JSValue c = JS_GetPropertyStr(ctx,o,"color");
+      if(JS_IsNumber(c))
+        JS_ToUint32(ctx,&it.color,c);
+      JS_FreeValue(ctx,c);
+      it.name = string(ctx,o,"image");
+      if(it.name.empty()) {
+        it.name = utf8ToGame(string(ctx,o,"text"));
+        it.font = string(ctx,o,"font");
+        if(it.font.empty())
+          it.font = "FONT_OLD_10_WHITE.TGA";
+        } else {
+        it.w = real(ctx,o,"width");
+        it.h = real(ctx,o,"height");
+        js::getBool(ctx,o,"add",it.add);
+        }
+      if(!it.name.empty())
+        items.push_back(std::move(it));
+      }
+    JS_FreeValue(ctx,o);
+    }
+  ModOverlay::inst().set(js::mod(ctx).manifest.id,std::move(items));
+  return JS_UNDEFINED;
+  }
+
+/// screen.textSize(text, font): {width, height} as drawn by screen.draw, 0..8192 is the whole screen
+JSValue textSize(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto&       o    = ModOverlay::inst();
+  const auto  text = argc>0 ? utf8ToGame(js::str(ctx,argv[0])) : std::string();
+  const auto  font = argc>1 ? js::str(ctx,argv[1]) : std::string();
+  const auto& fnt  = Resources::font(font,Resources::FontType::Normal,o.fontScale());
+  JSValue     r    = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx,r,"width", JS_NewFloat64(ctx,double(fnt.textSize(text).w)*8192.0/std::max(1,o.width())));
+  JS_SetPropertyStr(ctx,r,"height",JS_NewFloat64(ctx,double(fnt.pixelSize())*8192.0/std::max(1,o.height())));
+  return r;
+  }
+
+/// screen.size(): {width, height} in pixels and `gap`, the free place between the bars of the touch interface
+/// ({x, y, width, height}, 0..8192 is the whole screen) or null
+JSValue size(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  auto&   o = ModOverlay::inst();
+  JSValue r = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx,r,"width", JS_NewInt32(ctx,o.width()));
+  JS_SetPropertyStr(ctx,r,"height",JS_NewInt32(ctx,o.height()));
+  JSValue g = JS_NULL;
+  if(o.gap().w>0 && o.gap().h>0 && o.width()>0 && o.height()>0) {
+    const double sx = 8192.0/o.width(), sy = 8192.0/o.height();
+    g = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx,g,"x",     JS_NewFloat64(ctx,o.gap().x*sx));
+    JS_SetPropertyStr(ctx,g,"y",     JS_NewFloat64(ctx,o.gap().y*sy));
+    JS_SetPropertyStr(ctx,g,"width", JS_NewFloat64(ctx,o.gap().w*sx));
+    JS_SetPropertyStr(ctx,g,"height",JS_NewFloat64(ctx,o.gap().h*sy));
+    }
+  JS_SetPropertyStr(ctx,r,"gap",g);
+  return r;
+  }
+
 }
 
 /// screen: what the player sees
@@ -46,6 +138,9 @@ void game::installScreen(JSContext* ctx) {
   JSValue screen = JS_NewObject(ctx);
   js::fn(ctx,screen,"print",print,1);
   js::fn(ctx,screen,"marker",marker,4);
+  js::fn(ctx,screen,"draw",draw,1);
+  js::fn(ctx,screen,"textSize",textSize,2);
+  js::fn(ctx,screen,"size",size,0);
   JS_SetPropertyStr(ctx,global,"screen",screen);
   JS_FreeValue(ctx,global);
   }

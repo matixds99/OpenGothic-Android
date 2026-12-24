@@ -86,6 +86,7 @@ class MainWindow : public Tempest::Window {
     void drawTouchBars(Tempest::Painter& p, Npc& pl);
 #endif
     void drawDmaOverlay(Tempest::Painter& p);
+    Tempest::Rect touchBarsGap() const;
     std::vector<GameScript::DmaOverlayItem> dmaOverlay;
     InventoryRenderer dmaModels[Resources::MaxFramesInFlight];
     void drawMsg(Tempest::Painter& p);

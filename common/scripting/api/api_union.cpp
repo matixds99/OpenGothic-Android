@@ -1,6 +1,9 @@
 #include "scripting/modjs.h"
+#include "scripting/modutil.h"
 
+#include <cctype>
 #include <cstring>
+#include <map>
 #include <memory>
 
 #include "union/unionvm.h"
@@ -17,7 +20,17 @@ struct State {
   std::unique_ptr<Union::Vm> vm;
   std::vector<JSValue>       answers;          // the functions of union.define
   int                        depth = 0;
+  std::map<std::string,std::string> files;     // union.file, by the name in upper case
   };
+
+std::string upperName(std::string path) {
+  const auto at = path.find_last_of("/\\");
+  if(at!=std::string::npos)
+    path.erase(0,at+1);
+  for(auto& c:path)
+    c = char(std::toupper(uint8_t(c)));
+  return path;
+  }
 
 State& state(JSContext* ctx) {
   auto& s = js::mod(ctx).unionState;
@@ -73,7 +86,13 @@ JSValue open(JSContext* ctx, JSValueConst, int, JSValueConst*) {
     vm->engine   = host.gameName()=="G1" ? 1 : 4;
     vm->log      = [](const std::string& t) { ModHost::inst().log(ModHost::LogLine::Debug,"union",t); };
     vm->library  = [](const std::string& n, std::string& f) { auto& h = ModHost::inst(); return h.unionRead && h.unionRead(n,f); };
-    vm->readFile = [](const std::string& n, std::string& f) { auto& h = ModHost::inst(); return h.unionFile && h.unionFile(n,f); };
+    vm->readFile = [st = &s](const std::string& n, std::string& f) {
+      if(auto i = st->files.find(upperName(n)); i!=st->files.end()) {
+        f = i->second;
+        return true;
+        }
+      auto& h = ModHost::inst(); return h.unionFile && h.unionFile(n,f);
+      };
     vm->loadExe(exe);
     for(auto& f:s.answers)
       JS_FreeValue(ctx,f);
@@ -190,7 +209,7 @@ JSValue allow(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   }
 
 /// union.event(plugin, number): calls the function that the plugin has given to the core of Union for the event (0 Game_Entry,
-/// 1 Game_Init, 4 Game_Loop, ...). null: it has none, else the changes in the exe that it has made in 0 and 1.
+/// 1 Game_Init, 3 Game_Loop, ...). null: it has none, else the changes in the exe that it has made in 0 and 1.
 JSValue event(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   if(argc<2)
     return JS_ThrowTypeError(ctx,"union.event(plugin, number)");
@@ -262,6 +281,18 @@ JSValue run(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     });
   }
 
+/// union.file(name, content): a file that a plugin finds in any folder, without it on the disk. No content: it is gone
+JSValue file(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  if(argc<1)
+    return JS_ThrowTypeError(ctx,"union.file(name, content)");
+  const auto name = upperName(js::str(ctx,argv[0]));
+  if(argc<2 || JS_IsNull(argv[1]) || JS_IsUndefined(argv[1]))
+    state(ctx).files.erase(name);
+  else
+    state(ctx).files[name] = js::str(ctx,argv[1]);
+  return JS_UNDEFINED;
+  }
+
 /// union.isPatched(address, size): a plugin has changed the code there
 JSValue isPatched(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return guarded(ctx,[&] {
@@ -321,10 +352,11 @@ JSValue text(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     const uint32_t a   = argument(ctx,argc,argv,0);
     if(argc>1) {
       const auto s = js::str(ctx,argv[1]);
-      mem.copyIn(a,s.c_str(),uint32_t(s.size()+1));
+      const auto g = utf8ToGame(s);                         // the texts of the game have one byte for a letter
+      mem.copyIn(a,g.c_str(),uint32_t(g.size()+1));
       return JS_UNDEFINED;
       }
-    const auto s = mem.cstr(a);
+    const auto s = gameToUtf8(mem.cstr(a));
     return JS_NewStringLen(ctx,s.data(),s.size());
     });
   }
@@ -343,6 +375,7 @@ void api::installUnion(JSContext* ctx) {
   js::fn(ctx,o,"call",     call,     2);
   js::fn(ctx,o,"run",      run,      3);
   js::fn(ctx,o,"isPatched",isPatched,2);
+  js::fn(ctx,o,"file",     file,     2);
   js::fn(ctx,o,"alloc",    alloc,    1);
   js::fn(ctx,o,"free",     release,  1);
   js::fn(ctx,o,"str",      text,     1);

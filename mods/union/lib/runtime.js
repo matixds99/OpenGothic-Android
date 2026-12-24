@@ -1,18 +1,17 @@
 // The engine that the plugins see: the answers for the functions of the engine and the places that OpenGothic runs.
 "use strict";
 
+const { createViews } = require("./views.js");
+const { createOptions } = require("./options.js");
+
 const ATR_STRENGTH = 4, ATR_DEXTERITY = 5;
 const POINT = 64;                       // DAM_POINT
 
 /// npc.weaponState -> the weapon mode of the engine, which has a dagger at 2
 const weaponMode = who => who.weaponState < 2 ? who.weaponState : who.weaponState + 1;
 
-/// a float that was given as a number of 32 bits
-const bits = new DataView(new ArrayBuffer(4));
-const toFloat = v => { bits.setUint32(0, v); return bits.getFloat32(0); };
-
 /// `symbol(name)` looks into the scripts of the game: {index, value} or null
-function createRuntime({ union, engine, log, symbol }) {
+function createRuntime({ union, engine, log, symbol, display, store, suggest }) {
     // the characters that the plugins have seen: they remember the addresses, so a character keeps its own
     const objects = new Map();          // id -> address
     const characters = new Map();       // address -> the character of the last call
@@ -20,22 +19,34 @@ function createRuntime({ union, engine, log, symbol }) {
     let attacker = null, attackerPtr = 0, victimPtr = 0, weaponPtr = 0, damagePtr = 0;
     // the hit of OnDamage: true when the original function was reached
     let reached = false;
+    let hero = null, gamePtr = 0, inputPtr = 0;
     const symbols = new Map();          // address of a zCPar_Symbol -> value
     const symbolPtr = new Map();        // name -> address
     const off = new Set();              // the places where a plugin has failed
 
+    /// health, its maximum, mana, its maximum, strength, dexterity: the order of the engine
+    const attributesOf = who => [who.health, who.maxHealth, who.mana, who.maxMana, who.strength, who.dexterity];
     const isAttacker = ptr => attacker !== null && ptr === attackerPtr;
     const zstring = ptr => { const text = union.u32(ptr + 8); return text === 0 ? "" : union.str(text); };
+    let textPtr = 0, textSize = 0;
+    const makeText = (ptr, value) => {
+        const need = value.length * 4 + 1;
+        if (need > textSize) { textSize = need + 256; textPtr = union.alloc(textSize); }
+        union.str(textPtr, value);
+        union.call(engine.zstring.create, ptr, textPtr);
+    };
+    const views = createViews({ union, view: engine.view, text: zstring, makeText, display });
+    const options = createOptions({ union, option: engine.option, text: zstring, makeText, store, suggest });
 
     function define() {
-        const { npc, option, parser } = engine;
+        const { npc, parser, game } = engine;
         for (const address of engine.zstring.methods) union.allow(address);
         for (const [begin, end] of engine.ranges) union.allow(begin, end);
 
         union.define(npc.getAttribute, { args: 1 }, (self, id) => {
             const who = isAttacker(self) ? attacker : characters.get(self);
             if (!who) return 0;
-            return id === ATR_STRENGTH ? who.strength : id === ATR_DEXTERITY ? who.dexterity : id === 0 ? who.health : id === 1 ? who.maxHealth : 0;
+            return isAttacker(self) ? (id === ATR_STRENGTH ? who.strength : id === ATR_DEXTERITY ? who.dexterity : 0) : attributesOf(who)[id] || 0;
         });
         union.define(npc.getWeaponMode, {}, self => isAttacker(self) ? attacker.weaponMode : characters.has(self) ? weaponMode(characters.get(self)) : 0);
         for (const address of [npc.getWeapon, npc.getEquippedMelee, npc.getEquippedRanged])
@@ -48,15 +59,26 @@ function createRuntime({ union, engine, log, symbol }) {
         union.define(npc.isAPlayer, {}, self => characters.has(self) && characters.get(self).isPlayer);
         union.define(npc.onDamage, { args: 1 }, () => { reached = true; return 0; });
 
-        // the settings: what the plugin takes when nothing is set
-        for (const address of option.read) union.define(address, { args: 3 }, (self, section, key, value) => value);
-        for (const address of option.readFloat) union.define(address, { args: 3, float: true }, (self, section, key, value) => toFloat(value));
-        for (const address of option.readText) union.define(address, { args: 4 }, (self, result, section, key, value) => {
-            union.call(engine.zstring.create, result, value);
-            return result;
-        });
-        for (const address of option.write) union.define(address, { args: 4 }, () => 1);
-        for (const address of option.exists) union.define(address, { args: 2 }, () => 0);
+        union.define(npc.getInstance, {}, self => characters.has(self) ? characters.get(self).instanceId : 0);
+        // nothing is drawn over the inventory, see screen.draw
+        union.define(npc.isInventoryOpen, {}, () => 0);
+
+        options.define();
+        views.define();
+
+        // the game itself: zeros, and only while a world is there
+        gamePtr = union.alloc(0x400);
+        for (let i = 0; i < 0x400; i += 4) union.u32(gamePtr + i, 0);
+        const information = union.alloc(0x100);
+        union.define(game.information, { cdecl: true }, () => information);
+        union.define(game.informationFinished, {}, () => !(hero && hero.talking));
+        union.define(game.slotDir, { args: 2 }, (self, result) => { makeText(result, "current\\"); return result; });
+        // the keys: there is no keyboard on a phone
+        inputPtr = union.alloc(0x1000);
+        union.u32(inputPtr, game.inputVtable);
+        union.u32(game.input, inputPtr);
+        union.define(game.keyPressed, { args: 1 }, () => 0);
+        union.define(game.keyToggled, { args: 1 }, () => 0);
 
         // the scripts of the game
         union.define(parser.getIndex, { args: 1 }, (self, name) => {
@@ -104,6 +126,7 @@ function createRuntime({ union, engine, log, symbol }) {
             ptr = union.alloc(npc.size);
             objects.set(who.id, ptr);
             union.u32(ptr, npc.vtable);
+            union.u32(ptr + npc.inventory, npc.inventoryVtable);
         }
         characters.set(ptr, who);
         return ptr;
@@ -121,10 +144,27 @@ function createRuntime({ union, engine, log, symbol }) {
         return ptr;
     }
 
+    /// what the plugins read of the player in every frame
+    function updatePlayer(who) {
+        const { npc } = engine;
+        hero = who;
+        if (who === null) { union.u32(npc.player, 0); return; }
+        const ptr = object(who);
+        attributesOf(who).forEach((v, i) => union.u32(ptr + npc.attributes + i * 4, v));
+        for (const [field, v] of [["level", who.level], ["experience", who.experience], ["experienceNext", who.experienceNext], ["learningPoints", who.learningPoints],
+                                  ["instance", who.instanceId], ["fightMode", weaponMode(who)]])
+            union.u32(ptr + npc[field], v);
+        union.u32(npc.player, ptr);
+    }
+
+    /// a world is there or not: the plugins look at the pointer of the game
+    function setGame(on) { union.u32(engine.game.pointer, on ? gamePtr : 0); }
+
     /// another world has other characters
     function forget() {
         objects.clear();
         characters.clear();
+        hero = null;
         union.u32(engine.npc.player, 0);
     }
 
@@ -184,7 +224,7 @@ function createRuntime({ union, engine, log, symbol }) {
         });
     }
 
-    return { define, matches, isServed, attributeBonus, isHitAllowed, forget };
+    return { define, matches, isServed, attributeBonus, isHitAllowed, forget, updatePlayer, setGame, views, options };
 }
 
 exports.createRuntime = createRuntime;
