@@ -37,6 +37,17 @@ class DirectMemory {
 
     // hooks
     void        tick(uint64_t dt);
+    /// oCNpc.inventory2_oCItemContainer_contents of a character while a script runs (B_RefreshAtInsert): its items as a list of the
+    /// memory. The end frees the list and the pointers made for it
+    struct InventoryScope final {
+      using ptr32_t = Compatibility::ptr32_t;
+      DirectMemory*        owner = nullptr;
+      Npc*                 npc   = nullptr;
+      ptr32_t              list  = 0, before = 0;
+      std::vector<ptr32_t> made;
+      InventoryScope(DirectMemory* dma, Npc& npc);
+      ~InventoryScope();
+      };
     void        eventPlayAni(Npc& npc, std::string_view ani);
 
     /// The state of the registers and of the stack at a place that the libraries hook. The scripts of the hooks read and
@@ -446,6 +457,13 @@ class DirectMemory {
     ptr32_t     screenView = 0;   // the global zCView* screen of the engine (0xAB6468)
     ptr32_t     earthquake = 0;
     void        refreshNpcList();
+    // the list of the items of the hero (oCNpc.inventory2_oCItemContainer_contents), made again when they change
+    std::weak_ptr<zenkit::INpc> inventoryHero;
+    ptr32_t     inventoryList = 0;
+    uint64_t    inventorySign = 0;
+    bool        inventoryListUsed = false;   // the scripts have oCNpc.inventory2_oCItemContainer_contents
+    auto        makeInventoryList(Npc& npc, std::vector<ptr32_t>* made, uint64_t* sign) -> ptr32_t;
+    void        refreshHeroInventory();
     void        setupInstanceAliases();
     auto        searchVobsByName(std::string_view name) -> std::vector<ptr32_t>;
     auto        vobNamesSearchedByScripts() -> std::vector<std::string>;

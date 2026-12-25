@@ -256,14 +256,14 @@ void MainWindow::paintEvent(PaintEvent& event) {
     if(st==Gothic::LoadState::Saving) {
       drawSaving(p);
       } else {
+      // black under the picture: the old engine draws it with its alpha, and the alpha of LOADING.TGA of New Balance hides a white
+      // picture (it was a white screen here)
+      p.setBrush(Brush(Color(0.f,0.f,0.f,1.f),Painter::NoBlend));
+      p.drawRect(0,0,this->w(),this->h());
       if(auto back = Gothic::inst().loadingBanner()) {
-        p.setBrush(Brush(*back,Painter::NoBlend));
+        p.setBrush(Brush(*back,Painter::Alpha));
         p.drawRect(0,0,this->w(),this->h(),
                    0,0,back->w(),back->h());
-        } else {
-        // no picture: black, not the white of an empty texture
-        p.setBrush(Brush(Color(0.f,0.f,0.f,1.f),Painter::NoBlend));
-        p.drawRect(0,0,this->w(),this->h());
         }
       if(loadBox!=nullptr && !loadBox->isEmpty()) {
         if(Gothic::inst().version().game==1) {
@@ -1406,13 +1406,12 @@ void MainWindow::drawLoading(Painter &p, int x, int y, int w, int h) {
   }
 
 void MainWindow::drawSaving(Painter &p) {
+  p.setBrush(Brush(Color(0.f,0.f,0.f,1.f),Painter::NoBlend));
+  p.drawRect(0,0,this->w(),this->h());
   if(auto back = Gothic::inst().loadingBanner()) {
-    p.setBrush(Brush(*back,Painter::NoBlend));
+    p.setBrush(Brush(*back,Painter::Alpha));
     p.drawRect(0,0,this->w(),this->h(),
                0,0,back->w(),back->h());
-    } else {
-    p.setBrush(Brush(Color(0.f,0.f,0.f,1.f),Painter::NoBlend));
-    p.drawRect(0,0,this->w(),this->h());
     }
 
   if(saveback==nullptr)
@@ -1710,22 +1709,27 @@ void FrameClock::frame(bool inGame) {
     if(d>=Slow)
       ++c.slow;
     if(d>c.longest) {
-      c.longest = d;
-      c.worst   = c.now;
+      c.longest    = d;
+      c.worst      = c.now;
+      c.worstWaits = c.waits;
       }
     }
   if(!inGame)
     c.reset(t);
   c.wasInGame = inGame;
   c.now       = {};
+  c.waits     = 0;
   if(inGame && t-c.since>=Every) {
     if(c.slow>0 && c.frames>0) {
-      const auto& w = c.worst;
+      const auto& w    = c.worst;
+      const auto  top  = w[Mods]+w[World]+w[Animation]+w[Paint]+w[Render]+w[Submit];
+      const int   rest = std::max(0,ms(c.longest)-ms(top));
       Tempest::Log::d("[frames] ",c.frames," in 5 s, ",ms(c.sum)/int(c.frames)," ms each, ",c.slow," slow, the longest ",ms(c.longest)," ms: ",
                       "the mods ",ms(w[Mods]),", the world ",ms(w[World])," (the characters ",ms(w[Npcs]),", their perception ",ms(w[Perception]),
                       ", the scripts of the game ",ms(w[GameScripts]),", Ikarus ",ms(w[Ikarus]),", physics ",ms(w[Physics]),
                       ", the events of the mods ",ms(w[ModEvents]),", the scripts in the mods ",ms(w[Scripts]),"), ",
-                      "the interface ",ms(w[Paint]),", the drawing ",ms(w[Render]),", the GPU ",ms(w[Submit]));
+                      "the animation ",ms(w[Animation]),", the interface ",ms(w[Paint]),", the drawing ",ms(w[Render]),", the GPU ",ms(w[Submit]),
+                      ", the rest ",rest," (",c.worstWaits," passes waited for the GPU)");
       }
     c.reset(t);
     }
@@ -2141,6 +2145,7 @@ void MainWindow::render(){
     uint64_t dt = 0;
     try {
       dt = tick();
+      FrameClock::Scope part(FrameClock::Animation);
       updateAnimation(dt);
       tickCamera(dt==0 ? 0 : realTickDt);
       }
@@ -2161,6 +2166,7 @@ void MainWindow::render(){
     auto& sync = fence[cmdId];
     if(!sync.wait(0)) {
       // GPU rendering is not done, pass to next frame
+      FrameClock::waited();
       std::this_thread::yield();
       return;
       }

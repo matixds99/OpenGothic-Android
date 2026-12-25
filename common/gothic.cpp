@@ -567,7 +567,7 @@ void Gothic::implStartLoadSave(std::string_view banner,
   // without a picture the loading screen is black: an empty texture was drawn white (New Balance)
   if(!banner.empty()) {
     if(!loadTex.isEmpty())
-      Log::i("the picture of the loading: ",banner," ",loadTex.w(),"x",loadTex.h());
+      Log::i("the picture of the loading: ",banner," ",loadTex.w(),"x",loadTex.h(),", format ",int(loadTex.format()));
     else if(Resources::hasTexture(banner))
       Log::e("the picture of the loading ",banner," is in the archives, but it cannot be read (its format or the memory of the graphics)");
     else

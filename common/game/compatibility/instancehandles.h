@@ -33,6 +33,10 @@ class InstanceHandles {
     /// null if the address is not a handle
     auto     instanceAt(ptr32_t address) const -> std::shared_ptr<zenkit::DaedalusInstance>;
     bool     contains(ptr32_t address) const;
+    /// the instance has a pointer already
+    bool     has(const zenkit::DaedalusInstance* inst) const { return inst!=nullptr && index.count(inst)>0; }
+    /// the slot of a pointer that was made for a moment only (the list of the items of a character) is free again
+    void     release(ptr32_t address);
 
     size_t   count() const { return used; }
 

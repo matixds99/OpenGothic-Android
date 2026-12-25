@@ -335,6 +335,7 @@ void DirectMemory::tick(uint64_t dt) {
   if(npcListTimer>=1000 || npcList==0) {
     npcListTimer = 0;
     refreshNpcList();
+    refreshHeroInventory();
     }
 
   // Apply world-clock writes performed by those callbacks immediately, without
@@ -3123,6 +3124,98 @@ void DirectMemory::refreshNpcList() {
   npcList = list;
   }
 
+/// oCNpc.inventory2_oCItemContainer_contents: the items of a character as the zCListSort<oCItem> of the engine, a head without data and a
+/// node for every item. B_UnfuckItemFlags of CoM goes through it with List_ForFS when a character is put into the world: without the
+/// member the scripts stopped with "illegal access of unbound member" and then "List_ForFS: No valid pointer".
+/// made: the pointers of the items that had none before; sign: what the list is made of, to know when it changed
+auto DirectMemory::makeInventoryList(Npc& npc, std::vector<ptr32_t>* made, uint64_t* sign) -> ptr32_t {
+  std::vector<ptr32_t> ptrs;
+  uint64_t             h    = 1469598103934665603ull;
+  const Item*          last = nullptr;
+  for(auto it = npc.inventory().iterator(Inventory::T_Inventory); it.isValid(); ++it) {
+    const Item& item = *it;
+    if(&item==last)
+      continue;                                  // a stack of items is one item of the engine
+    last = &item;
+    const bool    had = handles.has(item.handlePtr().get());
+    const ptr32_t ptr = handles.pointerTo(item.handlePtr());
+    if(ptr==0)
+      continue;
+    if(!had && made!=nullptr)
+      made->push_back(ptr);
+    ptrs.push_back(ptr);
+    h = (h ^ uint64_t(ptr) ^ (uint64_t(item.count())<<32))*1099511628211ull;
+    }
+  if(sign!=nullptr)
+    *sign = h;
+
+  const ptr32_t list = mem32.alloc(uint32_t((ptrs.size()+1)*sizeof(zCListSort)),"zCListSort<oCItem>");
+  for(size_t i=0; list!=0 && i<=ptrs.size(); ++i) {
+    auto* node = mem32.deref<zCListSort>(list+ptr32_t(i*sizeof(zCListSort)));
+    if(node==nullptr)
+      break;
+    node->compareFunc = 0;
+    node->data        = i==0 ? 0 : ptrs[i-1];
+    node->next        = i<ptrs.size() ? list+ptr32_t((i+1)*sizeof(zCListSort)) : 0;
+    }
+  return list;
+  }
+
+DirectMemory::InventoryScope::InventoryScope(DirectMemory* dma, Npc& n) {
+  if(dma==nullptr || !dma->inventoryListUsed || n.handlePtr()==nullptr)
+    return;
+  owner  = dma;
+  npc    = &n;
+  before = ptr32_t(n.handle().compat_inventory_contents);
+  list   = dma->makeInventoryList(n,&made,nullptr);
+  n.handle().compat_inventory_contents = int32_t(list);
+  }
+
+/// the pointers were made for the list only: the slots go back, so that the items of all the characters of the world do not take
+/// every slot. B_RefreshAtInsert changes the items, it does not keep them
+DirectMemory::InventoryScope::~InventoryScope() {
+  if(owner==nullptr)
+    return;
+  if(npc->handle().compat_inventory_contents==int32_t(list))
+    npc->handle().compat_inventory_contents = int32_t(before);
+  owner->mem32.free(list);
+  for(auto ptr:made)
+    owner->handles.release(ptr);
+  }
+
+/// the list of the hero, once a second when the items changed: the scripts of the trade and of the inventory read it
+void DirectMemory::refreshHeroInventory() {
+  if(!inventoryListUsed)
+    return;
+  auto* pl = Gothic::inst().player();
+  if(pl==nullptr || pl->handlePtr()==nullptr) {
+    mem32.free(inventoryList);
+    inventoryList = 0;
+    inventoryHero.reset();
+    return;
+    }
+  auto& h = pl->handle();
+  if(inventoryHero.lock()!=pl->handlePtr()) {
+    if(auto old = inventoryHero.lock())
+      if(old->compat_inventory_contents==int32_t(inventoryList))
+        old->compat_inventory_contents = 0;
+    mem32.free(inventoryList);
+    inventoryList = 0;
+    }
+  uint64_t sign = 0;
+  const ptr32_t list = makeInventoryList(*pl,nullptr,&sign);
+  if(inventoryList!=0 && sign==inventorySign && h.compat_inventory_contents==int32_t(inventoryList)) {
+    mem32.free(list);
+    return;
+    }
+  mem32.free(inventoryList);
+  inventoryHero = pl->handlePtr();
+  inventoryList = list;
+  inventorySign = sign;
+  h.compat_inventory_contents = int32_t(list);
+  h.compat_inventory_selected = 0;
+  }
+
 /// The members of oCNpc and oCItem (the classes of Ikarus) are the members of C_NPC and C_ITEM of the VM, so a
 /// script that reads npc.attribute or item.value through a pointer reads the real character or item.
 void DirectMemory::setupInstanceAliases() {
@@ -3178,6 +3271,17 @@ void DirectMemory::setupInstanceAliases() {
   reg("OCNPC.LEARN_POINTS",    &N::lp);
   reg("OCNPC.BODYSTATEINTERRUPTABLEOVERRIDE",&N::bodystate_interruptable_override);
   reg("OCNPC.NOFOCUS",         &N::no_focus);
+  // the items of a character as a list (B_UnfuckItemFlags of CoM, List_ForFS): made by refreshHeroInventory and InventoryScope
+  try {
+    if(vm.find_symbol_by_name("OCNPC.INVENTORY2_OCITEMCONTAINER_CONTENTS")!=nullptr) {
+      vm.register_member("OCNPC.INVENTORY2_OCITEMCONTAINER_CONTENTS",&N::compat_inventory_contents);
+      inventoryListUsed = true;
+      }
+    }
+  catch(const std::exception& e) {
+    Log::e("DMA: oCNpc.inventory2_oCItemContainer_contents is not bound: ",e.what());
+    }
+  reg("OCNPC.INVENTORY2_OCITEMCONTAINER_SELECTEDITEM", &N::compat_inventory_selected);
   // zCVob of a character: the map of CoM (SpriteMap_Loop) reads the rotation and the place of the hero on the instance of
   // Hlp_GetNpc(PC_HERO). The movers are instances of their own (memoryCallback), this binding is for the characters only.
   try {

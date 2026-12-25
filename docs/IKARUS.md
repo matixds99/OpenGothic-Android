@@ -20,6 +20,23 @@ OpenGothic runs the scripts of the libraries in its own virtual machine and give
 | `cpu32.cpp` | a tiny x86 interpreter: Ikarus builds machine code for `CALL__*`, which is run here; the functions of the engine and of Windows are *answered* by C++ (`register_thiscall`, `register_cdecl`, `register_stdcall`) |
 | `directmemory.cpp` | the functions of the libraries that are replaced by C++ (`override_function`), the engine functions that are answered, the pinned data |
 
+### The addresses
+
+Two pretended 32-bit memories are in the game, and they do not share their addresses:
+
+| Memory | Who uses it | What is where |
+|---|---|---|
+| `Mem32` (`common/game/compatibility/mem32.h`) | the scripts of Ikarus and LeGo | `0x1000..0x80001000`: `0x400000..0x1000000` is the image of `Gothic2.exe`, only the addresses of the engine are pinned there one by one (`oGame*` `0xAB0884`, `zTimer` `0x99B3D4`, the parser `0xAB40C0`, `screen` `0xAB6468`, the bytes of `.text` that CoM patches, `zinput*`, `zoptions*`, ...). Every other block (`MEM_Alloc`, the symbols and the variables of the scripts, the handles of the characters and the items, 8192 slots of 2576 bytes) is below `0x400000` or above `0x1000000`. An address that nothing has is an error of the script (`deref: address translation failure`), not of the game |
+| `GuestMem` (`common/union/guestmem.h`) | the plugins of Union (x86 DLLs) | the player's `Gothic2.exe` at `0x400000` (all its sections), the stack `0xF000000..0xF100000`, the DLLs `0x10000000..0x20000000`, their heap `0x20000000..0x30000000`, the thunks of Windows and of the engine `0x70000000`, the TEB `0x7EFD0000` |
+
+The `.patch` files of Union write the copy of `Gothic2.exe` of the plugins (`union.u8`, `union.f32`), the scripts of Ikarus
+do not see it; a pointer of Ikarus (`MEM_InstToPtr`) means nothing to a plugin, and the other way round. On the PC both are
+the memory of one process.
+
+Before 25 December 2026 the blocks without an address could lie in the image: the block of the symbols of a mod of 53-74 thousand
+symbols took `0x401004..0x82E000`, the next pin of `.text` threw `std::bad_alloc` and the mod did not start
+(`tests/mem32_test.cpp`).
+
 `HookEngine` is not a patch of the engine. It is a table of the places where the library wants to be called (a frame, an
 event of an animation); the ones that OpenGothic can answer with an event are answered, the others are listed in the log
 as `not implemented call [HookEngineI]`.

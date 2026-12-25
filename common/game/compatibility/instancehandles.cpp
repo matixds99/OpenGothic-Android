@@ -83,6 +83,17 @@ auto InstanceHandles::takeSlot() -> uint32_t {
   return uint32_t(-1);
   }
 
+void InstanceHandles::release(ptr32_t address) {
+  if(!contains(address) || (address-base)%SlotSize!=0)
+    return;
+  const uint32_t i = (address-base)/SlotSize;
+  if(i>=entries.size() || entries[i].inst==nullptr)
+    return;
+  index.erase(entries[i].inst.get());
+  entries[i] = Entry();
+  --used;
+  }
+
 bool InstanceHandles::contains(ptr32_t address) const {
   return base!=0 && base<=address && address<base+SlotCount*SlotSize;
   }

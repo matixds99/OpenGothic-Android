@@ -33,6 +33,12 @@ class Mem32 {
 
     using                     ptr32_t  = Compatibility::ptr32_t;
     static constexpr uint32_t memAlign = 8;
+    /// The image of Gothic2.exe: the addresses of the engine (its globals, the bytes of its code that the scripts patch) are
+    /// pinned there one by one, also later in the game. A block without an address (MEM_Alloc, the symbols, the handles) never
+    /// takes them: the block of the symbols of a mod of 53-74 thousand symbols lay over 0x401000..0x82E000, and the next pin of
+    /// .text (0x69D415, 0x7096E9, ...) threw std::bad_alloc, the game did not start. The heap of the original is above it too.
+    static constexpr uint32_t imageBegin = 0x00400000;
+    static constexpr uint32_t imageEnd   = 0x01000000;
 
     template<class T>
     void    setCallbackR(Type t, const T& fn) { setCallbackR(t, std::function{fn}); }

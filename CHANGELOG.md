@@ -5,6 +5,23 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Czarny ekran, Kroniki Myrtany, adresy Ikarusa (nowy APK)
+
+- **Naprawione**: czarny ekran po wczytaniu świata i w rozmowie z Xardasem (New Balance). Skrypt rozmowy włącza kamerę przerywnika `EVT_START_CAM`.
+  Kamera bez punktów celu patrzyła z pozycji na samą siebie (`asin(0/0)`), więc jej kąty były NaN i obraz czarny. Teraz patrzy tak jak jej
+  punkty, jak w oryginale. Dwa punkty o tym samym czasie też nie dają już NaN.
+- **Naprawione**: czerwona ramka w Kronikach Myrtany przy starcie: `illegal access of unbound member OCNPC.INVENTORY2_OCITEMCONTAINER_CONTENTS`
+  w `B_UnfuckItemFlags` (`List_ForFS: No valid pointer`). To Ikarus, nie Union. Postać ma teraz listę przedmiotów w pamięci Ikarusa: na czas
+  `B_RefreshAtInsert`, a dla bohatera stale (odświeżaną co sekundę).
+- **Naprawione**: mod z Ikarusem, który ma 53–74 tys. symboli, nie startował (`std::bad_alloc`). Blok symboli w pamięci Ikarusa leżał na adresach
+  programu gry (`0x401004..0x82E000`), a potem silnik nie mógł przypiąć tam bajtów `.text`. Bloki bez stałego adresu omijają teraz obraz
+  `Gothic2.exe` (`0x400000..0x1000000`). Test: `tests/mem32_test.cpp`. Opis obu pamięci (Ikarus i wtyczki Uniona): [docs/IKARUS.md](docs/IKARUS.md#the-addresses).
+- Ekran wczytywania: najpierw czarne tło, a na nim obrazek z przezroczystością. `LOADING.TGA` z New Balance wczytuje się (512x512), więc biel
+  brała się z przezroczystych miejsc rysowanych bez tła. Log podaje też format obrazka.
+- `[frames]`: nowa część `the animation` (animacje i kamera) oraz `the rest`, czyli czas najdłuższej klatki poza zmierzonymi częściami, z liczbą
+  przejść czekających na GPU. W logu `d249542b` ok. 585 ms z 642 ms nie było zmierzone.
+- Wszystko w C++, więc działa od nowego APK. Zip modułu Union się nie zmienia.
+
 ### Ekran wczytywania i przycięcia (nowy APK)
 
 - **Naprawione**: biały ekran przy wczytywaniu nowej gry w New Balance. Gdy obrazek `LOADING.TGA` się nie wczytał, silnik rysował pusty obrazek,

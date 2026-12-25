@@ -12,7 +12,9 @@ class FrameClock final {
     /// the parts of a frame. Inside of World: Npcs (the characters with their states), Perception (what they notice), GameScripts (the
     /// scripts of the game, also inside of the two before), Ikarus (the frame functions of the scripts), Physics, ModEvents (the
     /// events of the mods, also from the parts before) and Scripts (the functions that a mod answers for the scripts of the game)
-    enum Part : uint8_t { Mods, Scripts, World, Paint, Render, Submit, Npcs, Perception, GameScripts, Ikarus, Physics, ModEvents, Count };
+    /// Animation: the bones of the models and the camera after the tick. What no part measures is "the rest": the frames that waited for the
+    /// GPU (the pass is dropped when the last picture is not drawn yet), the swap of the memory, the events of Android
+    enum Part : uint8_t { Mods, Scripts, World, Paint, Render, Submit, Npcs, Perception, GameScripts, Ikarus, Physics, ModEvents, Animation, Count };
 
     /// measures a part of the frame, on the thread of the frames only (a world is loaded in a thread of its own); a part inside of itself
     /// (a script that calls a script) is counted once
@@ -32,6 +34,9 @@ class FrameClock final {
       std::chrono::steady_clock::time_point begin;
       };
 
+    /// a pass of the frames waited for the GPU: the picture before is not drawn yet
+    static void waited() { if(onMain()) ++inst().waits; }
+
     /// the frame is in this part now (on the thread of the frames)
     static bool inside(Part p) { return onMain() && depth()[p]>0; }
 
@@ -47,6 +52,7 @@ class FrameClock final {
 
     std::array<Time,Count> now{}, worst{};
     std::thread::id        main;
+    uint32_t               waits = 0, worstWaits = 0;
     Clock::time_point      last = Clock::now(), since = last;
     Time                   sum{}, longest{};
     uint32_t               frames = 0, slow = 0;

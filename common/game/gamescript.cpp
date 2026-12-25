@@ -1725,6 +1725,8 @@ void GameScript::invokePickLock(Npc& npc, int bSuccess, int bBrokenOpen) {
 void GameScript::invokeRefreshAtInsert(Npc& npc) {
   if(B_RefreshAtInsert==nullptr || owner.version().game!=2)
     return;
+  // B_UnfuckItemFlags of CoM goes through the items of the character here
+  DirectMemory::InventoryScope items(dma.get(),npc);
   ScopeVar self(*vm.global_self(), npc.handlePtr());
   vm.call_function<void>(B_RefreshAtInsert);
   }

@@ -19,6 +19,7 @@ class CsCamera : public AbstractTrigger {
     struct KeyFrame {
       float         time = 0;
       Tempest::Vec3 c[4] = {};
+      Tempest::Vec3 at   = {};   // where the camera looks at this key: a camera without the keys of a target looks so
       zenkit::CameraMotion motionType = zenkit::CameraMotion::LINEAR;
 
       auto          position(float u) const -> Tempest::Vec3;
@@ -32,6 +33,7 @@ class CsCamera : public AbstractTrigger {
       std::vector<KeyFrame> keyframe;
       size_t                size() const { return keyframe.size(); }
       auto                  position(const uint64_t time) const -> Tempest::Vec3;
+      auto                  direction(const uint64_t time) const -> Tempest::Vec3;
       };
 
     void onTrigger(const TriggerEvent& evt) override;

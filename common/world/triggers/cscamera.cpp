@@ -29,6 +29,7 @@ CsCamera::KbSpline::KbSpline(const std::vector<std::shared_ptr<zenkit::VCameraTr
   for(auto& f : frames) {
     KeyFrame kF;
     kF.c[3]  = Vec3(f->original_pose[3][0],f->original_pose[3][1],f->original_pose[3][2]);
+    kF.at    = Vec3(f->original_pose[2][0],f->original_pose[2][1],f->original_pose[2][2]);
     kF.time  = f->time;
     kF.motionType = f->motion_type;
     if(kF.time<0) {
@@ -49,9 +50,11 @@ CsCamera::KbSpline::KbSpline(const std::vector<std::shared_ptr<zenkit::VCameraTr
     auto& p2  = kF2.c[3];
     auto& p3  = kF3.c[3];
 
+    // two keys at the same time gave 0/0: the position was NaN and the screen black
+    const auto part = [](float a, float b) { return b>0.f ? a/b : 0.f; };
     float dt  = kF2.time-kF1.time;
-    Vec3  dd  = (p2-p0) * dt/(kF2.time-kF0.time);
-    Vec3  sd  = (p3-p1) * dt/(kF3.time-kF1.time);
+    Vec3  dd  = (p2-p0) * part(dt,kF2.time-kF0.time);
+    Vec3  sd  = (p3-p1) * part(dt,kF3.time-kF1.time);
 
     auto& kF  = keyframe[i];
     kF.c[0] =  2 * p1 - 2*p2 +   dd + sd;
@@ -97,6 +100,22 @@ Vec3 CsCamera::KbSpline::position(const uint64_t time) const {
 
   assert(0<=u && u<=1);
   return keyframe[n].position(u);
+  }
+
+Vec3 CsCamera::KbSpline::direction(const uint64_t time) const {
+  if(keyframe.empty())
+    return Vec3();
+  const float t = float(time)/1000.f;
+  if(keyframe.size()==1 || t>=keyframe.back().time)
+    return keyframe.back().at;
+  uint32_t n = 0;
+  while(n+1<keyframe.size() && t>=keyframe[n+1].time)
+    ++n;
+  auto&       kF0 = keyframe[n];
+  auto&       kF1 = keyframe[n+1];
+  const float len = kF1.time-kF0.time;
+  const float u   = len>0.f ? std::clamp((t-kF0.time)/len,0.f,1.f) : 0.f;
+  return kF0.at + (kF1.at-kF0.at)*u;
   }
 
 
@@ -225,17 +244,28 @@ Vec3 CsCamera::position() {
   }
 
 PointF CsCamera::spin(Tempest::Vec3& d) {
-  if(targetSpline.size()==0)
-    d = d - Gothic::inst().camera()->originLwc();
+  const uint64_t now = std::min(world.tickCount() - timeTrigger, duration);
+  if(targetSpline.size()==0) {
+    // no keys of a target: the camera looks as its keys look, as in the original. The camera stands at the position already, so the
+    // difference was 0, asin(0/0) NaN, and the picture black (the camera of the start of New Balance)
+    const Vec3 at = posSpline.direction(now);
+    if(at.length()>0.001f)
+      d = at; else
+      d = d - Gothic::inst().camera()->originLwc();
+    }
   else if(targetSpline.size()==1)
     d = targetSpline.keyframe[0].c[3] - d;
   else if(targetSpline.size()>1) {
-    const uint64_t time = std::min(world.tickCount() - timeTrigger, duration);
-    d = targetSpline.position(time) - d;
+    d = targetSpline.position(now) - d;
     }
 
+  // the target at the place of the camera: the angles stay
+  const float len = d.length();
+  if(!(len>0.001f) || !std::isfinite(len))
+    return world.gameSession().camera().viewAngles();
+
   float k     = 180.f/float(M_PI);
-  float spinX = k * std::asin(d.y/d.length());
+  float spinX = k * std::asin(std::clamp(d.y/len,-1.f,1.f));
   float spinY = 0;
   if(d.x!=0.f || d.z!=0.f)
     spinY = k * std::atan2(d.z,d.x);

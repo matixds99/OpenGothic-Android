@@ -358,13 +358,23 @@ Mem32::Region* Mem32::implAlloc(uint32_t size) {
   auto it = start;
   for(size_t k=0, n=region.size(); k<n; ++k) {
     auto& rgn = it->second;
-    const uint32_t off = rgn.address % memAlign;
-    if(rgn.status==S_Unused && rgn.size>=size+off) {
-      if(size!=rgn.size)
-        split(it,size);
-      rgn.size  = size;
-      allocHint = rgn.address;
-      return &rgn;
+    if(rgn.status==S_Unused) {
+      // where the block can begin in this free region: aligned (a pin of 5 bytes of .text leaves an odd address after it), and
+      // not in the image of the game
+      const uint64_t end  = uint64_t(rgn.address)+rgn.size;
+      uint64_t       from = (uint64_t(rgn.address)+memAlign-1)/memAlign*memAlign;
+      if(from<imageEnd && from+size>imageBegin)
+        from = imageEnd;
+      if(from+size<=end) {
+        auto at = it;
+        if(from>rgn.address)
+          at = split(it,uint32_t(from-rgn.address));
+        if(size!=at->second.size)
+          split(at,size);
+        at->second.size = size;
+        allocHint = at->second.address;
+        return &at->second;
+        }
       }
     if(++it==region.end())
       it = region.begin();
@@ -511,6 +521,8 @@ bool Mem32::implRealloc(ptr32_t address, uint32_t nsize) {
   auto nx = std::next(it);
   if(nx==region.end())
     return false; // can't expand
+  if(uint64_t(address)+nsize>imageBegin && address<imageEnd)
+    return false; // not into the image of the game: the block moves
 
   auto& rgn1 = nx->second;
   if(rgn1.status==S_Unused && rgn.size + rgn1.size>=nsize) {

@@ -289,6 +289,9 @@ Wyłączone części wracają po ponownym uruchomieniu gry. Miejsce i powód są
   Ikarusa, fizykę, zdarzenia modów i funkcje skryptów z modów. Skrypty gry i zdarzenia modów liczą się także w częściach, z których je wywołano.
 - Log 0.9.8 z New Balance (Khorinis, początek gry): średnio 35–58 ms na klatkę. W najdłuższych klatkach świat zajmuje 50–78 ms, mody 2–16 ms,
   rysowanie 1–5 ms. Przycięcia robi więc ruch świata, nie wtyczki. Nowa linia `[frames]` pokaże, która jego część.
+- Log `d249542b` (APK z podziałem świata): postacie 21–37 ms, ale w klatce 642 ms zmierzone części dają ok. 57 ms. Reszta jest poza pomiarem,
+  dlatego nowy APK dopisuje `the animation` i `the rest` z liczbą przejść czekających na GPU. `[mem]` pokazuje rosnący swap (597 → 798 MB),
+  czyli system wypycha pamięć gry. To też może dawać takie klatki.
 
 Pomiar na telefonie (Xiaomi 25102PCBEG, Adreno 840, New Balance, wersja 0.9.3): wtyczki zajmują średnio **2,7 ms** na klatkę, a `UNION_ABI` wczytuje się **2,6 s**.
 
@@ -335,7 +338,10 @@ Osobny silnik New Balance (`nb/`) to inny projekt. Union go nie używa i nie zmi
 | Walka i ekwipunek liczone przez DLL | do zrobienia | |
 | Klawisze New Balance w trakcie gry (przyciski na ekranie) | do zrobienia | |
 | Przycięcia w grze (20–45 kl./s) | według logu 0.9.8 zwalnia ruch świata (50–78 ms), nie wtyczki; nowy APK rozbije go na części w linii `[frames]` | |
-| Biały ekran wczytywania nowej gry | brak obrazka `LOADING.TGA` dawał biały prostokąt; nowy APK rysuje czarne tło i pisze w logu przyczynę (`the picture of the loading ...`) | |
+| Biały ekran wczytywania nowej gry | `LOADING.TGA` wczytuje się (512x512); nowy APK rysuje go z przezroczystością na czarnym tle | |
+| Czarny ekran w rozmowie z Xardasem (New Balance) | kamera `EVT_START_CAM` bez punktów celu miała kąty NaN; naprawione w nowym APK | |
+| Kroniki Myrtany: `OCNPC.INVENTORY2_OCITEMCONTAINER_CONTENTS` przy starcie | Ikarus nie miał listy przedmiotów postaci; naprawione w nowym APK | |
+| Mody z Ikarusem o 53–74 tys. symboli nie startowały (`std::bad_alloc`) | blok symboli zajmował adresy programu gry; naprawione w nowym APK | |
 | Skrypty `System/Autorun` (`BLANK.D`, `BassMusicController`) | nie wchodziły przez brak pamięci; naprawione, czeka na telefon | 0.9.8 |
 | Czerwony napis „Plik z lokalizacją Khorinis nie pasuje do modyfikacji” | `UNION_ABI` nie znajdował dwóch punktów świata; naprawione, czeka na telefon | 0.9.8 |
 | Skrypty `System/Autorun` wchodzą (`BLANK.D` w 736 ms) | działa na telefonie | 0.9.8 |
@@ -404,7 +410,8 @@ Czego szukać w `log.txt`:
 | `the function ... of the scripts is off` | wyłączona funkcja dla skryptów |
 | `... of the engine is not done here` | wtyczka użyła funkcji silnika, której jeszcze nie ma |
 | `[frames] ... slow, the longest ... ms` | gra przycinała, a po dwukropku jest podział najdłuższej klatki |
-| `the picture of the loading ...` | obrazek ekranu wczytywania: jego rozmiar albo powód, dla którego go nie ma |
+| `the picture of the loading ...` | obrazek ekranu wczytywania: jego rozmiar i format albo powód, dla którego go nie ma |
+| `the rest R (N passes waited for the GPU)` w `[frames]` | czas najdłuższej klatki poza zmierzonymi częściami i ile razy czekała na kartę |
 | `The plugins that run as DLL have stopped` | stanęły wszystkie DLL, powód jest w tej samej linii |
 
 ## Dla programistów

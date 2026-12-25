@@ -94,6 +94,8 @@ class Camera final {
     void               setTarget(const Tempest::Vec3& pos);
 
     void               setAngles(const Tempest::PointF& pos);
+    /// the angles of the view now (the camera of a cutscene sets them, setAngles)
+    Tempest::PointF    viewAngles() const { return Tempest::PointF(angles.x,angles.y); }
     void               setPosition(const Tempest::Vec3& pos);
     void               setDialogDistance(float d);
 
