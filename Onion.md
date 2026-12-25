@@ -11,16 +11,17 @@ Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję *
 ## Spis treści
 
 1. [W skrócie](#w-skrócie)
-2. [Instalacja na telefonie](#instalacja-na-telefonie)
-3. [Obsługa w grze](#obsługa-w-grze)
-4. [Jak to działa](#jak-to-działa)
-5. [Skrypty modyfikacji i DLL](#skrypty-modyfikacji-i-dll)
-6. [Gdy wtyczka zawiedzie](#gdy-wtyczka-zawiedzie)
-7. [Szybkość](#szybkość)
-8. [Co działa, a czego jeszcze nie ma](#co-działa-a-czego-jeszcze-nie-ma)
-9. [Postęp prac](#postęp-prac)
-10. [Zgłaszanie błędów](#zgłaszanie-błędów)
-11. [Dla programistów](#dla-programistów)
+2. [Warunek: bez Uniona gra zostaje bez zmian](#warunek-bez-uniona-gra-zostaje-bez-zmian)
+3. [Instalacja na telefonie](#instalacja-na-telefonie)
+4. [Obsługa w grze](#obsługa-w-grze)
+5. [Jak to działa](#jak-to-działa)
+6. [Skrypty modyfikacji i DLL](#skrypty-modyfikacji-i-dll)
+7. [Gdy wtyczka zawiedzie](#gdy-wtyczka-zawiedzie)
+8. [Szybkość](#szybkość)
+9. [Co działa, a czego jeszcze nie ma](#co-działa-a-czego-jeszcze-nie-ma)
+10. [Postęp prac](#postęp-prac)
+11. [Zgłaszanie błędów](#zgłaszanie-błędów)
+12. [Dla programistów](#dla-programistów)
 
 ## W skrócie
 
@@ -42,6 +43,25 @@ Union wystarczał dla każdej modyfikacji.
 | **Odtworzone w modzie** | Zasady wtyczki są napisane od nowa w JavaScript, a obrazki i menu pochodzą z paczki gracza. Działają szybciej i nie potrzebują pliku exe | `zUtilities`, `Union_XP_Bar`, `Union_Adv_Inventory`, `Union_Ognik`, `QuickLoot` |
 
 Są też wtyczki niepotrzebne, np. `zBinkFix`: OpenGothic robi to samo sam albo naprawiają błąd programu, który tu nie działa. Mod ich nie uruchamia i pisze dlaczego.
+
+## Warunek: bez Uniona gra zostaje bez zmian
+
+To stała zasada tej gałęzi. **Gdy skrypt Union nie działa, podstawka Gothica gra się tak, jakby Uniona nie było.** Każda nowa zmiana musi ją spełniać.
+
+1. **Mechanika domyślnie jak w podstawce.** Walkę, obrażenia, celowanie, dialogi, ekwipunek i poruszanie się Union może zmienić tylko wtedy, gdy działa skrypt i jest włączona
+   wtyczka, która do tego służy. Miejsca w silniku dodane dla wtyczek są domyślnie wyłączone.
+2. **Zatrzymanie skryptu cofa zmiany.** Po zatrzymaniu Uniona w oknie modów silnik wraca do domyślnych zasad.
+3. **Pliki gry są tylko do odczytu.** Union nie zmienia `GOTHIC.DAT` ani archiwów `.vdf` i `.mod`. Zapisuje jedynie ustawienia wtyczek w `Gothic.ini`, poza sekcjami, z których
+   korzysta OpenGothic.
+4. **Funkcje skryptów, które gra już ma, zostają.** Wtyczka dostarcza tylko te, których OpenGothic nie zna.
+5. **Wtyczki pochodzą od gracza.** Bez wtyczek w folderze gry lub w modyfikacji Union dodaje tylko przycisk przyspieszania i jego stronę w menu.
+
+**Dozwolone zmiany w samym silniku**, które działają też bez skryptu, to poprawki błędów, szybkość, launcher, zapisy i log. Nie mogą zmieniać mechaniki ani skryptów podstawki.
+Dziś są to: wybór modyfikacji i osobne zapisy dla każdej z nich, archiwa w RAM-ie, mniej liczenia deszczu, poprawka odczytu świata, przezroczystość obrazków i dodatkowe linie w logu.
+
+**Wyjątek:** to, co wtyczka zmieniła w trakcie gry (np. życie, poziom, przedmioty), zostaje w zapisie gry także po jej wyłączeniu.
+
+**Jak wyłączyć Union:** *Ustawienia → Mody*, zakładka **Mods**, przy Union **Stop** i wyłączone **Auto**. Brak pliku `union.zip` nie wystarczy, bo skrypt jest wbudowany w APK.
 
 ## Instalacja na telefonie
 
@@ -347,6 +367,8 @@ Dwa ostatnie potrzebują własnych plików gry, sposób uruchamiania jest w [doc
 
 ### Zasady
 
+- Każda zmiana spełnia [warunek](#warunek-bez-uniona-gra-zostaje-bez-zmian): bez działającego skryptu Union podstawka gra się jak dotąd. Nowe miejsce w silniku ma być domyślnie
+  wyłączone i wracać do tego, gdy skrypt się zatrzyma (`ModHost::release`).
 - Do repozytorium nie trafiają pliki gry, Uniona, wtyczek ani modyfikacji.
 - Zmiany Uniona idą tylko na gałąź `Onion`.
 - Po zmianie skryptu trzeba podnieść wersję w `mods/union/manifest.json`, bo wygrywa nowsza wersja moda.
