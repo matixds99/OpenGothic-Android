@@ -458,19 +458,24 @@ const bar = createXpBar({ player: () => hero, chosen: (s, k) => settings[k], see
 const near = (a, b) => typeof a === "number" ? Math.abs(a - b) <= 1.5 : a === b;
 function picture(what, expected) {
     bar.apply();
-    const now = bar.tick(16).map(i => i.image ? [i.image, i.x, i.y, i.width, i.height] : [i.text, i.x, i.y, i.color.toString(16)]);
+    const now = bar.tick(16).filter(i => i.color !== 0xFF000000).map(i => i.image ? [i.image, i.x, i.y, i.width, i.height] : [i.text, i.x, i.y, i.color.toString(16)]);
     if (now.length !== expected.length || !now.every((r, i) => r.every((v, k) => near(v, expected[i][k])))) check(what, now, expected);
 }
 const twice = texts => [...texts, ...texts];
 const bars = [["BAR_BACK_XP.TGA", 1100, 8000, 1000, 100], ["BAR_XP.TGA", 1150, 8015, 300, 75]];
-picture("the corner", [...bars, ...twice([["500/1500 (33%)", 1215, 7656, "ffffffff"], ["LVL: 2", 2150, 7936, "ff39ac73"], [" LP: 10", 2480, 7936, "ffcc3300"]])]);
+picture("the corner", [...bars, ...twice([["500/1500 (33%)", 1215, 7656, "ffffffff"], ["LVL: 2", 2150, 7936, "ffffffff"], [" LP: 10", 2480, 7936, "ffffffff"]])]);
 settings = { bNeedShowsLevelAndLPNearXP: 1, bShowTextPercent: 0, bNeedTexturesG3: 1 };
-picture("near", [["G3_" + bars[0][0], ...bars[0].slice(1)], ["G3_" + bars[1][0], ...bars[1].slice(1)], ...twice([["500/1500", 1380, 7656, "ffffffff"], ["LVL: 2", 1000, 7656, "ff39ac73"], ["LP: 10", 1870, 7656, "ffcc3300"]])]);
+picture("near", [["G3_" + bars[0][0], ...bars[0].slice(1)], ["G3_" + bars[1][0], ...bars[1].slice(1)], ...twice([["500/1500", 1380, 7656, "ffffffff"], ["LVL: 2", 1000, 7656, "ffffffff"], ["LP: 10", 1870, 7656, "ffffffff"]])]);
 settings = { bNeedShowsLevelAndLP: 0, bShowTextDigits: 0, bShowTextPercent: 0 };
 picture("only the bar", bars);
 settings = {};
 gap = { x: 3400, y: 6500, width: 1392, height: 260 };
-picture("a phone", [["BAR_BACK_XP.TGA", 3442, 6500, 1308, 260], ["BAR_XP.TGA", 3507, 6539, 392, 195], ...twice([["500/1500 (33%)", 3711, 6156, "ffffffff"], ["LVL: 2", 3442, 5903, "ff39ac73"], ["LP: 10", 4366, 5903, "ffcc3300"]])]);
+picture("a phone", [["BAR_BACK_XP.TGA", 3442, 6500, 1308, 260], ["BAR_XP.TGA", 3507, 6539, 392, 195], ...twice([["500/1500 (33%)", 3595.5, 6051.5, "ffffffff"], ["LVL: 2", 3442, 5723, "ffffffff"], ["LP: 10", 4250, 5723, "ffffffff"]])]);
+const black = bar.tick(16).filter(i => i.color === 0xFF000000);
+check("the outline", [black.length, bar.tick(16).filter(i => i.text).every(i => i.scale === 1.3)], [24, true]);
+settings = { bTextOutline: 0, textSizePercent: 100 }; bar.apply();
+check("without it", [bar.tick(16).length, bar.tick(16)[2].scale], [8, 1]);
+settings = {}; bar.apply();
 const text = () => bar.tick(16)[2].text;
 Object.assign(hero, { experience: 2999 });
 check("more", text(), "1499/1500 (99%)");
@@ -484,7 +489,7 @@ bar.key(); check("the key is off", bar.tick(16).length > 0, true);
 settings = { enableHideMode: 1 }; check("hidden", bar.tick(16), []);
 bar.key(); check("shown", bar.tick(16).length > 0, true);
 hero = null; check("no world", bar.tick(16), []);
-check("defaults", [defaults["UNION_XP_BAR.bShowTextDigits"], bar.options().length], [true, 23]);
+check("defaults", [defaults["UNION_XP_BAR.bShowTextDigits"], bar.options().length], [true, 25]);
 console.log("bar: ok");
 )js";
 

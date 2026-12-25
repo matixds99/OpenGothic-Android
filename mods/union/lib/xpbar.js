@@ -6,13 +6,17 @@ const FILE = "UNION_XP_BAR.DLL", SECTION = "union_xp_bar";
 const FONT = "FONT_OLD_10_WHITE.TGA";
 const WHITE = 0xFFFFFFFF;
 const GAP = 50;                         // between the texts, 0..8192 is the whole screen
+const PHONE_TEXT = 130;                 // percent: the letters of the original are small on a phone
+const OUTLINE = 0.09;                   // of the height of a line
 const EVERY = 500;                      // ms: the picture is made again even when nothing has changed (the size of the letters)
 
 // the settings of the plugin with what it takes without one
 const DEFAULTS = {
     xpPosX: 1100, xpPosY: 8000, xpSizeX: 1000, xpSizeY: 100, levelPosX: -1, levelPosY: -1, levelPointsPosX: -1, levelPointsPosY: -1,
     xpAddShiftNamePosX: 0, xpAddShiftNamePosY: 0, levelText: "LVL:", levelPointsText: "LP:", xpTextFont: FONT,
-    xpBarColorXP: "255,255,255", xpBarColorLevel: "57,172,115", xpBarColorLP: "204,51,0",
+    // the plugin has a green level (57,172,115) and red points (204,51,0), they are hard to read on snow
+    xpBarColorXP: "255,255,255", xpBarColorLevel: "255,255,255", xpBarColorLP: "255,255,255",
+    textSizePercent: 100, bTextOutline: true,           // these two are not in the plugin
     bShowTextDigits: true, bShowTextPercent: true, bNeedShowsLevelAndLP: true, bNeedShowsLevelAndLPNearXP: false,
     bNeedTexturesG3: false, bShowsOldValuesView: false, enableHideMode: false
 };
@@ -25,11 +29,11 @@ function colorOf(text) {
 
 /// On a phone the corner of the original is under the stick, so the bar goes between the bars of the life and of the mana.
 /// The level and the points stand over it.
-function phoneLayout({ gap }, textSize) {
+function phoneLayout({ gap }, textSize, percent = PHONE_TEXT) {
     if (!gap) return {};
-    const line = textSize("0", FONT).height, points = textSize("LP: 000", FONT).width;
+    const scale = percent / 100, line = textSize("0", FONT).height * scale, points = textSize("LP: 000", FONT).width * scale;
     const left = gap.x + gap.width * 0.03, top = gap.y - line * 2.6;
-    const all = { xpPosX: left, xpPosY: gap.y, xpSizeX: gap.width * 0.94, xpSizeY: gap.height, levelPosX: left, levelPosY: top, levelPointsPosX: gap.x + gap.width * 0.97 - points, levelPointsPosY: top };
+    const all = { xpPosX: left, xpPosY: gap.y, xpSizeX: gap.width * 0.94, xpSizeY: gap.height, levelPosX: left, levelPosY: top, levelPointsPosX: gap.x + gap.width * 0.97 - points, levelPointsPosY: top, textSizePercent: PHONE_TEXT };
     return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, Math.round(v)]));
 }
 
@@ -42,7 +46,8 @@ function createXpBar({ display, player, chosen, seen }) {
     let level = null, begin = -1, next = 0;
 
     function options() {
-        const normal = { ...DEFAULTS, ...phoneLayout(display.size(), display.textSize) };
+        const percent = Number(chosen(SECTION, "textSizePercent"));
+        const normal = { ...DEFAULTS, ...phoneLayout(display.size(), display.textSize, percent > 0 ? percent : undefined) };
         return Object.entries(normal).map(([key, value]) => {
             const kind = typeof value === "boolean" ? "bool" : typeof value === "number" ? "int" : "text", set = chosen(SECTION, key);
             const now = set === undefined ? value : kind === "bool" ? Number(set) !== 0 : kind === "int" ? Math.trunc(Number(set)) || 0 : String(set);
@@ -72,8 +77,9 @@ function createXpBar({ display, player, chosen, seen }) {
             { image: `${prefix}BAR_XP.TGA`, x: x + side, y: y + Math.trunc(height * 0.15), width: Math.trunc((width - 2 * side) * part), height: Math.trunc(height * 0.75), color: WHITE }
         ];
 
-        const size = text => display.textSize(text, o.xpTextFont), line = size("0").height;
-        const texts = [], write = (text, tx, ty, color) => { if (text !== "") texts.push({ text, font: o.xpTextFont, x: tx, y: Math.max(0, ty), color }); };
+        const scale = Math.max(50, Math.min(300, o.textSizePercent)) / 100, line = display.textSize("0", o.xpTextFont).height * scale;
+        const size = text => { const s = display.textSize(text, o.xpTextFont); return { width: s.width * scale, height: s.height * scale }; };
+        const texts = [], write = (text, tx, ty, color) => { if (text !== "") texts.push({ text, font: o.xpTextFont, x: tx, y: Math.max(0, ty), color, scale }); };
         const percent = `${Math.trunc(part * 100)}%`, digits = o.bShowsOldValuesView ? `${hero.experience}/${next}` : `${done}/${next - from}`;
         const value = o.bShowTextDigits ? (o.bShowTextPercent ? `${digits} (${percent})` : digits) : o.bShowTextPercent ? percent : "";
         const wide = value === "" ? 0 : size(value).width;
@@ -95,7 +101,13 @@ function createXpBar({ display, player, chosen, seen }) {
             }
         }
         // the plugin writes the texts twice, that makes the thin letters easier to read
-        return [...bars, ...texts, ...texts];
+        return [...bars, ...(o.bTextOutline ? outline(texts, line) : []), ...texts, ...texts];
+    }
+
+    /// black copies around the letters, so they can be read on snow and on the bar
+    function outline(texts, line) {
+        const { width, height } = display.size(), dy = line * OUTLINE, dx = dy * height / Math.max(1, width);
+        return [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]].flatMap(([x, y]) => texts.map(t => ({ ...t, x: t.x + x * dx, y: Math.max(0, t.y + y * dy), color: 0xFF000000 })));
     }
 
     /// a frame of the game: what is to draw on the screen
