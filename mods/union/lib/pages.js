@@ -6,11 +6,11 @@ const { createMenus } = require("./menus.js");
 
 const TEXT = {
     pl: {
-        works: "działa", part: "działa częściowo", loaded: "wczytana, jeszcze nic nie zmienia w grze", failed: "nieobsługiwana", idle: "wczytana, nic nie zmienia", off: "wyłączona", unneeded: "niepotrzebna", old: "wymaga nowszego APK z gałęzi Onion",
+        works: "działa", part: "działa częściowo", loaded: "wczytana, jeszcze nic nie zmienia w grze", failed: "nieobsługiwana", idle: "wczytana, nic nie zmienia", off: "wyłączona", unneeded: "niepotrzebna", old: "wymaga nowszego APK z gałęzi Onion", skipped: "pominięta: ostatnio nic tu nie robiła",
         enabled: "Włączona", yes: "tak", no: "nie", restart: "Zastosuj teraz", restartHint: "wtyczki uruchomią się od nowa", none: "Ta wtyczka nie ma ustawień", noPlugins: "Brak wtyczek"
     },
     en: {
-        works: "works", part: "works in part", loaded: "loaded, it changes nothing in the game yet", failed: "not supported", idle: "loaded, changes nothing", off: "off", unneeded: "not needed", old: "needs a newer APK of the branch Onion",
+        works: "works", part: "works in part", loaded: "loaded, it changes nothing in the game yet", failed: "not supported", idle: "loaded, changes nothing", off: "off", unneeded: "not needed", old: "needs a newer APK of the branch Onion", skipped: "not loaded: it did nothing in the last game",
         enabled: "Enabled", yes: "yes", no: "no", restart: "Apply now", restartHint: "the plugins start again", none: "This plugin has no settings", noPlugins: "No plugins"
     }
 };

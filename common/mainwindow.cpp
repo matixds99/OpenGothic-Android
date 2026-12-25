@@ -18,6 +18,7 @@
 #include "ui/stacklayout.h"
 #include "ui/videowidget.h"
 
+#include "utils/startclock.h"
 #include "utils/mouseutil.h"
 #include "utils/string_frm.h"
 #include "world/triggers/abstracttrigger.h"
@@ -53,6 +54,7 @@ MainWindow::MainWindow(Device& device)
     mobileUi(player),
 #endif
     player(dialogs,inventory) {
+  StartClock::mark("the window, the scripts and the shaders of the start");
   Gothic::inst().onSettingsChanged.bind(this,&MainWindow::onSettings);
   onSettings();
 
@@ -137,7 +139,9 @@ MainWindow::MainWindow(Device& device)
     reinterpret_cast<MainWindow*>(self)->androidWindowLost();
     }, this);
 #endif
+  StartClock::mark("the menu and its pictures");
   Scripting::game::setup();
+  StartClock::mark("the mods have started");
   }
 
 MainWindow::~MainWindow() {
@@ -1582,7 +1586,11 @@ uint64_t MainWindow::tick() {
   auto st = Gothic::inst().checkLoading();
   if(st==Gothic::LoadState::Finalize || st==Gothic::LoadState::FailedLoad || st==Gothic::LoadState::FailedSave) {
     const std::string failure = Gothic::inst().loadError();
+    if(st==Gothic::LoadState::Finalize)
+      StartClock::mark("the world or the savegame is read");
     Gothic::inst().finishLoading();
+    if(st==Gothic::LoadState::Finalize)
+      StartClock::mark("the world is shown");
     if(st==Gothic::LoadState::Finalize && OriginalSave::takeSaveName(importedSaveName))
       importedSaveDelay = 30; // a few frames, the save takes a picture of the screen
     if(st==Gothic::LoadState::FailedLoad) {
@@ -2143,6 +2151,11 @@ void MainWindow::render(){
     phase = "submit";
     sync = device.submit(cmd);
     device.present(swapchain);
+    static bool first = true;
+    if(first) {
+      first = false;
+      StartClock::mark("the first picture");
+      }
     cmdId = (cmdId+1u)%Resources::MaxFramesInFlight;
 
     auto t = Application::tickCount();

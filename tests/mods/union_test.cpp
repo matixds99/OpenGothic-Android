@@ -907,6 +907,28 @@ int main(int argc, char** argv) {
   for(int i=0; i<3; ++i)
     host.emit("tick",[](JSContext* ctx) { return JS_NewObject(ctx); });
   }
+  // a plugin that cannot work is not tried at every start: then the program of the game is not read either
+  exe = fakeExe();
+  restart({{"BROKEN.DLL","not a dll"}});
+  CHECK(logged("BROKEN.DLL: failed"));
+  exe.clear();
+  restart({{"BROKEN.DLL","not a dll"}});
+  CHECK(logged("BROKEN.DLL: skipped") && !logged("missing"));
+  {
+  // off and on again: once more
+  MenuPage page;
+  pageText("en",page);
+  press(page,"BROKEN");
+  pageText("en",page);
+  press(page,"Enabled",0);
+  pageText("en",page);
+  press(page,"Enabled",1);
+  }
+  exe = fakeExe();
+  restart({{"BROKEN.DLL","not a dll"}});
+  CHECK(logged("BROKEN.DLL: failed"));
+  exe.clear();
+
   // the small ones: a page with the settings, a button on the screen
   restart({{"SPLASHDAMAGE.DLL","not read"},{"HACKCHEST.DLL","not read"},{"UNIONPLUGIN_ACROBATICSWITCH_V3.DLL","not read"},{"ZMARKITEMS.DLL","not read"},{"ZMISCUTILS.DLL","not read"},
            {"ZTORCHCONTROL.DLL","not read"},{"UNION_QUICKLOOT.DLL","not read"},{"MSAPISYNTHDIALOGS.DLL","not read"},{"FREEAIM.DLL","not read"},{"SOUNDDIALOGFOCUS.DLL","not read"},{"ZBUGFIXES.DLL","not read"}});

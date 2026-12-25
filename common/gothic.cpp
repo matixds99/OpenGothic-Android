@@ -22,6 +22,7 @@
 #include "game/savefolder.h"
 #include "game/savestore.h"
 
+#include "utils/startclock.h"
 #include "utils/fileutil.h"
 #include "utils/androidinput.h"
 #include "utils/inifile.h"
@@ -568,6 +569,7 @@ void Gothic::implStartLoadSave(std::string_view banner,
     return; // loading already
     }
   loadFailure.clear();
+  StartClock::restart();
 
   onStartLoading();
   auto g = clearGame().release();

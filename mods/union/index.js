@@ -30,8 +30,30 @@ const unneeded = {
     "ZBUGFIXES.DLL": "It repairs errors of the original program.",
     "GOTHIC1_FIX.DLL": "It repairs the controls of the original Gothic 1, OpenGothic has its own.",
     "UNION_HOTBAR_1.0K.DLL": "The bar with the numbers at the bottom of the screen takes things from the inventory already.",
+    "UNION_HOTBAR_K.DLL": "The bar with the numbers at the bottom of the screen takes things from the inventory already.",
+    "ZGAMEPAD.DLL": "OpenGothic has its own gamepad.",
+    "JOYSHOCKLIBRARY.DLL": "A library of the gamepads of Windows, OpenGothic has its own gamepad.",
     "GOTHICRICHPRESENCE.DLL": "It shows the game in Discord on a computer."
 };
+
+// The plugins that run as DLL and have changed nothing in the last game: {name: why}. To load them takes seconds (their code runs in an
+// interpreter, and some build big tables), and without them neither the program of the game nor Shw32.dll is read. The list belongs to
+// one version of this mod and of the program: a newer one may know more, so everything is tried again.
+const VERSION = `${GothicJS.version} ${GothicJS.mod.version} ${GothicJS.game}`;
+const useless = () => { const all = storage.get("useless", {}); return all.version === VERSION ? all.plugins : {}; };
+
+function setUseless(name, why) {
+    const all = { ...useless() };
+    if (why === null) delete all[name]; else all[name] = why;
+    storage.set("useless", { version: VERSION, plugins: all });
+    storage.save();
+}
+
+/// A plugin does something when the game asks one of its hooks, or when it works in every frame. One that has drawn nothing in `long`
+/// time does nothing in its frames either: a picture is all that they can give to the game.
+const doesNothing = (p, long) => p.loaded && !p.patches.some(x => runtime.isServed(x)) &&
+    (p.broken || [PRE_LOOP, GAME_LOOP, POST_LOOP].every(id => p.silent.has(id)) || (long && !p.draws));
+const SOON = 100, LONG = 3 * 60 * 60;       // frames
 
 const isOff = name => storage.get("off", []).includes(name);
 
@@ -39,6 +61,7 @@ function setOff(name, off) {
     const list = storage.get("off", []).filter(n => n !== name);
     if (off) list.push(name);
     storage.set("off", list);
+    if (name in useless()) setUseless(name, null);        // off and on again: it is tried once more
     storage.save();
 }
 
@@ -272,8 +295,13 @@ function start() {
     startAddons();
     if (plugins.length === 0) { message = "No plugins in System/Autorun or in the VDF files."; return; }
     for (const p of plugins) if (!isOff(p.name) && p.name.toUpperCase() in unneeded) { p.own = true; p.state = "unneeded"; p.detail = unneeded[p.name.toUpperCase()]; }
+    const nothing = useless();
+    for (const p of plugins) if (!isOff(p.name) && !p.own && p.name in nothing) { p.own = true; p.state = "skipped"; p.detail = nothing[p.name]; }
     // the program of the game and the core of Union are big: they are read only for a plugin that runs in them
     if (plugins.every(p => p.own || isOff(p.name))) return;
+    const times = [], begin = Date.now();
+    let last = begin;
+    const time = what => { const now = Date.now(); times.push(`${what} ${now - last} ms`); last = now; };
     try {
         if (!union.open()) {
             message = GothicJS.game === "G1" ? "GothicMod.exe is missing in the System folder." : "Gothic2.exe is missing in the System folder.";
@@ -286,6 +314,7 @@ function start() {
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
         r.define();
         runtime = r;
+        time("the program of the game");
     } catch (e) {
         message = e.message;
         return;
@@ -300,9 +329,13 @@ function start() {
         } catch (e) {
             p.state = "failed";
             p.detail = e.message;
+            setUseless(p.name, p.detail);
         }
+        time(p.name);
     }
     send(GAME_ENTRY);
+    time("their start");
+    console.log(`the plugins that run as DLL have started in ${Date.now() - begin} ms: ${times.join(", ")}`);
 }
 
 function report() {
@@ -319,7 +352,7 @@ function enter() {
     runtime.updatePlayer(hero);
 }
 
-let drawn = false;
+let drawn = false, frames = 0;
 
 /// what the plugins draw in this frame
 function frame() {
@@ -333,7 +366,7 @@ function frame() {
         if (name !== "") {
             enter();
             // the plugins ask for the scripts of the game in Game_Init, so it waits for them
-            if (!initialised) { initialised = true; send(GAME_INIT); report(); }
+            if (!initialised) { initialised = true; const begin = Date.now(); send(GAME_INIT); console.log(`the plugins that run as DLL have asked for the world in ${Date.now() - begin} ms`); report(); }
             send(first ? LOAD_GAME_END : LEVEL_END);
         }
     }
@@ -342,6 +375,7 @@ function frame() {
     runtime.views.begin();
     if (optionsChanged) { optionsChanged = false; send(APPLY_OPTIONS); }
     for (const id of [PRE_LOOP, GAME_LOOP, POST_LOOP]) send(id);
+    if (++frames === SOON || frames === LONG) for (const p of plugins) if (doesNothing(p, frames === LONG)) setUseless(p.name, p.detail);
     return runtime.views.end();
 }
 

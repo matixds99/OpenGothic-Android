@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Szybszy start Gothic 2 z wtyczkami (Union 0.7.4)
+
+- Wtyczka DLL, która w ostatniej grze niczego nie zmieniła, nie jest już wczytywana przy każdym starcie. Jedna taka wtyczka potrafiła zająć 1,5-3,5 s (pomiar na komputerze).
+- Pierwszy start po aktualizacji jest jeszcze wolny: gra musi raz sprawdzić każdą wtyczkę. Potem w zakładce Union mają stan „not loaded”. Wyłączenie i włączenie wtyczki sprawdza ją od nowa.
+- Gdy żadna wtyczka DLL nie jest potrzebna, gra nie czyta też `Gothic2.exe` ani `Shw32.dll`, tak jak dotąd w Gothic 1.
+- `zGamepad`, `JoyShockLibrary` i `Union_Hotbar_K` są na liście niepotrzebnych.
+- Log podaje czasy: ile trwał start każdej wtyczki DLL, a od nowego APK też otwarcie archiwów, menu, mody i wczytanie świata (linie `[time]`).
+
 ### Czytelne podpisy paska doświadczenia (Union 0.7.2 i 0.7.3)
 
 - Napisy paska XP (doświadczenie, LVL, LP) są białe, mają czarny obrys i na telefonie są o 30% większe, więc widać je na śniegu i na samym pasku.

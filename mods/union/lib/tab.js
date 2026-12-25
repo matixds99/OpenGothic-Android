@@ -2,8 +2,8 @@
 // state and its settings. The plugins that are not needed share one tab at the end.
 "use strict";
 
-const COLORS = { works: "#7CD67C", part: "#E8C95A", loaded: "#E8945A", failed: "#E86A5A", idle: "#A0A0A0", off: "#808080", unneeded: "#A0A0A0", old: "#E8945A" };
-const STATES = { works: "works", part: "works in part", loaded: "loaded, the game does not ask its hooks yet", failed: "not supported", idle: "loaded, changes nothing", off: "off", unneeded: "not needed", old: "needs a newer APK of the branch Onion" };
+const COLORS = { works: "#7CD67C", part: "#E8C95A", loaded: "#E8945A", failed: "#E86A5A", idle: "#A0A0A0", off: "#808080", unneeded: "#A0A0A0", old: "#E8945A", skipped: "#A0A0A0" };
+const STATES = { works: "works", part: "works in part", loaded: "loaded, the game does not ask its hooks yet", failed: "not supported", idle: "loaded, changes nothing", off: "off", unneeded: "not needed", old: "needs a newer APK of the branch Onion", skipped: "not loaded: it did nothing in the last game. Off and on again tries it once more" };
 const OTHERS = "Not needed", CHOSEN = "#FFFFFF";
 
 // shorter names than the files have

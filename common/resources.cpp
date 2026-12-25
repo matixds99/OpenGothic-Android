@@ -31,6 +31,7 @@
 #include "graphics/upscaleartwork.h"
 #include "graphics/fontartwork.h"
 #include "dmusic/directmusic.h"
+#include "utils/startclock.h"
 #include "utils/fileext.h"
 #include "utils/gthfont.h"
 #include "utils/workers.h"
@@ -344,6 +345,7 @@ static void logUnionList(const char* what, const std::vector<std::string>& list)
   }
 
 void Resources::loadVdfs(const std::vector<std::u16string>& modvdfs, bool modFilter) {
+  StartClock::mark("the program is ready");
   std::vector<Archive> archives;
   inst->broken.clear();
   inst->unionFound = UnionParts();
@@ -433,6 +435,7 @@ void Resources::loadVdfs(const std::vector<std::u16string>& modvdfs, bool modFil
   inst->readAhead.start(std::move(files));
   }
 
+  StartClock::mark("the archives are open");
   inst->collectUnionHost();
   {
   // the parts of Union and Ninja that the mod brings: OpenGothic does not run them (yet), the log of a player tells what
