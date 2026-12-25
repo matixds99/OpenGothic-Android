@@ -51,7 +51,7 @@ function createTab({ ui, plugins, message, isOff, setOff, optionsOf, change, ext
 
     function plugin(p) {
         const on = !isOff(p.name), state = on ? p.state : "off";
-        if (ui.checkbox(p.name, on) !== on) { setOff(p.name, on); changed = true; }
+        if (ui.checkbox(p.name, on) !== on) changed = !setOff(p.name, on) || changed;
         ui.textColored(COLORS[state], STATES[state]);
         if (on && p.detail) ui.textWrapped(p.detail);
         if (!on) return;

@@ -5,6 +5,12 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Przyspieszanie gry w Unionie (Union 0.7.5)
+
+- Mod **Fast Forward** (autor: Quple) jest częścią Uniona: przycisk przyspieszenia pojawia się na ekranie bez osobnego moda. Prędkość 1.0x-3.0x ustawia się jak dotąd w ustawieniach interfejsu, na klawiaturze działa Z.
+- Włącza się go i wyłącza na liście wtyczek („Fast Forward”), od razu, bez ponownego startu moda.
+- Zmiana tylko w skrypcie.
+
 ### Szybszy start Gothic 2 z wtyczkami (Union 0.7.4)
 
 - Wtyczka DLL, która w ostatniej grze niczego nie zmieniła, nie jest już wczytywana przy każdym starcie. Jedna taka wtyczka potrafiła zająć 1,5-3,5 s (pomiar na komputerze).

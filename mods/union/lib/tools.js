@@ -154,7 +154,6 @@ function createTools({ game, gothic, value, seen, language }) {
             largeItem: on("CenterInvItems"), labels: on("LabelItems"), keepLock: on("RememberLockCombination"), wideDialog: on("AlternativeDialogueBoxes"), logColors: on("LogBookColoring"),
             quickSave: quick, saveText: print ? t().saved : "", loadText: print ? t().loaded : ""
         });
-        game.touch.fastForward(on("UseTimeMultiplier"));
         preload();
     }
 
@@ -305,7 +304,7 @@ function createTools({ game, gothic, value, seen, language }) {
     function lines(hero) {
         const out = [], now = new Date(), clockMode = setting("ShowSystemTime");
         if (clockMode > 0) out.push([picture("ICON_WATCH.TGA", "ICON_CLOCK.TGA"), WHITE, `${two(now.getHours())}:${two(now.getMinutes())}` + (clockMode > 1 ? `:${two(now.getSeconds())}` : "")]);
-        const speed = on("UseTimeMultiplier") ? game.touch.speed() : 1;
+        const speed = game.touch.speed();
         if (on("ShowGameTime") || speed !== 1) {
             const time = game.world.time(), parts = [];
             if (on("ShowGameTime")) parts.push(`${time.hour}:${two(time.minute)}`);
@@ -358,7 +357,6 @@ function createTools({ game, gothic, value, seen, language }) {
     }
 
     function key(name) {
-        if (name === "Z" && on("UseTimeMultiplier")) game.touch.toggleSpeed();
         if (name === "F12" && on("QuickSaveMode")) game.savegame.quickLoad();
     }
 

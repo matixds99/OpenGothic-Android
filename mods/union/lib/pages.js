@@ -85,7 +85,7 @@ function createPages({ plugins, sources, game, message, isOff, setOff, value, se
             const last = path[path.length - 1], from = last && last.menu ? menus.open(last.menu).rows : entriesOf(plugins().find(p => p.name === last.plugin)).flatMap(e => menus.open(e.menu).rows);
             const row = from.find(r => r.menu === name);
             path.push({ menu: name, title: row ? (translate(row, language) || row).label : "" });
-        } else if (what === "enable") { setOff(name, !now); changed = true; }
+        } else if (what === "enable") changed = !setOff(name, !now) || changed;
         else if (what === "set") { const dot = name.indexOf("."); set(name.slice(0, dot), name.slice(dot + 1), now); }
         else if (what === "restart") restart();
         else changeExtra(id, now);

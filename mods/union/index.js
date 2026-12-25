@@ -63,7 +63,16 @@ function setOff(name, off) {
     storage.set("off", list);
     if (name in useless()) setUseless(name, null);        // off and on again: it is tried once more
     storage.save();
+    if (name !== SPEED) return false;
+    speedButton();
+    return true;                // it works at once, the mod does not have to start again
 }
+
+// The button that makes the game faster, what the mod Fast Forward of Quple does. It is not a plugin, but it stands in the list with them.
+// zUtilities has a setting for the same button. How fast it is (1.0x to 3.0x) is in the settings of the touch interface.
+const SPEED = "Fast Forward";
+const wantsSpeed = () => !isOff(SPEED) || (tools !== null && Number(settingOf(TOOLS_SECTION, "UseTimeMultiplier")) === 1);
+const speedButton = () => { if (typeof touch !== "undefined") touch.fastForward(wantsSpeed()); };
 
 const hex = v => "0x" + v.toString(16).toUpperCase();
 
@@ -120,7 +129,7 @@ function setSetting(id, value) {
     optionsChanged = true;
     storage.set("settings", all);
     storage.save();
-    if (tools !== null) tools.apply();
+    if (tools !== null) { tools.apply(); speedButton(); }
     if (bar !== null) bar.apply();
     if (bags !== null) bags.apply();
     for (const a of addons) if (a.run.apply) a.run.apply();
@@ -293,7 +302,10 @@ function start() {
     startXpBar();
     startInventory();
     startAddons();
-    if (plugins.length === 0) { message = "No plugins in System/Autorun or in the VDF files."; return; }
+    const none = plugins.length === 0;
+    if (typeof touch !== "undefined") plugins.push({ name: SPEED, where: "", state: "works", detail: "the button of the speed is on the screen, how fast it is: Settings, Fast forward (keyboard: Z)", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
+    speedButton();
+    if (none) { message = "No plugins in System/Autorun or in the VDF files."; return; }
     for (const p of plugins) if (!isOff(p.name) && p.name.toUpperCase() in unneeded) { p.own = true; p.state = "unneeded"; p.detail = unneeded[p.name.toUpperCase()]; }
     const nothing = useless();
     for (const p of plugins) if (!isOff(p.name) && !p.own && p.name in nothing) { p.own = true; p.state = "skipped"; p.detail = nothing[p.name]; }
@@ -394,6 +406,7 @@ events.on("key:down", ({ key }) => {
     if (wisp !== null && key === "F5" && input.isDown("Shift")) wisp.key();
     if (bar !== null && key === "H" && input.isDown("Shift")) bar.key();
     if (tools !== null) tools.key(key);
+    if (key === "Z" && typeof touch !== "undefined" && touch.toggleSpeed && wantsSpeed()) touch.toggleSpeed();
     for (const { run } of addons) if (run.key) run.key(key);
 });
 
@@ -439,7 +452,7 @@ if (typeof menu !== "undefined") {
         isOff, setOff,
         value: settingOf,
         set: (section, key, value) => setSetting(`${section.toUpperCase()}.${key}`, value),
-        extra: name => wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : tools !== null && name.toUpperCase() === TOOLS ? tools.rows() : addonRows(name),
+        extra: name => name === SPEED ? [{ id: "", type: "text", label: language === "pl" ? "Prędkość" : "Speed", hint: language === "pl" ? "zmienisz ją w ustawieniach dotyku: Przyspieszenie. Na klawiaturze Z" : "it is in the settings of the touch interface: Fast forward. The key Z" }] : wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : tools !== null && name.toUpperCase() === TOOLS ? tools.rows() : addonRows(name),
         translate: (row, l) => {
             const small = ADDONS.reduce((r, d) => r === null || !d.translate ? r : d.translate(r, l), row), r = small === null ? null : translateInventory(small, l);
             return r === null ? null : translate(r, l);

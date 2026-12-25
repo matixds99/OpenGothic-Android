@@ -82,6 +82,7 @@ What a plugin does wrong is an `Error`.
 | `zMiscUtils` | the most of it, made by the mod (`lib/addons/miscutils.js`): the number and the description in the names, used keys, the journal, the length of an hour, side steps, the skip of a talk, the sprint over the other animations. `FastFood`, `PrintZenFocus`, `CorrectModelFocusNamePos` and `PostLoadDelay` are not there |
 | `zTorchControl` | made by the mod (`lib/addons/torch.js`): a button for the torch (G), a torch back after a teleport, far torches go out. The burning torch is in the savegames of OpenGothic already |
 | `MSAPISynthDialogs` | made by the mod (`lib/addons/speech.js`) with the synthesizer of the phone (`tts`). The language and the volume are in the settings of the phone |
+| `Fast Forward` (a mod of Quple, not a plugin) | a part of the mod: the button that makes the game faster. It is in the list with the plugins, its switch works at once |
 | `Union_TimedOverlays`, `Union_Hotbar`, `zFastSaveLoadGame`, `FixSoundManager`, `DMusic8`, `GothicRichPresence`, `zParserExtender`, `zViewExtender` | not needed: OpenGothic does it itself, or it is only a library or a thing of a computer |
 | `EngineFixes`, `zBugFixes`, `Gothic1_Fix`, `UnfuckedFlyingCreatures` | not loaded: they repair errors in the code of the original program, which does not run here. An error like that in OpenGothic is to be repaired in OpenGothic |
 | `zBinkFix` | not needed: OpenGothic plays the videos itself |

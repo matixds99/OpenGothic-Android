@@ -149,7 +149,7 @@ globalThis.effects = { particles: () => true, add: () => 0, move: () => false, r
 globalThis.hud = { configure: o => { globalThis.configured = o; }, refreshLabels: () => {} };
 globalThis.savegame = { get: (k, d) => d, set: () => true, age: () => 0, quickLoad: () => {} };
 globalThis.inventory = { configure: () => {}, list: () => {}, marks: () => {}, button: () => {}, message: () => {}, panel: () => {}, search: () => {}, refresh: () => {} };
-globalThis.touch = { fastForward: () => {}, speed: () => 1, toggleSpeed: () => {}, buttons: b => { globalThis.modButtons = b; } };
+globalThis.touch = { fastForward: v => { globalThis.fast = v; }, speed: () => 1, toggleSpeed: () => {}, buttons: b => { globalThis.modButtons = b; } };
 globalThis.uiOut = []; globalThis.uiPress = "";
 globalThis.ui = { tab: (t, f) => { globalThis.unionTab = f; }, fontSize: () => 10, width: () => 1000, textWidth: s => s.length * 5, sameLine: () => {}, separator: () => {}, spacing: () => {}, setNextWidth: () => {},
   withColor: (c, f) => f(), withId: (i, f) => f(), button: l => l.endsWith(`##tab ${uiPress}`), checkbox: (l, v) => { uiOut.push(l); return v; }, inputText: (l, v) => { uiOut.push(`${l}:${v}`); return v; },
@@ -355,12 +355,12 @@ const check = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) thr
 const RED = 0xFF0000, ORANGE = 0xFFB400, GREEN = 0x00FF00, CYAN = 0x33EBFF, WHITE = 0xFFFFFF, GRAY = 0xAFAFAF, PALE = 0xAFFFAF, YELLOW = 0xFFC864, OPEN = 0x1EDC1E;
 const constants = { AIV_PARTYMEMBER: 15, AIV_ATTACKREASON: 1, AIV_NPCSAWPLAYERCOMMIT: 2, AIV_NPCSAWPLAYERCOMMITDAY: 3, AIV_CRIMEABSOLUTIONLEVEL: 4, AIV_DROPDEADANDKILL: 5,
     NPCTYPE_FRIEND: 1, CRIME_MURDER: 4, GIL_MIL: 2, ABSOLUTIONLEVEL_CITY: 9, GIL_MEATBUG: 30, USEBOOK_S1: null, USEOLDBOOK: null };
-let configured = null, speedOn = null, kept = {}, refreshed = 0, near = [], killed = [], sounds = [], age = 0;
+let configured = null, speedOn = null, fastNow = 1, kept = {}, refreshed = 0, near = [], killed = [], sounds = [], age = 0;
 const hero = { id: 1, valid: true, isPlayer: true, dead: false, weaponState: 0, guild: 1, damageType: 4, x: 0, y: 0, z: 0, ammo: { instance: "ITRWARROW", count: 7, crossbow: false } };
 const settings = {};
 let preloaded = null;
 const make = gothic => createTools({ gothic, language: () => "pl", seen: () => { }, value: (s, k) => k in settings ? settings[k] : null, game: {
-    player: hero, npcs: { nearby: () => near }, effects: { sound: n => sounds.push(n) }, touch: { fastForward: o => { speedOn = o; }, speed: () => 2.5, toggleSpeed: () => { } },
+    player: hero, npcs: { nearby: () => near }, effects: { sound: n => sounds.push(n) }, touch: { fastForward: o => { speedOn = o; }, speed: () => fastNow, toggleSpeed: () => { } },
     hud: { configure: o => { configured = o; }, refreshLabels: () => { ++refreshed; } },
     savegame: { get: (k, d) => k in kept ? kept[k] : d, set: (k, v) => { kept[k] = v; }, age: () => age, quickLoad: () => { } },
     screen: { size: () => ({ width: 1600, height: 800, gap: null }), textSize: s => ({ width: s.length * 100, height: 200 }), hasImage: n => n === "ICON_CLOCK.TGA", preload: n => { preloaded = n; } },
@@ -431,11 +431,12 @@ for (let i = 0; i < 20; ++i) drawn = g1.tick(100);
 check("gone", drawn, []);
 
 // the lines at the side
+fastNow = 2.5;
 Object.assign(settings, { ShowGameTime: 1, ShowMunitionAmount: 1, UseTimeMultiplier: 1, SaveReminder: 5, StatusBarValueMode: 3, PrintQuickSaveLoadInfo: 1 });
 g1.apply();
 age = 367000;
 check("lines", g1.tick(16).map(i => i.text || i.image), ["ICON_CLOCK.TGA", "9:05 x2.5", "LABEL_MUN_BOW.TGA", "7", "ICON_CLOCK.TGA", "06:07"]);
-check("configured", [configured.barValues, configured.saveText, speedOn], [3, "Gra zapisana.", true]);
+check("configured", [configured.barValues, configured.saveText, speedOn], [3, "Gra zapisana.", null]);
 
 // a meatbug is stepped on, but not by a hero who stands
 near = [{ id: 7, guild: 30, dead: false, x: 10, y: 0, z: 0, flags: () => 0, kill(by) { killed.push(by.id); near = []; } }];
@@ -795,7 +796,7 @@ int main(int argc, char** argv) {
   script = {{"ZTEST_MENU.D",menuScript},{"ZZ_OTHER.D","META { Parser = Menu; Namespace = zTest; }; instance MenuItem_Union_Auto_zTest(C_MENU_ITEM_DEF) { text[0] = \"Other\"; onselaction[0] = SEL_ACTION_STARTMENU; onselaction_s[0] = \"Menu_Opt\"; };"},{"BROKEN.D","META { Parser = Menu; }; instance ;"},{"GAME.D","META { Parser = Game; }; func void X() {};"}};
   restart({{"SITE.DLL",fakeDll(CallSite)}});
   MenuPage page;
-  CHECK(pageText("pl",page)=="Pluginy | Test plugin" && !page.back && page.rows[0].hint=="dzia\xC5\x82" "a");
+  CHECK(pageText("pl",page)=="Pluginy | Test plugin | Fast Forward" && !page.back && page.rows[0].hint=="dzia\xC5\x82" "a");
   press(page,"Test plugin");
   CHECK(pageText("pl",page)=="Test plugin | W\xC5\x82\xC4\x85" "czona=tak | Pasek=? | Mode=? | More" && page.back);
   CHECK(page.rows[2].hint=="one of them");
@@ -812,7 +813,7 @@ int main(int argc, char** argv) {
   const auto before = host.menuRevision();
   press(page,"Apply now");
   host.tick(16);
-  CHECK(host.menuRevision()!=before && pageText("en",page)=="Pluginy | Test plugin" && page.rows[0].hint=="off");
+  CHECK(host.menuRevision()!=before && pageText("en",page)=="Pluginy | Test plugin | Fast Forward" && page.rows[0].hint=="off");
   CHECK(bonus({})==50);
   press(page,"Test plugin");
   press((pageText("en",page),page),"Enabled",1);
@@ -953,6 +954,19 @@ int main(int argc, char** argv) {
   }
   CHECK(evaluate("uiPress = 'SPLASHDAMAGE.DLL'; unionTab(); uiPress = ''; uiOut = []; unionTab(); uiOut.join('|')")==
         "SPLASHDAMAGE.DLL|works|made by this mod with the settings of the plugin|Settings|splashTargets:-1|damageMultiplier:0.5");
+  // the button of the speed is there without a plugin, its switch works at once
+  restart({});
+  CHECK(logged("Fast Forward: works") && evaluate("String(fast)")=="true");
+  {
+  MenuPage page;
+  pageText("en",page);
+  press(page,"Fast Forward");
+  CHECK(pageText("en",page)=="Fast Forward | Enabled=yes | Speed");
+  press(page,"Enabled",0);
+  CHECK(pageText("en",page)=="Fast Forward | Enabled=no | This plugin has no settings" && evaluate("String(fast)")=="false");
+  press(page,"Enabled",1);
+  CHECK(pageText("en",page)=="Fast Forward | Enabled=yes | Speed" && evaluate("String(fast)")=="true");
+  }
   exe = fakeExe();
 
   // Shw32.dll next to the exe is the core of Union for the plugins that need it
