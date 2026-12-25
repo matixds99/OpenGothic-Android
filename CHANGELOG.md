@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Zakładki wtyczek w oknie modów (Union 0.7.1)
+
+- Zakładka **Union** ma u góry rząd zakładek, po jednej na wtyczkę. Pod nim widać tylko wybraną: włącznik, stan i jej ustawienia. Kolor nazwy to stan wtyczki.
+- Wtyczki niepotrzebne w OpenGothic są razem w ostatniej zakładce „Not needed”.
+- Okno pamięta ostatnio wybraną zakładkę.
+- Wtyczka, która coś rysuje, ale zgłasza błąd, ma teraz stan „działa częściowo”, a nie „działa”.
+- Zmiana tylko w skrypcie, APK z 0.7.0 wystarczy.
+
 ### Pozostałe wtyczki z paczki (Union 0.7.0)
 
 Mod robi je sam, z ustawieniami i obrazkami wtyczek, więc nie potrzebują plików exe ani `Shw32.dll`. Każda ma swoją stronę w *Ustawienia → Pluginy*.

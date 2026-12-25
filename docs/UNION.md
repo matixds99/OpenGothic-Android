@@ -26,6 +26,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/views.js` | zCView, the windows, pictures and texts of a plugin: they become `screen.draw` |
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
+| `mods/union/lib/tab.js` | the tab *Union* in the window of the mods: a tab for every plugin with its state and its settings |
 | `mods/union/lib/menus.js`, `daedalus.js` | the menus that the plugins bring (`.D` with `Parser = Menu`), and the part of Daedalus that they need |
 | `mods/union/lib/xpbar.js` | the bar of `Union_XP_Bar`, with its place on the screen of a phone |
 | `mods/union/lib/wisp.js` | the wisp of `Union_Ognik`, made of the effects and the items of OpenGothic with the numbers of the plugin |

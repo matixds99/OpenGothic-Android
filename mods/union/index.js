@@ -6,6 +6,7 @@ const { createRuntime } = require("./lib/runtime.js");
 
 const engine = engines[GothicJS.game];
 const { createPages } = require("./lib/pages.js");
+const { createTab } = require("./lib/tab.js");
 const { createWisp, FILE: WISP, SECTION: WISP_SECTION } = require("./lib/wisp.js");
 const { createXpBar, FILE: XP_BAR } = require("./lib/xpbar.js");
 const { createInventory, translate: translateInventory, FILE: INVENTORY } = require("./lib/inventory.js");
@@ -47,11 +48,15 @@ const hex = v => "0x" + v.toString(16).toUpperCase();
 const GAME_ENTRY = 0, GAME_INIT = 1, GAME_LOOP = 3, LOAD_GAME_END = 9, LEVEL_END = 11, PRE_LOOP = 17, POST_LOOP = 18, APPLY_OPTIONS = 20;
 let inWorld = "", initialised = false, optionsChanged = false;
 
+// which plugin has asked for a setting: {"SECTION.key": name}, `asking` is the one that runs now
+const askedBy = new Map();
+let asking = "";
+
 /// the state of a plugin from the places of the engine that it has changed
 function judge(p) {
     const missing = p.patches.filter(x => !runtime.isServed(x));
     const works = p.patches.length - missing.length;
-    if (p.draws) { p.state = "works"; p.detail = "draws on the screen" + (p.error ? `\n${p.error}` : ""); return; }
+    if (p.draws) { p.state = p.error ? "part" : "works"; p.detail = "draws on the screen" + (p.error ? `\n${p.error}` : ""); return; }
     p.state = p.patches.length === 0 ? "idle" : missing.length === 0 ? "works" : works > 0 ? "part" : "loaded";
     p.detail = `${works}/${p.patches.length} hooks` + (missing.length > 0 ? ", missing: " + missing.slice(0, 8).map(x => hex(x[0])).join(" ") : "") +
         (p.error ? `\n${p.error}` : "");
@@ -63,6 +68,7 @@ function send(id) {
         if (!p.loaded || p.broken || p.silent.has(id)) continue;
         try {
             const drawn = runtime.views.count;
+            asking = p.name;
             const patches = union.event(p.name, id);
             if (!p.draws && runtime.views.count > drawn) { p.draws = true; judge(p); report(); }
             if (patches === null) { p.silent.add(id); continue; }
@@ -264,7 +270,7 @@ function start() {
         }
         const r = createRuntime({
             union, engine, symbol, display, log: t => console.warn(t),
-            store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], seen }
+            store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], seen: (id, normal) => { if (!askedBy.has(id)) askedBy.set(id, asking); seen(id, normal); } }
         });
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
         r.define();
@@ -276,6 +282,7 @@ function start() {
     for (const p of plugins) {
         if (isOff(p.name) || p.own) continue;
         try {
+            asking = p.name;
             p.patches = union.load(p.name).patches;
             p.loaded = true;
             judge(p);
@@ -374,7 +381,7 @@ function addonRows(name) {
 }
 
 /// all settings of the small plugins, for the tab Union
-const addonOptions = () => addons.flatMap(a => Object.entries(a.def.defaults).flatMap(([section, keys]) => Object.entries(keys).map(([key, normal]) => (
+const addonOptions = file => addons.filter(a => a.file === file).flatMap(a => Object.entries(a.def.defaults).flatMap(([section, keys]) => Object.entries(keys).map(([key, normal]) => (
     { id: `${section.toUpperCase()}.${key}`, section, key, kind: typeof normal === "number" ? "float" : "text", normal }))));
 
 // the page in the options of the game (Ustawienia -> Pluginy)
@@ -408,35 +415,16 @@ if (typeof menu !== "undefined") {
 }
 
 if (typeof ui !== "undefined") {
-    const colors = { works: "#7CD67C", part: "#E8C95A", loaded: "#E8945A", failed: "#E86A5A", idle: "#A0A0A0", off: "#808080", unneeded: "#A0A0A0", old: "#E8945A" };
-    const names = { works: "works", part: "works in part", loaded: "loaded, the game does not ask its hooks yet", failed: "not supported", idle: "loaded, changes nothing", off: "off", unneeded: "not needed", old: "needs a newer APK of the branch Onion" };
-    let changed = false;
-    ui.tab("Union", () => {
-        if (message) ui.textWrapped(message);
-        for (const p of plugins) {
-            const on = !isOff(p.name);
-            if (ui.checkbox(p.name, on) !== on) { setOff(p.name, on); changed = true; }
-            ui.textColored(colors[p.state], names[p.state]);
-            if (p.detail) ui.textWrapped(p.detail);
-            if (wisp !== null && p.name.toUpperCase() === WISP && ui.checkbox(wisp.rows()[0].label, wisp.isCalled()) !== wisp.isCalled()) wisp.call(!wisp.isCalled());
-            ui.separator();
-        }
-        const list = [...(runtime === null ? [] : runtime.options.list()), ...(bar === null ? [] : bar.options()), ...(bags === null ? [] : bags.options()), ...addonOptions()];
-        if (list.length > 0) ui.text("Settings of the plugins");
-        for (const o of list) ui.withId(o.id, () => {
-            const label = `${o.key}  (${o.section})`;
-            const changedId = sameId(settings(), o.id);
-            const kept = changedId !== undefined ? settings()[changedId] : o.normal;
-            const now = o.kind === "bool" ? Number(kept) !== 0 : kept;
-            let next = now;
-            if (o.kind === "bool") next = ui.checkbox(label, now);
-            else {
-                ui.setNextWidth(ui.fontSize() * 8);
-                const typed = ui.inputText(label, String(now));
-                if (typed !== String(now)) next = o.kind === "text" ? typed : typed.trim() === "" ? o.normal : Number(typed);
-            }
-            if (next !== now && !Number.isNaN(next)) { setSetting(o.id, next === o.normal ? undefined : next); changed = true; }
-        });
-        if (changed) ui.textWrapped("Reset the mod Union in the tab Mods to use the change.");
-    });
+    /// the settings of a plugin with their values
+    const optionsOf = p => {
+        const name = p.name.toUpperCase();
+        const list = name === XP_BAR ? (bar === null ? [] : bar.options()) : name === INVENTORY ? (bags === null ? [] : bags.options()) :
+            p.own ? addonOptions(name) : runtime === null ? [] : runtime.options.list().filter(o => askedBy.get(o.id) === p.name);
+        return list.map(o => { const id = sameId(settings(), o.id); return { ...o, value: id !== undefined ? settings()[id] : o.normal }; });
+    };
+    ui.tab("Union", createTab({
+        ui, plugins: () => plugins, message: () => message, isOff, setOff, optionsOf, change: setSetting,
+        extra: p => { if (wisp !== null && p.name.toUpperCase() === WISP && ui.checkbox(wisp.rows()[0].label, wisp.isCalled()) !== wisp.isCalled()) wisp.call(!wisp.isCalled()); },
+        keep: { get: () => storage.get("tab", ""), set: name => { storage.set("tab", name); storage.save(); } }
+    }));
 }

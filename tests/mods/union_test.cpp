@@ -150,6 +150,10 @@ globalThis.hud = { configure: o => { globalThis.configured = o; }, refreshLabels
 globalThis.savegame = { get: (k, d) => d, set: () => true, age: () => 0, quickLoad: () => {} };
 globalThis.inventory = { configure: () => {}, list: () => {}, marks: () => {}, button: () => {}, message: () => {}, panel: () => {}, search: () => {}, refresh: () => {} };
 globalThis.touch = { fastForward: () => {}, speed: () => 1, toggleSpeed: () => {}, buttons: b => { globalThis.modButtons = b; } };
+globalThis.uiOut = []; globalThis.uiPress = "";
+globalThis.ui = { tab: (t, f) => { globalThis.unionTab = f; }, fontSize: () => 10, width: () => 1000, textWidth: s => s.length * 5, sameLine: () => {}, separator: () => {}, spacing: () => {}, setNextWidth: () => {},
+  withColor: (c, f) => f(), withId: (i, f) => f(), button: l => l.endsWith(`##tab ${uiPress}`), checkbox: (l, v) => { uiOut.push(l); return v; }, inputText: (l, v) => { uiOut.push(`${l}:${v}`); return v; },
+  text: s => uiOut.push(s), textWrapped: s => uiOut.push(s), textColored: (c, s) => uiOut.push(s) };
 globalThis.tts = { start: () => {}, stop: () => {}, speak: () => true };
 globalThis.rules = { configure: o => { globalThis.ruled = { ...globalThis.ruled, ...o }; } };
 globalThis.focus = { get: () => null, items: () => [], loot: () => null, unlock: () => false, keyUsed: () => false };
@@ -317,6 +321,26 @@ torch.tick(1100); check("torches", [torch.buttons()[0].on, torches], [false, [50
 torch.press(); torch.tick(100); check("lit", [hero.torch, bag.ITLSTORCH], [true, 1]);
 hero.torch = false; hero.weaponState = 6; torch.tick(100); hero.x = 9000; hero.weaponState = 0; torch.tick(100); check("after the teleport", bag.ITLSTORCH, 2);
 torch.tick(100); hero.x = 0; torch.tick(100); check("once", bag.ITLSTORCH, 2);
+
+// the tab Union: a tab for every plugin
+const { createTab, titleOf } = require("./lib/tab.js");
+{
+    let out = [], rows = 1, press = "", check1 = null, kept = "", off = [], sent = [];
+    const ui = { fontSize: () => 10, width: () => 300, textWidth: s => s.length * 5, sameLine: () => { --rows; }, separator() { }, spacing() { }, setNextWidth() { }, withColor: (c, f) => f(), withId: (i, f) => f(),
+        button: l => { ++rows; out.push(l.split("##")[0]); return l.endsWith(`##tab ${press}`); }, checkbox: (l, v) => { out.push(`${l}=${v}`); return l === check1 ? !v : v; }, inputText: (l, v) => { out.push(`${l}:${v}`); return l === check1 ? "7" : v; },
+        text: s => out.push(s), textWrapped: s => out.push(s), textColored: (c, s) => out.push(s) };
+    const list = [{ name: "ZMARKITEMS.DLL", state: "works", detail: "" }, { name: "HACKCHEST.DLL", state: "works", detail: "d" }, { name: "DMUSIC8.DLL", state: "unneeded", detail: "music" }, { name: "HEDIN_UNION_SUMMONPLUGIN.DLL", state: "part", detail: "" }];
+    const draw = createTab({ ui, plugins: () => list, message: () => "", isOff: n => off.includes(n), setOff: (n, v) => { if (v) off.push(n); }, change: (id, v) => sent.push([id, v]), keep: { get: () => kept, set: n => { kept = n; } },
+        optionsOf: p => p.name === "HACKCHEST.DLL" ? [{ id: "A.b", key: "b", kind: "float", normal: 5, value: 5 }] : [] });
+    const frame = () => { out = []; rows = 0; draw(); return out; };
+    check("tabs", frame(), ["[ zMarkItems ]", "HackChest", "SUMMONPLUGIN", "Not needed (1)", "ZMARKITEMS.DLL=true", "works"]);
+    check("rows of tabs", rows, 2);
+    press = "HACKCHEST.DLL"; frame(); press = ""; check("the chosen one", frame().slice(4), ["HACKCHEST.DLL=true", "works", "d", "Settings", "b:5"]);
+    check1 = "b"; frame(); check("a setting", sent, [["A.b", 7]]);
+    check1 = "HACKCHEST.DLL"; frame(); check1 = null; check("off", frame().slice(4), ["Reset the mod Union in the tab Mods to use the change.", "HACKCHEST.DLL=false", "off"]);
+    kept = "Not needed"; check("the rest", frame().slice(5), ["DMUSIC8.DLL=true", "not needed", "music"]);
+    kept = "GONE.DLL"; check("a plugin that is gone", frame()[0], "[ zMarkItems ]");
+}
 
 const speech = make("MSAPISYNTHDIALOGS.DLL").run;
 speech.line({ text: "a", recorded: true, voice: 3 }); speech.line({ text: "b", recorded: false, voice: 3 }); check("only without a recording", spoken, [["b", false]]);
@@ -900,6 +924,8 @@ int main(int argc, char** argv) {
   CHECK(pageText("en",page)=="SPLASHDAMAGE | Enabled=yes | Additional targets=all | Damage of the additional targets=50%");
   CHECK(evaluate("String(ruled.splashDamage)")=="0.5");
   }
+  CHECK(evaluate("uiPress = 'SPLASHDAMAGE.DLL'; unionTab(); uiPress = ''; uiOut = []; unionTab(); uiOut.join('|')")==
+        "SPLASHDAMAGE.DLL|works|made by this mod with the settings of the plugin|Settings|splashTargets:-1|damageMultiplier:0.5");
   exe = fakeExe();
 
   // Shw32.dll next to the exe is the core of Union for the plugins that need it
