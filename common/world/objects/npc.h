@@ -131,6 +131,8 @@ class Npc final {
     /// and does not change when the others are removed. Co-op mods tell the characters apart by it.
     uint32_t   uid() const { return npcUid; }
     void       setUid(uint32_t uid) { npcUid = uid; }
+    /// Number of this object: another one never has it, in no world and in no other game of this run
+    uint32_t   serial() const { return npcSerial; }
 
     /// The overlays (mds of the animations) of the character and its armor, which a mod can tell to the other games
     std::vector<std::string> overlayNames() const;
@@ -823,6 +825,8 @@ class Npc final {
     uint64_t                       lastEventTime=0;
 
     uint32_t                       npcUid   = 0;
+    const uint32_t                 npcSerial = nextSerial();
+    static uint32_t                nextSerial();
     uint32_t                       rangedProjectiles = 0;
     bool                           puppet   = false;
     bool                           remotePlayer = false;

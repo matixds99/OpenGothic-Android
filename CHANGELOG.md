@@ -5,6 +5,15 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Wyrzucanie z gry przy nowej grze (Union 0.9.1)
+
+- Naprawione wyrzucanie z gry podczas wczytywania nowej gry w New Balance, które doszło w 0.9.0. Świat wczytuje się w osobnym wątku, a skrypty wołały stamtąd funkcje z DLL, na co JavaScript nie był przygotowany. Teraz pracuje w nim jeden wątek naraz i zna rozmiar stosu każdego z nich.
+- Z tego samego powodu żadna funkcja z DLL nie działała podczas wczytywania (`Maximum call stack size exceeded` w logu). To, co skrypty zapisują wtedy przy postaciach (np. `RX_SetNpcVar`), działa i zostaje po wejściu do świata.
+- Wtyczki dostają start gry (Game_Init) przed pierwszą funkcją skryptów, tak jak w oryginale.
+- Funkcja, która trzy razy zawiedzie z błędem skryptu, nie jest już wołana i nie zapełnia logu.
+- Zmienne postaci z New Balance nie trafiają jeszcze do zapisu gry.
+- Wymaga nowego APK. Na telefonie jeszcze nie sprawdzone.
+
 ### Funkcje skryptów z DLL i szybki start (Union 0.9.0)
 
 - **Start**: `UNION_ABI.DLL` (serce New Balance) wczytuje się w ok. 3 s zamiast 45 s, zwykła wtyczka w ok. 1 s zamiast 2 s (pomiar na komputerze; na telefonie było 39 s). Rdzeń Uniona przeszukiwał 2 GB pamięci przy każdym hooku, bo nie dostawał miejsca blisko kodu gry. Do tego interpreter jest szybszy.

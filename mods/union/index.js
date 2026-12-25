@@ -325,7 +325,7 @@ function start() {
     for (const p of plugins) if (!isOff(p.name) && !p.own && p.name in nothing) { p.own = true; p.state = "skipped"; p.detail = nothing[p.name]; }
     // the program of the game and the core of Union are big: they are read only for a plugin that runs in them
     if (plugins.every(p => p.own || isOff(p.name))) return;
-    if (!(union.version >= 3)) {
+    if (!(union.version >= 4)) {
         for (const p of plugins) if (!p.own && !isOff(p.name)) { p.own = true; p.state = "old"; }
         message = "The plugins that run as DLL need a newer APK of the branch Onion.";
         return;
@@ -373,7 +373,7 @@ function start() {
     send(GAME_ENTRY);
     // the scripts of the game may use the functions of the plugins from their first line
     send(DEFINE_EXTERNALS);
-    if (typeof scripts !== "undefined") for (const { name, types } of runtime.externals.list()) scripts.define(name, (...args) => runtime === null ? undefined : runtime.externals.run(name, args), types);
+    if (typeof scripts !== "undefined") for (const { name, types } of runtime.externals.list()) scripts.define(name, (...args) => scriptCall(name, args), types);
     for (const p of plugins) if (p.loaded) judge(p);
     time("their start");
     console.log(`the plugins that run as DLL have started in ${Date.now() - begin} ms: ${times.join(", ")}`);
@@ -388,6 +388,26 @@ start();
 report();
 
 let drawn = false, frames = 0;
+
+/// The plugins ask for the scripts of the game in Game_Init, so it waits for them. In the original program it comes before the world
+function begin() {
+    if (initialised) return;
+    initialised = true;
+    const start = Date.now();
+    runtime.setGame(true);
+    send(GAME_INIT);
+    runtime.renew();
+    console.log(`the plugins that run as DLL have asked for the scripts in ${Date.now() - start} ms`);
+    report();
+}
+
+/// A function of a plugin that the scripts of the game call. The first ones come while the world is loaded
+function scriptCall(name, args) {
+    if (runtime === null) return undefined;
+    begin();
+    if (typeof world === "undefined" || world.name() === "") runtime.loading();
+    return runtime.externals.run(name, args);
+}
 
 /// The game in the memory of the plugins. When that fails (a program of the game that is not known, an older APK) the plugins stop, not the
 /// rest of this mod
@@ -411,12 +431,11 @@ function frame(dt) {
     if (name !== inWorld) {
         const first = inWorld === "";
         inWorld = name;
-        runtime.forget();
-        runtime.setGame(name !== "");
+        runtime.leave(name !== "");
+        runtime.setGame(true);
         if (name !== "") {
             if (!refresh(0)) return [];
-            // the plugins ask for the scripts of the game in Game_Init, so it waits for them
-            if (!initialised) { initialised = true; const begin = Date.now(); send(GAME_INIT); runtime.renew(); console.log(`the plugins that run as DLL have asked for the world in ${Date.now() - begin} ms`); report(); }
+            begin();
             send(first ? LOAD_GAME_END : LEVEL_END);
         }
     }

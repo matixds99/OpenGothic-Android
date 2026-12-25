@@ -3,6 +3,10 @@
 #include <algorithm>
 #include <cstring>
 
+#if defined(__ANDROID__) || defined(__linux__)
+#include <pthread.h>
+#endif
+
 #include "modjs.h"
 #include "modutil.h"
 
@@ -21,7 +25,50 @@ ModHost::ModHost() {
   JS_SetMaxStackSize(rt,size_t(1)*1024*1024);
   JS_SetInterruptHandler(rt,interrupt,this);
   JS_SetModuleLoaderFunc(rt,normalizeModule,loadModule,this);
-  now = steadyMs();
+  now     = steadyMs();
+  creator = worker = std::this_thread::get_id();
+  }
+
+ModHost::Lock::Lock(ModHost& host):guard(host.mutex) {
+  host.enterThread();
+  }
+
+ModHost::Lock::Lock(ModHost& host, std::try_to_lock_t t):guard(host.mutex,t) {
+  if(guard.owns_lock())
+    host.enterThread();
+  }
+
+/// how much of the stack of a thread that is not the one of the window the scripts may use
+static size_t stackOfThread() {
+  static constexpr size_t Unknown = 192*1024, Reserve = 160*1024;
+#if defined(__ANDROID__) || (defined(__linux__) && defined(__GLIBC__))
+  // asked once: it does not change
+  thread_local const char* low = [] {
+    pthread_attr_t a;
+    void*          at   = nullptr;
+    size_t         size = 0;
+    if(pthread_getattr_np(pthread_self(),&a)!=0)
+      return static_cast<const char*>(nullptr);
+    pthread_attr_getstack(&a,&at,&size);
+    pthread_attr_destroy(&a);
+    return static_cast<const char*>(at);
+    }();
+  const char here = 0;
+  if(low!=nullptr && &here>low) {
+    const size_t left = size_t(&here-low);
+    return left>Reserve+64*1024 ? std::min(left-Reserve,size_t(1)*1024*1024) : 64*1024;
+    }
+#endif
+  return Unknown;
+  }
+
+void ModHost::enterThread() {
+  const auto id = std::this_thread::get_id();
+  if(id==worker || rt==nullptr)
+    return;
+  worker = id;
+  JS_UpdateStackTop(rt);
+  JS_SetMaxStackSize(rt,id==creator ? size_t(1)*1024*1024 : stackOfThread());
   }
 
 ModHost::~ModHost() {
@@ -87,6 +134,7 @@ void ModHost::setDataDir(const fs::path& dir) {
   }
 
 void ModHost::log(LogLine::Level level, std::string_view source, std::string_view text) {
+  Lock lock(*this);
   LogLine l;
   l.serial = nextSerial++;
   l.level  = level;
@@ -175,6 +223,7 @@ static bool isOlder(std::string_view l, std::string_view r) {
   }
 
 void ModHost::scan() {
+  Lock lock(*this);
   std::vector<fs::path> found;
   for(auto& root:rootDirs) {
     std::error_code ec;
@@ -294,6 +343,7 @@ void ModHost::setEnabled(Mod& mod, bool on) {
   }
 
 void ModHost::startEnabled() {
+  Lock lock(*this);
   for(auto& m:list) {
     if(m->enabled && !m->isRunning())
       start(*m);
@@ -301,6 +351,7 @@ void ModHost::startEnabled() {
   }
 
 void ModHost::stopAll() {
+  Lock lock(*this);
   for(auto& m:list)
     stop(*m);
   }
@@ -331,6 +382,7 @@ void ModHost::pumpJobs() {
   }
 
 JSValue ModHost::invoke(Mod& mod, JSValueConst fn, JSValueConst self, int argc, JSValueConst* argv, std::string_view what) {
+  Lock lock(*this);
   Mod*           prev = running;
   const uint64_t end  = prev!=nullptr ? deadline : 0;      // a script of the game that a mod has started may call a mod
   running   = &mod;
@@ -345,6 +397,7 @@ JSValue ModHost::invoke(Mod& mod, JSValueConst fn, JSValueConst self, int argc, 
   }
 
 void ModHost::emitTo(Mod& mod, const std::string& name, JSValueConst arg, bool hasArg) {
+  Lock lock(*this);
   if(mod.ctx==nullptr)
     return;
   auto it = mod.events.find(name);
@@ -392,6 +445,7 @@ bool ModHost::hasHandlers(std::string_view event) const {
   }
 
 void ModHost::emit(std::string_view event, const ArgBuilder& builder) {
+  Lock lock(*this);
   const std::string name(event);
   for(auto& m:list) {
     if(!m->isRunning())
@@ -411,6 +465,7 @@ void ModHost::emit(std::string_view event, const ArgBuilder& builder) {
   }
 
 void ModHost::filter(std::string_view event, const ArgBuilder& builder, const std::function<void(JSContext*,JSValueConst)>& read) {
+  Lock lock(*this);
   const std::string name(event);
   for(auto& m:list) {
     if(!m->isRunning())
@@ -478,6 +533,7 @@ void ModHost::continueClock(uint64_t left) {
   }
 
 void ModHost::tick(uint64_t nowMs) {
+  Lock lock(*this);
   now = nowMs;
   for(auto& m:list) {
     if(!m->isRunning())
@@ -513,6 +569,7 @@ void ModHost::loadStorage(Mod& mod) {
   }
 
 void ModHost::drawTab(Mod& mod, size_t index) {
+  Lock lock(*this);
   if(index>=mod.tabs.size() || !mod.isRunning() || mod.tabs[index].failed)
     return;
   JSValue fn    = JS_DupValue(mod.ctx,mod.tabs[index].fn);
@@ -528,6 +585,7 @@ void ModHost::drawTab(Mod& mod, size_t index) {
   }
 
 void ModHost::saveStorage(Mod& mod) {
+  Lock lock(*this);
   mod.storageDirty = false;
   mod.storageSaved = now;
   if(data.empty() || mod.ctx==nullptr || !JS_IsObject(mod.storage))
@@ -653,6 +711,7 @@ void ModHost::release(Mod& mod) {
   for(auto& e:mod.externals)
     JS_FreeValue(ctx,e.second);
   mod.externals.clear();
+  mod.externalErrors.clear();
 
   for(auto& t:mod.timers) {
     JS_FreeValue(ctx,t.fn);
@@ -718,6 +777,7 @@ bool ModHost::loadMain(Mod& mod) {
   }
 
 bool ModHost::start(Mod& mod) {
+  Lock lock(*this);
   if(mod.isRunning())
     return true;
   mod.error.clear();
@@ -779,6 +839,7 @@ bool ModHost::start(Mod& mod) {
   }
 
 void ModHost::stop(Mod& mod) {
+  Lock lock(*this);
   if(mod.ctx==nullptr) {
     if(mod.state==Mod::State::Running)
       mod.state = Mod::State::Stopped;
@@ -794,6 +855,7 @@ void ModHost::stop(Mod& mod) {
   }
 
 bool ModHost::reset(Mod& mod) {
+  Lock lock(*this);
   stop(mod);
 
   // the files could have changed: the manifest is read again

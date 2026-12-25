@@ -196,6 +196,26 @@ int main() {
   host.execute("eval alpha storage.get('runs')");
   CHECK(host.lines().back().text=="3");
 
+  // the scripts of the game call a mod while a world is loaded, in a thread of its own, and the window goes on
+  {
+  host.clearLog();
+  bool ok = false;
+  host.evaluate(*host.find("alpha"),"globalThis.calls = 0; globalThis.deep = n => n === 0 ? 0 : 1 + deep(n - 1); events.on('work', () => { if (deep(40) === 40) ++calls; }); 0",ok);
+  CHECK(ok);
+  std::thread loading([&] { for(int i=0; i<2000; ++i) host.emit("work"); });
+  for(int i=0; i<2000; ++i) {
+    host.emit("work");
+    host.tick(t += 1);
+    }
+  loading.join();
+  CHECK(host.evaluate(*host.find("alpha"),"calls",ok)=="4000");
+  // a script without an end is an error in that thread too, not the end of the program
+  std::thread endless([&] { host.evaluate(*host.find("alpha"),"const f = () => f() + 1; f()",ok); });
+  endless.join();
+  CHECK(!ok);
+  CHECK(host.evaluate(*host.find("alpha"),"deep(40)",ok)=="40" && ok);
+  }
+
   // the state of the mods is remembered
   host.setEnabled(*host.find("alpha"),true);
   CHECK(fs::exists(root/"data"/"mods.json"));

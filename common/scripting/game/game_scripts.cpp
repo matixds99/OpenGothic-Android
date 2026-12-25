@@ -71,9 +71,10 @@ JSValue wrapInstance(JSContext* ctx, zenkit::DaedalusInstance* i) {
     return game::wrapNpc(ctx,*reinterpret_cast<Npc*>(n->user_ptr));
   if(auto* t = dynamic_cast<zenkit::IItem*>(i); t!=nullptr && t->user_ptr!=nullptr) {
     auto&   it    = *reinterpret_cast<Item*>(t->user_ptr);
-    auto*   world = Gothic::inst().world();
-    JSValue o     = JS_NewObject(ctx);
-    JS_SetPropertyStr(ctx,o,"instance",  JS_NewString(ctx,world==nullptr ? "" : game::instanceName(*world,it.clsId()).c_str()));
+    auto*   vm = machine();
+    auto*   s  = vm==nullptr ? nullptr : vm->find_symbol_by_index(uint32_t(it.clsId()));
+    JSValue o  = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx,o,"instance",  JS_NewString(ctx,s==nullptr ? "" : gameToUtf8(s->name()).c_str()));
     JS_SetPropertyStr(ctx,o,"instanceId",JS_NewInt64(ctx,int64_t(it.clsId())));
     JS_SetPropertyStr(ctx,o,"name",      JS_NewString(ctx,gameToUtf8(it.displayName()).c_str()));
     JS_SetPropertyStr(ctx,o,"count",     JS_NewInt64(ctx,int64_t(it.count())));
@@ -232,7 +233,14 @@ bool game::scriptCall(zenkit::DaedalusVm& vm, zenkit::DaedalusSymbol& sym) {
   double      number   = 0;
   std::string text;
   Npc*        who      = nullptr;
-  if(Mod* mod = ModHost::inst().externalOf(sym.name())) {
+  // a world is loaded in a thread of its own
+  auto&         host = ModHost::inst();
+  ModHost::Lock lock(host);
+  if(Mod* mod = host.externalOf(sym.name())) {
+    NpcScope             scope;
+    auto*                last = calling;
+    if(vm.find_symbol_by_name("C_NPC")!=nullptr)             // not the scripts of the menu
+      calling = &vm;
     JSContext*           ctx = mod->ctx;
     std::vector<JSValue> a;
     for(auto& v:args) {
@@ -242,10 +250,7 @@ bool game::scriptCall(zenkit::DaedalusVm& vm, zenkit::DaedalusSymbol& sym) {
       else                                            a.push_back(wrapInstance(ctx,std::get<3>(v).get()));
       }
     JSValue fn = JS_DupValue(ctx,mod->externals[lowerCase(sym.name())]);
-    auto*   last = calling;
-    if(vm.find_symbol_by_name("C_NPC")!=nullptr)             // not the scripts of the menu
-      calling = &vm;
-    JSValue r  = ModHost::inst().invoke(*mod,fn,JS_UNDEFINED,int(a.size()),a.data(),sym.name());
+    JSValue r  = host.invoke(*mod,fn,JS_UNDEFINED,int(a.size()),a.data(),sym.name());
     calling = last;
     if(JS_IsNumber(r) || JS_IsBool(r))
       JS_ToFloat64(ctx,&number,r);
@@ -254,6 +259,14 @@ bool game::scriptCall(zenkit::DaedalusVm& vm, zenkit::DaedalusSymbol& sym) {
     else if(JS_IsObject(r))
       who = resolveNpc(ctx,r);
     answered = !JS_IsUndefined(r) && !JS_IsException(r);       // undefined: the mod cannot answer it now
+    // an error of the script comes again at every call, some are called thousands of times: a few are enough to know it
+    if(JS_IsException(r) && ++mod->externalErrors[sym.name()]>=3) {
+      if(auto it=mod->externals.find(lowerCase(sym.name())); it!=mod->externals.end()) {
+        JS_FreeValue(ctx,it->second);
+        mod->externals.erase(it);
+        }
+      host.log(ModHost::LogLine::Warn,mod->manifest.id,"the function "+sym.name()+" is not asked any more, it has failed three times");
+      }
     JS_FreeValue(ctx,r);
     JS_FreeValue(ctx,fn);
     for(auto& v:a)

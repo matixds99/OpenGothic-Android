@@ -87,6 +87,22 @@ int main(int argc, char** argv) {
         std::printf("  %s\n",l.text.substr(0,400).c_str());
         ok = ok && l.level==ModHost::LogLine::Info && l.text.find("failed")==std::string::npos;
         }
+    if(std::getenv("UNION_LOADING")!=nullptr) {
+      // a new game: the scripts work with the characters in the thread of the loading, before there is a world. What they have written stays
+      const auto run = [&](const char* code) { std::string r; std::thread([&] { r = evaluate(code); }).join(); return r; };
+      host.reset(*mod);
+      evaluate("world.name = () => ''; player.valid = false; 0");
+      const auto tick = [&] { host.emit("tick",[](JSContext* ctx) { JSValue o = JS_NewObject(ctx); JS_SetPropertyStr(ctx,o,"dt",JS_NewInt32(ctx,16)); return o; }); };
+      tick();
+      std::printf("  loading: %s\n",run("const T0 = Date.now(); globalThis.crowd = Array.from({length: 1500}, (_, i) => someone(100 + i)); let wrong = 0;"
+        "for (const c of crowd) { answers.RX_SETNPCVAR.fn(c, 3, c.id); if (answers.RX_GETNPCVAR.fn(c, 3) !== c.id) ++wrong; } `${wrong} wrong of 1500, ${Date.now() - T0} ms`").c_str());
+      evaluate("player.valid = true; world.name = () => 'NEW.ZEN'; crowd[7].valid = false; 0");
+      tick(); tick();
+      std::printf("  in the world: %s wrong\n",evaluate("crowd.filter(c => c.valid && answers.RX_GETNPCVAR.fn(c, 3) !== c.id).length").c_str());
+      for(auto& l:host.lines())
+        if(l.level!=ModHost::LogLine::Info && seen.insert(l.text).second)
+          std::printf("  %s\n",l.text.substr(0,300).c_str());
+      }
     if(std::getenv("UNION_CALLS")!=nullptr) {
       const size_t before = host.lines().size();
       std::string  r      = evaluate("callScripts()");

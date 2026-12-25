@@ -5,6 +5,8 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <thread>
+#include <mutex>
 #include <memory>
 #include <set>
 #include <string>
@@ -149,6 +151,7 @@ class Mod final {
     InventoryOptions                           inventory;              // inventory.configure(...)
     GameRules                                  rules;                  // rules.configure(...)
     std::map<std::string,JSValue>              externals;              // scripts.define(...), the names in lower case
+    std::map<std::string,int>                  externalErrors;
     std::vector<TouchButton>                   buttons;                // touch.buttons(...)
     std::vector<std::string>                   hideVisuals;            // world.setHiddenVisuals(...)
   };
@@ -170,6 +173,19 @@ class ModHost final {
       };
 
     static ModHost& inst();
+
+    /// The scripts of the game call the mods while a world is loaded, in a thread of its own, and the window goes on in the other one: only
+    /// one of them is in the runtime of JavaScript at a time. Everything that touches a JSValue needs the lock; the same thread may take it again.
+    class Lock final {
+      public:
+        explicit Lock(ModHost& host);
+        /// does not wait: check it with `if(lock)`
+        Lock(ModHost& host, std::try_to_lock_t);
+        explicit operator bool() const { return guard.owns_lock(); }
+
+      private:
+        std::unique_lock<std::recursive_mutex> guard;
+      };
 
     /// Folders with mods: every folder with manifest.json or zip file is a mod
     void addRoot(const std::filesystem::path& dir);
@@ -304,6 +320,11 @@ class ModHost final {
     void clearLog() { history.clear(); }
 
   private:
+    /// the limit of the stack is the one of the thread that works now
+    void   enterThread();
+
+    std::recursive_mutex               mutex;
+    std::thread::id                    creator, worker;
     uint64_t                           menuSerial = 0;
 
     ModHost();

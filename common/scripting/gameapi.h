@@ -56,6 +56,14 @@ constexpr uint32_t PlayerId = 0xFFFFFFFEu;
 JSValue wrapNpc(JSContext* ctx, Npc& npc);
 Npc*    resolveNpc(JSContext* ctx, JSValueConst obj);
 
+/// While a function of a mod runs for the scripts of the game: the characters that are given to it (wrapNpc) are found again even when their
+/// world is loaded just now and nobody else knows it yet
+struct NpcScope final {
+  NpcScope();
+  ~NpcScope();
+  size_t before = 0;
+  };
+
 /// Index of the character in the world, -1 if it is not there
 int64_t npcIndex(World& world, const Npc& npc);
 

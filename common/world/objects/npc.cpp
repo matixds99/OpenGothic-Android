@@ -2,6 +2,7 @@
 
 #include "game/combatfx.h"
 
+#include <atomic>
 #include <Tempest/Matrix4x4>
 #include <Tempest/Log>
 #include <cstring>
@@ -191,6 +192,11 @@ struct Npc::TransformBack {
   const Skeleton*                 skeleton = nullptr;
   };
 
+
+uint32_t Npc::nextSerial() {
+  static std::atomic<uint32_t> last{0};
+  return ++last;
+  }
 
 Npc::Npc(World &owner, size_t instance, std::string_view waypoint, NpcProcessPolicy aiPolicy)
   :owner(owner),aiPolicy(aiPolicy),mvAlgo(*this) {

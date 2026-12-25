@@ -129,12 +129,19 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
         union.u32(engine.npc.player, 0);
     }
 
+    /// another world, `there`: it is loaded. The hero is found again in the next frame
+    function leave(there) {
+        objects.leave(there);
+        hero = null;
+        union.u32(engine.npc.player, 0);
+    }
+
     /// after the start of the plugins: the characters of a modification may be of another class
     function renew() {
         if (!objects.renewed()) return;
         const who = hero;
         forget();
-        refresh(0, who);
+        if (who !== null) refresh(0, who);
     }
 
     function fillDamage(from, to, type) {
@@ -193,7 +200,7 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
         });
     }
 
-    return { define, matches, isServed, attributeBonus, isHitAllowed, forget, refresh, renew, collect: objects.collectAll, acts: objects.acts, setGame, views, options, externals, symbols };
+    return { define, matches, isServed, attributeBonus, isHitAllowed, leave, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, setGame, views, options, externals, symbols };
 }
 
 exports.createRuntime = createRuntime;

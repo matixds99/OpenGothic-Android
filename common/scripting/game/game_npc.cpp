@@ -21,11 +21,14 @@ namespace {
 enum Prop : int {
   Valid, Id, Name, Instance, Level, Health, MaxHealth, Mana, MaxMana, Strength, Dexterity, Experience, Dead, GuildOf,
   IsPlayer, X, Y, Z, Position, Rotation, Puppet, InstanceId, WeaponState_, WeaponItem, Overlays, Armor, RangedItem, Unconscious, Talking, RangedShots, CompatibilityState, Target, ExperienceNext, LearningPoints,
-  NpcType, State, Protections, BodyEmpty, DamageTypes, Ammo, Torch
+  NpcType, State, Protections, BodyEmpty, DamageTypes, Ammo, Torch, Serial
   };
 
 constexpr const char* HiddenId    = "__id";
 constexpr const char* HiddenProto = "__npcProto";
+
+int               scopes = 0;
+std::vector<Npc*> guests;          // see NpcScope, under the lock of the mods
 
 Npc* self(JSContext* ctx, JSValueConst obj) {
   return game::resolveNpc(ctx,obj);
@@ -46,6 +49,7 @@ JSValue get(JSContext* ctx, JSValueConst obj, int prop) {
     case Name:       return JS_NewString(ctx,gameToUtf8(npc->displayName()).c_str());
     case Instance:   return JS_NewString(ctx,game::instanceName(npc->world(),npc->instanceSymbol()).c_str());
     case Level:      return JS_NewInt32(ctx,npc->level());
+    case Serial:     return JS_NewUint32(ctx,npc->serial());
     case Health:     return JS_NewInt32(ctx,npc->attribute(ATR_HITPOINTS));
     case MaxHealth:  return JS_NewInt32(ctx,npc->attribute(ATR_HITPOINTSMAX));
     case Mana:       return JS_NewInt32(ctx,npc->attribute(ATR_MANA));
@@ -637,6 +641,13 @@ void getter(JSContext* ctx, JSValueConst proto, const char* name, Prop prop) {
 
 }
 
+game::NpcScope::NpcScope():before(guests.size()) { ++scopes; }
+
+game::NpcScope::~NpcScope() {
+  --scopes;
+  guests.resize(before);
+  }
+
 Npc* game::resolveNpc(JSContext* ctx, JSValueConst obj) {
   JSValue v  = JS_GetPropertyStr(ctx,obj,HiddenId);
   uint32_t id = 0;
@@ -645,9 +656,17 @@ Npc* game::resolveNpc(JSContext* ctx, JSValueConst obj) {
   if(!ok)
     return nullptr;
 
+  // the last one first: characters that are not in the world yet may have the same number
+  for(size_t i=guests.size(); i>0; --i) {
+    Npc* n = guests[i-1];
+    if(id==PlayerId ? n->isPlayer() : (n->uid()==id && !n->isPlayer()))
+      return n;
+    }
   if(id==PlayerId)
     return Gothic::inst().player();
   auto* world = Gothic::inst().world();
+  if(world==nullptr && !guests.empty())
+    world = &guests.back()->world();
   return world!=nullptr ? world->npcByUid(id) : nullptr;
   }
 
@@ -675,6 +694,8 @@ JSValue game::wrapNpc(JSContext* ctx, Npc& npc) {
     }
 
   const uint32_t id = npc.isPlayer() ? PlayerId : npc.uid();
+  if(scopes>0 && (guests.empty() || guests.back()!=&npc))
+    guests.push_back(&npc);
 
   JSValue obj = JS_NewObjectProto(ctx,proto);
   JS_FreeValue(ctx,proto);
@@ -689,6 +710,7 @@ void game::installNpc(JSContext* ctx) {
   getter(ctx,proto,"valid",     Valid);
   getter(ctx,proto,"id",        Id);
   getter(ctx,proto,"name",      Name);
+  getter(ctx,proto,"serial",    Serial);
   getter(ctx,proto,"instance",  Instance);
   getter(ctx,proto,"level",     Level);
   getter(ctx,proto,"health",    Health);

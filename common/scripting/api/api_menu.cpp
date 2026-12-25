@@ -133,6 +133,7 @@ std::vector<MenuPageRef> ModHost::menuPages() const {
   }
 
 bool ModHost::viewMenu(const MenuPageRef& ref, std::string_view language, MenuPage& out) {
+  Lock lock(*this);
   out = MenuPage();
   auto* m = find(ref.mod);
   if(m==nullptr || !m->isRunning())
@@ -169,6 +170,7 @@ bool ModHost::viewMenu(const MenuPageRef& ref, std::string_view language, MenuPa
   }
 
 void ModHost::changeMenu(const MenuPageRef& ref, const std::string& id, MenuRow::Type type, double value) {
+  Lock lock(*this);
   auto* m = find(ref.mod);
   if(m==nullptr || !m->isRunning())
     return;

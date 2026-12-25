@@ -79,6 +79,7 @@ void ModPanel::run() {
 
 void ModPanel::drawConsole() {
   auto& host = ModHost::inst();
+  ModHost::Lock lock(host);                     // the thread that loads a world writes lines too
 
   if(ImGui::Button("Clear"))
     host.clearLog();

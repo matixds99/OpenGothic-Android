@@ -49,6 +49,7 @@ std::string restOfLine(std::string_view line, std::string_view word) {
 }
 
 std::string ModHost::evaluate(Mod& mod, std::string_view code, bool& ok) {
+  Lock lock(*this);
   ok = false;
   if(!mod.isRunning())
     return "the mod is not running";
@@ -84,6 +85,7 @@ std::vector<std::string> ModHost::commandNames() const {
   }
 
 void ModHost::execute(std::string_view line) {
+  Lock lock(*this);
   while(!line.empty() && std::isspace(static_cast<unsigned char>(line.front())))
     line.remove_prefix(1);
   while(!line.empty() && std::isspace(static_cast<unsigned char>(line.back())))

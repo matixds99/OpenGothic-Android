@@ -93,12 +93,13 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
             return 0;
         }
     }
-    const people = new Map();                                // id -> address
+    const people = new Map();                                // number of the character (another world has others) -> address
     const who = new Map();                                   // address -> the character of the last call
     function npcObject(c) {
-        let ptr = people.get(c.id);
+        const key = c.serial === undefined ? c.id : c.serial;
+        let ptr = people.get(key);
         if (ptr === undefined) {
-            people.set(c.id, ptr = born() || make("oCNpc", engine.npc.size));
+            people.set(key, ptr = born() || make("oCNpc", engine.npc.size));
             u32(ptr + N.type, VOB.npc);
             u32(ptr + N.inventory2, vtables.oCNpcInventory);
             u32(ptr + N.inventory2 + V.owner, ptr);
@@ -499,7 +500,21 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         /// a plugin has another factory now: true when the characters have to be made again
         renewed: () => { const now = madeBy(), other = now !== lastMade; lastMade = now; return other; }, acts: () => acts,
         character, gamePtr: () => gamePtr, infoPtr: () => infoPtr,
-        /// another world has other characters
+        /// While a world is loaded there are no frames, and a character changes from one call to the next
+        next() { ++frameNo; collectLater.clear(); },
+        /// Another world: what was around is gone. The characters stay that are there (`there`), the scripts have worked with them already
+        leave(there) {
+            mobs.clear(); around = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear();
+            if (!there) return;
+            for (const [key, ptr] of [...people]) {
+                const c = who.get(ptr);
+                if (c !== undefined && c.valid !== false && (c.serial === undefined ? c.id : c.serial) === key) continue;
+                people.delete(key);
+                for (const m of [who, written, paintedAt, vars, shadows]) m.delete(ptr);
+                for (const at of [N.anictrl, N.human_ai]) union.free(u32(ptr + at));
+            }
+        },
+        /// all of them are made again
         forget() { people.clear(); who.clear(); written.clear(); paintedAt.clear(); vars.clear(); mobs.clear(); around = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear(); }
     };
 }

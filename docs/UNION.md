@@ -65,7 +65,7 @@ is switched off and the game goes on as without the plugin.
 this function or of this range may run), `event(name, number)` → the new patches or `null` (the plugin has no function for it), `call(address, ecx, ...args)`, `run(start, stop, {eax, ecx, edx, ebx, esp, ebp, esi, edi})` → the registers,
 `file(name, content)` (a file that the plugins find in any folder, it is not on the disk), `isPatched(address, size)`, `alloc(size)`, `free(address)`, `str(address[, text])`, `u8`, `u16`, `u32`, `i32`, `f32` `(address[, value])`.
 `watch(symbol, address, count)` puts the numbers of a variable of the scripts to an address, `pull()` and `push()` carry what has changed to the
-memory and back, `restore()` forgets what a plugin has written before it failed, `ints(address, count)` reads many numbers at once. `version` is 3.
+memory and back, `restore()` forgets what a plugin has written before it failed, `ints(address, count)` reads many numbers at once. `version` is 4.
 What a plugin does wrong is an `Error`.
 
 ## The scripts of the game and the plugins
@@ -77,6 +77,7 @@ until the mod starts again; the script gets 0, as without the plugin.
 `lib/symbols.js` has the variables of the scripts as `zCPar_Symbol`: a plugin reads and writes the number at its place, `zCParser::CallFunc` calls a function
 of the scripts. A plugin with a class of its own for the characters (`oCObjectFactory::CreateNpc`) makes them itself, the mod fills in the fields.
 
+`UNION_LOADING=1` plays the loading of a new game in a second thread with 1500 characters.
 `UNION_CALLS=1 union_run ...` calls every function that a plugin gives once and tells which of them fail.
 
 ## What works

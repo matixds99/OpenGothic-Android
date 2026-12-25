@@ -44,6 +44,10 @@ void game::tick() {
   const uint64_t nowMs = steadyMs();
   auto& host = ModHost::inst();
   auto& w    = watch();
+  // the scripts of a world that is loaded call a mod now: the picture of the loading does not wait for them
+  ModHost::Lock lock(host,std::try_to_lock);
+  if(!lock)
+    return;
   const uint64_t dt = w.last==0 ? 0 : nowMs-w.last;
   w.last = nowMs;
 
