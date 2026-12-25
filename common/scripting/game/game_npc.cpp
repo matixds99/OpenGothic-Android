@@ -432,6 +432,16 @@ JSValue talent(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   return JS_NewInt32(ctx,npc->talentSkill(Talent(n)));
   }
 
+/// setTalent(n, value): the skill of the character in a talent of the scripts
+JSValue setTalent(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc*    npc = self(ctx,obj);
+  int32_t n   = -1, v = 0;
+  if(npc==nullptr || argc<2 || JS_ToInt32(ctx,&n,argv[0])!=0 || JS_ToInt32(ctx,&v,argv[1])!=0 || n<0 || n>=TALENT_MAX_G2)
+    return JS_FALSE;
+  npc->setTalentSkill(Talent(n),v);
+  return JS_TRUE;
+  }
+
 /// setTorch(on): the burning torch in the hand. true: it is as asked
 JSValue setTorch(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   Npc* npc = self(ctx,obj);
@@ -767,6 +777,7 @@ void game::installNpc(JSContext* ctx) {
   js::fn(ctx,proto,"addOverlay",   addOverlay,2);
   js::fn(ctx,proto,"removeOverlay",removeOverlay,1);
   js::fn(ctx,proto,"play",      play,1);
+  js::fn(ctx,proto,"setTalent",    setTalent,2);
   js::fn(ctx,proto,"talent",    talent,1);
   js::fn(ctx,proto,"setTorch",  setTorch,1);
   js::fn(ctx,proto,"useItem",   useItem,1);

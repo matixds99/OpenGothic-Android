@@ -91,12 +91,14 @@ void game::setupUnion(ModHost& host) {
 
   host.unionValue = scriptValue;
 
-  // the names are the same in upper and in lower case, as on Windows
-  host.unionExists = [](const std::vector<std::string>& path) {
+  host.unionResource = [](const std::string& name) { return !name.empty() && Resources::hasFile(upper(name)); };
+
+  // the names are the same in upper and in lower case, as on Windows. {} when there is no such
+  const auto locate = [](const std::vector<std::string>& path) {
     std::error_code       ec;
     std::filesystem::path at(CommandLine::inst().rootPath());
     if(path.size()>8)
-      return 0;
+      return std::filesystem::path();
     for(auto& p:path) {
       const auto want  = upper(p);
       bool       found = false;
@@ -109,21 +111,37 @@ void game::setupUnion(ModHost& host) {
         break;
         }
       if(!found)
-        return 0;
+        return std::filesystem::path();
       }
-    return std::filesystem::is_directory(at,ec) ? 2 : 1;
+    return at;
+    };
+  host.unionExists = [locate](const std::vector<std::string>& path) {
+    std::error_code ec;
+    const auto      at = locate(path);
+    return at.empty() ? 0 : std::filesystem::is_directory(at,ec) ? 2 : 1;
     };
 
-  // the settings that the plugins read, nothing else of the folder
-  host.unionFile = [](const std::string& path, std::string& out) {
+  // the settings and the texts of a modification that the plugins read (System\\Gothic.ini, _work\\data\\scripts\\ab_version.txt), nothing else
+  // of the folder
+  host.unionFile = [locate](const std::string& path, std::string& out) {
     const auto n = upper(path);
-    const auto at = n.find('\\');
-    if(!n.ends_with(".INI") || at==std::string::npos || n.substr(0,at)!="SYSTEM" || n.find_first_of("/\\",at+1)!=std::string::npos)
+    if((!n.ends_with(".INI") && !n.ends_with(".TXT")) || !(n.starts_with("SYSTEM\\") || n.starts_with("_WORK\\") || n.starts_with("DATA\\")))
       return false;
-    const std::u16string file(path.begin()+std::ptrdiff_t(at)+1,path.end());
-    const auto p = Gothic::nestedPath({u"System",file.c_str()},Tempest::Dir::FT_File);
+    std::vector<std::string> parts;
+    for(size_t at=0; at<=path.size();) {
+      const auto e = std::min(path.find('\\',at),path.size());
+      const auto s = path.substr(at,e-at);
+      at = e+1;
+      if(s=="..")
+        return false;
+      if(!s.empty() && s!=".")
+        parts.push_back(s);
+      }
     std::error_code ec;
-    return !p.empty() && std::filesystem::is_regular_file(std::filesystem::path(p),ec) && readFile(std::filesystem::path(p),out);
+    const auto      p = locate(parts);
+    if(p.empty() || !std::filesystem::is_regular_file(p,ec) || std::filesystem::file_size(p,ec)>4*1024*1024)
+      return false;
+    return readFile(p,out);
     };
   }
 

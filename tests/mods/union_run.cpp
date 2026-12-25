@@ -109,6 +109,8 @@ int main(int argc, char** argv) {
       for(size_t p=0; (p=r.find("\\n",p))!=std::string::npos;)
         r.replace(p,2,"\n");
       std::printf("-- its functions of the scripts\n%s\n",r.c_str());
+      if(evaluate("'RX_CALLONDEAD' in answers")=="true")
+        std::printf("-- somebody is dead\n%s\n",evaluate("callForDead(['RX_CALLONDEAD','EXT_REMOVEFROMSLOT','RX_CALLONDEAD','RX_SAVEPARSERVARS','RX_RESTOREPARSERVARS'])").c_str());
       if(const char* t = std::getenv("UNION_TIME"))
         std::printf("time: %s\n",evaluate(("timeOf('"+std::string(t)+"',500)+(()=>{const t=Date.now();for(let i=0;i<2000;++i)union.pull();const a=Date.now();for(let i=0;i<2000;++i)union.push();const b=Date.now();for(let i=0;i<2000;++i)scripts.instance(1000);return ` pull ${(a-t)/2000} push ${(b-a)/2000} inst ${(Date.now()-b)/2000}`;})()").c_str()).c_str());
       for(size_t k=before; k<host.lines().size(); ++k)

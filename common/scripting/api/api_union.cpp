@@ -106,6 +106,7 @@ JSValue open(JSContext* ctx, JSValueConst, int, JSValueConst*) {
       auto& h = ModHost::inst(); return h.unionFile && h.unionFile(n,f);
       };
     vm->exists = [](const std::vector<std::string>& p) { auto& h = ModHost::inst(); return h.unionExists ? h.unionExists(p) : 0; };
+    vm->resource = [](const std::string& n) { auto& h = ModHost::inst(); return h.unionResource && h.unionResource(n); };
     vm->loadExe(exe);
     for(auto& f:s.answers)
       JS_FreeValue(ctx,f);

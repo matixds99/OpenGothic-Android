@@ -574,12 +574,14 @@ const string = s => { const p = union.alloc(20), t = union.alloc(64); union.str(
 const text = p => { const t = union.u32(p + 8); return t === 0 ? "" : union.str(t); };
 const setText = (p, v) => union.u32(p + 8, union.u32(string(v) + 8));
 const table = { COUNT: { index: 7, name: "COUNT", type: 2, count: 1, flags: 0, address: 0, offset: 0, result: 0 }, LIST: { index: 8, name: "LIST", type: 2, count: 3, flags: 0, address: 0, offset: 0, result: 0 },
+    // as in the compiled scripts: "instance self(C_NPC);" has no elements
+    SELF: { index: 9, name: "SELF", type: 7, count: 0, flags: 1, address: 58, offset: 0, result: 0 }, ITMI_GOLD: { index: 10, name: "ITMI_GOLD", type: 7, count: 0, flags: 1, address: 900, offset: 0, result: 0 },
     ADD: { index: 20, name: "ADD", type: 5, count: 2, flags: 2, address: 0, offset: 0, result: 2 }, "ADD.A": { index: 21, name: "ADD.A", type: 2, count: 1, flags: 0 }, "ADD.B": { index: 22, name: "ADD.B", type: 3, count: 1, flags: 0 } };
-const called = [], failed = [];
-const scripts = { symbol: k => Object.values(table).find(s => s.index === k || s.name === k) || null, text: () => null, instance: () => null, call: (i, ...a) => { called.push([i, ...a]); return 9; } };
+const called = [], failed = [], roles = { 9: { name: "Ogr" } };
+const scripts = { symbol: k => Object.values(table).find(s => s.index === k || s.name === k) || null, text: () => null, instance: (i, c) => { if (c === undefined) return roles[i] || null; roles[i] = c; return true; }, call: (i, ...a) => { called.push([i, ...a]); return 9; } };
 const engine = require("./lib/tables.js").G2;
 const answer = (name, part, fn) => { for (const [at, args, sig] of engine.functions[name]) if (sig.includes(part)) union.define(at, args < 0 ? { args: -args - 1, cdecl: true } : { args }, fn); };
-const objects = { character: () => undefined, collectAll() { }, again() { }, collectOf() { }, later() { } };
+const objects = { character: p => p === 0x5000 ? { name: "Ogr" } : p === 0x6000 ? { name: "Diego" } : undefined, npcObject: c => c.name === "Ogr" ? 0x5000 : 0x6000, collectAll() { }, again() { }, collectOf() { }, later() { } };
 const symbols = createSymbols({ union, scripts, answer, objects, makeText: setText, setText, textOf: text, parserPtr: parser.object, callFunc: parser.callFunc });
 const externals = createExternals({ union, parser, objects, symbols, textOf: text, setText, owner: () => "T.DLL", failed: (...a) => failed.push(a[1]) });
 symbols.define();
@@ -590,6 +592,17 @@ const count = union.call(0x7938D0, parser.object, string("Count"));
 check("a variable", [union.i32(count + 0x18), union.u32(count + 0x20) >> 12 & 15], [5, 2]);
 const list = union.call(0x7938C0, parser.object, 8);
 check("an array", union.ints(union.u32(list + 0x18), 3), [0, 0, -4]);
+// who SELF is: a plugin keeps it, makes somebody else SELF and gives it back (RX_CallOnDead of New Balance). Nobody came back when it was not read
+const self = union.call(0x7938D0, parser.object, string("Self")), was = union.u32(self + 0x1C);
+check("SELF", was, 0x5000);
+union.call(0x794870, parser.object, string("SELF"), 0x6000);
+check("another SELF", [roles[9].name, union.u32(self + 0x1C)], ["Diego", 0x6000]);
+union.call(0x794870, parser.object, string("SELF"), was);
+check("SELF again", roles[9].name, "Ogr");
+roles[9] = { name: "Diego" };
+symbols.pull();
+check("SELF of the next call", union.u32(self + 0x1C), 0x6000);
+check("an instance that is nobody", union.u32(union.call(0x7938D0, parser.object, string("ItMi_Gold")) + 0x1C), 0);
 check("not there", union.call(0x7938D0, parser.object, string("Other")), 0);
 
 const code = union.alloc(128), n = union.alloc(4);

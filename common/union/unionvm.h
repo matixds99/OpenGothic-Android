@@ -65,6 +65,8 @@ class Vm final {
 
     /// what is there in the folder of the game: 0 nothing, 1 a file, 2 a folder. The parts of the path, none of them is ".."
     std::function<int(const std::vector<std::string>& path)> exists;
+    /// is there a file of this name in the archives of the game?
+    std::function<bool(const std::string& name)> resource;
 
     /// The image of the program of the game. Throws a Fault if it is not a program of 32 bits at 0x400000.
     void          loadExe(const std::string& file);

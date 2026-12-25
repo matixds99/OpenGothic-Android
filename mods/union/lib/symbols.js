@@ -5,6 +5,7 @@
 const FLOAT = 1, INT = 2, TEXT = 3, FUNC = 5, INSTANCE = 7;
 // zCPar_Symbol
 const AT = { content: 0x18, offset: 0x1C, bits: 0x20, size: 0x3C }, ZSTRING = 0x14;
+const ROLES = new Set(["SELF", "OTHER", "HERO", "VICTIM", "ITEM"]);
 const WORDS = 14;                                        // of the arguments of CallFunc
 
 /// `scripts` is the object of the game, `answer(name, part, fn)` defines a function of the engine by its name
@@ -27,7 +28,11 @@ function createSymbols({ union, scripts, answer, objects, makeText, setText, tex
         union.u32(ptr + AT.bits, (s.count & 0xFFF) | (s.type & 15) << 12 | (s.flags & 63) << 16);
         union.u32(ptr + AT.offset, member ? s.offset : s.type === FUNC ? s.result : 0);
         union.u32(ptr + AT.content, member || s.type === INT || s.type === FLOAT ? 0 : s.address);
-        if (!member && s.count > 0) {
+        // SELF, OTHER, HERO, VICTIM and ITEM have no elements in the compiled scripts ("instance self(C_NPC);"), so their count is 0
+        if (s.type === INSTANCE) {
+            if ((s.flags & 1) === 0 || ROLES.has(s.name.toUpperCase())) instances.push(e);
+            who(e);
+        } else if (!member && s.count > 0) {
             if (s.type === INT || s.type === FLOAT) {
                 const at = s.count > 1 ? union.alloc(s.count * 4) : ptr + AT.content;
                 if (s.count > 1) union.u32(ptr + AT.content, at);
@@ -37,9 +42,6 @@ function createSymbols({ union, scripts, answer, objects, makeText, setText, tex
                 for (let i = 0; i < s.count; ++i) makeText(e.texts + i * ZSTRING, "");
                 union.u32(ptr + AT.content, e.texts);
                 fresh(e);
-            } else if (s.type === INSTANCE) {
-                instances.push(e);
-                who(e);
             }
         }
         return e;
@@ -68,6 +70,7 @@ function createSymbols({ union, scripts, answer, objects, makeText, setText, tex
     const pointer = index => {
         const e = index < 0 ? null : entry(index);
         if (e !== null && e.texts !== 0) fresh(e);
+        if (e !== null && e.s.type === INSTANCE) who(e);
         return e === null ? 0 : e.ptr;
     };
 

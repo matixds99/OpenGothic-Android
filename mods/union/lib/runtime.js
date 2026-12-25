@@ -76,6 +76,7 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
 
         options.define();
         views.define();
+        try { objects.makeBars(); } catch (e) { log(`the bars of the screen are not made: ${e.message}`); }
 
         union.define(game.information, { cdecl: true }, () => objects.infoPtr());
         union.define(game.informationFinished, {}, () => !(hero && hero.talking));

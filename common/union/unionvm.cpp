@@ -86,6 +86,12 @@ Vm::Vm():cpu(mem), heap(mem,HeapBegin,HeapSize) {
     for(auto& r:ranges)
       if(r.first<=to && to<r.second)
         return;
+    // a hook at the beginning of an allowed function goes on a few bytes after it
+    for(uint32_t k=5; k<16 && !call; ++k)
+      if(allowed.find(to-k)!=allowed.end()) {
+        allowed[to] = true;
+        return;
+        }
     throw Fault("the function of the engine "+hex(to)+" is not answered (called at "+place(from)+")");
     };
   setupWindows();

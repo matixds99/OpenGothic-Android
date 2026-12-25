@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Obce rozmowy i poziomy na początku New Balance (Union 0.9.2)
+
+- **Naprawione**: na początku nowej gry w New Balance u Xardasa pojawiały się rozmowy z końca historii (np. o Świątyni Śniącego), a bohater dostawał kilkanaście poziomów i PN. Przyczyna: wtyczka, wołana przy śmierci postaci (`RX_CallOnDead`), czytała, kim jest `SELF`, a mod podawał jej „nikogo”. Ten „nikt” wracał potem do skryptu, więc skrypt śmierci (`ZS_DEAD`) uznawał, że zginął każdy boss po kolei, i dawał za to doświadczenie, wpisy i zdarzenia. Błąd doszedł w 0.9.0.
+- `SELF`, `OTHER`, `HERO`, `VICTIM` i `ITEM` są teraz widoczne dla wszystkich funkcji z DLL.
+- **Zapis z tej gry jest już zmieniony** (poziomy, zadania), trzeba zacząć nową grę.
+- **`UNION_ABI.DLL` przechodzi start**: zatrzymywał się na sprawdzaniu wersji modyfikacji. Wtyczki mogą teraz czytać pliki tekstowe modyfikacji (`_work/data/scripts/ab_version.txt`) i sprawdzić, czy plik jest w archiwach gry (`vdf_fexists`, `vdf_searchfile`).
+- Doszły funkcje, które wyłączały się w logu: `RX_ApplyProperOverlaysForNpc`, `Ext_RemoveFromSlot`, `Mdl_HasOverlayMds`, `RX_SetDeathCounter`, a w silniku `Npc_GetGuildAttitude`. Wtyczki dostają też zegar świata i obiekty pasków na ekranie.
+- Nowy test `tests/mods/scripts_run.cpp` uruchamia prawdziwe skrypty modyfikacji razem z prawdziwym DLL. Cały start świata New Balance (1379 postaci) przechodzi w nim bez obcych zdarzeń, bohater ma poziom 0.
+- Czego jeszcze nie ma: pracy `UNION_ABI.DLL` co klatkę (jego paski, mechaniki liczone na bieżąco). Zatrzymuje się na niebie i na animacjach modeli.
+- Wymaga nowego APK. Na telefonie jeszcze nie sprawdzone.
+
 ### Wyrzucanie z gry przy nowej grze (Union 0.9.1)
 
 - Naprawione wyrzucanie z gry podczas wczytywania nowej gry w New Balance, które doszło w 0.9.0. Świat wczytuje się w osobnym wątku, a skrypty wołały stamtąd funkcje z DLL, na co JavaScript nie był przygotowany. Teraz pracuje w nim jeden wątek naraz i zna rozmiar stosu każdego z nich.

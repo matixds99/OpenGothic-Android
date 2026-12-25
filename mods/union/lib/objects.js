@@ -31,7 +31,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
     let acts = 0;                                            // how many times a plugin has changed something in the game
 
     // --- objects that are only there: a plugin asks for them, nothing of the game is in them
-    let worldPtr = 0, gamePtr = 0, infoPtr = 0;
+    let worldPtr = 0, gamePtr = 0, infoPtr = 0, timerPtr = 0;
     const listNode = data => { const n = union.alloc(12); u32(n + 4, data); return n; };
     function make(cls, size) {
         const ptr = union.alloc((size || fields[cls].size) + 0x40);
@@ -219,6 +219,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
     function refresh(dt, world) {
         ++frameNo;
         collectLater.clear();
+        clock();
         const hero = game.player;
         if (!hero || hero.valid === false) { heroPtr = 0; u32(engine.npc.player, 0); return; }
         heroPtr = paint(hero, true);
@@ -252,6 +253,14 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
     /// a text that is given back: the plugin has made a place for it
     const give = (at, text) => { makeText(at, text); return at; };
 
+    const HOUR = 250000;                                     // of the clock of the engine
+    const time = () => game.world && game.world.time ? game.world.time() : { day: 0, hour: 12, minute: 0 };
+    function clock() {
+        const t = time(), s = shadowOf(timerPtr);
+        putFloat(timerPtr, s, 0, (t.hour + t.minute / 60) * HOUR);
+        put(timerPtr, s, 4, t.day);
+    }
+
     function define() {
         for (const address of own) union.allow(address);
         // the classes know their base classes, the constructors of the program would have told them
@@ -262,6 +271,9 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         gamePtr = union.alloc(G.size + 0x40);
         u32(gamePtr, vtables.oCGame);
         u32(gamePtr + G.world, worldPtr);
+        timerPtr = union.alloc(16);                            // oCWorldTimer {the time of the day as a float, the day}
+        u32(gamePtr + G.wldTimer, timerPtr);
+        clock();
         infoPtr = union.alloc(fields.oCInformationManager.size + 0x40);
         u32(infoPtr + fields.oCInformationManager.IsDone, 1);
         u32(gamePtr + G.infoman, union.alloc(0x100));          // the infos of the characters: none
@@ -344,6 +356,10 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
             return setAttribute(self, id, Math.max(0, Math.min(most, now)));
         });
         answer("oCNpc::GetTalentSkill", "", (self, id) => character(self) && character(self).talent ? character(self).talent(id | 0) : 0);
+        answer("oCNpc::SetTalentSkill", "", (self, id, value) => { const c = character(self); if (c && c.setTalent && ++acts) c.setTalent(id | 0, value | 0); return 0; });
+        // the things on the body of a character (a quiver, a lute) are not put there yet, so there is nothing to take away
+        for (const n of ["oCNpc::RemoveFromSlot", "oCNpc::PutInSlot", "oCNpc::TurnToEnemy", "oCNpc::StopFaceAni", "zCVob::SetSleeping", "oCZoneMusic::GetHerostatus"]) answer(n, "", () => 0);
+        answer("oCNpc::BeamTo", "", (self, point) => { const c = character(self); return bool(c && c.teleport && ++acts && c.teleport(textOf(point))); });
         answer("oCNpc::IsHostile", "", (self, other) => bool(character(self) && character(other) && character(self).attitude(character(other)) === 0));
         answer("oCNpc::GetPermAttitude", "", (self, other) => { const a = character(self), b = character(other); return a && b && a.permAttitude ? a.permAttitude(b) : 2; });
         answer("oCNpc::IsMonster", "", self => bool(character(self) && character(self).guild > 16));
@@ -377,6 +393,8 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         const add = (self, instance, n) => { const c = character(self); if (c && c.addItem && instance !== "") { c.addItem(instance, Math.max(1, n | 0)); bagAt = -1; ++acts; } };
         answer("oCNpc::PutInInv", "oCItem *", (self, item) => { if (items.has(item)) add(self, items.get(item).instance, u32(item + I.amount)); return item; });
         answer("oCNpc::PutInInv", "zSTRING", (self, name, n) => { const t = textOf(name); add(self, t, n); return enough(find(self, i => sameName(i, t)), 1); });
+        // the list of the things of a character: only the ones of the hero and of the one in the focus are known
+        answer("oCItemContainer::GetContents", "", self => { bagOf(self - N.inventory2); return self + V.inventory; });
         answer("oCNpcInventory::UnpackAllItems", "", self => { bagOf(self - N.inventory2); return 0; });
         answer("oCNpcInventory::UnpackCategory", "", self => { bagOf(self - N.inventory2); return 0; });
         answer("oCNpcInventory::GetAmount", "", (self, index) => { const i = find(self - N.inventory2, byIndex(index)); return i === undefined ? 0 : i.count; });
@@ -400,7 +418,6 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         answer("zCSession::GetCamera", "", () => cameraPtr);
         answer("oCGame::GetTime", "", (self, day, hour, minute) => { const t = time(); u32(day, t.day); u32(hour, t.hour); u32(minute, t.minute); return 0; });
         answer("oCGame::SetTime", "", (self, day, hour, minute) => { if (game.world && game.world.setTime) { game.world.setTime(hour | 0, minute | 0); ++acts; } return 0; });
-        const time = () => game.world && game.world.time ? game.world.time() : { day: 0, hour: 12, minute: 0 };
         answer("oCWorldTimer::GetDay", "", () => time().day);
         answer("oCWorldTimer::GetTime", "", (self, hour, minute) => { const t = time(); u32(hour, t.hour); u32(minute, t.minute); return 0; });
         answer("oCWorldTimer::GetTimeString", "", (self, at) => { const t = time(); return give(at, `${t.hour}:${String(t.minute).padStart(2, "0")}`); });
@@ -488,11 +505,23 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         });
     }
 
+    /// The bars of the screen, made by the code of the program as at the start of a game. OpenGothic draws its own ones; a plugin asks these for
+    /// their places. The windows of zCView have to be answered already
+    function makeBars() {
+        const create = functions["oCViewStatusBar::oCViewStatusBar"][0][0], init = functions["oCViewStatusBar::Init"][0][0], ONE = 0x3F800000;
+        for (const [bar, x, y] of [["hpBar", 100, 7800], ["manaBar", 6700, 7800], ["swimBar", 3400, 7800], ["focusBar", 3400, 100]]) {
+            const ptr = union.alloc(0x200);
+            union.call(create, ptr);
+            union.call(init, ptr, x, y, ONE);
+            u32(gamePtr + G[bar], ptr);
+        }
+    }
+
     const bits = new DataView(new ArrayBuffer(4));
     const toFloat = v => { bits.setUint32(0, v); return bits.getFloat32(0); };
 
     return {
-        define, answer, refresh, paint, npcObject, itemObject, collectOf: collect,
+        define, answer, makeBars, refresh, paint, npcObject, itemObject, collectOf: collect,
         /// before and after a function of the scripts that a plugin calls: the game is right in both directions
         collectAll: () => { for (const p of collectLater) collect(p); },
         again: () => { bagAt = -1; for (const p of collectLater) { const c = who.get(p); if (c !== undefined && c.valid !== false) paint(c, true); } },

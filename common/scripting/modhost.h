@@ -222,6 +222,8 @@ class ModHost final {
     std::function<bool(const std::string& path, std::string& file)> unionFile;
     /// what is there in the folder of the game: 0 nothing, 1 a file, 2 a folder
     std::function<int(const std::vector<std::string>& path)>        unionExists;
+    /// is there a file of this name in the archives of the game?
+    std::function<bool(const std::string& name)>                    unionResource;
     /// a number of a variable of the scripts of the game (its 32 bits), read or written. false: there is none
     std::function<bool(uint32_t symbol, uint32_t at, uint32_t& bits, bool write)> unionValue;
     std::function<std::vector<UnionFile>()>                        unionScripts;   // the .D files, unionRead reads them too   // a file of the folder of the game, "System\\Gothic.ini"

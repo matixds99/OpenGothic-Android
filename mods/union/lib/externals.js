@@ -4,6 +4,12 @@
 
 // zPAR_TYPE_*
 const TYPE = { none: 0, float: 1, int: 2, text: 3, class: 4, func: 5, prototype: 6, instance: 7 };
+// Functions that look deep into the models of the engine, which are not in the memory of the plugins: OpenGothic knows the answer itself
+const plain = mds => String(mds).toUpperCase().replace(/\.MDS$/, "");
+const INSTEAD = {
+    MDL_HASOVERLAYMDS: (who, mds) => who !== null && (who.overlays || []).some(o => plain(o) === plain(mds)) ? 1 : 0,
+    RX_SETDEATHCOUNTER: () => 0                          // how often the hero has died, for the statistics of the plugin
+};
 const MOST = 12;                                         // words of the arguments of DefineExternal that are read
 
 /// `setText(ptr, text)` puts a text into a zSTRING that is there, `failed(plugin, name, why)` hears of a function that does not work
@@ -56,6 +62,7 @@ function createExternals({ union, parser, objects, symbols, textOf, setText, own
     function run(name, args) {
         const e = all.get(name);
         if (e === undefined || off.has(name)) return undefined;
+        if (INSTEAD[name] !== undefined) { ++e.used; return INSTEAD[name](...args); }
         const before = call;
         call = { args: args.slice(), touched: new Set(), result: undefined };
         try {

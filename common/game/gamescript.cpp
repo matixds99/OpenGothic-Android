@@ -548,6 +548,7 @@ void GameScript::initCommon() {
   bindExternal("npc_gettrueguild",               &GameScript::npc_gettrueguild);
   bindExternal("npc_clearinventory",             &GameScript::npc_clearinventory);
   bindExternal("npc_getattitude",                &GameScript::npc_getattitude);
+  bindExternal("npc_getguildattitude",           &GameScript::npc_getguildattitude);
   bindExternal("npc_getpermattitude",            &GameScript::npc_getpermattitude);
   bindExternal("npc_setattitude",                &GameScript::npc_setattitude);
   bindExternal("npc_settempattitude",            &GameScript::npc_settempattitude);
@@ -3289,6 +3290,12 @@ int GameScript::npc_getattitude(std::shared_ptr<zenkit::INpc> aRef, std::shared_
     return personAttitude(*a,*b);
     }
   return ATT_NEUTRAL;
+  }
+
+int GameScript::npc_getguildattitude(std::shared_ptr<zenkit::INpc> aRef, std::shared_ptr<zenkit::INpc> bRef) {
+  auto a = findNpc(aRef);
+  auto b = findNpc(bRef);
+  return a!=nullptr && b!=nullptr ? guildAttitude(*a,*b) : ATT_NEUTRAL;
   }
 
 int GameScript::npc_getpermattitude(std::shared_ptr<zenkit::INpc> aRef, std::shared_ptr<zenkit::INpc> bRef) {

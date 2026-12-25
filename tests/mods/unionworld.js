@@ -46,19 +46,42 @@ function symbolOf(key) {
     const name = key.toUpperCase();
     if (!byName.has(name)) {
         const func = /^(DIA_|B_|C_|G_)/.test(name), who = ["SELF", "OTHER", "HERO", "VICTIM"].includes(name);
-        const s = { index: 1000 + table.length, name, type: func ? 5 : who ? 7 : /_S$|^TXT/.test(name) ? 3 : 2, count: func ? 0 : 1, flags: 0, address: func ? 77 : 0, offset: 0, result: 0 };
+        const s = { index: 1000 + table.length, name, type: func ? 5 : who ? 7 : /_S$|^TXT/.test(name) ? 3 : 2, count: func || who ? 0 : 1, flags: who ? 1 : 0, address: func ? 77 : 0, offset: 0, result: 0 };
         byName.set(name, s);
         table.push(s);
     }
     return byName.get(name);
 }
+// who SELF, OTHER and VICTIM are: the function of a plugin has to leave them as they were
+const lost = globalThis.lost = [], people = { HERO: player }, ROLES = ["SELF", "OTHER", "VICTIM"];
+const nameOf = c => c === null || c === undefined ? "nobody" : c.name;
 globalThis.scripts = {
     define(name, fn, types) { answers[name] = { fn, types }; },
-    symbol: symbolOf, text: () => "", instance: (i, c) => c === undefined ? (symbolOf(i).name === "HERO" ? player : others[0]) : true,
+    symbol: symbolOf, text: () => "",
+    instance(i, c) {
+        const n = symbolOf(i).name;
+        if (c === undefined) return n in people ? people[n] : others[0];
+        people[n] = c;
+        return true;
+    },
     call(i) { scriptCalls.push(symbolOf(i).name); return 0; }
 };
 globalThis.timeOf = (name, n) => { const { fn, types } = answers[name], a = types.map(t => t === 7 ? others[0] : t === 3 ? "ITMI_GOLD" : 1), t = Date.now(); for (let i = 0; i < n; ++i) fn(...a); return `${name} ${(Date.now() - t) / n} ms`; };
+/// the same for somebody who has died alone: there is no OTHER
+globalThis.callForDead = names => {
+    const who = others[0], alive = who.health;
+    who.health = 0; who.dead = true;
+    const out = names.map(name => {
+        people.SELF = who; people.OTHER = null; people.VICTIM = null;
+        const { fn, types } = answers[name], r = fn(...types.map((t, i) => t === 7 ? types.indexOf(7) === i && types.lastIndexOf(7) !== i ? null : who : t === 3 ? "ITMI_GOLD" : 1));
+        return `${name} ${r}, SELF is ${nameOf(people.SELF)}, OTHER is ${nameOf(people.OTHER)}`;
+    });
+    who.health = alive; who.dead = false;
+    return out.join("\n");
+};
 globalThis.callScripts = () => Object.entries(answers).filter(([n]) => !/DEBUG|TESTFUNC/.test(n)).map(([name, { fn, types }]) => {
-    const r = fn(...types.map(t => t === 7 ? others[0] : t === 3 ? "ITMI_GOLD" : 1));
+    people.SELF = others[0]; people.OTHER = player; people.VICTIM = null;
+    const r = fn(...types.map(t => t === 7 ? others[0] : t === 3 ? "ITMI_GOLD" : 1)), was = [others[0], player, null];
+    ROLES.forEach((n, i) => { if (people[n] !== was[i]) lost.push(`LOST ${name}: ${n} was ${nameOf(was[i])}, is ${nameOf(people[n])}`); });
     return `${name} ${r === undefined ? "FAILS" : JSON.stringify(typeof r === "object" && r !== null ? r.name : r)}`;
-}).join("\n");
+}).concat(lost.splice(0)).join("\n");

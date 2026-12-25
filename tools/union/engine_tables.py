@@ -24,7 +24,7 @@ FIELDS = {
               "magic on_equip on_unequip onState owner ownerGuild disguiseGuild visual visual_change effectName visual_skin scemeName material munition spell range mag_circle description text count instanz c_manipulation "
               "last_manipulation magic_value amount next",
     "oCNpcInventory": "contents npcContainer titleText invMode selectedItem offset maxSlotsCol maxSlotsColScr maxSlotsRow maxSlotsRowScr right frame inventory owner packAbility",
-    "oCGame": "world csman camVob viewport singleStep game_drawall game_testmode showPlayerStatus hpBar manaBar swimBar focusBar infoman game_text pause_screen array_view",
+    "oCGame": "world csman camVob viewport singleStep game_drawall game_testmode showPlayerStatus hpBar manaBar swimBar focusBar infoman wldTimer game_text pause_screen array_view",
     "oCWorld": "voblist voblist_npcs voblist_items",
     "oCInformationManager": "Npc Player IsDone Mode",
     "oCAniCtrl_Human": "npc walkmode hitAniID actionMode",
@@ -48,7 +48,9 @@ SILENT = ("oCGame", "oCWorld", "oCNpc", "oCItem", "zCInput_Win32", "zCRnd_D3D", 
 # functions with other functions inside that are not in the list of the plugins, but are safe
 MORE_OWN = ("zSTRING::`vector deleting destructor'", "zSTRING::`scalar deleting destructor'")
 # a variable of the scripts in the memory of the plugins, lib/symbols.js: these only read and write its fields
-MORE_NAMES = re.compile(r"zCPar_Symbol::(HasFlag|SetFlag|GetParent|SetParent|GetInstanceAdr|SetInstanceAdr|GetNext|ArrayCheck|GetStackPos|SetStackPos|SetValue|GetValue|GetOffset|SetOffset|GetClassOffset|SetClassOffset)$|zCArray(Sort)?<.*>::zCArray(Sort)?$")
+MORE_NAMES = re.compile(r"zCPar_Symbol::(HasFlag|SetFlag|GetParent|SetParent|GetInstanceAdr|SetInstanceAdr|GetNext|ArrayCheck|GetStackPos|SetStackPos|SetValue|GetValue|GetOffset|SetOffset|GetClassOffset|SetClassOffset)$|zCArray(Sort)?<.*>::zCArray(Sort)?(<.*>)?$"
+                        # the bars of the screen, on the windows of lib/views.js, and the clock of the world
+                        r"|[oz]CViewStatusBar::(?!~).*|oCWorldTimer::(IsDay|IsNight|GetFullTime|GetSkyTime|IsLater|IsLaterEqual|IsTimeBetween|GetPassedTime|AddTime)$")
 # name: a part of the signature that tells which of the functions with the name it is ("" when there is one)
 WANTED = {
     "oCObjectFactory::CreateItem": "", "oCObjectFactory::CreateNpc": "", "oCObjectFactory::CreateWorld": "", "zCView::InsertBack": "zCTexture *", "zCInput_Win32::GetState": "", "zCView::DefPrintwin": "", "zSCtrlValue::~zSCtrlValue": "", "zCObject::Release": "", "zCObject::SetObjectName": "", "zCClassDef::ObjectCreated": "zCObject *,class zCClassDef *)", "zCClassDef::ObjectDeleted": "zCObject *,class zCClassDef *)",
@@ -73,6 +75,7 @@ WANTED = {
     "zCModel::HasAppliedModelProtoOverlay": "zSTRING const &", "zCModel::IsAnimationActive": "",
     "zCOption::GetSectionByName": "", "zCOption::GetEntryByName": "", "zCOption::GetSection": "", "zCOption::WriteString": "", "zCOption::ChangeDir": "", "zCOption::InsertChangeHandler": "",
     "zCInput::IsBinded": "", "zERROR::Report": "", "zCView::Printwin": "", "zCConsole::Register": "", "zCConsole::AddEvalFunc": "", "zCTexture::Load": "zSTRING &", "oCGame::GetSelfPlayerVob": "", "oCGame::GetGameWorld": "",
+    "oCNpc::SetTalentSkill": "", "oCNpc::RemoveFromSlot": "zSTRING", "oCNpc::PutInSlot": "zSTRING", "oCNpc::CanUse": "", "oCNpc::TurnToEnemy": "", "oCNpc::StopFaceAni": "", "oCNpc::BeamTo": "", "oCItemContainer::GetContents": "", "zCVob::SetSleeping": "", "oCViewStatusBar::oCViewStatusBar": "(void)", "oCViewStatusBar::Init": "", "oCZoneMusic::GetHerostatus": "",
     "oCWorldTimer::GetTimeString": "", "oCWorldTimer::GetDay": "", "oCWorldTimer::GetTime": "", "zCParser::CallFunc": "", "zCParser::SetInstance": "", "oCInformationManager::GetInformationManager": "", "oCInformationManager::HasFinished": "",
 }
 

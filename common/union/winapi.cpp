@@ -104,6 +104,8 @@ uint32_t Vm::openFile(const std::string& path, bool write) {
     static const std::string root = "C:\\GOTHIC\\";
     if(upper(p.substr(0,root.size()))==root)
       p = p.substr(root.size());
+    while(p.starts_with(".\\"))
+      p.erase(0,2);
     if(p.empty() || p.find("..")!=std::string::npos || p.find(':')!=std::string::npos || p[0]=='\\' || !readFile || !readFile(p,f.data)) {
       // a modification only looks whether its archives are there; what is in them is not given, they are too large
       const auto end = upper(p.size()<4 ? p : p.substr(p.size()-4));
@@ -440,9 +442,21 @@ void Vm::setupWindows2() {
   many(0,{{"fflush",0},{"setvbuf",0},{"_fileno",0},{"_setmode",0},{"_open_osfhandle",0},{"_fdopen",0},{"rename",0},{"_unlink",0},{"system",0},{"_lock_file",0},{"_unlock_file",0}});
   bind("__iob_func",0,[this,at = ptr32_t(0)](C&) mutable { if(at==0) at = heap.alloc(256); return at; });
   bind("DefineCRTVersion",16,constant(0));                // for Shw32.dll, see Vm::loadModule
-  // Vdfs32g.dll: the volumes of the game are not given to the plugins
-  for(auto* n:{"#1","#2","#3","#4","#6","#7","#14","#16","#18","#26","#28"})
+  // Vdfs32g.dll: what is in the archives of the game is not given to the plugins, only whether a file is there. New Balance looks so for the
+  // files with the version of its parts. vdf_fexists(path, flags) and vdf_searchfile(name, the path of it)
+  for(auto* n:{"#1","#2","#3","#4","#6","#16","#18","#26","#28"})
     bind(n,0,constant(0));
+  const auto archived = [this](C& c) {
+    const auto path = mem.cstr(c.arg(0),1024);
+    return resource && resource(path.substr(path.find_last_of("/\\")+1)) ? path : std::string();       // npos+1 is 0
+    };
+  bind("#7", 0,[archived](C& c) -> uint32_t { return archived(c).empty() ? 0 : 1; });
+  bind("#14",0,[this,archived](C& c) -> uint32_t {
+    const auto path = archived(c);
+    if(!path.empty() && c.arg(1)!=0)
+      mem.copyIn(c.arg(1),path.c_str(),uint32_t(path.size()+1));
+    return path.empty() ? 0 : 1;
+    });
 
   // --- the registry, windows and drawing: there are none
   many(2,{{"RegOpenKeyExA",20},{"RegQueryValueExA",24},{"RegCreateKeyExA",36},{"RegSetValueExA",24}});
@@ -636,7 +650,7 @@ void Vm::setupWindows2() {
   many(0,{{"AcquireSRWLockExclusive",4},{"ReleaseSRWLockExclusive",4},{"AcquireSRWLockShared",4},{"ReleaseSRWLockShared",4},{"WakeAllConditionVariable",4},{"WakeConditionVariable",4},
           {"Module32FirstW",8},{"Module32NextW",8},{"PeekMessageA",20},{"GetCursorInfo",4},{"_Mtx_init_in_situ",0},{"_Mtx_destroy_in_situ",0},
           {"keybd_event",16},{"RedrawWindow",16},{"SetFocus",4},{"SetActiveWindow",4},{"CoCreateInstance",20},{"CoUninitialize",0},{"CoInitializeEx",8},{"srand",0}});
-  many(1,{{"SleepConditionVariableSRW",16},{"SetCurrentDirectoryA",4},{"DeleteObject",4},{"PostMessageA",16},{"ScreenToClient",8},{"__vcrt_InitializeCriticalSectionEx",0}});
+  many(1,{{"_Thrd_hardware_concurrency",0},{"SleepConditionVariableSRW",16},{"SetCurrentDirectoryA",4},{"DeleteObject",4},{"PostMessageA",16},{"ScreenToClient",8},{"__vcrt_InitializeCriticalSectionEx",0}});
   bind("CoCreateInstance",20,constant(0x80040154));        // there is no such class
   // the date is the one of the phone, but a plugin takes it only for logs and clocks
   bind("GetLocalTime",4,[this](C& c) -> uint32_t {

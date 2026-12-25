@@ -19,7 +19,7 @@ They are only read, and they are never a part of this repository.
 | `common/union/guestmem.h` | an address space for the plugins. They cannot reach the memory of the game |
 | `common/union/x86cpu.*` | an interpreter of 32-bit x86: integers, x87, SSE and SSE2 |
 | `common/union/unionvm.*` | loads the exe and the DLL (relocations, imports, thread_local), answers for a small part of Windows and of the C library |
-| `common/union/winapi.cpp` | more of Windows and of the C++ library, for `Shw32.dll` and the plugins of Union 1.0. Files of `System` can be read (`*.ini`), nothing is written |
+| `common/union/winapi.cpp` | more of Windows and of the C++ library, for `Shw32.dll` and the plugins of Union 1.0. Texts of the folder of the game can be read (`*.ini`, `*.txt`), nothing is written |
 | `common/union/typenames.*` | the names of the C++ types: the core compares the signature of a hook with them |
 | `common/scripting/api/api_union.cpp` | the object `union` for the scripts |
 | `mods/union/lib/engines.js` | the addresses and the layouts of the engines |
@@ -76,6 +76,17 @@ until the mod starts again; the script gets 0, as without the plugin.
 
 `lib/symbols.js` has the variables of the scripts as `zCPar_Symbol`: a plugin reads and writes the number at its place, `zCParser::CallFunc` calls a function
 of the scripts. A plugin with a class of its own for the characters (`oCObjectFactory::CreateNpc`) makes them itself, the mod fills in the fields.
+
+The roles `SELF`, `OTHER`, `HERO`, `VICTIM` and `ITEM` are instances without elements (count 0) in the compiled scripts. A plugin keeps them and gives
+them back, so they must never be missing: a lost `SELF` makes every `Hlp_GetInstanceID(self) == ...` of `ZS_DEAD` true.
+
+A plugin may read the texts of a modification (`*.ini`, `*.txt` in `System`, `_work` and `Data`) and ask whether a file is in the archives of the game
+(`vdf_fexists`, `vdf_searchfile`). New Balance checks its version so.
+
+`tests/mods/scripts_run.cpp` runs the real scripts of a modification (`GOTHIC.DAT`) with a real plugin, without the game:
+`scripts_run . Gothic2.exe UNION_ABI.DLL GOTHIC.DAT dead:OGRE born:NONE_100_XARDAS talk:DIA_XARDAS_FIRSTEXIT_INFO frames:200`. It tells when a function
+of the plugin has lost `SELF`, `SCRIPTS_PUT=1 ... call:STARTUP_NEWWORLD` makes all characters of a world. It is built with the headers of the game and
+ZenKit, with `-fno-access-control`.
 
 `UNION_LOADING=1` plays the loading of a new game in a second thread with 1500 characters.
 `UNION_CALLS=1 union_run ...` calls every function that a plugin gives once and tells which of them fail.
