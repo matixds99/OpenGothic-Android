@@ -85,6 +85,7 @@ A script that works for longer than 400 ms in one call (or 4 s at the start) is 
 | `inventory:change` | the player has got something, or something is gone (looked at four times a second) | `{items: [{instance, name, count, gold}]}`, `count` is negative for what is gone |
 | `inventory:close` | the inventory, a trade or a chest is closed | `{}` |
 | `touch:button` | a button of a mod on the screen of a phone was tapped, see `touch` | `{id}` |
+| `touch:pointer` | a finger while `touch.pointer(true)` | `{x, y, phase}` (0..8192, `"down"`, `"move"`, `"up"`) |
 | `hud:label` | the label of an item in the inventory, asked once for an instance (`hud.refreshLabels()` asks again). The handler sets `image` and `color` | `{instance, category, flags, damageType, condition, magicCircle, wear, material, gold, useFunction}` |
 | `combat:attributes` | a hit with a weapon: what the attributes of the attacker add to the damage. The handler may set `bonus` | `{attacker, victim, type, strength, dexterity, weaponMode, weapon: {condAtr, condValue} or null, bonus}` |
 | `dialog:line` | a line of a dialogue starts | `{text, speaker, voice, player, recorded}`: the text (UTF-8), the name of the speaker, the voice number of the character, whether the player speaks, whether the line has a recording |
@@ -214,7 +215,7 @@ The scripts of the game (Daedalus). `scripts.define(name, fn)`: the mod answers 
 What the player looks at. `focus.get()` → `null` or `{kind, name, ...}`: `"npc"` (`npc`, `down`, `empty`), `"item"` (`instance`, `count`, `owned`), `"mob"` (`container`, `door`, `locked`, `lock`: the length of the code, `key`, `hasKey`, `empty`, `scheme`). `focus.loot({items, npcs, containers})` takes it at once → `[{instance, name, count}, ...]` or `null` when it cannot be taken this way, `focus.unlock()` opens the lock, `focus.items(own)` → what is in the chest, on the body or with the trader (`true`: in the bag of the player): `[{instance, name, description, count, category, flags, useFunction, gold, equipped}, ...]`, `focus.keyUsed(instance)` → whether something in this world is still locked with this key.
 
 ### `touch`
-`touch.buttons([{id, text, image, on}, null, ...])` - up to 4 buttons on the screen of a phone, `null` keeps a place free, so the others do not move. The player can move them in the editor of the buttons. `touch.fastForward(on)` shows the button of the speed, `touch.speed()`, `touch.toggleSpeed()`.
+`touch.buttons([{id, text, image, on}, null, ...])` - up to 4 buttons on the screen of a phone, `null` keeps a place free, so the others do not move. The player can move them in the editor of the buttons. `touch.pointer(on)`: the mod shows a window that is used with a finger. The controls of the game are gone, every touch is the event `touch:pointer`, and the button "back" is `key:down` with `"Escape"`. `touch.fastForward(on)` shows the button of the speed, `touch.speed()`, `touch.toggleSpeed()`.
 
 ### `savegame`
 What belongs to the game that runs: `savegame.get(key, default)`, `savegame.set(key, value)` (anything that is JSON, 256 KB of a mod). It is empty in a new game and comes back with the savegame. `savegame.age()` → ms since the game was saved or loaded, `savegame.game()` → `{number, loaded}`: the number is another one for every game that is begun or loaded, `loaded` is false in a new one, `savegame.quickLoad()`.

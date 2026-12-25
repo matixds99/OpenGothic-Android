@@ -180,6 +180,12 @@ int main(int argc, char** argv) {
   vm->register_external("inttostring",  [](int i) { return std::to_string(i); });
   vm->register_external("hlp_random",   [](int) { return 0; });
   vm->register_external("hlp_getinstanceid",[](std::shared_ptr<zenkit::DaedalusInstance> i) { return i==nullptr ? -1 : int(i->symbol_index()); });
+  vm->register_external("hlp_getnpc",   [](int i) -> std::shared_ptr<zenkit::INpc> {
+    for(auto& p:people)
+      if(int(p->h->symbol_index())==i)
+        return p->h;
+    return nullptr;
+    });
   vm->register_external("npc_isplayer", [](std::shared_ptr<zenkit::INpc> n) { return n!=nullptr && n==people[0]->h; });
   vm->register_external("npc_isdead",   [](std::shared_ptr<zenkit::INpc> n) { return n==nullptr || n->attribute[0]<=0; });
   // SCRIPTS_PUT: the characters of the world are made, as the game does it, and the dead ones get to know it
@@ -251,7 +257,7 @@ int main(int argc, char** argv) {
     JSValue g = JS_GetGlobalObject(ctx);
     js::fn(ctx,g,"person",person,2);
     JS_FreeValue(ctx,g);
-    for(const std::string& code:{world,std::string(AROUND)+"globalThis.player = new Person(0); world.name = () => ''; world.time = () => null; globalThis.npcs = {nearby: () => [], get: () => null, all: () => []};"}) {
+    for(const std::string& code:{world,std::string(AROUND)+"globalThis.player = new Person(0); world.name = () => ''; world.time = () => null; globalThis.touch = {pointer: on => console.warn('the fingers go to ' + (on ? 'the window' : 'the game')), buttons: () => 0, fastForward: () => 0}; globalThis.npcs = {nearby: () => [], get: () => null, all: () => []};"}) {
       JSValue v = JS_Eval(ctx,code.c_str(),code.size(),"world",JS_EVAL_TYPE_GLOBAL);
       if(JS_IsException(v))
         std::fprintf(stderr,"the world is wrong\n");
@@ -313,9 +319,37 @@ int main(int argc, char** argv) {
       log();
       continue;
       }
+    if(how=="tap" || how=="key" || how=="swipe") {
+      // tap:X,Y and swipe:X,Y,Y2 of 8192, key:Escape
+      double x = 0, y = 0, y2 = -1;
+      std::sscanf(what.c_str(),"%lf,%lf,%lf",&x,&y,&y2);
+      const auto touch = [&](double y, const char* phase) {
+        host.emit("touch:pointer",[&](JSContext* ctx) {
+          JSValue o = JS_NewObject(ctx);
+          JS_SetPropertyStr(ctx,o,"x",JS_NewFloat64(ctx,x));
+          JS_SetPropertyStr(ctx,o,"y",JS_NewFloat64(ctx,y));
+          JS_SetPropertyStr(ctx,o,"phase",JS_NewString(ctx,phase));
+          return o;
+          });
+        };
+      if(how=="key")
+        host.emit("key:down",[&](JSContext* ctx) { JSValue o = JS_NewObject(ctx); JS_SetPropertyStr(ctx,o,"key",JS_NewString(ctx,what.c_str())); return o; });
+      else {
+        touch(y,"down");
+        if(how=="swipe")
+          touch(y2,"move");
+        touch(how=="swipe" ? y2 : y,"up");
+        }
+      std::printf("== %s\n",all.c_str());
+      continue;
+      }
     auto* s = vm->find_symbol_by_name(what);
     if(s==nullptr) {
       std::printf("== %s is not there\n",what.c_str());
+      continue;
+      }
+    if(!vm->find_parameters_for_function(s).empty()) {
+      std::printf("== %s needs arguments\n",what.c_str());
       continue;
       }
     std::printf("== %s\n",all.c_str());
@@ -324,7 +358,9 @@ int main(int argc, char** argv) {
       vm->global_self()->set_instance(how=="call" ? people[0]->h : people.back()->h);
       if(how=="talk")
         vm->global_other()->set_instance(people[0]->h);
+      const auto t = std::chrono::steady_clock::now();
       vm->unsafe_call(s);
+      std::printf("  %.2f ms\n",std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count());
       } else {
       auto& p = make(*s);
       vm->global_self()->set_instance(p.h);

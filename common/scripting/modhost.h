@@ -147,6 +147,7 @@ class Mod final {
     std::shared_ptr<void>                      netState;    // connections of the mod, see api/api_net.cpp
     std::shared_ptr<void>                      unionState;  // the process of the plugins of Union, see api/api_union.cpp
     bool                                       fastForward  = false;   // touch.fastForward(true)
+    bool                                       pointer      = false;   // touch.pointer(true)
     CombatOptions                              combat;                 // combat.configure(...)
     HudOptions                                 hud;                    // hud.configure(...)
     InventoryOptions                           inventory;              // inventory.configure(...)
@@ -253,6 +254,8 @@ class ModHost final {
     /// A running mod has asked for the fast forward (touch.fastForward(true)): only then the touch interface shows
     /// the button on the HUD and the setting of the speed. Without such a mod the game is vanilla.
     bool   fastForwardWanted() const;
+    /// a mod shows a window of its own that is used with a finger: the controls make place for it
+    bool   pointerWanted() const;
     /// Options of the first running mod that has switched the combat display on (active==false when there is none)
     CombatOptions combatOptions() const;
     /// What the first running mod with hud.configure wants, the vanilla screen without such a mod

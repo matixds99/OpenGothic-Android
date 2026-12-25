@@ -18,6 +18,7 @@
 #include "ui/stacklayout.h"
 #include "ui/videowidget.h"
 
+#include "utils/frameclock.h"
 #include "utils/startclock.h"
 #include "utils/mouseutil.h"
 #include "utils/string_frm.h"
@@ -652,6 +653,13 @@ void MainWindow::keyDownEvent(KeyEvent &event) {
       }
     }
   uiKeyUp=nullptr;
+#ifdef OPENGOTHIC_TOUCH_UI
+  // the mod has the key already (key:down): Escape closes its window, not the game
+  if(modWindow() && event.key==Event::K_ESCAPE) {
+    event.accept();
+    return;
+    }
+#endif
 
   auto act     = keycodec.tr(event);
   auto mapping = keycodec.mapping(event);
@@ -1227,6 +1235,10 @@ void MainWindow::drawTouchBars(Painter& p, Npc& pl) {
       drawText(xpText,10,yMana+bh+th+4);
     return;
     }
+  if(modWindow()) {
+    ModOverlay::inst().paint(p);
+    return;
+    }
   if(mode!=Mobile::Mode::Game)
     return;
   // the bars go with the controls: no stick and no hotbar in a cutscene, on a pause, when the player is down, in the settings
@@ -1547,7 +1559,10 @@ uint64_t MainWindow::tick() {
     auto* w = Gothic::inst().world();
     Scripting::game::noteFocus(w!=nullptr && !dialogs.isActive() && !inventory.isActive() ? w->validateFocus(player.focus()) : Focus());
   }
+  {
+  FrameClock::Scope part(FrameClock::Mods);
   Scripting::game::tick();
+  }
   if(Scripting::ModHost::inst().quickLoadAsked) {
     Scripting::ModHost::inst().quickLoadAsked = false;
     if(Gothic::inst().checkLoading()==Gothic::LoadState::Idle && Gothic::inst().world()!=nullptr && !dialogs.isActive())
@@ -1657,7 +1672,10 @@ uint64_t MainWindow::tick() {
   const uint64_t steps = std::max<uint64_t>(1,(total+49)/50);
   for(uint64_t i=0; i<steps; ++i) {
     const uint64_t step = total/steps + (i<total%steps ? 1 : 0);
+    {
+    FrameClock::Scope part(FrameClock::World);
     Gothic::inst().tick(step);
+    }
     player.tickFocus();
     if(document.isActive())
       clearInput();
@@ -2109,6 +2127,7 @@ void MainWindow::render(){
     Resources::updateTextureQuality(Gothic::settingsGetF("INTERNAL","texDetailIndex"));
 
     phase = "ui-paint";
+    std::optional<FrameClock::Scope> part(std::in_place,FrameClock::Paint);
     if(video.isActive()) {
       video.paint(device,cmdId);
       uiLayer.clear();
@@ -2133,6 +2152,7 @@ void MainWindow::render(){
     inventory.setCovered(document.isActive() || chapter.isActive() || video.isActive());
 
     phase = "render";
+    part.emplace(FrameClock::Render);
     CommandBuffer& cmd = commands[cmdId];
     {
     auto enc = cmd.startEncoding(device);
@@ -2149,8 +2169,10 @@ void MainWindow::render(){
 #endif
     }
     phase = "submit";
+    part.emplace(FrameClock::Submit);
     sync = device.submit(cmd);
     device.present(swapchain);
+    part.reset();
     static bool first = true;
     if(first) {
       first = false;
@@ -2170,6 +2192,7 @@ void MainWindow::render(){
       t += delay;
       }
     fps.push(t-time);
+    FrameClock::frame(Gothic::inst().isInGame() && !Gothic::inst().isPause() && Gothic::inst().checkLoading()==Gothic::LoadState::Idle);
     if(Gothic::inst().isBenchmarkMode() && Gothic::inst().world()!=nullptr && Gothic::inst().world()->currentCs()!=nullptr)
       benchmark.push(t-time);
     time = t;
@@ -2293,7 +2316,18 @@ Mobile::Mode MainWindow::mobileContext() const {
     return Mobile::Mode::Inventory;
   if(dialogs.isActive())
     return Mobile::Mode::Dialog;
+  if(modWindow())
+    return Mobile::Mode::Menu;
   return Gothic::inst().isInGame() ? Mobile::Mode::Game : Mobile::Mode::Loading;
+  }
+
+/// a window of a mod is over the game and takes the touches (touch.pointer)
+bool MainWindow::modWindow() const {
+  if(!Scripting::ModHost::inst().pointerWanted() || !Gothic::inst().isInGame() || Gothic::inst().checkLoading()!=Gothic::LoadState::Idle)
+    return false;
+  const auto* pl = Gothic::inst().player();
+  return pl!=nullptr && !pl->isDead() && !errorScreen.isActive() && !modMenu.isActive() && !video.isActive() && !chapter.isActive() &&
+         !document.isActive() && !rootMenu.isActive() && !inventory.isActive() && !dialogs.isActive();
   }
 
 void MainWindow::setupMobileControls() {
@@ -2317,7 +2351,9 @@ void MainWindow::setupMobileControls() {
     if(inventory.isActive())
       inventory.mobileTouch(x,y,phase); else
     if(dialogs.isActive())
-      dialogs.mobileTouch(x,y,phase);
+      dialogs.mobileTouch(x,y,phase); else
+    if(modWindow() && w()>0 && h()>0)
+      Scripting::game::touchPointer(x*8192.f/float(w()),y*8192.f/float(h()),phase);
     };
   androidControls.menuTap = [this](float x, float y) {
     if(errorScreen.isActive())

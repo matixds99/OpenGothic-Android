@@ -293,6 +293,17 @@ JSValue failures(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     });
   }
 
+/// union.cursor(x, y): where the plugins find the mouse, in pixels
+JSValue cursor(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto&    p = process(ctx);
+  uint32_t x = 0, y = 0;
+  if(argc<2 || JS_ToUint32(ctx,&x,argv[0])<0 || JS_ToUint32(ctx,&y,argv[1])<0)
+    return JS_EXCEPTION;
+  p.cursorX = x;
+  p.cursorY = y;
+  return JS_UNDEFINED;
+  }
+
 /// union.setting(section, name): the text of it in Gothic.ini, null without one
 JSValue setting(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto&       host = ModHost::inst();
@@ -533,6 +544,7 @@ void api::installUnion(JSContext* ctx) {
   js::fn(ctx,o,"allow",    allow,    1);
   js::fn(ctx,o,"event",    event,    2);
   js::fn(ctx,o,"failures", failures, 1);
+  js::fn(ctx,o,"cursor",   cursor,   2);
   js::fn(ctx,o,"setting",  setting,  2);
   js::fn(ctx,o,"keepSettings",keepSettings,1);
   js::fn(ctx,o,"call",     call,     2);

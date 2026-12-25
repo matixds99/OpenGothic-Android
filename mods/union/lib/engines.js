@@ -39,7 +39,7 @@ exports.G2 = {
     // zCView, the windows of the interface: `screen` is the variable with the one that has all others
     view: {
         screen: 0xAB6468, vtable: 0x83E30C, inputVtable: 0x83E304, size: 0x100, color: 0x78AEF0,
-        flags: 0x14, blend: 0x20, tint: 0x24, alpha: 0x28, owner: 0x3C, texture: 0x40, fontTint: 0x68, x: 0x44, y: 0x48, width: 0x4C, height: 0x50, pixelX: 0x54, pixelY: 0x58, pixelWidth: 0x5C, pixelHeight: 0x60,
+        flags: 0x14, blend: 0x20, tint: 0x24, alpha: 0x28, owner: 0x3C, texture: 0x40, typeface: 0x64, fontTint: 0x68, x: 0x44, y: 0x48, width: 0x4C, height: 0x50, pixelX: 0x54, pixelY: 0x58, pixelWidth: 0x5C, pixelHeight: 0x60,
         functions: {
             baseCreate: 0x68DEE0, baseDestroy: 0x68DF70, inputCreate: 0x7A53F0, inputDestroy: 0x7A5400,
             create: 0x7A5640, createAt: 0x7A5700, init: 0x7A5990, initAt: 0x7A5B20, destroy: 0x7A57C0,
@@ -102,7 +102,7 @@ exports.G1 = {
     // zCView, the windows of the interface: `screen` is the variable with the one that has all others
     view: {
         screen: 0x8DE1BC, vtable: 0x7DEA20, inputVtable: 0x7DEA18, size: 0x100, color: 0x6E1BC0,
-        flags: 0x10, blend: 0x1C, tint: 0x20, alpha: 0x24, owner: 0x38, texture: 0x3C, fontTint: 0x64, x: 0x40, y: 0x44, width: 0x48, height: 0x4C, pixelX: 0x50, pixelY: 0x54, pixelWidth: 0x58, pixelHeight: 0x5C,
+        flags: 0x10, blend: 0x1C, tint: 0x20, alpha: 0x24, owner: 0x38, texture: 0x3C, typeface: 0x60, fontTint: 0x64, x: 0x40, y: 0x44, width: 0x48, height: 0x4C, pixelX: 0x50, pixelY: 0x54, pixelWidth: 0x58, pixelHeight: 0x5C,
         functions: {
             baseCreate: 0x752E70, baseDestroy: 0x752F00, inputCreate: 0x6FB800, inputDestroy: 0x6FB810,
             create: 0x6FBB60, createAt: 0x6FBC20, init: 0x6FBEB0, initAt: 0x6FC040, destroy: 0x6FBCE0,

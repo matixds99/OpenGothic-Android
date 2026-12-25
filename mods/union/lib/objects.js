@@ -311,12 +311,21 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         for (const w of ["DlgStatus", "DlgTrade", "DlgChoice"]) u32(infoPtr + fields.oCInformationManager[w], union.alloc(0x200));
         u32(gamePtr + G.infoman, union.alloc(0x100));          // the infos of the characters: none
 
-        // the plugins may call many functions of the engine that have nothing to give back. The ones that are not done here are left out, the log
-        // tells about each of them once
-        for (const [address, args, name] of empty) {
+        // the plugins may call many functions of the engine. The ones that are not done here are left out, the log
+        // tells about each of them once. What should give something back gives 0 or nothing
+        // the ones of `functions` first: what has an answer gets it below, what runs as it is in the program goes on to do so
+        const asItIs = new Set(own);
+        const later = Object.entries(functions).flatMap(([name, all]) => all.map(([address, args]) => [address, args, name, new RegExp("^(\\w+)::\\1$").test(name) ? 4 : 0])).filter(f => !asItIs.has(f[0]));
+        for (const [address, args, name, kind = 0] of [...later, ...empty]) {
             let told = false;
-            const skip = () => { if (!told) { told = true; log(`${name} of the engine is not done here`); } return 0; };
-            union.define(address, args < 0 ? { args: -args - 1, cdecl: true } : { args }, skip);
+            const skip = (...a) => {
+                const self = a[0], at = args < 0 ? a[0] : a[1];                 // the first place on the stack
+                if (!told) { told = true; log(`${name} of the engine is not done here`); }
+                if (kind === 1) { u32(at, 0); u32(at + 4, 0); u32(at + 8, 0); return at; }
+                if (kind === 2) return give(at, "");
+                return kind === 4 ? self : 0;
+            };
+            union.define(address, args < 0 ? { args: -args - 1, cdecl: true, float: kind === 3 } : { args, float: kind === 3 }, skip);
         }
         // the renderer, the sound, the archives: they are there, and what a plugin asks of them does nothing
         for (const [address, args, isFloat] of silent) union.define(address, { args, float: isFloat === 1 }, () => 0);
@@ -409,7 +418,10 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         answer("zCWorld::GetActiveSkyControler", "", () => skyPtr);
         answer("CGameManager::MenuEnabled", "", () => 1);
         answer("vidGetFPSRate", "", () => Math.max(1, Math.round(1000 / Math.max(1, frameTime))));
+        // the states of the characters are the ones of OpenGothic, a plugin does not begin one yet
+        for (const n of ["oCNpc_States::StartAIState", "zCVob::SetVisual"]) answer(n, "", () => 0);
         for (const n of ["oCNpc::AssessQuietSound_S", "oCNpc::AssessFightSound_S"]) answer(n, "", () => 0);
+        answer("zCVob::SetPositionWorld", "", (self, at) => { [0xC, 0x1C, 0x2C].forEach((o, i) => u32(self + N.trafoObjToWorld + o, u32(at + i * 4))); return 0; });
         answer("zCVob::GetEM", "", self => { if (!managers.has(self)) managers.set(self, make("zCEventManager", 0x80)); return managers.get(self); });
         const has = (c, mds) => c !== undefined && (c.overlays || []).some(o => o.toUpperCase().replace(/\.MDS$/, "") === mds.toUpperCase().replace(/\.MDS$/, ""));
         answer("zCModel::HasAppliedModelProtoOverlay", "", (self, name) => bool(has(character(owners.get(self)), textOf(name))));
@@ -608,11 +620,27 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         name: at => pictures.get(at) || ""
     };
 
+    const faces = new Map(), faceNames = new Map();
+    const fonts = {
+        of(name) {
+            if (!faces.has(name)) {
+                const p = union.alloc(0x1200);
+                // without the texts of the engine (a program that has none) the windows go on without the object
+                try { makeText(p, name); } catch (e) { return 0; }
+                u32(p + 0x14, 18);
+                faces.set(name, p);
+                faceNames.set(p, name);
+            }
+            return faces.get(name);
+        },
+        name: at => faceNames.get(at) || ""
+    };
+
     const bits = new DataView(new ArrayBuffer(4));
     const toFloat = v => { bits.setUint32(0, v); return bits.getFloat32(0); };
 
     return {
-        define, answer, countFrame, settings: settingsOf, textures, makeBars, refresh, paint, npcObject, itemObject, collectOf: collect,
+        define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, paint, npcObject, itemObject, collectOf: collect,
         /// before and after a function of the scripts that a plugin calls: the game is right in both directions
         collectAll: () => { for (const p of collectLater) collect(p); },
         again: () => { bagAt = -1; for (const p of collectLater) { const c = who.get(p); if (c !== undefined && c.valid !== false) paint(c, true); } },

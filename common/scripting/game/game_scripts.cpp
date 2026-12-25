@@ -13,6 +13,7 @@
 #include "gothic.h"
 #include "scripting/modjs.h"
 #include "scripting/modutil.h"
+#include "utils/frameclock.h"
 #include "world/objects/item.h"
 #include "world/objects/npc.h"
 #include "world/world.h"
@@ -237,6 +238,7 @@ bool game::scriptCall(zenkit::DaedalusVm& vm, zenkit::DaedalusSymbol& sym) {
   auto&         host = ModHost::inst();
   ModHost::Lock lock(host);
   if(Mod* mod = host.externalOf(sym.name())) {
+    FrameClock::Scope    part(FrameClock::Scripts);
     NpcScope             scope;
     auto*                last = calling;
     if(vm.find_symbol_by_name("C_NPC")!=nullptr)             // not the scripts of the menu

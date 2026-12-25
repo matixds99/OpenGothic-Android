@@ -77,6 +77,8 @@ WANTED = {
     "zCOption::GetSectionByName": "", "zCOption::GetEntryByName": "", "zCOption::GetSection": "", "zCOption::WriteString": "", "zCOption::ChangeDir": "", "zCOption::InsertChangeHandler": "",
     "zCInput::IsBinded": "", "zERROR::Report": "", "zCView::Printwin": "", "zCConsole::Register": "", "zCConsole::AddEvalFunc": "", "zCTexture::Load": "zSTRING &", "oCGame::GetSelfPlayerVob": "", "oCGame::GetGameWorld": "",
     "oCNpc::SetTalentSkill": "", "oCNpc::RemoveFromSlot": "zSTRING", "oCNpc::PutInSlot": "zSTRING", "oCNpc::CanUse": "", "oCNpc::TurnToEnemy": "", "oCNpc::StopFaceAni": "", "oCNpc::BeamTo": "", "zCModel::GetAniFromAniID": "", "zCModel::IsAniActive": "", "zCWorld::GetActiveSkyControler": "", "CGameManager::MenuEnabled": "", "vidGetFPSRate": "", "oCNpc::AssessQuietSound_S": "", "oCNpc::AssessFightSound_S": "", "oCItemContainer::GetContents": "", "zCVob::SetSleeping": "", "oCViewStatusBar::oCViewStatusBar": "(void)", "oCViewStatusBar::Init": "", "oCZoneMusic::GetHerostatus": "",
+    "zCInput_Win32::GetMouseButtonPressedLeft": "", "zCInput_Win32::GetMouseButtonPressedRight": "", "oCNpc_States::StartAIState": "", "zCVob::SetVisual": "zCVisual *",
+    "zCBspLeaf::zCBspLeaf": "",
     "oCWorldTimer::GetTimeString": "", "oCWorldTimer::GetDay": "", "oCWorldTimer::GetTime": "", "zCParser::CallFunc": "", "zCParser::SetInstance": "", "oCInformationManager::GetInformationManager": "", "oCInformationManager::HasFinished": "",
 }
 
@@ -159,9 +161,17 @@ def main():
             a = int(r["address"], 16)
             sig = game.sigs.get(a, "")
             if a in done or a not in game.funcs or "(" not in sig: continue
-            if re.match(r"(?:\w+: )?(?:static )?(?:virtual )?void __", sig) or "::~" in sig:
-                done.add(a)
-                empty.append([a, api_args(sig) if "__cdecl" not in sig.split("(")[0] else -api_args(sig)-1, game.names[a]])
+            back = re.match(r"(?:\w+: )?(?:static )?(?:virtual )?(.*?) ?__(?:thiscall|cdecl|stdcall|fastcall) ", sig)
+            if back is None: continue
+            back = back.group(1).strip()
+            # 0: nothing, a number or a pointer; 1: a vector, 2: a text, 3: a number with a fraction, 4: the object itself, a constructor. Other objects are left alone
+            kind = {"class zVEC3": 1, "class zSTRING": 2, "float": 3, "double": 3}.get(back, 0)
+            parts = game.names[a].split("::")
+            if back == "" and "::~" not in sig: kind = 4 if len(parts) > 1 and parts[-1].split("<")[0] == parts[-2].split("<")[0] else 0
+            if kind == 0 and re.match(r"(class|struct|union) ", back) and "*" not in back: continue
+            done.add(a)
+            n = api_args(sig) + (1 if kind in (1, 2) else 0)            # the place for the object that is given back comes first
+            empty.append([a, n if "__cdecl" not in sig.split("(")[0] else -n-1, game.names[a], kind])
         # the numbers of the animations that a character has: {place: name}, an array has one for every kind of weapon
         ani = [[o, n.lstrip("_").upper(), s // 4] for o, s, owner, n, typ in game.layout("oCAniCtrl_Human") if re.match(r"_?[st]_", n)]
         num = lambda v: "0x%X" % v
@@ -181,9 +191,9 @@ def main():
         for n, f in functions.items():
             text.append(f'        "{n}": [' + ", ".join(f'[{num(a)}, {k}, "{s}"]' for a, k, s in f) + "],")
         text.append("    },")
-        text.append("    // functions without a value that nobody answers: [address, places on the stack, the name]")
+        text.append("    // functions that nobody answers: [address, places on the stack, the name, what they give back when it is not 0: 1 a vector, 2 a text, 3 a fraction, 4 the object]")
         text.append("    empty: [")
-        for a, n, name in sorted(empty): text.append(f'        [{num(a)}, {n}, "{name}"],')
+        for a, n, name, kind in sorted(empty): text.append(f'        [{num(a)}, {n}, "{name}"' + (f", {kind}" if kind else "") + "],")
         text.append("    ],")
         text.append("    // the animations of oCAniCtrl_Human: [place, name, how many]")
         text.append("    animations: [")

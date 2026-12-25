@@ -69,6 +69,8 @@ int64_t npcIndex(World& world, const Npc& npc);
 
 /// touch:button: a button of a mod was tapped
 void        touchButton(size_t index);
+/// a finger on the window of a mod (touch.pointer): 0..8192, phase 0 down, 1 move, 2 up
+void        touchPointer(float x, float y, int phase);
 /// What the player looks at in this frame, for the object `focus`
 void        noteFocus(const Focus& f);
 

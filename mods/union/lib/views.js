@@ -8,11 +8,13 @@ const WHITE = 0xFFFFFFFF;
 const BLEND_ADD = 3;                    // zRND_ALPHA_FUNC_ADD
 
 /// `textures` is {of(name): address, name(address)}, the pictures as objects of the engine. `text` reads a zSTRING, `makeText(address, text)` makes one, `display` is the object `screen` of the game
-function createViews({ union, view, text, makeText, display, textures = null }) {
+function createViews({ union, view, text, makeText, display, textures = null, fonts = null }) {
     const f = view.functions;
     const views = new Map();            // address -> what is not in the memory of the plugins
     let screenPtr = 0, items = [], maker = "";
+    const gone = new Set();              // windows that the player has closed, but the plugin has not
     const hidden = new Set(), broken = new Set();           // plugins whose windows are not shown any more, and ones that run without a part
+    const READING = 120;                // ms
     const STUCK = 3000;                 // ms
 
     const get = (ptr, field) => union.i32(ptr + view[field]);
@@ -63,8 +65,25 @@ function createViews({ union, view, text, makeText, display, textures = null }) 
         set(ptr, "blend", 0);
         set(ptr, "owner", 0);
         set(ptr, "texture", 0);
+        setFont(ptr, FONT);
         pixels(ptr);
         return ptr;
+    }
+
+    /// the font is an object of the engine (zCFont) in a field of the window: a plugin asks it for its name, or puts the one of another window there
+    function setFont(ptr, name) {
+        state(ptr).font = name;
+        if (fonts !== null) { set(ptr, "typeface", fonts.of(name)); state(ptr).fontAt = get(ptr, "typeface"); }
+    }
+    function fontOf(ptr) {
+        const v = state(ptr), at = get(ptr, "typeface");
+        if (fonts !== null && at !== v.fontAt) { v.fontAt = at; v.font = fonts.name(at >>> 0) || FONT; }
+        return v.font;
+    }
+
+    /// a plugin shows a mouse: a window with the picture of a cursor
+    function hasCursor() {
+        return state(screenPtr).children.some(c => !gone.has(c) && !hidden.has(state(c).maker) && get(c, "texture") !== 0 && (blitName(c), state(c).back.includes("CURSOR")));
     }
 
     function detach(ptr) {
@@ -78,6 +97,7 @@ function createViews({ union, view, text, makeText, display, textures = null }) 
     }
 
     function destroy(ptr) {
+        gone.delete(ptr);
         if (!views.has(ptr)) return;
         for (const c of state(ptr).children) if (views.has(c)) state(c).owner = 0;
         detach(ptr);
@@ -87,13 +107,25 @@ function createViews({ union, view, text, makeText, display, textures = null }) 
     const withAlpha = (color, alpha) => ((Math.round((color >>> 24) * alpha / 255) << 24) | (color & 0xFFFFFF)) >>> 0;
     const texture = name => name.includes(".") ? name : name + ".TGA";
 
-    function blit(ptr) {
+    /// A picture is read in the background before it is drawn for the first time: the big ones of a modification would stop the game for a moment
+    const seen = new Map();
+    function isRead(name) {
+        if (!display.preload) return true;
+        const now = Date.now(), at = seen.get(name);
+        if (at === undefined) { seen.set(name, now); display.preload([name]); return false; }
+        return now - at >= READING;
+    }
+    function blitName(ptr) {
         const v = state(ptr), at = get(ptr, "texture") >>> 0;
         if (at !== v.backAt) { v.backAt = at; v.back = at === 0 || textures === null ? "" : textures.name(at); }
+        return v;
+    }
+    function blit(ptr) {
+        const v = blitName(ptr);
         if (v.back) {
             const alpha = Math.max(0, Math.min(255, get(ptr, "alpha")));
             const p = alpha === 0 ? null : place(ptr);
-            if (p !== null) items.push({ image: texture(v.back), x: p.x, y: p.y, width: p.width, height: p.height, color: withAlpha(union.u32(ptr + view.tint), alpha), add: get(ptr, "blend") === BLEND_ADD });
+            if (p !== null && isRead(texture(v.back))) items.push({ image: texture(v.back), x: p.x, y: p.y, width: p.width, height: p.height, color: withAlpha(union.u32(ptr + view.tint), alpha), add: get(ptr, "blend") === BLEND_ADD });
         }
         blitText(ptr);
     }
@@ -114,7 +146,7 @@ function createViews({ union, view, text, makeText, display, textures = null }) 
     /// that fades it is off. The game has to be seen in both cases
     function isShown(ptr) {
         const v = state(ptr);
-        if (hidden.has(v.maker)) return false;
+        if (hidden.has(v.maker) || gone.has(ptr)) return false;
         if (!broken.has(v.maker)) return true;
         const p = place(ptr), alpha = get(ptr, "alpha"), now = Date.now();
         if (alpha !== v.alpha || p.width < VIRTUAL * 0.95 || p.height < VIRTUAL * 0.95) { v.alpha = alpha; v.since = now; }
@@ -123,7 +155,7 @@ function createViews({ union, view, text, makeText, display, textures = null }) 
 
     /// the size of a text in the units of the window
     function textSize(ptr, string) {
-        const p = place(ptr), s = display.textSize(string, state(ptr).font);
+        const p = place(ptr), s = display.textSize(string, fontOf(ptr));
         return { width: Math.round(s.width * VIRTUAL / Math.max(1, p.width)), height: Math.round(s.height * VIRTUAL / Math.max(1, p.height)) };
     }
 
@@ -132,7 +164,7 @@ function createViews({ union, view, text, makeText, display, textures = null }) 
         const v = state(ptr), s = x === null || y === null ? textSize(ptr, string) : null;
         if (x === null) x = (VIRTUAL - s.width) / 2;
         if (y === null) y = (VIRTUAL - s.height) / 2;
-        v.texts.push({ x, y, text: string, font: v.font, color: color === null ? union.u32(ptr + view.fontTint) : color, until });
+        v.texts.push({ x, y, text: string, font: fontOf(ptr), color: color === null ? union.u32(ptr + view.fontTint) : color, until });
         if (v.texts.length > 1024) v.texts.shift();
     }
 
@@ -187,7 +219,7 @@ function createViews({ union, view, text, makeText, display, textures = null }) 
             state(self).children.push(child);
             pixels(child);
         });
-        fn("removeItem", 1, (self, child) => { if (child !== 0 && state(child).owner === self) detach(child); });
+        fn("removeItem", 1, (self, child) => { gone.delete(child); if (child !== 0 && state(child).owner === self) detach(child); });
         fn("top", 0, self => {
             const { owner } = state(self);
             if (owner === 0) return;
@@ -205,8 +237,8 @@ function createViews({ union, view, text, makeText, display, textures = null }) 
         fn("getPixelPos", 2, (self, x, y) => { pixels(self); pair(x, get(self, "pixelX"), y, get(self, "pixelY")); });
         fn("getPixelSize", 2, (self, w, h) => { pixels(self); pair(w, get(self, "pixelWidth"), h, get(self, "pixelHeight")); });
 
-        fn("setFont", 1, (self, name) => { state(self).font = text(name).trim().toUpperCase() || FONT; });
-        fn("getFontName", 1, (self, result) => { makeText(result, state(self).font); return result; });
+        fn("setFont", 1, (self, name) => { setFont(self, text(name).trim().toUpperCase() || FONT); });
+        fn("getFontName", 1, (self, result) => { makeText(result, fontOf(self)); return result; });
         fn("setFontColor", 1, (self, color) => { set(self, "fontTint", union.u32(color)); });
         fn("fontY", 0, self => textSize(self, "A").height);
         fn("fontSize", 1, (self, string) => textSize(self, text(string)).width);
@@ -236,6 +268,11 @@ function createViews({ union, view, text, makeText, display, textures = null }) 
         },
         /// the plugin that runs now, the windows that it makes are its own
         by(name) { maker = name; },
+        hasCursor,
+        /// the player wants the window with the mouse gone and the plugin does not close it: what covers the screen is not shown until it is opened anew
+        close() {
+            for (const c of state(screenPtr).children) { const p = place(c); if (blitName(c).back.includes("CURSOR") || p.width * p.height > VIRTUAL * VIRTUAL / 16) gone.add(c); }
+        },
         hide(name) { hidden.add(name); },
         partOff(name) { broken.add(name); },
         /// how much is drawn so far, and the windows that stay on the screen

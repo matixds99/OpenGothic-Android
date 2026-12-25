@@ -24,6 +24,7 @@ They are only read, and they are never a part of this repository.
 | `common/scripting/api/api_union.cpp` | the object `union` for the scripts |
 | `mods/union/lib/engines.js` | the addresses and the layouts of the engines |
 | `mods/union/lib/views.js` | zCView, the windows, pictures and texts of a plugin: they become `screen.draw` |
+| `mods/union/lib/pointer.js` | a finger as the mouse of the plugins, while one of them shows a cursor |
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
 | `mods/union/lib/tab.js` | the tab *Union* in the window of the mods: a tab for every plugin with its state and its settings |
@@ -63,7 +64,10 @@ stack and the registers back to where it was called, goes on after it and does n
 (`union.failures`), with the places that called it. A window over the whole screen that does not change for 3 s is not drawn when a part of its plugin is off:
 it is a fade that nobody ends.
 
-Simple functions of the engine that give nothing back and are not done here (`empty` in `tables.js`) do nothing, and the log names each of them once.
+Functions of the engine that are not done here (`empty` in `tables.js`) do nothing and give back 0, an empty text or an empty vector. The log names each of them once.
+
+A window with the picture of a cursor means that the plugin wants the mouse: `touch.pointer(true)`. A tap is `GetCursorPos` and `GetMouseButtonPressedLeft`, a swipe the
+wheel, "back" the key Escape. When the window is still there 20 frames after Escape, it is not shown until the plugin opens it again.
 
 The loop runs about 60 times in a second at most, and less often when it takes more than a third of the time. The log tells after 600 frames how long it takes.
 A new game sends the events 6 and 7, a savegame 8 and 9, another world 10 and 11 (`savegame.game()` tells which it is). What a plugin writes with
@@ -74,7 +78,7 @@ A new game sends the events 6 and 7, a savegame 8 and 9, another world 10 and 11
 `scripts()` → `[{name, where}]` (the `.D` files), `source(name)` → the text of one or `null`, `open()` → `false` without the program of the game, `list()` → `[{name, where}]`, `load(name)` → `{name, base, size, patches: [[address, size], ...]}`,
 `define(address, {args, cdecl, float}, fn)` (`fn(this, ...args)`, before the plugins are loaded), `allow(address[, end])` (the original code of
 this function or of this range may run), `event(name, number)` → the new patches or `null` (the plugin has no function for it), `call(address, ecx, ...args)`, `run(start, stop, {eax, ecx, edx, ebx, esp, ebp, esi, edi})` → the registers,
-`failures(from)` → `[{plugin, place, why}]`, `setting(section, name)` → the text in `Gothic.ini` or `null`, `keepSettings([[section, name, value], ...])`,
+`failures(from)` → `[{plugin, place, why}]`, `cursor(x, y)` (the mouse in pixels), `setting(section, name)` → the text in `Gothic.ini` or `null`, `keepSettings([[section, name, value], ...])`,
 `file(name, content)` (a file that the plugins find in any folder, it is not on the disk), `isPatched(address, size)`, `alloc(size)`, `free(address)`, `str(address[, text])`, `u8`, `u16`, `u32`, `i32`, `f32` `(address[, value])`.
 `watch(symbol, address, count)` puts the numbers of a variable of the scripts to an address, `pull()` and `push()` carry what has changed to the
 memory and back, `restore()` forgets what a plugin has written before it failed, `ints(address, count)` reads many numbers at once. `version` is 4.
@@ -98,7 +102,7 @@ A plugin may read the texts of a modification (`*.ini`, `*.txt` in `System`, `_w
 `tests/mods/scripts_run.cpp` runs the real scripts of a modification (`GOTHIC.DAT`) with a real plugin, without the game:
 `scripts_run . Gothic2.exe UNION_ABI.DLL GOTHIC.DAT dead:OGRE born:NONE_100_XARDAS talk:DIA_XARDAS_FIRSTEXIT_INFO frames:200`. It tells when a function
 of the plugin has lost `SELF`, `SCRIPTS_PUT=1 ... call:STARTUP_NEWWORLD` makes all characters of a world. It is built with the headers of the game and
-ZenKit, with `-fno-access-control`. `load`, `new` and `level` go to another game or world, `SCRIPTS_DRAW=1` prints what is on the screen, `SCRIPTS_INI="bShowFPS=0"` sets
+ZenKit, with `-fno-access-control`. `load`, `new` and `level` go to another game or world, `tap:X,Y`, `swipe:X,Y,Y2` and `key:Escape` use a window (`call:POTIONALCHEMY_S1` opens one), `SCRIPTS_DRAW=1` prints what is on the screen, `SCRIPTS_INI="bShowFPS=0"` sets
 settings of the section `AST`.
 
 `UNION_LOADING=1` plays the loading of a new game in a second thread with 1500 characters.

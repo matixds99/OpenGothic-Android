@@ -55,6 +55,13 @@ JSValue buttons(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return JS_UNDEFINED;
   }
 
+/// touch.pointer(on): the mod shows a window that is used with a finger. The controls of the game are gone until touch.pointer(false), what
+/// remains is the button "back" (the key Escape). Every touch is the event touch:pointer
+JSValue pointer(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  js::mod(ctx).pointer = argc<1 || JS_ToBool(ctx,argv[0])!=0;
+  return JS_UNDEFINED;
+  }
+
 /// touch.speed(): how fast the game runs now, 1 is normal. touch.toggleSpeed(): as the button of the speed
 JSValue speed(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   return JS_NewFloat64(ctx,double(ModHost::inst().speedNow));
@@ -80,6 +87,19 @@ void game::touchButton(size_t index) {
     },[](JSContext*, JSValueConst) {});
   }
 
+void game::touchPointer(float x, float y, int phase) {
+  auto& host = ModHost::inst();
+  if(!host.hasHandlers("touch:pointer"))
+    return;
+  host.filter("touch:pointer",[&](JSContext* ctx) {
+    JSValue o = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx,o,"x",    JS_NewFloat64(ctx,double(x)));
+    JS_SetPropertyStr(ctx,o,"y",    JS_NewFloat64(ctx,double(y)));
+    JS_SetPropertyStr(ctx,o,"phase",JS_NewString(ctx,phase==0 ? "down" : phase==1 ? "move" : "up"));
+    return o;
+    },[](JSContext*, JSValueConst) {});
+  }
+
 /// touch: the controls of the touch interface (Android). On a computer the calls do nothing.
 void game::installTouch(JSContext* ctx) {
   JSValue global = JS_GetGlobalObject(ctx);
@@ -89,6 +109,7 @@ void game::installTouch(JSContext* ctx) {
   js::fn(ctx,touch,"speed",         speed,         0);
   js::fn(ctx,touch,"toggleSpeed",   toggleSpeed,   0);
   js::fn(ctx,touch,"buttons",       buttons,       1);
+  js::fn(ctx,touch,"pointer",       pointer,       1);
   JS_SetPropertyStr(ctx,global,"touch",touch);
   JS_FreeValue(ctx,global);
   }

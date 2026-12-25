@@ -132,6 +132,7 @@ class MainWindow : public Tempest::Window {
 
 #ifdef OPENGOTHIC_TOUCH_UI
     Mobile::Mode mobileContext() const;
+    bool          modWindow() const;
     int      lastHitpoints = -1;
     bool     weaponWasDrawn = false;
     void     updateAutoLock();

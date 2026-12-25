@@ -611,6 +611,14 @@ bool ModHost::fastForwardWanted() const {
   return false;
   }
 
+bool ModHost::pointerWanted() const {
+  for(const auto& m:list) {
+    if(m->isRunning() && m->pointer)
+      return true;
+    }
+  return false;
+  }
+
 CombatOptions ModHost::combatOptions() const {
   for(const auto& m:list) {
     if(m->isRunning() && m->combat.active)
@@ -683,6 +691,7 @@ void ModHost::refreshVisualFilter() {
 
 void ModHost::release(Mod& mod) {
   mod.fastForward = false;
+  mod.pointer     = false;
   mod.combat      = CombatOptions();
   mod.hud         = HudOptions();
   mod.inventory   = InventoryOptions();

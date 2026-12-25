@@ -1380,3 +1380,17 @@ index 54d4ec55..53f6d8ec 100644
    private:
      AndroidApi() = default;
  
+diff --git a/Engine/graphics/builtin.cpp b/Engine/graphics/builtin.cpp
+index 0dbee03..1585ba5 100644
+--- a/Engine/graphics/builtin.cpp
++++ b/Engine/graphics/builtin.cpp
+@@ -33,7 +33,8 @@ Builtin::Item Builtin::mkShaderSet(bool textures) {
+   stBlend.setBlendDest    (RenderState::BlendMode::OneMinusSrcAlpha);
+   stBlend.setZWriteEnabled(false);
+ 
+-  stAlpha.setBlendSource  (RenderState::BlendMode::One);
++  // the clear parts of a picture add nothing, whatever color they have (as the additive windows of the original)
++  stAlpha.setBlendSource  (RenderState::BlendMode::SrcAlpha);
+   stAlpha.setBlendDest    (RenderState::BlendMode::One);
+   stAlpha.setZWriteEnabled(false);
+ 

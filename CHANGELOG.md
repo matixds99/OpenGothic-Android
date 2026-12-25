@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Okna New Balance na dotyk (Union 0.9.4)
+
+- **Naprawione białe pola** w oknie alchemii. Obrazki rysowane trybem „dodawania” pomijały przezroczystość, więc ich puste miejsca świeciły na biało.
+- **Okna wtyczek obsługuje się palcem**: dotknięcie to kliknięcie, przesunięcie w górę lub w dół to kółko myszy, przycisk „wstecz” zamyka okno. Na czas okna sterowanie gry znika, więc nic go nie zasłania. Wcześniej okna nie dało się zamknąć i zostawało na ekranie.
+- Gdyby wtyczka sama nie zamknęła okna po „wstecz”, mod przestaje je rysować i oddaje sterowanie.
+- **Naprawione trzy miejsca z logu**: część pętli `UNION_ABI`, która wyłączała się na `StartAIState`, oraz funkcje skryptów `RX_AddCheckVobToLocation` i `PrintScreenColor`. W tym samym teście co wcześniej nie wyłącza się już nic.
+- Funkcje silnika, których nie ma, oddają teraz 0 albo pusty tekst, zamiast wyłączać część wtyczki (520 funkcji Gothica 2, wcześniej ok. 260). Log nadal je wymienia.
+- `GOTHICENGINEIMPROVER` i `ZSEARCHVOBFIX` są na liście niepotrzebnych: przyspieszają oryginalny silnik. Start jest dzięki temu krótszy o ok. 0,8 s.
+- **Przycięcia**: duże obrazki wtyczek wczytują się w tle, a `Gothic.ini` zapisuje się rzadziej. Według logu z telefonu wtyczki zajmują średnio 2,7 ms na klatkę, więc nie one są główną przyczyną. Dlatego log ma nową linię `[frames]`: ile było wolnych klatek i na co czekała najdłuższa.
+- Dla modów JS: `touch.pointer`, zdarzenie `touch:pointer`.
+- Wymaga nowego APK. Na telefonie jeszcze nie sprawdzone.
+
 ### Praca `UNION_ABI.DLL` w grze (Union 0.9.3)
 
 - **Naprawione**: w 0.9.2 po zwykłym uruchomieniu gry nie startowała żadna wtyczka DLL. Mod pytał o godzinę już w menu, gdzie świata jeszcze nie ma, i błąd zatrzymywał wszystkie. Błąd doszedł w 0.9.2.

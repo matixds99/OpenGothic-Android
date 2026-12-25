@@ -18,6 +18,8 @@ let runtime = null, message = "", plugins = [];
 // what the plugin repairs does not exist here, so there is nothing to load
 const unneeded = {
     "ZMOUSEFIX.DLL": "It repairs the mouse of a computer.",
+    "GOTHICENGINEIMPROVER.DLL": "It makes the engine of the original program faster, OpenGothic has another one.",
+    "ZSEARCHVOBFIX_SAIYANSKING.DLL": "It makes a search of the original program faster.",
     "UNION_DX11_WINDPLUGIN.DLL": "A part of the renderer GD3D11, OpenGothic has its own renderer.",
     "ZBINKFIX.DLL": "OpenGothic plays the videos without binkw32.dll.",
     "ZVIEWEXTENDER.DLL": "A library of windows for other plugins, it does nothing by itself.",
@@ -409,7 +411,7 @@ function report() {
 start();
 report();
 
-let drawn = false, frames = 0;
+let drawn = false, frames = 0, pointing = false;
 
 /// The plugins ask for the scripts of the game in Game_Init, so it waits for them. In the original program it comes before the world
 function begin() {
@@ -489,23 +491,30 @@ function frame(dt) {
     if (frames % 300 === 0) for (const p of plugins) if (p.loaded && runtime.externals.used(p.name) !== p.asked) { p.asked = runtime.externals.used(p.name); judge(p); }
     if (++frames === SOON || frames === LONG) for (const p of plugins) if (doesNothing(p, frames === LONG)) setUseless(p.name, p.detail);
     lastPicture = runtime.views.end().slice();
+    runtime.pointer.next();
     cost += (Math.min(200, Date.now() - start) - cost) * 0.05;
     if (!told && frames >= 600) { told = true; console.log(`the plugins that run as DLL take ${cost.toFixed(1)} ms of a frame`); }
     return lastPicture.slice();
 }
 
 events.on("tick", e => {
-    const picture = frame(e && e.dt || 0);
+    const picture = frame(e && e.dt || 0), windows = picture.slice();
     if (bar !== null) picture.push(...bar.tick(e && e.dt || 0));
     if (wisp !== null) picture.push(...wisp.tick(e && e.dt || 0));
     if (tools !== null) picture.push(...tools.tick(e && e.dt || 0));
     for (const { run } of addons) if (run.tick) picture.push(...run.tick(e && e.dt || 0));
+    if (typeof touch !== "undefined" && touch.pointer) { const on = runtime !== null && inWorld !== "" && runtime.pointer.isOn(); if (on !== pointing) { pointing = on; touch.pointer(on); } }
     showButtons();
-    if (typeof screen !== "undefined" && (picture.length > 0 || drawn)) screen.draw(picture);
+    // a window of a plugin is open: nothing else is drawn over it
+    if (typeof screen !== "undefined" && (picture.length > 0 || drawn)) screen.draw(pointing ? windows : picture);
     drawn = picture.length > 0;
 });
 
+// a window of a plugin with a mouse: a finger is the mouse, the button "back" is Escape
+events.on("touch:pointer", e => { if (runtime !== null) runtime.pointer.touch(e); });
+
 events.on("key:down", ({ key }) => {
+    if (runtime !== null && runtime.pointer.key(key)) return;
     if (wisp !== null && key === "F5" && input.isDown("Shift")) wisp.key();
     if (bar !== null && key === "H" && input.isDown("Shift")) bar.key();
     if (tools !== null) tools.key(key);

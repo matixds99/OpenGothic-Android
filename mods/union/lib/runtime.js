@@ -3,6 +3,7 @@
 
 const { createViews } = require("./views.js");
 const { createOptions } = require("./options.js");
+const { createPointer, LEFT } = require("./pointer.js");
 const { createObjects } = require("./objects.js");
 const { createExternals } = require("./externals.js");
 const { createSymbols } = require("./symbols.js");
@@ -40,7 +41,7 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
         union.str(textPtr, value);
         union.call(engine.zstring.assign, ptr, textPtr);
     };
-    const views = createViews({ union, view: engine.view, text: zstring, makeText, display, textures: { of: name => objects.textures.of(name), name: at => objects.textures.name(at) } });
+    const views = createViews({ union, view: engine.view, text: zstring, makeText, display, textures: { of: name => objects.textures.of(name), name: at => objects.textures.name(at) }, fonts: { of: name => objects.fonts.of(name), name: at => objects.fonts.name(at) } });
     // the characters, their things and the world: a character keeps its address, because the plugins remember it
     const objects = createObjects({ union, gothic, engine, game: world, makeText, textOf: zstring, symbol, weaponMode, log, nameOf: index => { const s = scripts.symbol(index); return s === null ? "" : s.name; }, sound: typeof effects !== "undefined" && effects.sound ? name => effects.sound(name) : null });
     const characters = { get: ptr => objects.character(ptr), has: ptr => objects.character(ptr) !== undefined };
@@ -48,6 +49,7 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
     const externals = createExternals({ union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed });
     const options = createOptions({ union, option: engine.option, text: zstring, makeText, store });
     objects.settings.find = options.find;
+    const pointer = createPointer({ union, display, views });
     const countFrame = objects.countFrame;
 
     function define() {
@@ -83,12 +85,14 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
         union.define(game.information, { cdecl: true }, () => objects.infoPtr());
         union.define(game.informationFinished, {}, () => !(hero && hero.talking));
         union.define(game.slotDir, { args: 2 }, (self, result) => { makeText(result, "current\\"); return result; });
-        // the keys: there is no keyboard on a phone
+        // the keys and the mouse: a finger on a window of a plugin (lib/pointer.js)
         inputPtr = union.alloc(0x1000);
         union.u32(inputPtr, game.inputVtable);
         union.u32(game.input, inputPtr);
-        union.define(game.keyPressed, { args: 1 }, () => 0);
-        union.define(game.keyToggled, { args: 1 }, () => 0);
+        union.define(game.keyPressed, { args: 1 }, (self, key) => pointer.isDown(key) ? 1 : 0);
+        union.define(game.keyToggled, { args: 1 }, (self, key) => pointer.isToggled(key) ? 1 : 0);
+        objects.answer("zCInput_Win32::GetMouseButtonPressedLeft", "", () => pointer.isDown(LEFT) ? 1 : 0);
+        objects.answer("zCInput_Win32::GetMouseButtonPressedRight", "", () => 0);
 
         // the scripts of the game
         symbols.define();
@@ -203,7 +207,7 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
         });
     }
 
-    return { countFrame, define, matches, isServed, attributeBonus, isHitAllowed, leave, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, setGame, views, options, externals, symbols };
+    return { pointer, countFrame, define, matches, isServed, attributeBonus, isHitAllowed, leave, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, setGame, views, options, externals, symbols };
 }
 
 exports.createRuntime = createRuntime;

@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa. Stan na wersję **Union 0.9.3** (25.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.4** (25.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -18,8 +18,9 @@ Ten plik wyjaśnia, jak to działa. Stan na wersję **Union 0.9.3** (25.12.2026)
 6. [Gdy wtyczka zawiedzie](#gdy-wtyczka-zawiedzie)
 7. [Szybkość](#szybkość)
 8. [Co działa, a czego jeszcze nie ma](#co-działa-a-czego-jeszcze-nie-ma)
-9. [Zgłaszanie błędów](#zgłaszanie-błędów)
-10. [Dla programistów](#dla-programistów)
+9. [Postęp prac](#postęp-prac)
+10. [Zgłaszanie błędów](#zgłaszanie-błędów)
+11. [Dla programistów](#dla-programistów)
 
 ## W skrócie
 
@@ -76,6 +77,7 @@ Union składa się z silnika (C++, w APK) i moda (JavaScript). Mod jest wbudowan
 - **Ustawienia → Pluginy**: lista wtyczek, włączanie i wyłączanie, ustawienia każdej z nich. Nazwy i opisy pochodzą z menu samych wtyczek.
 - **Ustawienia → Mody → zakładka Union** (na klawiaturze F10): dokładny stan każdej wtyczki.
 - Komenda **`union`** w konsoli modów wypisuje to samo tekstem.
+- **Okna wtyczek** (np. alchemia w New Balance): dotknięcie to kliknięcie, przesunięcie w górę lub w dół przewija listę, przycisk „wstecz” zamyka okno.
 
 | Napis w zakładce Union | Znaczenie |
 |---|---|
@@ -147,6 +149,8 @@ każdym uruchomieniem wtyczek. Potem mod porównuje pola i przenosi do gry to, c
 Okna wtyczek (`zCView`) mod zamienia na obrazki i napisy rysowane przez OpenGothic. Rozmiary są takie jak w oryginale: ekran ma 8192 × 8192 jednostek,
 niezależnie od rozdzielczości telefonu.
 
+Gdy wtyczka pokaże kursor myszy, sterowanie gry znika, a palec staje się myszą. Wtyczka czyta ją zwykłymi funkcjami Windowsa i silnika, więc nie wie, że to telefon.
+
 ### 6. Ustawienia
 
 Gdy wtyczka pyta o ustawienie, odpowiedź pochodzi z pierwszego miejsca, w którym ono jest:
@@ -193,7 +197,7 @@ Błąd wtyczki nie powinien zatrzymać gry:
 
 - **Część pętli.** Pętla `UNION_ABI` to ok. 110 osobnych części. Gdy jedna zawiedzie, wyłącza się tylko ona, a reszta pracuje dalej.
 - **Funkcja skryptów.** Funkcja z DLL, która zawiedzie, zostaje wyłączona, a skrypt dostaje 0, tak jak bez wtyczki.
-- **Brakująca funkcja silnika.** Ok. 260 prostych funkcji Gothica 2, których jeszcze nie odtworzyliśmy, na razie nic nie robi. Log wymienia każdą, której wtyczka użyła.
+- **Brakująca funkcja silnika.** 520 funkcji Gothica 2, których jeszcze nie odtworzyliśmy, na razie nic nie robi i oddaje 0 albo pusty tekst. Log wymienia każdą, której wtyczka użyła.
 - **Zasłonięty ekran.** Gdy zawiedzie część wtyczki, a jej obraz na cały ekran nie zmienia się przez 3 s, mod przestaje go rysować.
 
 Wyłączone części wracają po ponownym uruchomieniu gry. Miejsce i powód są w logu.
@@ -205,27 +209,70 @@ Wyłączone części wracają po ponownym uruchomieniu gry. Miejsce i powód są
 - Gdy wtyczki zajmują więcej niż 1/3 czasu, mod uruchamia je rzadziej, najrzadziej co 66 ms. W klatkach pomiędzy zostaje ich ostatni obraz.
 - Po 600 klatkach log podaje, ile milisekund zajmują: `the plugins that run as DLL take ... ms of a frame`.
 
-`UNION_ABI` w teście na komputerze zajmuje ok. 4 ms, a wczytuje się ok. 3 s. Telefon jest wolniejszy. Pomiaru wersji 0.9.3 na telefonie jeszcze nie ma.
+- Gdy gra przycina, log pisze co 5 s linię `[frames]`: ile klatek trwało ponad 50 ms i na co czekała najdłuższa (mody, świat, interfejs, rysowanie, GPU).
+
+Pomiar na telefonie (Xiaomi 25102PCBEG, Adreno 840, New Balance, wersja 0.9.3): wtyczki zajmują średnio **2,7 ms** na klatkę, a `UNION_ABI` wczytuje się **2,6 s**.
 
 ## Co działa, a czego jeszcze nie ma
 
 Pełna tabela jest w [docs/UNION.md](docs/UNION.md#what-works).
 
-**Sprawdzone na telefonie:** pasek doświadczenia (`Union_XP_Bar`) i ognik (`Union_Ognik`).
+**Sprawdzone na telefonie:** pasek doświadczenia (`Union_XP_Bar`), ognik (`Union_Ognik`) oraz start New Balance z `UNION_ABI` (szczegóły w [Postęp prac](#postęp-prac)).
 
 **Sprawdzone tylko w testach na komputerze:**
 
 - 27 z 30 wtyczek uruchomionych jako prawdziwe DLL przechodzi bez błędu. To nie znaczy, że każda robi już w grze wszystko.
-- Cały start świata New Balance (1379 postaci) i pętla `UNION_ABI` w wersji 0.9.3.
+- Okno alchemii New Balance: otwieranie, zmiana zakładki dotknięciem i zamykanie (0.9.4).
 
 **Czego jeszcze nie ma:**
 
 - Dodatkowe zmienne postaci z New Balance nie trafiają do zapisu gry. Po wczytaniu część mechanik zaczyna od zera.
 - Części walki i ekwipunku, która zależy od nieodtworzonych funkcji silnika.
 - Większości hooków w środku silnika, np. w rysowaniu ekwipunku i menu.
-- Klawiatury dla DLL: wtyczka, która czeka na klawisz, go nie dostanie. Wtyczki odtworzone w modzie mają własne przyciski na ekranie.
+- Klawiszy dla DLL poza oknami: wtyczka, która czeka na klawisz w trakcie gry, go nie dostanie. W oknie z myszą działa „wstecz” (Esc).
 
 Osobny silnik New Balance (`nb/`) to inny projekt. Union go nie używa i nie zmienia.
+
+## Postęp prac
+
+### New Balance krok po kroku
+
+| Co | Stan | Wersja |
+|---|---|---|
+| `UNION_ABI.DLL` wczytuje się (na telefonie 2,6 s) | działa na telefonie | 0.9.0 |
+| Skrypty wołają funkcje z DLL (438 funkcji, 70 użytych w pierwszych minutach gry) | działa na telefonie | 0.9.0 |
+| Nowa gra bez wyrzucania | działa na telefonie | 0.9.1 |
+| Początek u Xardasa bez obcych rozmów, poziom 0 | działa na telefonie | 0.9.2 |
+| Pętla wtyczki (ok. 110 części) | działa na telefonie, jedna część wyłączała się do 0.9.3 | 0.9.3 |
+| Zaciemnienie ekranu znika samo | działa na telefonie | 0.9.3 |
+| Ustawienia z `Gothic.ini` | sprawdzone w teście | 0.9.3 |
+| Okno alchemii bez białych pól, obsługa palcem, zamykanie | sprawdzone w teście, czeka na telefon | 0.9.4 |
+| Pozostałe okna z myszą (kuźnia, runy, gotowanie…) | powinny działać tak samo, niesprawdzone | 0.9.4 |
+| Wytwarzanie przedmiotu w oknie | niesprawdzone | |
+| Zmienne postaci w zapisie gry | do zrobienia | |
+| Walka i ekwipunek liczone przez DLL | do zrobienia | |
+| Klawisze New Balance w trakcie gry (przyciski na ekranie) | do zrobienia | |
+| Przycięcia w grze | w trakcie, przyczynę pokaże linia `[frames]` w logu | |
+
+### Dziennik
+
+| Data | Wersja | Co się zmieniło | Wynik na telefonie |
+|---|---|---|---|
+| 25.12.2026 | 0.9.4 | okna na dotyk, przezroczystość, 3 błędy z logu, linia `[frames]` | czeka na sprawdzenie |
+| 25.12.2026 | 0.9.3 | pętla `UNION_ABI`, `Gothic.ini`, osobne wyłączanie części | gra działa, okno alchemii się otwiera, ale jest białe i nie znika; przycina |
+| 25.12.2026 | 0.9.2 | poprawna rola `SELF` w skryptach | wtyczki nie startowały po zwykłym uruchomieniu (błąd 0.9.2) |
+| 25.12.2026 | 0.9.1 | wczytywanie świata w drugim wątku | gra rusza, ale z obcymi rozmowami i poziomami |
+| 25.12.2026 | 0.9.0 | funkcje skryptów z DLL, szybszy start | wyrzucało przy nowej grze |
+
+Starsze wersje: [CHANGELOG.md](CHANGELOG.md).
+
+### Co dalej
+
+1. Sprawdzić na telefonie okna wytwarzania i to, czy przedmiot trafia do plecaka.
+2. Usunąć przycięcia według linii `[frames]`.
+3. Zapisywać zmienne postaci z New Balance razem z zapisem gry.
+4. Dodać przyciski dla klawiszy New Balance.
+5. Odtwarzać funkcje silnika, które log wymienia jako `not done here`, zaczynając od walki i ekwipunku.
 
 ## Zgłaszanie błędów
 
@@ -242,6 +289,7 @@ Czego szukać w `log.txt`:
 | `a part of it is off, UNION_ABI.DLL+0x...` | zawiodła jedna część wtyczki, podane jest miejsce i powód |
 | `the function ... of the scripts is off` | wyłączona funkcja dla skryptów |
 | `... of the engine is not done here` | wtyczka użyła funkcji silnika, której jeszcze nie ma |
+| `[frames] ... slow, the longest ... ms` | gra przycinała, a po dwukropku jest podział najdłuższej klatki |
 | `The plugins that run as DLL have stopped` | stanęły wszystkie DLL, powód jest w tej samej linii |
 
 ## Dla programistów
@@ -256,6 +304,7 @@ Czego szukać w `log.txt`:
 | `mods/union/index.js` | start moda, zdarzenia, stan wtyczek |
 | `mods/union/lib/objects.js` | postacie, przedmioty i świat w pamięci wtyczek |
 | `mods/union/lib/views.js` | okna i obrazki |
+| `mods/union/lib/pointer.js` | palec jako mysz |
 | `mods/union/lib/options.js` | ustawienia |
 | `mods/union/lib/symbols.js`, `externals.js` | zmienne skryptów i funkcje z DLL |
 | `mods/union/lib/addons/` i `tools.js`, `inventory.js`, `xpbar.js`, `wisp.js` | wtyczki odtworzone w modzie |

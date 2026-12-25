@@ -43,10 +43,10 @@ function createOptions({ union, option, text, makeText, store }) {
         if (!temporary && !OURS.has(section.toUpperCase())) waiting.set(id, [section, key, value]);
         return 1;
     }
-    /// the file is written between two frames and not more often than once in a second: a new game writes many settings while it loads
+    /// the file is written between two frames and not more often than every 10 seconds: a new game writes many settings while it loads
     let last = 0;
     function keep(now = Date.now()) {
-        if (waiting.size === 0 || now - last < 1000) return;
+        if (waiting.size === 0 || now - last < 10000) return;
         last = now;
         if (union.keepSettings) union.keepSettings([...waiting.values()]);
         waiting.clear();

@@ -471,7 +471,7 @@ void Vm::setupWindows2() {
           {"EnumProcesses",12},{"EnumProcessModules",16},{"GetModuleBaseNameA",16},{"GetFileVersionInfoA",16},{"GetFileVersionInfoSizeA",8},{"VerQueryValueA",16},
           {"UnDecorateSymbolName",16},{"Direct3DCreate9",4},{"GetObjectA",12},{"CreateCompatibleBitmap",12},{"SetStretchBltMode",8},
           {"StretchBlt",44},{"BitBlt",36},{"DeleteDC",4},{"CreateFontW",56},{"SelectObject",8},{"SetBkMode",8},{"SetTextColor",8},{"CreateCompatibleDC",4}});
-  bind("GetCursorPos",4,[this](C& c) -> uint32_t { mem.write<uint64_t>(c.arg(0),0); return 1; });
+  bind("GetCursorPos",4,[this](C& c) -> uint32_t { mem.write<uint64_t>(c.arg(0),uint64_t(cursorX) | uint64_t(cursorY)<<32); return 1; });
   bind("GetSystemMetrics",4,[](C& c) -> uint32_t { return c.arg(0)==0 ? 1280 : c.arg(0)==1 ? 720 : 0; });
   // there is no window: the text goes to the log and the plugin goes on, as after OK. One that shows it again and again is stopped
   const auto message = [this,n = std::make_shared<int>(0)](const std::string& t) -> uint32_t {
