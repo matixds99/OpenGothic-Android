@@ -5,6 +5,11 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Lista: czego wtyczki Uniona potrzebują od silnika
+
+- [docs/UNION_LISTA.md](docs/UNION_LISTA.md): funkcje, hooki i pola obiektów, których używa 29 wtyczek z paczki i `UNION_ABI.DLL` z New Balance, z kolejnością prac.
+- `tools/union/api_list.py` robi tę listę z plików DLL. W grze nic się nie zmienia, nowe APK nie jest potrzebne.
+
 ### Osobny katalog zapisów dla każdej modyfikacji
 
 - Zapisy moda są teraz w `Saves/<nazwa pliku .ini>/`, np. `Saves/Odyssee_PL/`, tam gdzie dotąd leżały wszystkie zapisy (pliki aplikacji albo folder gry, zależnie od ustawienia „Lokalizacja”).
