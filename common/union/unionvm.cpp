@@ -323,7 +323,7 @@ ptr32_t Vm::loadModule(const std::string& name, const std::string& file, Plugin&
     if(n=="SHW32.DLL") {
       // it writes a dynamic_cast for the types of the engine into the C library of the plugin: ours compares the names
       m->exports["?DefineCRTVersion@CUnion@UnionCore@@QAEXIIII@Z"] = importOf("HOST","DefineCRTVersion");
-      searchInHost(p.base);
+      searchInHost(p.base,p.size);
       }
     modules.push_back(std::move(m));
     if(p.entry!=0 && call(p.entry,0,0,{p.base,1,0},LoadBudget)==0)
@@ -443,17 +443,23 @@ std::string Vm::place(ptr32_t a) const {
 
 /// The core makes a list of all addresses in the code of the exe and looks through it, or through all bytes, for every hook that
 /// a plugin places. That is a long time in an interpreter: the host goes to the next place of these loops that matters, where
-/// the code of the core goes on. Another version of the core works as it is, only slower.
-void Vm::searchInHost(ptr32_t core) {
+/// the code of the core goes on. The loops are found by their bytes: they are the same in the versions of the core, but not at the same
+/// place (1.0m has them 0x1500 further). A version with other loops works as it is, only slower.
+void Vm::searchInHost(ptr32_t core, uint32_t size) {
   using C = X86Cpu;
-  // the begin of a loop becomes a trap, `length` is the first instruction. The function does what it did
-  const auto loop = [&](uint32_t at, std::initializer_list<uint8_t> code, uint32_t length, std::function<void(C&)> fn) {
-    std::vector<uint8_t> now(code.size());
-    if(!mem.isMapped(core+at,uint32_t(now.size())))
+  std::vector<uint8_t> all(std::min<uint32_t>(size,0x100000));      // the code is at the begin
+  if(all.empty() || !mem.isMapped(core,uint32_t(all.size())))
+    return;
+  mem.copyOut(all.data(),core,uint32_t(all.size()));
+  uint32_t found = 0, wanted = 0;
+  // The begin of a loop becomes a trap, `length` is the first instruction. The function does what it did. `skip`: bytes before the loop
+  const auto loop = [&](uint32_t skip, std::initializer_list<uint8_t> code, uint32_t length, std::function<void(C&)> fn) {
+    ++wanted;
+    const auto first = std::search(all.begin(),all.end(),code.begin(),code.end());
+    if(first==all.end() || std::search(first+1,all.end(),code.begin(),code.end())!=all.end())
       return;
-    mem.copyOut(now.data(),core+at,uint32_t(now.size()));
-    if(!std::equal(code.begin(),code.end(),now.begin()))
-      return;
+    ++found;
+    const uint32_t at = uint32_t(first-all.begin())+skip;
     std::vector<uint8_t> trap(length,0x90);
     trap[0] = 0x0F;
     trap[1] = 0x0B;
@@ -462,7 +468,7 @@ void Vm::searchInHost(ptr32_t core) {
     };
 
   // all bytes: mov eax,[ebp-4]; mov esi,[ebp+0xC]; add eax,edx; ... cmp eax,[esi]; jne
-  loop(0x2F350,{0x8B,0x45,0xFC, 0x8B,0x75,0x0C, 0x03,0xC2, 0x89,0x45,0xF8, 0x8B,0x00, 0x3B,0x06, 0x75,0x7F},6,[this](C& c) {
+  loop(0,{0x8B,0x45,0xFC, 0x8B,0x75,0x0C, 0x03,0xC2, 0x89,0x45,0xF8, 0x8B,0x00, 0x3B,0x06, 0x75,0x7F},6,[this](C& c) {
     const ptr32_t  ebp   = c.s.r[C::EBP];
     const ptr32_t  image = mem.read<uint32_t>(ebp-4);
     const uint32_t end   = mem.read<uint32_t>(ebp-0xC);
@@ -489,8 +495,8 @@ void Vm::searchInHost(ptr32_t core) {
     });
 
   // the lists of the addresses: mov edx,[ecx+list]; mov edx,[edx]; mov edx,[edx+eax*4]; add edx,[ebp-8]; ...
-  for(const auto& [at,list]:{std::pair<uint32_t,uint8_t>{0x2F0C8,uint8_t(0x44)},{0x2F1A8,uint8_t(0x2C)}})
-    loop(at,{0x8B,0x51,list, 0x8B,0x12, 0x8B,0x14,0x82, 0x03,0x55,0xF8, 0x8B,0x5D,0x0C, 0x8B,0x3A},3,[this,list](C& c) {
+  for(const uint8_t list:{uint8_t(0x44),uint8_t(0x2C)})
+    loop(0,{0x8B,0x51,list, 0x8B,0x12, 0x8B,0x14,0x82, 0x03,0x55,0xF8, 0x8B,0x5D,0x0C, 0x8B,0x3A},3,[this,list](C& c) {
       const ptr32_t  ebp   = c.s.r[C::EBP];
       const ptr32_t  base  = mem.read<uint32_t>(ebp-8);
       const uint32_t value = mem.read<uint32_t>(mem.read<uint32_t>(ebp+0xC));
@@ -505,7 +511,7 @@ void Vm::searchInHost(ptr32_t core) {
       });
 
   // the list of the calls: mov esi,[ecx+0x38]; mov esi,[esi]; mov ebx,[esi+edx*4]; add ebx,[ebp-8]; ...
-  loop(0x2F267,{0x8B,0x71,0x38, 0x8B,0x36, 0x8B,0x1C,0x96, 0x03,0x5D,0xF8, 0x8B,0x75,0x0C, 0x8B,0x36, 0x2B,0xF3},3,[this](C& c) {
+  loop(0,{0x8B,0x71,0x38, 0x8B,0x36, 0x8B,0x1C,0x96, 0x03,0x5D,0xF8, 0x8B,0x75,0x0C, 0x8B,0x36, 0x2B,0xF3},3,[this](C& c) {
     const ptr32_t  ebp   = c.s.r[C::EBP];
     const ptr32_t  base  = mem.read<uint32_t>(ebp-8);
     const uint32_t value = mem.read<uint32_t>(mem.read<uint32_t>(ebp+0xC));
@@ -522,8 +528,8 @@ void Vm::searchInHost(ptr32_t core) {
     c.s.r[C::ESI] = items;
     });
 
-  // a text in a table of texts: mov eax,[eax]; mov ecx,[ebp+8]; add eax,edi; push ecx; mov ecx,eax; call CompareI
-  loop(0x63A10,{0x8B,0x00, 0x8B,0x4D,0x08, 0x03,0xC7, 0x51, 0x8B,0xC8, 0xE8},2,[this](C& c) {
+  // a text in a table of texts: shl edi,5; lea ebx,[ebx]; mov eax,[eax]; mov ecx,[ebp+8]; add eax,edi; push ecx; mov ecx,eax; call CompareI
+  loop(9,{0xC1,0xE7,0x05, 0x8D,0x9B,0,0,0,0, 0x8B,0x00, 0x8B,0x4D,0x08, 0x03,0xC7, 0x51, 0x8B,0xC8, 0xE8},2,[this](C& c) {
     const ptr32_t  table = c.s.r[C::EAX];
     const ptr32_t  first = mem.read<uint32_t>(table);
     const uint32_t count = mem.read<uint32_t>(table+4);
@@ -536,7 +542,7 @@ void Vm::searchInHost(ptr32_t core) {
     });
 
   // the making of the lists, all but the last byte: mov edi,[ebp-0x18]; mov al,[ebx]; cmp al,0x90; je
-  loop(0x2FB50,{0x8B,0x7D,0xE8, 0x8A,0x03, 0x3C,0x90, 0x0F,0x84,0xC1,0,0,0, 0x3C,0xFF, 0x75,0x55},3,[this](C& c) {
+  loop(0,{0x8B,0x7D,0xE8, 0x8A,0x03, 0x3C,0x90, 0x0F,0x84,0xC1,0,0,0, 0x3C,0xFF, 0x75,0x55},3,[this](C& c) {
     const ptr32_t  ebp   = c.s.r[C::EBP];
     const ptr32_t  self  = mem.read<uint32_t>(ebp-0x10);
     const uint32_t one   = mem.read<uint32_t>(ebp-0x18), two = mem.read<uint32_t>(ebp+8);   // the address -> the operand after it
@@ -565,6 +571,8 @@ void Vm::searchInHost(ptr32_t core) {
     mem.write<uint32_t>(ebp-0x14,left);
     c.s.r[C::EDI] = one;
     });
+  if(found!=wanted && log)
+    log("Shw32.dll of an unknown version: "+std::to_string(found)+" of "+std::to_string(wanted)+" of its loops are known, the plugins start slower");
   }
 
 /// Values at the end of an array of the core: {items, count, place for, bytes, bytes of the place, growth}

@@ -7,7 +7,7 @@ the mods (F10, on a phone *settings → MODS*): start it there, the tab **Union*
 Two files of the game of the player are needed in `System`:
 
 - `Gothic2.exe` (2.6 fix), for Gothic 1 `GothicMod.exe` (1.08k). The plugins check it and change its code at fixed addresses.
-- `Shw32.dll`, the core of Union 1.0, for the plugins that are made with Union 1.0 (`zNoFriendlyFire` and most of the ones with
+- `Shw32.dll`, the core of Union 1.0 (tried with two versions, one of them 1.0m), for the plugins that are made with Union 1.0 (`zNoFriendlyFire` and most of the ones with
   a `z`). It is the file that the installer of Union puts there.
 
 They are only read, and they are never a part of this repository.

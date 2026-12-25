@@ -5,6 +5,12 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Obsługa Shw32.dll z Uniona 1.0m
+
+- Rdzeń Uniona 1.0m działa teraz tak samo szybko jak poprzedni. Wcześniej wtyczki DLL startowały z nim 4-7 razy wolniej: zestaw zNoFriendlyFire + zParserExtender w ok. 26 s zamiast 4,5 s (pomiar na komputerze), a zUtilities jako DLL w ogóle się nie wczytywał.
+- Powolne pętle rdzenia są teraz rozpoznawane po kodzie, a nie po adresie, więc inne wersje z takim samym kodem też przyspieszą. Gdy wersja jest nieznana, log to pisze.
+- Wymaga nowego APK.
+
 ### Przyspieszanie gry w Unionie (Union 0.7.5)
 
 - Mod **Fast Forward** (autor: Quple) jest częścią Uniona: przycisk przyspieszenia pojawia się na ekranie bez osobnego moda. Prędkość 1.0x-3.0x ustawia się jak dotąd w ustawieniach interfejsu, na klawiaturze działa Z.
