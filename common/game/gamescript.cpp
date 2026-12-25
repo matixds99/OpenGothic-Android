@@ -10,6 +10,7 @@
 #include "game/compatibility/gaplog.h"
 #include "game/definitions/spelldefinitions.h"
 #include "game/serialize.h"
+#include "scripting/gameapi.h"
 #include "utils/string_frm.h"
 #include "world/objects/npc.h"
 #include "world/objects/item.h"
@@ -2014,6 +2015,8 @@ bool GameScript::searchScheme(std::string_view sc, std::string_view listName) {
 zenkit::DaedalusVm GameScript::createVm(Gothic& gothic) {
   auto lang   = gothic.settingsGetI("GAME", "language");
   auto script = gothic.loadScript(gothic.defaultGameDatFile(), ScriptLang(lang));
+  // the scripts of the plugins of Union (zParserExtender, Ninja), in the memory; nothing without the module Union
+  Scripting::game::parserLoaded(script, "GAME", gothic.defaultGameDatFile());
   // The engine of Gothic does not stop a script that writes into a const: the mods that are compiled with other compilers do it
   // (Golden Gate 2: "illegal mutable access of const symbol _" 1366 times in one game, each one ended the function of the script).
   // Before only for Ikarus (DirectMemory::isRequired); the scripts of the games never write into a const, nothing changes for them.

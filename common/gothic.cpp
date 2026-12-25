@@ -822,6 +822,17 @@ std::string_view Gothic::menuMain() const {
 
 std::unique_ptr<zenkit::DaedalusVm> Gothic::createPhoenixVm(std::string_view datFile, const ScriptLang lang) {
   auto sc = loadScript(datFile, lang);
+  {
+  // the other parsers of the engine get the scripts of the plugins of Union too (not the copy of GOTHIC.DAT of the music)
+  static const std::pair<const char*,const char*> parsers[] = {{"MENU.DAT","MENU"},{"SFX.DAT","SFX"},{"PARTICLEFX.DAT","PFX"},
+    {"VISUALFX.DAT","VFX"},{"CAMERA.DAT","CAMERA"},{"MUSIC.DAT","MUSIC"},{"FIGHT.DAT","FIGHT"}};
+  std::string file(datFile.substr(datFile.find_last_of("\\/")==std::string_view::npos ? 0 : datFile.find_last_of("\\/")+1));
+  for(auto& c:file)
+    c = char(std::toupper(uint8_t(c)));
+  for(auto& [dat,name]:parsers)
+    if(file==dat)
+      Scripting::game::parserLoaded(sc,name,file);
+  }
   setupCommonScriptClasses(sc);
 
   auto vm = std::make_unique<zenkit::DaedalusVm>(std::move(sc), zenkit::DaedalusVmExecutionFlag::ALLOW_NULL_INSTANCE_ACCESS);

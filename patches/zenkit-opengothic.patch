@@ -1,5 +1,5 @@
 diff --git a/include/zenkit/DaedalusScript.hh b/include/zenkit/DaedalusScript.hh
-index 1b55f89..0801cf1 100644
+index 1b55f89..07401dc 100644
 --- a/include/zenkit/DaedalusScript.hh
 +++ b/include/zenkit/DaedalusScript.hh
 @@ -6,6 +6,7 @@
@@ -60,7 +60,51 @@ index 1b55f89..0801cf1 100644
  
  		/// \return The total size of the script.
  		[[nodiscard]] ZKAPI std::uint32_t size() const noexcept;
-@@ -956,6 +991,7 @@ namespace zenkit {
+@@ -909,6 +944,43 @@ namespace zenkit {
+ 
+ 		void register_as_opaque(DaedalusSymbol* sym);
+ 
++		// --- OpenGothic: scripts that are compiled into this one when the game starts (the plugins of Union:
++		// zParserExtender, Ninja; see common/game/compiler in OpenGothic). Only before a VM runs the script.
++
++		/// \brief OpenGothic: what a new symbol is, the fields as DaedalusSymbol::load reads them.
++		struct SymbolDef {
++			std::string name;
++			DaedalusDataType type {DaedalusDataType::VOID};
++			std::uint32_t flags {0};
++			std::uint32_t count {0};
++			std::int32_t parent {-1};
++			std::int32_t address {-1};
++			DaedalusDataType rtype {DaedalusDataType::VOID}; ///< functions
++			std::uint32_t member_offset {static_cast<uint32_t>(-1)};
++			std::uint32_t class_size {static_cast<uint32_t>(-1)};
++			std::int32_t class_offset {-1};
++			bool generated {false};
++		};
++
++		/// \brief OpenGothic: appends a symbol, its value allocated as by `load`. \return the index of it.
++		ZKAPI std::uint32_t add_symbol(SymbolDef const& def);
++		/// \brief OpenGothic: takes away the symbols from \p count on (a script that failed to compile).
++		ZKAPI void truncate_symbols(std::uint32_t count);
++		/// \brief OpenGothic: another name of a symbol (a hooked function keeps its code under NAME_OLD).
++		ZKAPI void rename_symbol(std::uint32_t index, std::string_view name);
++		/// \brief OpenGothic: another address of the code of a function, an instance or a prototype.
++		ZKAPI void set_symbol_address(std::uint32_t index, std::int32_t address);
++		/// \brief OpenGothic: another parent (the class or the prototype of an instance) of a symbol.
++		ZKAPI void set_symbol_parent(std::uint32_t index, std::int32_t parent);
++		/// \brief OpenGothic: other flags of a symbol (DaedalusSymbolFlag), the type and the count stay.
++		ZKAPI void set_symbol_flags(std::uint32_t index, std::uint32_t flags);
++		/// \brief OpenGothic: the bytecode of the script.
++		[[nodiscard]] ZKAPI std::vector<std::uint8_t> const& code() const noexcept {
++			return _m_code;
++		}
++		/// \brief OpenGothic: new bytecode of the script (the old one with the new functions behind it).
++		ZKAPI void set_code(std::vector<std::uint8_t> code);
++
+ 	protected:
+ 		template <typename _member, int N>
+ 		DaedalusSymbol* _check_member(std::string_view name, std::type_info const* type) {
+@@ -956,6 +1028,7 @@ namespace zenkit {
  		std::unordered_map<std::uint32_t, uint32_t> _m_symbols_by_address;
  
  		mutable std::unique_ptr<Read> _m_text;
@@ -305,7 +349,7 @@ index 8797a87..62eac80 100644
  			syn = std::make_shared<VTriggerUntouch>();
  			break;
 diff --git a/src/DaedalusScript.cc b/src/DaedalusScript.cc
-index f40ae33..10684b4 100644
+index f40ae33..0de5c84 100644
 --- a/src/DaedalusScript.cc
 +++ b/src/DaedalusScript.cc
 @@ -6,6 +6,7 @@
@@ -352,6 +396,125 @@ index f40ae33..10684b4 100644
  	std::span<DaedalusSymbol const> DaedalusScript::find_parameters_for_function(DaedalusSymbol const* parent) const {
  		return std::span<DaedalusSymbol const>(_m_symbols.begin() + parent->index() + 1,
  		                                       _m_symbols.begin() + parent->index() + parent->count() + 1);
+@@ -278,6 +296,118 @@ namespace zenkit {
+ 		return &_m_symbols.emplace_back(std::move(sym));
+ 	}
+ 
++	static bool zk_internal_by_address(DaedalusSymbol const& sym) {
++		return sym.type() == DaedalusDataType::PROTOTYPE || sym.type() == DaedalusDataType::INSTANCE ||
++		    (sym.type() == DaedalusDataType::FUNCTION && sym.is_const() && !sym.is_member());
++	}
++
++	// the letters a-z only, as toupper in the "C" locale: a byte above 127 (the 0xFF of the generated names) stays
++	static char zk_internal_upper(char c) {
++		return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
++	}
++
++	std::uint32_t DaedalusScript::add_symbol(SymbolDef const& def) {
++		DaedalusSymbol sym {};
++		sym._m_name = def.name;
++		std::transform(sym._m_name.begin(), sym._m_name.end(), sym._m_name.begin(), zk_internal_upper);
++		sym._m_type = def.type;
++		sym._m_flags = def.flags;
++		sym._m_count = def.count;
++		sym._m_parent = def.parent;
++		sym._m_generated = def.generated;
++		sym._m_index = static_cast<std::uint32_t>(_m_symbols.size());
++
++		if (sym.is_member()) {
++			sym._m_member_offset = def.member_offset;
++		} else {
++			switch (def.type) {
++			case DaedalusDataType::FLOAT:
++				sym._m_value = std::unique_ptr<float[]> {new float[def.count]()};
++				break;
++			case DaedalusDataType::INT:
++				sym._m_value = std::unique_ptr<std::int32_t[]> {new std::int32_t[def.count]()};
++				break;
++			case DaedalusDataType::STRING:
++				sym._m_value = std::unique_ptr<std::string[]> {new std::string[def.count]};
++				break;
++			case DaedalusDataType::CLASS:
++				sym._m_class_size = def.class_size;
++				sym._m_class_offset = def.class_offset;
++				break;
++			case DaedalusDataType::INSTANCE:
++				sym._m_value = std::shared_ptr<DaedalusInstance> {nullptr};
++				sym._m_address = def.address;
++				break;
++			case DaedalusDataType::FUNCTION:
++				if (!sym.is_const()) sym._m_value = std::unique_ptr<std::int32_t[]>(new int32_t[1]());
++				sym._m_address = def.address;
++				break;
++			case DaedalusDataType::PROTOTYPE:
++				sym._m_address = def.address;
++				break;
++			default:
++				break;
++			}
++		}
++		if (def.type == DaedalusDataType::FUNCTION) sym._m_return_type = def.rtype;
++
++		auto const index = sym._m_index;
++		_m_symbols_by_name[sym._m_name] = index;
++		if (zk_internal_by_address(sym)) _m_symbols_by_address[sym.address()] = index;
++		_m_symbols.emplace_back(std::move(sym));
++		return index;
++	}
++
++	void DaedalusScript::truncate_symbols(std::uint32_t count) {
++		while (_m_symbols.size() > count) {
++			auto const index = static_cast<std::uint32_t>(_m_symbols.size() - 1);
++			auto& sym = _m_symbols.back();
++			if (auto it = _m_symbols_by_name.find(sym._m_name); it != _m_symbols_by_name.end() && it->second == index)
++				_m_symbols_by_name.erase(it);
++			if (zk_internal_by_address(sym)) {
++				if (auto it = _m_symbols_by_address.find(sym.address());
++				    it != _m_symbols_by_address.end() && it->second == index)
++					_m_symbols_by_address.erase(it);
++			}
++			_m_symbols.pop_back();
++		}
++	}
++
++	void DaedalusScript::rename_symbol(std::uint32_t index, std::string_view name) {
++		auto& sym = _m_symbols.at(index);
++		if (auto it = _m_symbols_by_name.find(sym._m_name); it != _m_symbols_by_name.end() && it->second == index)
++			_m_symbols_by_name.erase(it);
++		sym._m_name = name;
++		std::transform(sym._m_name.begin(), sym._m_name.end(), sym._m_name.begin(), zk_internal_upper);
++		_m_symbols_by_name[sym._m_name] = index;
++	}
++
++	void DaedalusScript::set_symbol_address(std::uint32_t index, std::int32_t address) {
++		auto& sym = _m_symbols.at(index);
++		if (zk_internal_by_address(sym)) {
++			if (auto it = _m_symbols_by_address.find(sym.address());
++			    it != _m_symbols_by_address.end() && it->second == index)
++				_m_symbols_by_address.erase(it);
++		}
++		sym._m_address = address;
++		if (zk_internal_by_address(sym)) _m_symbols_by_address[sym.address()] = index;
++	}
++
++	void DaedalusScript::set_symbol_parent(std::uint32_t index, std::int32_t parent) {
++		_m_symbols.at(index)._m_parent = parent;
++	}
++
++	void DaedalusScript::set_symbol_flags(std::uint32_t index, std::uint32_t flags) {
++		_m_symbols.at(index)._m_flags = flags;
++	}
++
++	void DaedalusScript::set_code(std::vector<std::uint8_t> code) {
++		std::vector<std::byte> text(code.size());
++		if (!code.empty()) std::memcpy(text.data(), code.data(), code.size());
++		_m_code = std::move(code);
++		_m_text = Read::from(std::move(text));
++	}
++
+ 	std::uint32_t DaedalusScript::size() const noexcept {
+ 		auto off = _m_text->tell();
+ 		_m_text->seek(0, Whence::END);
 diff --git a/src/DaedalusVm.cc b/src/DaedalusVm.cc
 index 0b4420e..9470b4a 100644
 --- a/src/DaedalusVm.cc
@@ -640,6 +803,77 @@ index 0b4420e..9470b4a 100644
  		}
  	}
  
+diff --git a/src/Mesh.cc b/src/Mesh.cc
+index 0462c4a..4ea667e 100644
+--- a/src/Mesh.cc
++++ b/src/Mesh.cc
+@@ -35,6 +35,21 @@ namespace zenkit {
+ 		this->triangulate(leaf_polygons);
+ 	}
+ 
++	/// The number of the entries of a chunk. A damaged file has numbers that cannot be: they would take all the memory of the system before the
++	/// end of the chunk is found
++	static std::uint32_t read_count(Read* c, std::size_t min_size, char const* what) {
++		auto count = c->read_uint();
++		auto here = c->tell();
++		c->seek(0, Whence::END);
++		auto end = c->tell();
++		c->seek(static_cast<ssize_t>(here), Whence::BEG);
++
++		if (count > (end - here) / min_size) {
++			throw ParserError {"Mesh", "the file is damaged: " + std::to_string(count) + " " + what + " in " + std::to_string(end - here) + " bytes"};
++		}
++		return count;
++	}
++
+ 	void Mesh::load(Read* r, bool force_wide_indices) {
+ 		std::uint16_t version {};
+ 
+@@ -55,7 +70,7 @@ namespace zenkit {
+ 			    case MeshChunkType::MATERIAL: {
+ 				    auto matreader = ReadArchive::from(c);
+ 
+-				    this->materials.resize(c->read_uint());
++				    this->materials.resize(read_count(c, 16, "materials"));
+ 				    for (auto& material : this->materials) {
+ 					    material.load(*matreader);
+ 				    }
+@@ -63,7 +78,7 @@ namespace zenkit {
+ 				    break;
+ 			    }
+ 			    case MeshChunkType::VERTICES:
+-				    this->vertices.resize(c->read_uint());
++				    this->vertices.resize(read_count(c, 12, "vertices"));
+ 
+ 				    for (auto& vertex : this->vertices) {
+ 					    vertex = c->read_vec3();
+@@ -71,7 +86,7 @@ namespace zenkit {
+ 
+ 				    break;
+ 			    case MeshChunkType::FEATURES:
+-				    this->features.resize(c->read_uint());
++				    this->features.resize(read_count(c, 24, "features"));
+ 
+ 				    for (auto& feature : this->features) {
+ 					    feature.texture = c->read_vec2();
+@@ -81,7 +96,7 @@ namespace zenkit {
+ 
+ 				    break;
+ 			    case MeshChunkType::POLYGONS: {
+-				    auto poly_count = c->read_uint();
++				    auto poly_count = read_count(c, 24, "polygons");
+ 				    this->geometry.resize(poly_count);
+ 
+ 				    // At least 3 indices per polygon (triangulated).
+@@ -138,7 +153,7 @@ namespace zenkit {
+ 				    break;
+ 			    }
+ 			    case MeshChunkType::LIGHTMAPS_SHARED: {
+-				    auto texture_count = c->read_uint();
++				    auto texture_count = read_count(c, 36, "light maps");
+ 
+ 				    std::vector<std::shared_ptr<Texture>> lightmap_textures {};
+ 				    lightmap_textures.resize(texture_count);
 diff --git a/src/SaveGame.cc b/src/SaveGame.cc
 index 7327e5a..84cd37b 100644
 --- a/src/SaveGame.cc
@@ -662,6 +896,27 @@ index 7327e5a..84cd37b 100644
  		auto path = _m_path / world_name;
  		path.replace_extension("SAV");
  
+diff --git a/src/archive/ArchiveBinary.cc b/src/archive/ArchiveBinary.cc
+index 6175abc..073db11 100644
+--- a/src/archive/ArchiveBinary.cc
++++ b/src/archive/ArchiveBinary.cc
+@@ -22,9 +22,15 @@ namespace zenkit {
+ 			}
+ 		}
+ 
+-		if (read->read_line_then_ignore("\n") != "END") {
++		if (read->read_line(false) != "END") {
+ 			throw ParserError {"ReadArchiveBinary", "second END missing"};
+ 		}
++
++		// One empty line ends the header and the data begins behind it. Only this one is skipped: the first byte of the data may be a '\n' of its
++		// own. A world with 10, 266, 522... materials lost the first byte of their count, and the wrong one took hundreds of GB of memory.
++		if (!read->eof() && read->read_char() != '\n') {
++			read->seek(-1, Whence::CUR);
++		}
+ 	}
+ 
+ 	bool ReadArchiveBinary::read_object_begin(ArchiveObject& obj) {
 diff --git a/src/vobs/Misc.cc b/src/vobs/Misc.cc
 index c711191..df2eba3 100644
 --- a/src/vobs/Misc.cc
@@ -761,95 +1016,3 @@ index 6c23fd2..1ab41d6 100644
  	void AiMove::load(ReadArchive& r, GameVersion version) {
  		// NOTE(lmichaelis): The NDK does not seem to support `reinterpret_pointer_cast`.
  		auto obj = r.read_object(version);
-diff --git a/src/Mesh.cc b/src/Mesh.cc
-index 0462c4a..4ea667e 100644
---- a/src/Mesh.cc
-+++ b/src/Mesh.cc
-@@ -35,6 +35,21 @@ namespace zenkit {
- 		this->triangulate(leaf_polygons);
- 	}
- 
-+	/// The number of the entries of a chunk. A damaged file has numbers that cannot be: they would take all the memory of the system before the
-+	/// end of the chunk is found
-+	static std::uint32_t read_count(Read* c, std::size_t min_size, char const* what) {
-+		auto count = c->read_uint();
-+		auto here = c->tell();
-+		c->seek(0, Whence::END);
-+		auto end = c->tell();
-+		c->seek(static_cast<ssize_t>(here), Whence::BEG);
-+
-+		if (count > (end - here) / min_size) {
-+			throw ParserError {"Mesh", "the file is damaged: " + std::to_string(count) + " " + what + " in " + std::to_string(end - here) + " bytes"};
-+		}
-+		return count;
-+	}
-+
- 	void Mesh::load(Read* r, bool force_wide_indices) {
- 		std::uint16_t version {};
- 
-@@ -55,7 +70,7 @@ namespace zenkit {
- 			    case MeshChunkType::MATERIAL: {
- 				    auto matreader = ReadArchive::from(c);
- 
--				    this->materials.resize(c->read_uint());
-+				    this->materials.resize(read_count(c, 16, "materials"));
- 				    for (auto& material : this->materials) {
- 					    material.load(*matreader);
- 				    }
-@@ -63,7 +78,7 @@ namespace zenkit {
- 				    break;
- 			    }
- 			    case MeshChunkType::VERTICES:
--				    this->vertices.resize(c->read_uint());
-+				    this->vertices.resize(read_count(c, 12, "vertices"));
- 
- 				    for (auto& vertex : this->vertices) {
- 					    vertex = c->read_vec3();
-@@ -71,7 +86,7 @@ namespace zenkit {
- 
- 				    break;
- 			    case MeshChunkType::FEATURES:
--				    this->features.resize(c->read_uint());
-+				    this->features.resize(read_count(c, 24, "features"));
- 
- 				    for (auto& feature : this->features) {
- 					    feature.texture = c->read_vec2();
-@@ -81,7 +96,7 @@ namespace zenkit {
- 
- 				    break;
- 			    case MeshChunkType::POLYGONS: {
--				    auto poly_count = c->read_uint();
-+				    auto poly_count = read_count(c, 24, "polygons");
- 				    this->geometry.resize(poly_count);
- 
- 				    // At least 3 indices per polygon (triangulated).
-@@ -138,7 +153,7 @@ namespace zenkit {
- 				    break;
- 			    }
- 			    case MeshChunkType::LIGHTMAPS_SHARED: {
--				    auto texture_count = c->read_uint();
-+				    auto texture_count = read_count(c, 36, "light maps");
- 
- 				    std::vector<std::shared_ptr<Texture>> lightmap_textures {};
- 				    lightmap_textures.resize(texture_count);
-diff --git a/src/archive/ArchiveBinary.cc b/src/archive/ArchiveBinary.cc
-index 6175abc..073db11 100644
---- a/src/archive/ArchiveBinary.cc
-+++ b/src/archive/ArchiveBinary.cc
-@@ -22,9 +22,15 @@ namespace zenkit {
- 			}
- 		}
- 
--		if (read->read_line_then_ignore("\n") != "END") {
-+		if (read->read_line(false) != "END") {
- 			throw ParserError {"ReadArchiveBinary", "second END missing"};
- 		}
-+
-+		// One empty line ends the header and the data begins behind it. Only this one is skipped: the first byte of the data may be a '\n' of its
-+		// own. A world with 10, 266, 522... materials lost the first byte of their count, and the wrong one took hundreds of GB of memory.
-+		if (!read->eof() && read->read_char() != '\n') {
-+			read->seek(-1, Whence::CUR);
-+		}
- 	}
- 
- 	bool ReadArchiveBinary::read_object_begin(ArchiveObject& obj) {

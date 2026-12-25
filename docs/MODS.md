@@ -89,6 +89,7 @@ A script that works for longer than 400 ms in one call (or 4 s at the start) is 
 | `hud:label` | the label of an item in the inventory, asked once for an instance (`hud.refreshLabels()` asks again). The handler sets `image` and `color` | `{instance, category, flags, damageType, condition, magicCircle, wear, material, gold, useFunction}` |
 | `combat:attributes` | a hit with a weapon: what the attributes of the attacker add to the damage. The handler may set `bonus` | `{attacker, victim, type, strength, dexterity, weaponMode, weapon: {condAtr, condValue} or null, bonus}` |
 | `dialog:line` | a line of a dialogue starts | `{text, speaker, voice, player, recorded}`: the text (UTF-8), the name of the speaker, the voice number of the character, whether the player speaks, whether the line has a recording |
+| `parser` | a DAT of the scripts is loaded, before its machine is made (a new game, a savegame). The handler may put new symbols and code into it with the object `parser`, only during the event; it has 20 s. For the scripts of the plugins of Union, see [UNION.md](UNION.md#the-scripts-of-the-plugins-zparserextender-ninja-and-patch) | `{name, file, engine, mod, vdfs}`: `GAME`, `SFX`, `PFX`, `VFX`, `CAMERA`, `MUSIC` or `FIGHT`, the file, `G1`/`G2`/`G2A`, the name of the ini of the modification, its volumes |
 
 ### Timers
 `setTimeout(fn, ms, ...args)`, `setInterval(fn, ms, ...args)`, `clearTimeout(id)`, `clearInterval(id)`. Promises and `async` functions work.

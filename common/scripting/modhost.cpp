@@ -386,7 +386,7 @@ JSValue ModHost::invoke(Mod& mod, JSValueConst fn, JSValueConst self, int argc, 
   Mod*           prev = running;
   const uint64_t end  = prev!=nullptr ? deadline : 0;      // a script of the game that a mod has started may call a mod
   running   = &mod;
-  deadline  = steadyMs()+400;
+  deadline  = steadyMs()+callLimitMs;
   JSValue r = JS_Call(mod.ctx,fn,self,argc,argv);
   if(JS_IsException(r))
     report(mod,what);

@@ -217,6 +217,7 @@ class ModHost final {
     struct UnionFile {
       std::string                           name;    // ZNOFRIENDLYFIRE.DLL
       std::string                           where;   // the volume or the folder
+      std::string                           path;    // SYSTEM/AUTORUN/X.D, NINJA/PATCH, SYSTEM/UNION.PATCH: for unionText
       };
     std::function<bool(std::string& file)>                          unionExe;
     std::function<std::vector<UnionFile>()>                         unionPlugins;
@@ -233,7 +234,19 @@ class ModHost final {
     std::function<uint64_t()>                                       unionClock;
     /// a number of a variable of the scripts of the game (its 32 bits), read or written. false: there is none
     std::function<bool(uint32_t symbol, uint32_t at, uint32_t& bits, bool write)> unionValue;
-    std::function<std::vector<UnionFile>()>                        unionScripts;   // the .D files, unionRead reads them too   // a file of the folder of the game, "System\\Gothic.ini"
+    std::function<std::vector<UnionFile>()>                        unionScripts;   // the .D and .SRC files of System/Autorun, unionRead reads the .D too
+    std::function<std::vector<UnionFile>()>                        unionNinja;     // the patches of Ninja (Ninja/<NAME> in a volume)
+    std::function<std::vector<UnionFile>()>                        unionPatches;   // the .patch files of Union
+    /// a text of the plugins by its path in the game (SYSTEM/AUTORUN/..., NINJA/..., SYSTEM/X.PATCH): the folder first, then the volumes
+    std::function<bool(const std::string& path, std::string& file)> unionText;
+    /// what the scripts of the plugins are compiled for: the engine as zParserExtender names it (G1, G2 without the addon, G2A), the name of
+    /// the ini of the modification (GOTHICGAME without one, as Ninja has it) and its volumes ([FILES] VDF), for META Engine and Mod
+    struct UnionGame {
+      std::string              engine = "G2A";
+      std::string              mod    = "GOTHICGAME";
+      std::vector<std::string> vdfs;
+      };
+    std::function<UnionGame()>                                      unionGame;
 
     // --- mods
     /// A mod that comes with the program. It is found by scan() unless a folder or a zip file has a mod of the same id:
@@ -295,7 +308,8 @@ class ModHost final {
     /// Calls handlers of one mod
     void emitTo(Mod& mod, const std::string& event, JSValueConst arg, bool hasArg);
 
-    /// Calls a function of a mod, the time of it is limited
+    /// Calls a function of a mod, the time of it is limited (callLimitMs)
+    uint64_t callLimitMs = 400;
     JSValue invoke(Mod& mod, JSValueConst fn, JSValueConst self, int argc, JSValueConst* argv, std::string_view what);
     void    report(Mod& mod, std::string_view what);
 

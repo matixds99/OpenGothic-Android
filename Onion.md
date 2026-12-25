@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.5** (25.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.6** (25.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -16,12 +16,13 @@ Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję *
 4. [Obsługa w grze](#obsługa-w-grze)
 5. [Jak to działa](#jak-to-działa)
 6. [Skrypty modyfikacji i DLL](#skrypty-modyfikacji-i-dll)
-7. [Gdy wtyczka zawiedzie](#gdy-wtyczka-zawiedzie)
-8. [Szybkość](#szybkość)
-9. [Co działa, a czego jeszcze nie ma](#co-działa-a-czego-jeszcze-nie-ma)
-10. [Postęp prac](#postęp-prac)
-11. [Zgłaszanie błędów](#zgłaszanie-błędów)
-12. [Dla programistów](#dla-programistów)
+7. [Skrypty wtyczek: zParserExtender, Ninja i .patch](#skrypty-wtyczek-zparserextender-ninja-i-patch)
+8. [Gdy wtyczka zawiedzie](#gdy-wtyczka-zawiedzie)
+9. [Szybkość](#szybkość)
+10. [Co działa, a czego jeszcze nie ma](#co-działa-a-czego-jeszcze-nie-ma)
+11. [Postęp prac](#postęp-prac)
+12. [Zgłaszanie błędów](#zgłaszanie-błędów)
+13. [Dla programistów](#dla-programistów)
 
 ## W skrócie
 
@@ -53,10 +54,17 @@ To stała zasada tej gałęzi. **Gdy skrypt Union nie działa, podstawka Gothica
 2. **Zatrzymanie skryptu cofa zmiany.** Po zatrzymaniu Uniona w oknie modów silnik wraca do domyślnych zasad.
 3. **Pliki gry są tylko do odczytu.** Union nie zmienia `GOTHIC.DAT` ani archiwów `.vdf` i `.mod`. Zapisuje jedynie ustawienia wtyczek w `Gothic.ini`, poza sekcjami, z których
    korzysta OpenGothic.
-4. **Funkcje skryptów, które gra już ma, zostają.** Wtyczka dostarcza tylko te, których OpenGothic nie zna.
+4. **Funkcje skryptów, które gra już ma, zostają.** Wtyczka DLL dostarcza tylko te funkcje silnika, których OpenGothic nie zna. Skrypty gry zmieniają tylko skrypty
+   wtyczek z modyfikacji (zParserExtender, Ninja). Dzieje się to tak jak na PC: w pamięci, przy każdej nowej grze i wczytaniu zapisu, i tylko gdy działa Union
+   z włączonym wierszem **Scripts**.
 5. **Wtyczki pochodzą od gracza.** Bez wtyczek w folderze gry lub w modyfikacji Union dodaje tylko przycisk przyspieszania i jego stronę w menu.
+6. **Nie zmieniamy podstawki.** Skrypty i funkcje z modyfikacji obsługuje **moduł Union**: czysta wtyczka JavaScript (`mods/union`), która działa jak Union na PC.
+   Kompilator Daedalus, `META`, hooki `_OLD`, Ninja i łatki `.patch` są napisane w JS. Silnika, `GOTHIC.DAT` ani ZenKit nie przerabiamy pod żadną modyfikację.
+   Silnik daje modułowi tylko **cienki most**: obiekt `parser` (symbole i kod DAT w chwili wczytania) i odczyt plików wtyczek (`union.text`). Bez działającego
+   modułu most nic nie robi i gra wczytuje skrypty jak dotąd.
 
 **Dozwolone zmiany w samym silniku**, które działają też bez skryptu, to poprawki błędów, szybkość, launcher, zapisy i log. Nie mogą zmieniać mechaniki ani skryptów podstawki.
+Do tego dochodzą mosty dla modułu Union, takie jak `parser`. Są nieaktywne, dopóki moduł z nich nie skorzysta, a cała logika zostaje w JavaScript.
 Dziś są to: wybór modyfikacji i osobne zapisy dla każdej z nich, archiwa w RAM-ie, mniej liczenia deszczu, poprawka odczytu świata, przezroczystość obrazków i dodatkowe linie w logu.
 
 **Wyjątek:** to, co wtyczka zmieniła w trakcie gry (np. życie, poziom, przedmioty), zostaje w zapisie gry także po jej wyłączeniu.
@@ -211,6 +219,30 @@ Dostarcza je `UNION_ABI.DLL`.
 4. Modyfikacja może mieć własną klasę postaci z dodatkowymi polami. Tak robi New Balance.
 5. Wtyczka może czytać pliki tekstowe modyfikacji (`.ini` i `.txt` w `System`, `_work` i `Data`), np. żeby sprawdzić jej wersję.
 
+## Skrypty wtyczek: zParserExtender, Ninja i .patch
+
+Na PC część modyfikacji nie przychodzi jako DLL, tylko jako skrypty wtyczek. Union wpina je w grę przy starcie. Moduł Union robi to samo, w JavaScript:
+
+| Co | Gdzie leży | Co robi moduł |
+|---|---|---|
+| **zParserExtender** | `.d` i `.src` w `System/Autorun` (folder gry lub VDF) | kompiluje je w pamięci do skryptów gry. Obsługuje `META` (`Parser`, `Engine`, `Mod`, `After`, `MergeMode`, `NativeWhile`, `Namespace`, `Using`), hooki z `NAZWA_OLD()`, `namespace`, `while`/`break`/`continue` i `extern`. Pliki `.d` z podfolderów to skrypty API: wchodzą tylko przez `After` |
+| **Ninja** | `Ninja/<ŁATKA>/` w VDF | kompiluje `Content_G1.src`, `Content_G130.src` albo `Content_G2.src` oraz `Menu`, `PFX`, `SFX`, `VFX`, `Camera` i `Fight`. Funkcje są podmieniane bez `_OLD`, jak w Ninja. Ustawia `NINJA_VERSION`, `NINJA_MODNAME` i `NINJA_ID_<ŁATKA>`, a `Ninja_<ŁATKA>_Init()` woła po `Init_Global` (w Gothicu 1 po `Init_<świat>`) |
+| **Łatki `.patch`** | `System/*.patch`, `System/Autorun/*.patch`, VDF | czyta bloki `#engine`, `#patch` i `#disable` oraz zapisy `HEX`/`INT`/`FLOAT`/`BOOL @adres = wartość`. Wpisuje je do programu gry w pamięci wtyczek DLL, zanim wtyczki ruszą. Zmienia to tylko to, co wykonują wtyczki, a nie silnik OpenGothic |
+
+- Skrypty kompilują się przy każdej nowej grze i każdym wczytaniu zapisu. Plików gry moduł nie zmienia.
+- Plik skryptu z błędem nie wchodzi wcale, także gdy należy do `.src` albo łatki Ninja, więc gra nie dostaje połowy łatki. Pozostałe pliki wchodzą normalnie.
+- W zakładce **Union** jest wiersz **Scripts**. Pokazuje, co weszło, co pominięto i dlaczego (np. `for G1, the game is G2A`), a co ma błąd (plik i linia).
+  Wyłączenie tego wiersza wyłącza wszystkie skrypty wtyczek i łatki od następnego wczytania gry.
+- Nowe zmienne skryptów trafiają do zapisu gry. Zapis wczytany bez Uniona je pomija.
+
+**Czego jeszcze nie ma:**
+
+- Nowych funkcji silnika, które zParserExtender daje skryptom. Skrypt, który ich używa, nie wchodzi (`'NAZWA' is not known`).
+- `Ninja_<ŁATKA>_Menu`, `NINJA_SYMBOLS_START*`, jednostek mowy (`OU`) i animacji z Ninja.
+- Ikarusa i LeGo, które przynosi Ninja. Łatka, która ich chce, wchodzi tylko wtedy, gdy ma je sama modyfikacja.
+- `Parser = Menu` z zParserExtender: `MENU.DAT` wczytuje się przed startem modów. Menu wtyczek obsługuje `lib/menus.js`, jak dotąd.
+- W łatkach `.patch`: `#assembler`, zmiennych łatki, `IF` i funkcji Uniona. Taki blok jest pomijany i wymieniony w raporcie.
+
 ## Gdy wtyczka zawiedzie
 
 Błąd wtyczki nie powinien zatrzymać gry:
@@ -243,6 +275,8 @@ Pełna tabela jest w [docs/UNION.md](docs/UNION.md#what-works).
 
 - 27 z 30 wtyczek uruchomionych jako prawdziwe DLL przechodzi bez błędu. To nie znaczy, że każda robi już w grze wszystko.
 - Okno alchemii New Balance: otwieranie, zmiana zakładki dotknięciem i zamykanie (0.9.4).
+- Skrypty zParserExtender i łatki Ninja (0.9.6). Kod z kompilatora daje w maszynie ZenKit te same wyniki co w małej maszynie testów. Z prawdziwymi
+  skryptami gry i prawdziwymi łatkami jeszcze niesprawdzone.
 
 **Czego jeszcze nie ma:**
 
@@ -296,6 +330,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 25.12.2026 | 0.9.6 | skrypty zParserExtender, łatki Ninja i `.patch` w module Union | czeka na sprawdzenie |
 | 25.12.2026 | 0.9.5 | odczyt świata Kronik Myrtany | czeka na sprawdzenie |
 | 25.12.2026 | 0.9.4 | okna na dotyk, przezroczystość, 3 błędy z logu, linia `[frames]` | czeka na sprawdzenie |
 | 25.12.2026 | 0.9.3 | pętla `UNION_ABI`, `Gothic.ini`, osobne wyłączanie części | gra działa, okno alchemii się otwiera, ale jest białe i nie znika; przycina |
@@ -308,10 +343,12 @@ Starsze wersje: [CHANGELOG.md](CHANGELOG.md).
 ### Co dalej
 
 1. Sprawdzić na telefonie start Kronik Myrtany, okna wytwarzania w New Balance i to, czy przedmiot trafia do plecaka.
-2. Usunąć przycięcia według linii `[frames]`.
-3. Zapisywać zmienne postaci z New Balance razem z zapisem gry.
-4. Dodać przyciski dla klawiszy New Balance.
-5. Odtwarzać funkcje silnika, które log wymienia jako `not done here`, zaczynając od walki i ekwipunku.
+2. Sprawdzić skrypty zParserExtender i łatki Ninja z prawdziwych modyfikacji. Wiersz **Scripts** i log (`zParserExtender ...`, `Ninja ...`) pokażą, co nie weszło.
+3. Dodać do modułu Union funkcje silnika z zParserExtender, których używają skrypty z modyfikacji (`scripts.define`).
+4. Usunąć przycięcia według linii `[frames]`.
+5. Zapisywać zmienne postaci z New Balance razem z zapisem gry.
+6. Dodać przyciski dla klawiszy New Balance.
+7. Odtwarzać funkcje silnika, które log wymienia jako `not done here`, zaczynając od walki i ekwipunku.
 
 ## Zgłaszanie błędów
 
@@ -339,7 +376,8 @@ Czego szukać w `log.txt`:
 |---|---|
 | `common/union/` | pamięć wtyczek, interpreter x86, ładowanie DLL, Windows i biblioteka C++ |
 | `common/scripting/api/api_union.cpp` | obiekt `union` dla JavaScript |
-| `common/scripting/game/game_union.cpp` | pliki gracza i `Gothic.ini` |
+| `common/scripting/game/game_union.cpp` | pliki gracza, pliki wtyczek (`union.text`) i `Gothic.ini` |
+| `common/scripting/game/game_parser.cpp` | most `parser`: DAT w chwili wczytania, dla skryptów wtyczek (sam nic nie kompiluje) |
 | `mods/union/index.js` | start moda, zdarzenia, stan wtyczek |
 | `mods/union/lib/objects.js` | postacie, przedmioty i świat w pamięci wtyczek |
 | `mods/union/lib/views.js` | okna i obrazki |
@@ -348,6 +386,9 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/symbols.js`, `externals.js` | zmienne skryptów i funkcje z DLL |
 | `mods/union/lib/addons/` i `tools.js`, `inventory.js`, `xpbar.js`, `wisp.js` | wtyczki odtworzone w modzie |
 | `mods/union/lib/tables.js` | adresy i układy pól, plik robiony przez `tools/union/engine_tables.py`, nie edytować ręcznie |
+| `mods/union/lib/compiler.js` | kompilator Daedalus: hooki `_OLD`, `namespace`, `while`, kod jak z oryginalnego kompilatora |
+| `mods/union/lib/autorun.js` | które skrypty zParserExtender i łatki Ninja wchodzą i w jakiej kolejności, raport |
+| `mods/union/lib/unionpatch.js` | łatki `.patch` Uniona |
 
 ### Jak dodać brakującą funkcję silnika
 
@@ -362,6 +403,7 @@ Czego szukać w `log.txt`:
 | `tests/mods/union_test.cpp` | interpreter, pamięć i mod, bez plików gry |
 | `tests/mods/union_run.cpp` | prawdziwe DLL po kolei, w udawanym świecie |
 | `tests/mods/scripts_run.cpp` | prawdziwe skrypty modyfikacji razem z prawdziwym DLL |
+| `tests/js/union_compiler.test.js`, `union_autorun.test.js` | kompilator, wybór skryptów, Ninja i `.patch` w małej maszynie Daedalus (`node --test tests/js/*.test.js`) |
 
 Dwa ostatnie potrzebują własnych plików gry, sposób uruchamiania jest w [docs/UNION.md](docs/UNION.md). Budowanie pozostałych testów: [tests/mods/README.md](tests/mods/README.md).
 
@@ -369,6 +411,8 @@ Dwa ostatnie potrzebują własnych plików gry, sposób uruchamiania jest w [doc
 
 - Każda zmiana spełnia [warunek](#warunek-bez-uniona-gra-zostaje-bez-zmian): bez działającego skryptu Union podstawka gra się jak dotąd. Nowe miejsce w silniku ma być domyślnie
   wyłączone i wracać do tego, gdy skrypt się zatrzyma (`ModHost::release`).
+- Obsługa skryptów i funkcji modyfikacji (zParserExtender, Ninja, `.patch`, kolejne wtyczki) to kod modułu Union w JavaScript. W C++ wolno dodać tylko most,
+  który bez modułu nic nie robi. Nie przerabiamy silnika ani skryptów podstawki pod konkretną modyfikację.
 - Do repozytorium nie trafiają pliki gry, Uniona, wtyczek ani modyfikacji.
 - Zmiany Uniona idą tylko na gałąź `Onion`.
 - Po zmianie skryptu trzeba podnieść wersję w `mods/union/manifest.json`, bo wygrywa nowsza wersja moda.

@@ -4,9 +4,14 @@
 #include <cctype>
 #include <filesystem>
 
+#include <Tempest/TextCodec>
+#include <zenkit/Vfs.hh>
+
 #include "commandline.h"
 #include "gothic.h"
 #include "resources.h"
+#include "utils/inifile.h"
+#include "utils/versioninfo.h"
 #include "scripting/modutil.h"
 #include "world/objects/item.h"
 #include "world/objects/npc.h"
@@ -64,13 +69,31 @@ void game::setupUnion(ModHost& host) {
       name = name.substr(name.find_last_of('/')==std::string::npos ? 0 : name.find_last_of('/')+1)+ext;
       if(std::any_of(ret.begin(),ret.end(),[&](const ModHost::UnionFile& f){ return f.name==name; }))
         continue;
-      ret.push_back({name,at==std::string::npos ? "" : p.substr(at+2,p.size()-at-3)});
+      ret.push_back({name,at==std::string::npos ? "" : p.substr(at+2,p.size()-at-3),""});
       }
     std::sort(ret.begin(),ret.end(),[](const ModHost::UnionFile& l, const ModHost::UnionFile& r){ return l.name<r.name; });
     return ret;
     };
   host.unionPlugins = [files] { return files(Resources::unionParts().plugins,".DLL"); };
-  host.unionScripts = [files] { return files(Resources::unionParts().scripts,""); };
+  // the scripts and the patches with the path, for union.text: "SUB/X.D (volume)" -> X.D, SYSTEM/AUTORUN/SUB/X.D
+  const auto paths = [](const std::vector<std::string>& parts, const std::string& prefix) {
+    std::vector<ModHost::UnionFile> ret;
+    for(auto& p:parts) {
+      const auto at    = p.find(" (");
+      const auto rel   = p.substr(0,at);
+      const auto where = at==std::string::npos ? std::string() : p.substr(at+2,p.size()-at-3);
+      const auto sl    = rel.find_last_of('/');
+      ModHost::UnionFile f;
+      f.name  = rel.substr(sl==std::string::npos ? 0 : sl+1);
+      f.where = where;
+      f.path  = (where=="System" ? std::string("SYSTEM/") : prefix) + rel;
+      ret.push_back(std::move(f));
+      }
+    return ret;
+    };
+  host.unionScripts = [paths] { return paths(Resources::unionParts().scripts,"SYSTEM/AUTORUN/"); };
+  host.unionPatches = [paths] { return paths(Resources::unionParts().patches,"SYSTEM/AUTORUN/"); };
+  host.unionNinja   = [paths] { return paths(Resources::unionParts().ninja,"NINJA/"); };
 
   host.unionRead = [](const std::string& name, std::string& out) {
     const auto n = upper(name);
@@ -123,6 +146,66 @@ void game::setupUnion(ModHost& host) {
       }
     return at;
     };
+  host.unionGame = [] {
+    ModHost::UnionGame g;
+    const auto& version = Gothic::inst().version();
+    g.engine = version.game==1 ? "G1" : version.patch>=5 ? "G2A" : "G2";
+    if(const auto path = CommandLine::inst().modPath(); !path.empty()) {
+      auto name = Tempest::TextCodec::toUtf8(path);
+      name  = name.substr(name.find_last_of("/\\")==std::string::npos ? 0 : name.find_last_of("/\\")+1);
+      g.mod = upper(name.substr(0,name.find_last_of('.')));
+      IniFile    ini(path);
+      const auto list = std::string(ini.getS("FILES","VDF"));
+      for(size_t at=0; at<list.size();) {
+        const auto e = std::min(list.find(' ',at),list.size());
+        if(e>at)
+          g.vdfs.push_back(list.substr(at,e-at));
+        at = e+1;
+        }
+      }
+    return g;
+    };
+
+  // the texts of the plugins: the scripts of zParserExtender (System/Autorun), the patches of Ninja (Ninja/ in a volume) and
+  // of Union (.patch). The file in the folder wins over the one in a volume, as in Union.
+  host.unionText = [locate](const std::string& path, std::string& out) {
+    std::string n = upper(path);
+    std::replace(n.begin(),n.end(),'\\','/');
+    const bool patch = n.ends_with(".PATCH");
+    if(!(n.ends_with(".D") || n.ends_with(".SRC") || patch))
+      return false;
+    if(!(n.starts_with("SYSTEM/AUTORUN/") || n.starts_with("NINJA/") || (patch && n.starts_with("SYSTEM/"))))
+      return false;
+    std::vector<std::string> parts;
+    for(size_t at=0; at<=n.size();) {
+      const auto e = std::min(n.find('/',at),n.size());
+      const auto s = n.substr(at,e-at);
+      at = e+1;
+      if(s=="..")
+        return false;
+      if(!s.empty() && s!=".")
+        parts.push_back(s);
+      }
+    std::error_code ec;
+    if(!n.starts_with("NINJA/")) {
+      const auto p = locate(parts);
+      if(!p.empty() && std::filesystem::is_regular_file(p,ec) && std::filesystem::file_size(p,ec)<=8*1024*1024)
+        return readFile(p,out);
+      }
+    const auto* node = Resources::vdfsIndex().resolve(n);
+    if(node==nullptr || node->type()!=zenkit::VfsNodeType::FILE)
+      return false;
+    auto r = node->open_read();
+    r->seek(0,zenkit::Whence::END);
+    const size_t size = r->tell();
+    if(size>8*1024*1024)
+      return false;
+    r->seek(0,zenkit::Whence::BEG);
+    out.resize(size);
+    r->read(out.data(),size);
+    return true;
+    };
+
   host.unionExists = [locate](const std::vector<std::string>& path) {
     std::error_code ec;
     const auto      at = locate(path);

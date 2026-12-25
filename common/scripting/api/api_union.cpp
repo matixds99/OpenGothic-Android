@@ -129,6 +129,7 @@ JSValue fileList(JSContext* ctx, const std::function<std::vector<ModHost::UnionF
       JSValue o = JS_NewObject(ctx);
       JS_SetPropertyStr(ctx,o,"name", JS_NewString(ctx,p.name.c_str()));
       JS_SetPropertyStr(ctx,o,"where",JS_NewString(ctx,p.where.c_str()));
+      JS_SetPropertyStr(ctx,o,"path", JS_NewString(ctx,p.path.c_str()));
       JS_SetPropertyUint32(ctx,a,n++,o);
       }
     }
@@ -142,6 +143,27 @@ JSValue list(JSContext* ctx, JSValueConst, int, JSValueConst*) {
 /// union.scripts(): [{name, where}], the scripts (.D) that come with the plugins
 JSValue scripts(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   return fileList(ctx,ModHost::inst().unionScripts);
+  }
+
+/// union.ninja(), union.patches(): the patches of Ninja and the .patch files, [{name, where, path}]
+JSValue ninja(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  return fileList(ctx,ModHost::inst().unionNinja);
+  }
+
+JSValue patches(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  return fileList(ctx,ModHost::inst().unionPatches);
+  }
+
+/// union.text(path): a text of the plugins by its path (SYSTEM/AUTORUN/A/B.D, NINJA/PATCH/CONTENT_G2.SRC, SYSTEM/UNION.PATCH), null: none
+JSValue scriptText(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto&       host = ModHost::inst();
+  std::string file;
+  if(argc<1 || !host.unionText || !host.unionText(js::str(ctx,argv[0]),file))
+    return JS_NULL;
+  if(file.starts_with("\xEF\xBB\xBF"))
+    file.erase(0,3);
+  const auto t = gameToUtf8(file);
+  return JS_NewStringLen(ctx,t.data(),t.size());
   }
 
 /// union.source(name): the text of a script, null: there is none
@@ -552,6 +574,9 @@ void api::installUnion(JSContext* ctx) {
   js::fn(ctx,o,"isPatched",isPatched,2);
   js::fn(ctx,o,"scripts",  scripts,  0);
   js::fn(ctx,o,"source",   source,   1);
+  js::fn(ctx,o,"ninja",    ninja,    0);
+  js::fn(ctx,o,"patches",  patches,  0);
+  js::fn(ctx,o,"text",     scriptText,1);
   js::fn(ctx,o,"file",     file,     2);
   js::fn(ctx,o,"alloc",    alloc,    1);
   js::fn(ctx,o,"free",     release,  1);

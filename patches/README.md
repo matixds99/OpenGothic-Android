@@ -6,6 +6,9 @@
 - `DaedalusVm::pop_int` accepts an instance and returns the index of its symbol, as the original engine does (the destructor
   `Bar_Delete(var int)` of LeGo is called with an instance);
 - `INpc::compat_focus_vob` / `compat_interact_mob` - the members of oCNpc that C_NPC does not have.
+- `DaedalusScript::add_symbol`, `rename_symbol`, `set_symbol_address`, `set_symbol_parent`, `set_symbol_flags`, `code`, `set_code`,
+  `truncate_symbols` - new symbols and code in a loaded DAT, for the bridge `parser` of the scripts of the plugins of Union (zParserExtender,
+  Ninja; `common/scripting/game/game_parser.cpp`). The engine calls them only for a mod that asks: the DAT is loaded as before.
 - `ReadArchiveBinary::read_header` skips one empty line after the header and not all of them: the data may begin with a byte `0x0A`. A world with 10, 266, 522... materials lost the first byte of their count, and the wrong one (about 1.3 billion) took 200 GB of memory while it was loaded (Chronicles of Myrtana). `Mesh::load` checks the counts of a chunk against its size, so a damaged world is an error and not the end of the memory. Test: `tests/zenkit_mesh_test.cpp`.
 
 CMake applies the patch by itself (`cmake/zenkitpatch.cmake`, before ZenKit is added): a clean clone, the Android build and the CI need nothing more. A tree that has it already is left alone. By hand (the patch fails when it was applied already):

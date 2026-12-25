@@ -75,7 +75,10 @@ A new game sends the events 6 and 7, a savegame 8 and 9, another world 10 and 11
 
 ## The object `union`
 
-`scripts()` → `[{name, where}]` (the `.D` files), `source(name)` → the text of one or `null`, `open()` → `false` without the program of the game, `list()` → `[{name, where}]`, `load(name)` → `{name, base, size, patches: [[address, size], ...]}`,
+`scripts()` → `[{name, where, path}]` (the `.D` and `.SRC` files of `System/Autorun`), `source(name)` → the text of a `.D` or `null`,
+`ninja()` → `[{name, where, path}]` (the patches of Ninja, `Ninja/<NAME>` in a volume), `patches()` → `[{name, where, path}]` (the `.patch` files),
+`text(path)` → a text of the plugins by its path (`SYSTEM/AUTORUN/SUB/A.D`, `NINJA/PATCH/CONTENT_G2.SRC`, `SYSTEM/UNION.PATCH`; the folder of the game
+first, then the volumes) or `null`, `open()` → `false` without the program of the game, `list()` → `[{name, where}]`, `load(name)` → `{name, base, size, patches: [[address, size], ...]}`,
 `define(address, {args, cdecl, float}, fn)` (`fn(this, ...args)`, before the plugins are loaded), `allow(address[, end])` (the original code of
 this function or of this range may run), `event(name, number)` → the new patches or `null` (the plugin has no function for it), `call(address, ecx, ...args)`, `run(start, stop, {eax, ecx, edx, ebx, esp, ebp, esi, edi})` → the registers,
 `failures(from)` → `[{plugin, place, why}]`, `cursor(x, y)` (the mouse in pixels), `setting(section, name)` → the text in `Gothic.ini` or `null`, `keepSettings([[section, name, value], ...])`,
@@ -108,6 +111,44 @@ settings of the section `AST`.
 `UNION_LOADING=1` plays the loading of a new game in a second thread with 1500 characters.
 `UNION_CALLS=1 union_run ...` calls every function that a plugin gives once and tells which of them fail.
 
+## The scripts of the plugins: zParserExtender, Ninja and `.patch`
+
+On the PC the plugin `zParserExtender` compiles the `.d` and `.src` of `System/Autorun` into the parsers of `Gothic2.exe` in the memory, Ninja does the same
+with the patches `Ninja/<PATCH>/` of the volumes, and Union writes the `.patch` files into the program. Here the module Union does it in JavaScript, the
+engine of OpenGothic and the files of the game are not changed for it:
+
+- `lib/compiler.js`: a compiler of Daedalus with the bytecode of the original compiler (the order of the operands, the references, the calls). It knows
+  what zParserExtender adds: a hook with `MergeMode` (the object of the same name gets the new code, the old one is `NAME_OLD`, a second hook makes the
+  first one `NAME_OLD@1`), `namespace A { }` and `META Namespace`/`Using` (`A:B:f`, `:f` is one higher), `while`/`break`/`continue` with `NativeWhile`,
+  `extern` (only when the name is not there). The files of one script (a `.src`, a patch of Ninja) go in all or not at all; an error names the file
+  and the line. A hooked function or instance keeps its symbol, every `BL` to its old code goes to the new one, `NAME_OLD` has copies of its
+  parameters and locals. Ninja replaces without `NAME_OLD`.
+- `lib/autorun.js`: what is compiled. zParserExtender: the files of `System/Autorun` itself, the `.d` of its subfolders only for `After`
+  (one that is missing: the script is not compiled), `META Parser` (Game when there is none), `Engine` (`G1`, `G2` without the addon, `G2A`), `Mod`
+  (the volumes of `[FILES] VDF` of the ini of the modification), `[zParserExtender] MergeMode` (on) and `NativeWhile` (off) of `Gothic.ini`.
+  Ninja: the patches from the oldest volume, `Content_G1.src`, `Content_G130.src` or `Content_G2.src` for the scripts of the game, `Menu`, `PFX`,
+  `SFX`, `VFX`, `Camera`, `Fight` with the postfix or without it. `NINJA_VERSION` (2000), `NINJA_MODNAME` (the name of the ini of the modification,
+  `GOTHICGAME` without one), `NINJA_PATCHES` (0) and `NINJA_ID_<PATCH>` are made or filled, `Ninja_<PATCH>_Init()` runs after `Init_Global` (in Gothic 1
+  after `Init_<world>`): a hook of these functions.
+- `lib/unionpatch.js`: the `.patch` files (`System/*.patch`, `System/Autorun/*.patch`, in the volumes). `#engine [G1, G2A]` (the program that the plugins
+  run in: `GothicMod.exe` 1.08k or `Gothic2.exe` 2.6), `#patch [Name]`, `#disable [Name]`, and the writes `HEX`, `INT`, `FLOAT`, `BOOL @address = value`
+  with an address as a number or `ZenDef(g1, g1a, g2, g2a)`. They go into the program in the memory of the DLL plugins, before the plugins start: they
+  change what the plugins run and read there, not the engine of OpenGothic. A block with anything else (`#assembler`, the variables of a patch, `IF`,
+  the functions of Union) is left out and named in the report.
+
+The engine gives the scripts of a DAT while it is loaded, before its machine is made: the event `parser` `{name, file, engine, mod, vdfs}`
+(`name` GAME, SFX, PFX, VFX, CAMERA, MUSIC, FIGHT; MENU.DAT is loaded before the mods start, its scripts are the menus of `lib/menus.js`) and the object
+`parser` (`common/scripting/game/game_parser.cpp`) for the handler of it: `symbols()` → `[[name, type, flags, count, parent, address, rtype], ...]`,
+`value(index, at)`, `code()` → an `ArrayBuffer`, `apply({base, renames, symbols, values, addresses, parents, code})`. Without a mod with a handler the
+DAT is loaded as before. A handler may take 20 s instead of 400 ms. The scripts are compiled at every new game and every load of a savegame;
+the row **Scripts** in the tab Union tells what has been compiled, skipped (why) and what has failed (the file and the line), and turns it all off.
+
+Not done yet: the new functions of the engine that zParserExtender gives the scripts (a script that calls one is not compiled: the name is not known),
+`Ninja_<PATCH>_Menu`, `NINJA_SYMBOLS_START*`, the output units and the animations of Ninja, Ikarus and LeGo of Ninja (a patch that wants them is
+compiled only when the scripts of the modification have them), the `Parser = Menu` of zParserExtender, `CompileDat` (no `.dat` is written).
+
+`node --test tests/js/*.test.js` tests the compiler, the loader and the `.patch` files with a small machine of Daedalus (`tests/js/daedalus_machine.js`).
+
 ## What works
 
 | Plugin | State |
@@ -129,7 +170,7 @@ settings of the section `AST`.
 | `zTorchControl` | made by the mod (`lib/addons/torch.js`): a button for the torch (G), a torch back after a teleport, far torches go out. The burning torch is in the savegames of OpenGothic already |
 | `MSAPISynthDialogs` | made by the mod (`lib/addons/speech.js`) with the synthesizer of the phone (`tts`). The language and the volume are in the settings of the phone |
 | `Fast Forward` (a mod of Quple, not a plugin) | a part of the mod: the button that makes the game faster. It is in the list with the plugins, its switch works at once |
-| `Union_TimedOverlays`, `Union_Hotbar`, `zFastSaveLoadGame`, `FixSoundManager`, `DMusic8`, `GothicRichPresence`, `zParserExtender`, `zViewExtender` | not needed: OpenGothic does it itself, or it is only a library or a thing of a computer |
+| `Union_TimedOverlays`, `Union_Hotbar`, `zFastSaveLoadGame`, `FixSoundManager`, `DMusic8`, `GothicRichPresence`, `zParserExtender`, `zViewExtender` | not needed: OpenGothic does it itself, or it is only a library or a thing of a computer; the scripts of zParserExtender are compiled by the mod, see [the scripts of the plugins](#the-scripts-of-the-plugins-zparserextender-ninja-and-patch) |
 | `EngineFixes`, `zBugFixes`, `Gothic1_Fix`, `UnfuckedFlyingCreatures` | not loaded: they repair errors in the code of the original program, which does not run here. An error like that in OpenGothic is to be repaired in OpenGothic |
 | `zBinkFix` | not needed: OpenGothic plays the videos itself |
 | `zUnionUtils` | not needed: it repairs the window of the original program |

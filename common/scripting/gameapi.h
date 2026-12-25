@@ -4,6 +4,7 @@
 
 #include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 class Npc;
@@ -13,6 +14,7 @@ class Focus;
 
 namespace zenkit {
   class DaedalusVm;
+  class DaedalusScript;
   class DaedalusSymbol;
   }
 
@@ -44,6 +46,10 @@ void installInventory(JSContext* ctx);   // inventory, its categories and button
 void installCombat(JSContext* ctx);   // combat, numbers of damage and health in a fight, see game_combat.cpp
 void installRules (JSContext* ctx);   // rules, changes of the rules of the game, see game_rules.cpp
 void installScripts(JSContext* ctx);  // scripts, answers for functions that the scripts call, see game_scripts.cpp
+void installParser(JSContext* ctx);   // parser, a DAT while it is loaded (the scripts of the plugins of Union), see game_parser.cpp
+/// A DAT is loaded (name: GAME, MENU, SFX, PFX, VFX, CAMERA, MUSIC, FIGHT), its machine is not made yet: a running mod with a handler
+/// of the event "parser" may put new symbols and code into it. Without such a mod nothing happens.
+void parserLoaded(zenkit::DaedalusScript& sc, std::string_view name, std::string_view file);
 void installFocus (JSContext* ctx);   // focus, what the player looks at, see game_focus.cpp
 void installUi    (JSContext* ctx);   // ui, the tabs of the menu of the mods, see game_ui.cpp
 void installDebug (JSContext* ctx);   // debug, for the developers: the log, the scripts, the triggers, see game_debug.cpp

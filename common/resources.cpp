@@ -273,10 +273,10 @@ static void classifyAutorun(Resources::UnionParts& u, const std::string& rel, co
       return;
     u.plugins.push_back(base + " (" + where + ")");
     }
-  else if(ext==".D")
+  else if(ext==".D" || ext==".SRC")
     u.scripts.push_back(up + " (" + where + ")");
   else if(ext==".PATCH")
-    u.patches.push_back(base + " (" + where + ")");
+    u.patches.push_back(up + " (" + where + ")");
   }
 
 void Resources::collectUnion(const std::string& where) {

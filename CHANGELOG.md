@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Skrypty wtyczek: zParserExtender, Ninja i .patch (Union 0.9.6)
+
+- **Nowe**: moduł Union kompiluje w pamięci skrypty z modyfikacji, tak jak Union na PC. To skrypty zParserExtender (`.d` i `.src` w `System/Autorun`) oraz łatki Ninja (`Ninja/<ŁATKA>/` w VDF).
+  Obsługiwane są: `META` (`Parser`, `Engine`, `Mod`, `After`, `MergeMode`, `NativeWhile`, `Namespace`, `Using`), hooki z `NAZWA_OLD()`, `namespace`, `while`, `extern`, `Ninja_<ŁATKA>_Init` i `NINJA_*`.
+- Łatki `.patch` Uniona trafiają do programu gry w pamięci wtyczek DLL, zanim wtyczki ruszą. Obsługiwane są `#engine`, `#patch`, `#disable` i zapisy `HEX`/`INT`/`FLOAT`/`BOOL`.
+- Cała logika jest w JavaScript (`mods/union/lib/compiler.js`, `autorun.js`, `unionpatch.js`). Podstawka się nie zmienia.
+  Silnik daje tylko most `parser` (symbole i kod DAT w chwili wczytania, zdarzenie `parser`) i `union.text`/`ninja`/`patches`. Bez modułu Union skrypty wczytują się jak dotąd.
+- W zakładce Union jest nowy wiersz **Scripts**: co weszło, co pominięto i dlaczego, a co ma błąd (plik i linia). Wiersz można wyłączyć.
+- Plik z błędem nie wchodzi wcale, także jako część `.src` albo łatki Ninja.
+- Czego jeszcze nie ma: nowych funkcji silnika z zParserExtender, `Ninja_<ŁATKA>_Menu`, `OU` i animacji z Ninja, Ikarusa i LeGo z Ninja, `Parser = Menu`, `#assembler` w `.patch`.
+- Wymaga nowego APK. Sprawdzone w testach na komputerze, w tym w maszynie skryptów ZenKit. Z prawdziwymi modyfikacjami jeszcze niesprawdzone.
+
 ### Kroniki Myrtany: brak startu przez zapchaną pamięć (Union 0.9.5)
 
 - **Naprawione**: gra zajmowała całą pamięć telefonu przy wczytywaniu świata i system ją zamykał. To błąd w odczycie pliku świata, a nie w Unionie, więc bez Uniona byłoby tak samo.

@@ -12,6 +12,8 @@ const { createXpBar, FILE: XP_BAR } = require("./lib/xpbar.js");
 const { createInventory, translate: translateInventory, FILE: INVENTORY } = require("./lib/inventory.js");
 const { createTools, translate, FILE: TOOLS, SECTION: TOOLS_SECTION } = require("./lib/tools.js");
 const { createSettings, rowsOf, valueOf } = require("./lib/addons/common.js");
+const { createAutorun } = require("./lib/autorun.js");
+const { applyPatches } = require("./lib/unionpatch.js");
 const ADDONS = ["rules", "hackchest", "quickloot", "markitems", "miscutils", "torch", "speech"].flatMap(n => require(`./lib/addons/${n}.js`));
 let runtime = null, message = "", plugins = [];
 
@@ -25,7 +27,7 @@ const unneeded = {
     "ZBINKFIX.DLL": "OpenGothic plays the videos without binkw32.dll.",
     "ZVIEWEXTENDER.DLL": "A library of windows for other plugins, it does nothing by itself.",
     "ZUNIONUTILS.DLL": "It repairs the window of the original program, OpenGothic has its own.",
-    "ZPARSEREXTENDER.DLL": "A library of the scripts for other plugins, it does nothing by itself.",
+    "ZPARSEREXTENDER.DLL": "The mod compiles the scripts of System/Autorun itself, see the row Scripts.",
     "DMUSIC8.DLL": "It repairs the music of DirectX, OpenGothic plays the music by itself.",
     "FIXSOUNDMANAGER.DLL": "It repairs the sound driver of the original program, OpenGothic has its own.",
     "ZFASTSAVELOADGAME.DLL": "It makes the savegames of the original program faster, OpenGothic writes its own.",
@@ -188,7 +190,48 @@ const display = {
     textSize: (text, font) => typeof screen === "undefined" ? { width: text.length * 90, height: 230 } : screen.textSize(text, font)
 };
 
-const sources = () => typeof union === "undefined" ? [] : union.scripts().map(s => ({ ...s, text: union.source(s.name) || "" }));
+// the .d of System/Autorun, once each (the file in the folder wins over the one in a volume)
+const sources = () => {
+    if (typeof union === "undefined") return [];
+    const seen = new Set();
+    return union.scripts().filter(s => s.name.toUpperCase().endsWith(".D") && !seen.has(s.name.toUpperCase()) && seen.add(s.name.toUpperCase()))
+        .map(s => ({ ...s, text: (typeof union.text === "function" && s.path ? union.text(s.path) : union.source(s.name)) || "" }));
+};
+
+// The scripts of zParserExtender (System/Autorun) and the patches of Ninja: compiled into the parsers of the game when it loads
+// them, as Union does on the PC (lib/autorun.js). They stand in the list of the plugins as one row, off: the scripts of the game
+// stay as they are.
+// The .patch files of Union go into the program of the game in the memory of the DLL plugins (lib/unionpatch.js), in the same row.
+const SCRIPTS = "Scripts";
+let autorun = null, patched = [];
+
+/// the .patch files: read at the start, written when the program of the game is there for the DLL plugins
+const patchFiles = ready => { if (!isOff(SCRIPTS)) patched = applyPatches({ union, game: GothicJS.game, ready, log: t => console.log(t) }); scriptsState(); };
+
+function startScripts() {
+    if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
+    autorun = createAutorun({ union, log: t => console.log(t) });
+    if (!autorun.any() && union.patches().length === 0) { autorun = null; return; }
+    plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
+    patchFiles(false);
+    events.on("parser", e => {
+        if (isOff(SCRIPTS)) return;
+        try { autorun.onParser(e, parser); }
+        finally { scriptsState(); }
+    });
+}
+
+/// the row of the scripts in the list of the plugins: what was compiled and what not
+function scriptsState() {
+    const row = plugins.find(p => p.name === SCRIPTS);
+    if (row === undefined || autorun === null) return;
+    const all = autorun.results(), count = s => all.filter(r => r.state === s).length + patched.filter(r => r.state === s).length;
+    const compiled = count("compiled") + count("applied"), failed = count("failed") + count("part");
+    if (all.length === 0 && patched.every(r => r.state === "waiting" || r.state === "skipped")) return;
+    row.state = failed === 0 && compiled > 0 ? "works" : compiled > 0 ? "part" : failed > 0 ? "failed" : "idle";
+    row.detail = [autorun.summary(), ...all.map(r => `${r.kind} ${r.name} (${r.parser}): ${r.state}${r.detail ? ", " + r.detail : ""}`),
+        ...patched.map(r => `patch ${r.name}: ${r.state}${r.detail ? ", " + r.detail : ""}`)].filter(x => x).join("\n");
+}
 
 // the language of the options of the game, the plugins of the players of this mod are Polish until it is known
 let language = "pl";
@@ -342,7 +385,8 @@ function start() {
     const none = plugins.length === 0;
     if (typeof touch !== "undefined") plugins.push({ name: SPEED, where: "", state: "works", detail: "the button of the speed is on the screen, how fast it is: Settings, Fast forward (keyboard: Z)", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
     speedButton();
-    if (none) { message = "No plugins in System/Autorun or in the VDF files."; return; }
+    startScripts();
+    if (none) { if (autorun === null) message = "No plugins in System/Autorun or in the VDF files."; return; }
     for (const p of plugins) if (!isOff(p.name) && p.name.toUpperCase() in unneeded) { p.own = true; p.state = "unneeded"; p.detail = unneeded[p.name.toUpperCase()]; }
     const nothing = useless();
     for (const p of plugins) if (!isOff(p.name) && !p.own && p.name in nothing) { p.own = true; p.state = "skipped"; p.detail = nothing[p.name]; }
@@ -374,6 +418,8 @@ function start() {
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
         r.define();
         runtime = r;
+        // the .patch files of Union, before the plugins start, as on the PC
+        if (autorun !== null) patchFiles(true);
         time("the program of the game");
     } catch (e) {
         message = `The plugins that run as DLL do not start: ${e.message}`;
