@@ -28,12 +28,12 @@ function colorOf(text) {
 }
 
 /// On a phone the corner of the original is under the stick, so the bar goes between the bars of the life and of the mana.
-/// The level and the points stand over it.
-function phoneLayout({ gap }, textSize, percent = PHONE_TEXT) {
+/// The level and the points are on the bar, at its ends, the experience is over it.
+function phoneLayout({ gap }, textSize, points, percent = PHONE_TEXT) {
     if (!gap) return {};
-    const scale = percent / 100, line = textSize("0", FONT).height * scale, points = textSize("LP: 000", FONT).width * scale;
-    const left = gap.x + gap.width * 0.03, top = gap.y - line * 2.6;
-    const all = { xpPosX: left, xpPosY: gap.y, xpSizeX: gap.width * 0.94, xpSizeY: gap.height, levelPosX: left, levelPosY: top, levelPointsPosX: gap.x + gap.width * 0.97 - points, levelPointsPosY: top, textSizePercent: PHONE_TEXT };
+    const scale = percent / 100, line = textSize("0", FONT).height * scale, x = gap.x + gap.width * 0.03, width = gap.width * 0.94;
+    const inside = width * 0.07, y = gap.y + (gap.height - line) / 2;       // the frame of the bar is not a place for letters
+    const all = { xpPosX: x, xpPosY: gap.y, xpSizeX: width, xpSizeY: gap.height, levelPosX: x + inside, levelPosY: y, levelPointsPosX: x + width - inside - textSize(points, FONT).width * scale, levelPointsPosY: y, textSizePercent: PHONE_TEXT };
     return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, Math.round(v)]));
 }
 
@@ -46,8 +46,9 @@ function createXpBar({ display, player, chosen, seen }) {
     let level = null, begin = -1, next = 0;
 
     function options() {
-        const percent = Number(chosen(SECTION, "textSizePercent"));
-        const normal = { ...DEFAULTS, ...phoneLayout(display.size(), display.textSize, percent > 0 ? percent : undefined) };
+        const percent = Number(chosen(SECTION, "textSizePercent")), hero = player();
+        const points = `${chosen(SECTION, "levelPointsText") || DEFAULTS.levelPointsText} ${hero === null ? 0 : hero.learningPoints}`;
+        const normal = { ...DEFAULTS, ...phoneLayout(display.size(), display.textSize, points, percent > 0 ? percent : undefined) };
         return Object.entries(normal).map(([key, value]) => {
             const kind = typeof value === "boolean" ? "bool" : typeof value === "number" ? "int" : "text", set = chosen(SECTION, key);
             const now = set === undefined ? value : kind === "bool" ? Number(set) !== 0 : kind === "int" ? Math.trunc(Number(set)) || 0 : String(set);

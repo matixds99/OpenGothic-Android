@@ -5,9 +5,10 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
-### Czytelne podpisy paska doświadczenia (Union 0.7.2)
+### Czytelne podpisy paska doświadczenia (Union 0.7.2 i 0.7.3)
 
 - Napisy paska XP (doświadczenie, LVL, LP) są białe, mają czarny obrys i na telefonie są o 30% większe, więc widać je na śniegu i na samym pasku.
+- Na telefonie LVL i LP stoją na pasku: poziom po lewej, punkty nauki po prawej, w środku jego wysokości (0.7.3). Ręcznie ustawione pozycje tych dwóch napisów są raz kasowane, potem można je znowu zmienić.
 - Nowe ustawienia w zakładce Union → XP Bar: `textSizePercent` (wielkość napisów) i `bTextOutline` (obrys).
 - Zmiana tylko w skrypcie.
 

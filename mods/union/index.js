@@ -172,12 +172,23 @@ function startTools() {
     events.on("world:change", tools.newGame);
 }
 
+/// Before 0.7.3 the level and the points stood over the bar on a phone, and the players moved them onto it by hand. They are there
+/// now by themselves, so the old places are forgotten once.
+function forgetOldPlaces() {
+    if (GothicJS.platform !== "android" || storage.get("xpbar places", 0) === 1) return;
+    const moved = /^UNION_XP_BAR\.(LEVELPOSX|LEVELPOSY|LEVELPOINTSPOSX|LEVELPOINTSPOSY)$/i;
+    storage.set("settings", Object.fromEntries(Object.entries(settings()).filter(([id]) => !moved.test(id))));
+    storage.set("xpbar places", 1);
+    storage.save();
+}
+
 function startXpBar() {
     const p = plugins.find(x => x.name.toUpperCase() === XP_BAR);
     if (p === undefined || isOff(p.name)) return;
     p.own = true;
     p.state = "works";
     p.detail = "made by this mod with the settings and the pictures of the plugin";
+    forgetOldPlaces();
     bar = createXpBar({
         display, seen,
         player: () => typeof player !== "undefined" && player.valid !== false ? player : null,

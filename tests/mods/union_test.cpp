@@ -470,7 +470,7 @@ settings = { bNeedShowsLevelAndLP: 0, bShowTextDigits: 0, bShowTextPercent: 0 };
 picture("only the bar", bars);
 settings = {};
 gap = { x: 3400, y: 6500, width: 1392, height: 260 };
-picture("a phone", [["BAR_BACK_XP.TGA", 3442, 6500, 1308, 260], ["BAR_XP.TGA", 3507, 6539, 392, 195], ...twice([["500/1500 (33%)", 3595.5, 6051.5, "ffffffff"], ["LVL: 2", 3442, 5723, "ffffffff"], ["LP: 10", 4250, 5723, "ffffffff"]])]);
+picture("a phone", [["BAR_BACK_XP.TGA", 3442, 6500, 1308, 260], ["BAR_XP.TGA", 3507, 6539, 392, 195], ...twice([["500/1500 (33%)", 3595.5, 6051.5, "ffffffff"], ["LVL: 2", 3534, 6481, "ffffffff"], ["LP: 10", 4229, 6481, "ffffffff"]])]);
 const black = bar.tick(16).filter(i => i.color === 0xFF000000);
 check("the outline", [black.length, bar.tick(16).filter(i => i.text).every(i => i.scale === 1.3)], [24, true]);
 settings = { bTextOutline: 0, textSizePercent: 100 }; bar.apply();
