@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <set>
 
 namespace fs = std::filesystem;
@@ -40,6 +41,13 @@ int main(int argc, char** argv) {
   host.unionExe     = [&](std::string& f) { f = exe; return !f.empty(); };
   host.unionPlugins = [&] { return std::vector<ModHost::UnionFile>{{name,"test"}}; };
   host.unionFile    = [](const std::string&, std::string&) { return false; };
+  host.unionExists  = [](const std::vector<std::string>& p) { return p.size()==2 && p[1].starts_with("AB_") ? 1 : 0; };
+  std::map<uint32_t,uint32_t> variables;
+  host.unionValue   = [&](uint32_t s, uint32_t at, uint32_t& v, bool write) {
+    auto& x = variables[s*64+at];
+    if(write) x = v; else v = x;
+    return true;
+    };
   host.unionRead    = [&](const std::string& n, std::string& f) {
     if(n=="SHW32.DLL")
       f = core;
@@ -79,6 +87,17 @@ int main(int argc, char** argv) {
         std::printf("  %s\n",l.text.substr(0,400).c_str());
         ok = ok && l.level==ModHost::LogLine::Info && l.text.find("failed")==std::string::npos;
         }
+    if(std::getenv("UNION_CALLS")!=nullptr) {
+      const size_t before = host.lines().size();
+      std::string  r      = evaluate("callScripts()");
+      for(size_t p=0; (p=r.find("\\n",p))!=std::string::npos;)
+        r.replace(p,2,"\n");
+      std::printf("-- its functions of the scripts\n%s\n",r.c_str());
+      if(const char* t = std::getenv("UNION_TIME"))
+        std::printf("time: %s\n",evaluate(("timeOf('"+std::string(t)+"',500)+(()=>{const t=Date.now();for(let i=0;i<2000;++i)union.pull();const a=Date.now();for(let i=0;i<2000;++i)union.push();const b=Date.now();for(let i=0;i<2000;++i)scripts.instance(1000);return ` pull ${(a-t)/2000} push ${(b-a)/2000} inst ${(Date.now()-b)/2000}`;})()").c_str()).c_str());
+      for(size_t k=before; k<host.lines().size(); ++k)
+        std::printf("  %s\n",host.lines()[k].text.substr(0,300).c_str());
+      }
     std::printf("  draws %s things\n",evaluate("String(pictureNow.length)").c_str());
     bad += ok ? 0 : 1;
     }

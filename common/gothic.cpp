@@ -32,6 +32,7 @@
 #include "commandline.h"
 #include "game/compatibility/gaplog.h"
 #include "mainwindow.h"
+#include "scripting/gameapi.h"
 #include "scripting/modhost.h"
 
 using namespace Tempest;
@@ -1096,7 +1097,10 @@ std::u16string Gothic::nestedPath(const std::initializer_list<const char16_t*> &
   }
 
 void Gothic::setupVmCommonApi(zenkit::DaedalusVm& vm) {
-  vm.register_default_external([](std::string_view name) { notImplementedRoutine(std::string {name}); });
+  vm.register_default_external_custom([](zenkit::DaedalusVm& vm, zenkit::DaedalusSymbol& sym) {
+    if(!Scripting::game::scriptCall(vm,sym))
+      notImplementedRoutine(sym.name());
+    });
 
   if(auto sym = vm.find_symbol_by_name("C_SVM"))
     vm.register_as_opaque(sym);

@@ -6,6 +6,8 @@
 #include <cstring>
 #include <map>
 #include <set>
+#include <iterator>
+#include <unordered_map>
 #include <utility>
 #include <memory>
 #include <stdexcept>
@@ -156,6 +158,57 @@ class GuestHeap final {
         return 0;
       size = (std::max<uint32_t>(size,1)+15u)&~15u;
       align = std::max<uint32_t>(align,16);
+      // C++ makes and drops small things all the time: a piece of the same size waits for the next one
+      if(size<=SmallSize && align==16) {
+        auto& bin = small[size/16];
+        if(!bin.empty()) {
+          const ptr32_t a = bin.back();
+          bin.pop_back();
+          used[a] = size;
+          clear(a,size);
+          return a;
+          }
+        }
+      const ptr32_t a = allocNew(size,align);
+      if(a!=0)
+        return a;
+      for(size_t i=0; i<std::size(small); ++i) {
+        for(auto b:small[i])
+          giveBack(b,uint32_t(i*16));
+        small[i].clear();
+        }
+      return allocNew(size,align);
+      }
+
+    void free(ptr32_t a) {
+      auto it = used.find(a);
+      if(it==used.end())
+        return;
+      const uint32_t s = it->second;
+      used.erase(it);
+      if(s<=SmallSize)
+        small[s/16].push_back(a);
+      else
+        giveBack(a,s);
+      }
+
+    uint32_t sizeOf(ptr32_t a) const {
+      auto it = used.find(a);
+      return it==used.end() ? 0 : it->second;
+      }
+
+  private:
+    static constexpr uint32_t SmallSize = 1024;
+
+    void clear(ptr32_t a, uint32_t size) {
+      static constexpr uint8_t zero[256] = {};
+      for(uint32_t n=0; size>0; a+=n, size-=n) {
+        n = std::min<uint32_t>(size,sizeof(zero));
+        mem.copyIn(a,zero,n);
+        }
+      }
+
+    ptr32_t allocNew(uint32_t size, uint32_t align) {
       // the smallest piece that is big enough
       for(auto it=bySize.lower_bound({size,0}); it!=bySize.end(); ++it) {
         const ptr32_t  b = it->second, e = b+it->first;
@@ -170,20 +223,13 @@ class GuestHeap final {
           add(a+size,e-a-size);
         used[a] = size;
         mem.map(a,size);
-        for(uint32_t i=0; i<size; i+=8)
-          mem.write<uint64_t>(a+i,0);
+        clear(a,size);
         return a;
         }
       return 0;
       }
 
-    void free(ptr32_t a) {
-      auto it = used.find(a);
-      if(it==used.end())
-        return;
-      ptr32_t  b = it->first;
-      uint32_t s = it->second;
-      used.erase(it);
+    void giveBack(ptr32_t b, uint32_t s) {
       auto next = unused.lower_bound(b);
       if(next!=unused.end() && b+s==next->first) {
         s   += next->second;
@@ -200,12 +246,6 @@ class GuestHeap final {
       add(b,s);
       }
 
-    uint32_t sizeOf(ptr32_t a) const {
-      auto it = used.find(a);
-      return it==used.end() ? 0 : it->second;
-      }
-
-  private:
     void add(ptr32_t a, uint32_t size) {
       unused[a] = size;
       bySize.emplace(size,a);
@@ -217,7 +257,9 @@ class GuestHeap final {
 
     GuestMem&                            mem;
     ptr32_t                              limit;
-    std::map<ptr32_t,uint32_t>           unused, used;
+    std::map<ptr32_t,uint32_t>           unused;
+    std::unordered_map<ptr32_t,uint32_t> used;
+    std::vector<ptr32_t>                 small[SmallSize/16+1];   // freed pieces by their size
     std::set<std::pair<uint32_t,ptr32_t>> bySize;            // the same as unused
   };
 

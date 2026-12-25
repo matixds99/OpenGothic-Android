@@ -75,6 +75,7 @@ void game::setup() {
     installTouch(ctx);
     installCombat(ctx);
     installRules(ctx);
+    installScripts(ctx);
     installFocus(ctx);
     installUi(ctx);
     installDebug(ctx);

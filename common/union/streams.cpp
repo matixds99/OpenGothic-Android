@@ -330,13 +330,33 @@ void Vm::setupStreams() {
   manipulator("?setprecision@std@@YA?AU?$_Smanip@_J@1@_J@Z","std::setprecision",Precision);
   // the letters of a file are the letters of the text
   bind("?always_noconv@codecvt_base@std@@QBE_NXZ",0,constant(1));
-  bind("?_Getcat@?$codecvt@DDU_Mbstatet@@@std@@SAIPAPBVfacet@locale@2@PBV42@@Z",0,constant(2));
+  bind("?_Getcat@?$codecvt@DDU_Mbstatet@@@std@@SAIPAPBVfacet@locale@2@PBV42@@Z",0,[this,at = std::make_shared<ptr32_t>(0)](C& c) -> uint32_t {
+    if(c.arg(0)==0)
+      return 2;
+    if(*at==0) {
+      // nothing is inside: its functions are the ones of this list. The table is for the count of the references
+      const ptr32_t table = heap.alloc(256), nothing = importOf("MSVCP140.DLL","?_Incref@facet@locale@std@@QAEXXZ");
+      for(uint32_t i=0; i<64; ++i)
+        mem.write<uint32_t>(table+i*4,nothing);
+      *at = heap.alloc(64);
+      mem.write<uint32_t>(*at,table);
+      mem.write<uint32_t>(*at+4,0x1000);
+      }
+    mem.write<uint32_t>(c.arg(0),*at);
+    return 2;
+    });
   for(auto* n:{"?in@?$codecvt@DDU_Mbstatet@@@std@@QBEHAAU_Mbstatet@@PBD1AAPBDPAD3AAPAD@Z","?out@?$codecvt@DDU_Mbstatet@@@std@@QBEHAAU_Mbstatet@@PBD1AAPBDPAD3AAPAD@Z"})
     bind(n,28,constant(3));
   bind("?unshift@?$codecvt@DDU_Mbstatet@@@std@@QBEHAAU_Mbstatet@@PAD1AAPAD@Z",16,constant(3));
-  bind("?getloc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QBE?AVlocale@2@XZ",4,[this](C& c) { mem.write<uint32_t>(c.arg(0),0); mem.write<uint32_t>(c.arg(0)+4,0); return c.arg(0); });
+  bind("?getloc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QBE?AVlocale@2@XZ",4,[this](C& c) {
+    mem.write<uint32_t>(c.arg(0),0);
+    mem.write<uint32_t>(c.arg(0)+4,windows["?_Init@locale@std@@CAPAV_Locimp@12@XZ"].fn(c));
+    return c.arg(0);
+    });
   bind("??Bid@locale@std@@QAEIXZ",0,constant(1));
-  bind("?_Fiopen@std@@YAPAU_iobuf@@PBDHH@Z",0,constant(0));      // a file through a stream: there is none
+  // a file through a stream: 2 is ios_base::out
+  bind("?_Fiopen@std@@YAPAU_iobuf@@PBDHH@Z", 0,[this](C& c) { return openFile(mem.cstr(c.arg(0),1024),(c.arg(1)&2)!=0); });
+  bind("?_Fiopen@std@@YAPAU_iobuf@@PB_WHH@Z",0,[this](C& c) { return openFile(wstr(c.arg(0),1024),(c.arg(1)&2)!=0); });
   // a place in a stream is {offset of 64 bits, place of a file, state}
   bind("?tellg@?$basic_istream@DU?$char_traits@D@std@@@std@@QAE?AV?$fpos@U_Mbstatet@@@2@XZ",4,[this](C& c) {
     mem.write<uint64_t>(c.arg(0),uint64_t(-1)); mem.write<uint64_t>(c.arg(0)+8,0); mem.write<uint64_t>(c.arg(0)+16,0);

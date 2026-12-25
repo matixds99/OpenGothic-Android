@@ -4,6 +4,8 @@
 const { createViews } = require("./views.js");
 const { createOptions } = require("./options.js");
 const { createObjects } = require("./objects.js");
+const { createExternals } = require("./externals.js");
+const { createSymbols } = require("./symbols.js");
 
 const ATR_STRENGTH = 4, ATR_DEXTERITY = 5;
 const POINT = 64;                       // DAM_POINT
@@ -12,14 +14,12 @@ const POINT = 64;                       // DAM_POINT
 const weaponMode = who => who.weaponState < 2 ? who.weaponState : who.weaponState + 1;
 
 /// `symbol(name)` looks into the scripts of the game: {index, value} or null
-function createRuntime({ union, engine, log, symbol, display, store, gothic, game: world }) {
+function createRuntime({ union, engine, log, symbol, display, store, gothic, game: world, scripts, owner, failed }) {
     // the hit with a weapon that runs now (attributeBonus)
     let attacker = null, attackerPtr = 0, victimPtr = 0, weaponPtr = 0, damagePtr = 0;
     // the hit of OnDamage: true when the original function was reached
     let reached = false;
     let hero = null, inputPtr = 0;
-    const symbols = new Map();          // address of a zCPar_Symbol -> value
-    const symbolPtr = new Map();        // name -> address
     const off = new Set();              // the places where a plugin has failed
 
     /// health, its maximum, mana, its maximum, strength, dexterity: the order of the engine
@@ -33,14 +33,23 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
         union.str(textPtr, value);
         union.call(engine.zstring.create, ptr, textPtr);
     };
+    /// the same for a zSTRING that is made already
+    const setText = (ptr, value) => {
+        const need = value.length * 4 + 1;
+        if (need > textSize) { textSize = need + 256; textPtr = union.alloc(textSize); }
+        union.str(textPtr, value);
+        union.call(engine.zstring.assign, ptr, textPtr);
+    };
     const views = createViews({ union, view: engine.view, text: zstring, makeText, display });
     // the characters, their things and the world: a character keeps its address, because the plugins remember it
-    const objects = createObjects({ union, gothic, engine, game: world, makeText, textOf: zstring, symbol, weaponMode, log });
+    const objects = createObjects({ union, gothic, engine, game: world, makeText, textOf: zstring, symbol, weaponMode, log, nameOf: index => { const s = scripts.symbol(index); return s === null ? "" : s.name; }, sound: typeof effects !== "undefined" && effects.sound ? name => effects.sound(name) : null });
     const characters = { get: ptr => objects.character(ptr), has: ptr => objects.character(ptr) !== undefined };
+    const symbols = createSymbols({ union, scripts, answer: objects.answer, objects, makeText, setText, textOf: zstring, parserPtr: engine.parser.object, callFunc: engine.parser.callFunc });
+    const externals = createExternals({ union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed });
     const options = createOptions({ union, option: engine.option, text: zstring, makeText, store });
 
     function define() {
-        const { npc, parser, game } = engine;
+        const { npc, game } = engine;
         for (const address of engine.zstring.methods) union.allow(address);
         for (const [begin, end] of engine.ranges) union.allow(begin, end);
         objects.define();
@@ -79,20 +88,8 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
         union.define(game.keyToggled, { args: 1 }, () => 0);
 
         // the scripts of the game
-        union.define(parser.getIndex, { args: 1 }, (self, name) => {
-            const s = symbol(zstring(name));
-            return s === null ? -1 : s.index;
-        });
-        union.define(parser.getSymbol, { args: 1 }, (self, name) => {
-            const text = zstring(name).toUpperCase();
-            const s = symbol(text);
-            if (s === null) return 0;
-            if (!symbolPtr.has(text)) symbolPtr.set(text, union.alloc(0x40));
-            symbols.set(symbolPtr.get(text), s.value === null ? 0 : s.value);
-            return symbolPtr.get(text);
-        });
-        union.define(parser.getValue, { args: 2 }, (self, result) => { union.u32(result, symbols.get(self) || 0); return 0; });
-        union.define(parser.defineExternal, { args: 1, cdecl: true }, () => 0);
+        symbols.define();
+        externals.define();
 
         attackerPtr = union.alloc(npc.size);
         victimPtr = union.alloc(npc.size);
@@ -130,6 +127,14 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
         objects.forget();
         hero = null;
         union.u32(engine.npc.player, 0);
+    }
+
+    /// after the start of the plugins: the characters of a modification may be of another class
+    function renew() {
+        if (!objects.renewed()) return;
+        const who = hero;
+        forget();
+        refresh(0, who);
     }
 
     function fillDamage(from, to, type) {
@@ -188,7 +193,7 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
         });
     }
 
-    return { define, matches, isServed, attributeBonus, isHitAllowed, forget, refresh, collect: objects.collect, acts: objects.acts, setGame, views, options };
+    return { define, matches, isServed, attributeBonus, isHitAllowed, forget, refresh, renew, collect: objects.collectAll, acts: objects.acts, setGame, views, options, externals, symbols };
 }
 
 exports.createRuntime = createRuntime;

@@ -4,6 +4,7 @@
 #include <cctype>
 #include <filesystem>
 
+#include "commandline.h"
 #include "gothic.h"
 #include "resources.h"
 #include "scripting/modutil.h"
@@ -86,6 +87,31 @@ void game::setupUnion(ModHost& host) {
       return !path.empty() && readFile(std::filesystem::path(path),out);
       }
     return readHostPlugin(n,out);
+    };
+
+  host.unionValue = scriptValue;
+
+  // the names are the same in upper and in lower case, as on Windows
+  host.unionExists = [](const std::vector<std::string>& path) {
+    std::error_code       ec;
+    std::filesystem::path at(CommandLine::inst().rootPath());
+    if(path.size()>8)
+      return 0;
+    for(auto& p:path) {
+      const auto want  = upper(p);
+      bool       found = false;
+      for(auto it = std::filesystem::directory_iterator(at,ec); !ec && it!=std::filesystem::directory_iterator(); it.increment(ec)) {
+        const auto name = it->path().filename().generic_u8string();
+        if(upper(std::string(name.begin(),name.end()))!=want)
+          continue;
+        at    = it->path();
+        found = true;
+        break;
+        }
+      if(!found)
+        return 0;
+      }
+    return std::filesystem::is_directory(at,ec) ? 2 : 1;
     };
 
   // the settings that the plugins read, nothing else of the folder

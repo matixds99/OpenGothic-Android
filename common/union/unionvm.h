@@ -63,6 +63,9 @@ class Vm final {
     /// a file of the folder of the game, only for reading ("System\\SystemPack.ini"), false: there is none
     std::function<bool(const std::string& path, std::string& file)> readFile;
 
+    /// what is there in the folder of the game: 0 nothing, 1 a file, 2 a folder. The parts of the path, none of them is ".."
+    std::function<int(const std::vector<std::string>& path)> exists;
+
     /// The image of the program of the game. Throws a Fault if it is not a program of 32 bits at 0x400000.
     void          loadExe(const std::string& file);
     bool          hasExe() const { return textSize!=0; }
@@ -108,6 +111,8 @@ class Vm final {
     ptr32_t       importOf(const std::string& dll, const std::string& name, bool fromExe = false);
     void          setupWindows();
     void          setupWindows2();
+    void          setupWindows3();
+    int32_t       scan(const std::string& text, const std::string& format, ptr32_t args);
     void          setupStreams();
     void          searchInHost(ptr32_t core, uint32_t size);
     void          addTo(ptr32_t array, const std::vector<uint32_t>& values);
@@ -119,6 +124,7 @@ class Vm final {
     void          writeWide(ptr32_t dst, const std::string& s);
     std::string   place(ptr32_t a) const;
     ptr32_t       dynamicCast(ptr32_t object, int32_t delta, ptr32_t target) const;
+    int           kindOf(const std::string& path) const;
     uint32_t      openFile(const std::string& path, bool write);
 
     /// an open file of a plugin: its text is in the memory, what is written goes nowhere

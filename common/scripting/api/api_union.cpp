@@ -21,6 +21,13 @@ struct State {
   std::vector<JSValue>       answers;          // the functions of union.define
   int                        depth = 0;
   std::map<std::string,std::string> files;     // union.file, by the name in upper case
+  /// a variable of the scripts of the game that is in the memory of the plugins too
+  struct Watch {
+    uint32_t              symbol  = 0;
+    uint32_t              address = 0;
+    std::vector<uint32_t> last;                 // what was there after the last exchange
+    };
+  std::vector<Watch>         watches;
   };
 
 std::string upperName(std::string path) {
@@ -98,10 +105,12 @@ JSValue open(JSContext* ctx, JSValueConst, int, JSValueConst*) {
         }
       auto& h = ModHost::inst(); return h.unionFile && h.unionFile(n,f);
       };
+    vm->exists = [](const std::vector<std::string>& p) { auto& h = ModHost::inst(); return h.unionExists ? h.unionExists(p) : 0; };
     vm->loadExe(exe);
     for(auto& f:s.answers)
       JS_FreeValue(ctx,f);
     s.answers.clear();
+    s.watches.clear();
     s.vm = std::move(vm);
     return JS_TRUE;
     });
@@ -327,6 +336,59 @@ JSValue isPatched(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     });
   }
 
+/// union.watch(symbol, address, count): the numbers of a variable of the scripts of the game are at the address too
+JSValue watch(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  return guarded(ctx,[&] {
+    auto& mem = process(ctx).mem;
+    State::Watch w;
+    w.symbol  = argument(ctx,argc,argv,0);
+    w.address = argument(ctx,argc,argv,1);
+    w.last.resize(std::min<uint32_t>(argument(ctx,argc,argv,2),4096));
+    if(!mem.isMapped(w.address,uint32_t(w.last.size())*4))
+      throw Union::Fault("a wrong address");
+    const auto& value = ModHost::inst().unionValue;
+    for(uint32_t i=0; i<w.last.size(); ++i) {
+      if(value)
+        value(w.symbol,i,w.last[i],false);
+      mem.write<uint32_t>(w.address+i*4,w.last[i]);
+      }
+    state(ctx).watches.push_back(std::move(w));
+    return JS_UNDEFINED;
+    });
+  }
+
+enum Direction { Pull, Push, Restore };
+
+/// union.pull(): what the scripts have changed goes to the memory of the plugins; union.push(): the other way. The count of the changes.
+/// union.restore(): a plugin has failed on its way, what it has written does not count
+JSValue exchange(JSContext* ctx, JSValueConst, int, JSValueConst*, int way) {
+  return guarded(ctx,[&] {
+    auto&       mem   = process(ctx).mem;
+    const auto& value = ModHost::inst().unionValue;
+    uint32_t    n     = 0;
+    if(value) {
+      for(auto& w:state(ctx).watches) {
+        for(uint32_t i=0; i<w.last.size(); ++i) {
+          uint32_t v = w.last[i];
+          if(way==Push)
+            v = mem.read<uint32_t>(w.address+i*4);
+          else if(!value(w.symbol,i,v,false))
+            break;
+          if(v==w.last[i] && way!=Restore)
+            continue;
+          w.last[i] = v;
+          ++n;
+          if(way==Push)
+            value(w.symbol,i,v,true);
+          else
+            mem.write<uint32_t>(w.address+i*4,v);
+          }
+        }
+      }
+    return JS_NewUint32(ctx,n);
+    });
+  }
+
 enum Access { U8, U16, U32, I32, F32 };
 
 /// union.u8 / u16 / u32 / i32 / f32 (address[, value]): the memory of the process
@@ -351,6 +413,18 @@ JSValue access(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, int t
       case F32: return JS_NewFloat64(ctx,double(mem.read<float>(a)));
       default:  return JS_NewUint32(ctx,mem.read<uint32_t>(a));
       }
+    });
+  }
+
+/// union.ints(address, count): many numbers with a sign at once
+JSValue ints(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  return guarded(ctx,[&] {
+    std::vector<int32_t> v(std::min<uint32_t>(argument(ctx,argc,argv,1),4096));
+    process(ctx).mem.copyOut(v.data(),argument(ctx,argc,argv,0),uint32_t(v.size()*4));
+    JSValue a = JS_NewArray(ctx);
+    for(uint32_t i=0; i<v.size(); ++i)
+      JS_SetPropertyUint32(ctx,a,i,JS_NewInt32(ctx,v[i]));
+    return a;
     });
   }
 
@@ -392,8 +466,8 @@ JSValue text(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
 void api::installUnion(JSContext* ctx) {
   JSValue global = JS_GetGlobalObject(ctx);
   JSValue o      = JS_NewObject(ctx);
-  // 2: the streams of the C++ library and texts without the core. A mod with newer tables needs them
-  JS_SetPropertyStr(ctx,o,"version",JS_NewInt32(ctx,2));
+  // 2: the streams of the C++ library and texts without the core. 3: the variables of the scripts (watch), and the object `scripts`
+  JS_SetPropertyStr(ctx,o,"version",JS_NewInt32(ctx,3));
   js::fn(ctx,o,"open",     open,     0);
   js::fn(ctx,o,"list",     list,     0);
   js::fn(ctx,o,"load",     load,     1);
@@ -409,6 +483,11 @@ void api::installUnion(JSContext* ctx) {
   js::fn(ctx,o,"alloc",    alloc,    1);
   js::fn(ctx,o,"free",     release,  1);
   js::fn(ctx,o,"str",      text,     1);
+  js::fn(ctx,o,"ints",     ints,     2);
+  js::fn(ctx,o,"watch",    watch,    3);
+  js::fnMagic(ctx,o,"pull",exchange, 0,Pull);
+  js::fnMagic(ctx,o,"push",exchange, 0,Push);
+  js::fnMagic(ctx,o,"restore",exchange,0,Restore);
   js::fnMagic(ctx,o,"u8", access,1,U8);
   js::fnMagic(ctx,o,"u16",access,1,U16);
   js::fnMagic(ctx,o,"u32",access,1,U32);

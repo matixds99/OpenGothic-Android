@@ -90,6 +90,7 @@ Vm::Vm():cpu(mem), heap(mem,HeapBegin,HeapSize) {
     };
   setupWindows();
   setupWindows2();
+  setupWindows3();
   setupStreams();
   }
 
@@ -280,7 +281,10 @@ void Vm::loadExe(const std::string& file) {
   mapImage(pe,ExeBase);
   bindImports(pe,ExeBase);
   textBase = ExeBase+text->address;
-  textSize = text->size;
+  // the code and the empty place after it, up to the end of the page: Union puts functions there
+  textSize = (text->size+0xFFFu)&~0xFFFu;
+  cpu.branchBase = textBase;
+  cpu.branchSize = textSize;
   watchSize = textSize;
   // the constants after the code have the tables of the virtual functions, a plugin changes them too
   for(auto& x:pe.sections)
@@ -581,6 +585,45 @@ void Vm::searchInHost(ptr32_t core, uint32_t size) {
     mem.write<uint32_t>(ebp-0x14,left);
     c.s.r[C::EDI] = one;
     });
+  // A class of letters of a std::regex: a call for each of the 256 letters. mov eax,[ebp+0xC]; push eax; push esi;
+  // mov ecx,ebx; call isctype; test al,al; je; cmp [edi+0x18],0; the one of wchar_t looks the same and calls another isctype
+  ++wanted;
+  static constexpr uint8_t letters[] = {0x8B,0x45,0x0C, 0x50, 0x56, 0x8B,0xCB, 0xE8};
+  static constexpr uint8_t oneByte[] = {0x0F,0xB6,0x4D,0x08, 0x8B,0x56,0x04, 0x8B,0x42,0x10, 0x66,0x85,0x3C,0x48};
+  static constexpr uint8_t tail[]    = {0x81,0xFE,0x00,0x01,0x00,0x00, 0x7C,0x9E};
+  for(auto i=all.begin(); (i=std::search(i,all.end(),std::begin(letters),std::end(letters)))!=all.end(); ++i) {
+    const uint32_t at = uint32_t(i-all.begin());
+    if(at+0x62>all.size() || !std::equal(std::begin(tail),std::end(tail),i+0x5A))
+      continue;
+    int32_t to = 0;
+    std::memcpy(&to,&*(i+8),4);
+    const uint32_t isctype = at+12+uint32_t(to);
+    if(isctype>all.size()-0x90 || !std::equal(std::begin(oneByte),std::end(oneByte),all.begin()+isctype+0x75))
+      continue;
+    ++found;
+    const uint8_t trap[3] = {0x0F,0x0B,0x90};
+    mem.copyIn(core+at,trap,sizeof(trap));
+    cpu.traps[core+at] = [this,next=core+at](C& c) {
+      const uint32_t mask  = mem.read<uint16_t>(c.s.r[C::EBP]+0xC);
+      const ptr32_t  facet = mem.read<uint32_t>(c.s.r[C::EBX]+4), bits = mem.read<uint32_t>(c.s.r[C::EDI]+0x18);
+      const bool     word  = mask==0xFFFF;                // the words: letters, digits and _
+      c.s.r[C::EAX] = mask;
+      c.s.eip       = next+3;
+      if(facet==0 || c.s.r[C::ESI]>=256)                  // the code itself makes the facet and the memory of the bits
+        return;
+      const ptr32_t table = mem.read<uint32_t>(facet+0x10);
+      for(uint32_t& i=c.s.r[C::ESI]; i<256; ++i) {
+        if((mem.read<uint16_t>(table+i*2)&(word ? 0x107u : mask))==0 && !(word && i=='_'))
+          continue;
+        if(bits==0)
+          return;
+        mem.write<uint8_t>(bits+i/8,uint8_t(mem.read<uint8_t>(bits+i/8)|(1u<<(i&7))));
+        }
+      c.s.eip = next+0x62;
+      };
+    break;
+    }
+
   if(found!=wanted && log)
     log("Shw32.dll of an unknown version: "+std::to_string(found)+" of "+std::to_string(wanted)+" of its loops are known, the plugins start slower");
   }

@@ -36,3 +36,29 @@ globalThis.items = { nearby: () => [], corpses: () => [], removeTorches: () => 0
 globalThis.hud = { configure() { }, refreshLabels() { } };
 globalThis.touch = { fastForward() { }, speed: () => 1, toggleSpeed() { }, buttons() { } };
 globalThis.savegame = { get: (k, d) => d, set: () => true, age: () => 0, quickLoad() { } };
+// the functions of the scripts that the plugins define: callScripts() calls each of them once with something for every argument
+globalThis.answers = {};
+// a variable for every name that is asked, a number; `scriptCalls` are the functions that a plugin has called
+const table = [], byName = new Map();
+globalThis.scriptCalls = [];
+function symbolOf(key) {
+    if (typeof key === "number") return table[key - 1000] || null;
+    const name = key.toUpperCase();
+    if (!byName.has(name)) {
+        const func = /^(DIA_|B_|C_|G_)/.test(name), who = ["SELF", "OTHER", "HERO", "VICTIM"].includes(name);
+        const s = { index: 1000 + table.length, name, type: func ? 5 : who ? 7 : /_S$|^TXT/.test(name) ? 3 : 2, count: func ? 0 : 1, flags: 0, address: func ? 77 : 0, offset: 0, result: 0 };
+        byName.set(name, s);
+        table.push(s);
+    }
+    return byName.get(name);
+}
+globalThis.scripts = {
+    define(name, fn, types) { answers[name] = { fn, types }; },
+    symbol: symbolOf, text: () => "", instance: (i, c) => c === undefined ? (symbolOf(i).name === "HERO" ? player : others[0]) : true,
+    call(i) { scriptCalls.push(symbolOf(i).name); return 0; }
+};
+globalThis.timeOf = (name, n) => { const { fn, types } = answers[name], a = types.map(t => t === 7 ? others[0] : t === 3 ? "ITMI_GOLD" : 1), t = Date.now(); for (let i = 0; i < n; ++i) fn(...a); return `${name} ${(Date.now() - t) / n} ms`; };
+globalThis.callScripts = () => Object.entries(answers).filter(([n]) => !/DEBUG|TESTFUNC/.test(n)).map(([name, { fn, types }]) => {
+    const r = fn(...types.map(t => t === 7 ? others[0] : t === 3 ? "ITMI_GOLD" : 1));
+    return `${name} ${r === undefined ? "FAILS" : JSON.stringify(typeof r === "object" && r !== null ? r.name : r)}`;
+}).join("\n");

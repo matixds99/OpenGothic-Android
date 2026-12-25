@@ -39,17 +39,28 @@ FIELDS = {
     "zCOptionEntry": "changed varName varValue varValueTemp ccbList",
 }
 CLASSES = ("zCObject zCVob oCVob oCNpc oCItem oCMOB oCMobInter oCMobLockable oCMobContainer oCMobDoor oCMobFire oCMobBed oCMobSwitch oCMobWheel oCMobLadder zCWorld oCWorld zCEventManager zCModel zCVisual zCAIBase zCAIPlayer "
-           "oCAniCtrl_Human oCAIHuman zCTexture oCSpell oCVisualFX zCCamera zCAICamera").split()
+           "oCAniCtrl_Human oCAIHuman oCGame zCTexture oCSpell oCVisualFX zCCamera zCAICamera").split()
 # objects of the engine that every plugin finds behind a variable: {variable: class}
 GLOBALS = {"zrenderer": "zCRnd_D3D", "zsound": "zCSndSys_MSS", "zmusic": "zCMusicSys_DirectMusic", "zarcFactory": "zCArchiverFactory", "zfactory": "oCObjectFactory", "gameMan": "CGameManager",
            "zoptions": "zCOption", "zgameoptions": "zCOption", "parser": "zCParser", "ztimer": "zCTimer", "zresMan": "zCResourceManager", "zsndMan": "zCSoundManager"}
 # the virtual functions of these do nothing and give 0
-SILENT = ("zCRnd_D3D", "zCSndSys_MSS", "zCMusicSys_DirectMusic", "zCArchiverFactory", "zCResourceManager", "zCModel", "zCEventManager")
+SILENT = ("oCGame", "oCWorld", "oCNpc", "oCItem", "zCInput_Win32", "zCRnd_D3D", "zCSndSys_MSS", "zCMusicSys_DirectMusic", "zCArchiverFactory", "zCResourceManager", "zCModel", "zCEventManager")
 # functions with other functions inside that are not in the list of the plugins, but are safe
 MORE_OWN = ("zSTRING::`vector deleting destructor'", "zSTRING::`scalar deleting destructor'")
+# a variable of the scripts in the memory of the plugins, lib/symbols.js: these only read and write its fields
+MORE_NAMES = re.compile(r"zCPar_Symbol::(HasFlag|SetFlag|GetParent|SetParent|GetInstanceAdr|SetInstanceAdr|GetNext|ArrayCheck|GetStackPos|SetStackPos|SetValue|GetValue|GetOffset|SetOffset|GetClassOffset|SetClassOffset)$|zCArray(Sort)?<.*>::zCArray(Sort)?$")
 # name: a part of the signature that tells which of the functions with the name it is ("" when there is one)
 WANTED = {
     "oCObjectFactory::CreateItem": "", "oCObjectFactory::CreateNpc": "", "oCObjectFactory::CreateWorld": "", "zCView::InsertBack": "zCTexture *", "zCInput_Win32::GetState": "", "zCView::DefPrintwin": "", "zSCtrlValue::~zSCtrlValue": "", "zCObject::Release": "", "zCObject::SetObjectName": "", "zCClassDef::ObjectCreated": "zCObject *,class zCClassDef *)", "zCClassDef::ObjectDeleted": "zCObject *,class zCClassDef *)",
+    "oCNpc::oCNpc": "", "oCItem::GetInstance": "", "zCOption::Save": "", "zERROR::Warning": "", "zERROR::Message": "", "zERROR::Fault": "", "Game_PlaySound": "", "GetCharFromDIK": "", "_GetDefaultBinding": "", "zCInput::BindOption": "", "oCGame::GetHeroStatus": "", "oCNpc::ClearVobList": "", "oCNpc::CreateVobList": "(float)", "zCModel::StartAni": "", "zCVob::SetCollDet": "", "zCVob::SetCollDetStat": "", "zCVob::SetCollDetDyn": "", "zCWorld::TraceRayNearestHit": "", "oCAniCtrl_Human::InitAnimations": "", "oCAniCtrl_Human::Reset": "",
+    "oCNpcInventory::IsEmpty": "", "oCNpcInventory::IsIn": "", "oCNpc::CheckModelOverlays": "", "oCNpc::ClearFocusVob": "", "oCNpc::SetBodyState": "", "oCNpc::RemoveEffect": "", "oCNpc::SetEnemy": "", "oCNpc::CanSense": "",
+    "oCNpc::GetAngles": "", "oCNpcMessage::SetHighPriority": "", "oCNpc_States::GetStateInfo": "", "oCVisualFX::CreateAndPlay": "", "zCParticleFX::SearchParticleEmitter": "",
+    "zCVob::zCVob": "(void)", "oCVob::oCVob": "(void)", "oCItemContainer::oCItemContainer": "(void)", "oCNpc_States::oCNpc_States": "(void)", "oCNewsMemory::oCNewsMemory": "(void)", "oCMagFrontier::oCMagFrontier": "(void)", "TNpcAIState::TNpcAIState": "(void)", "TNpcSlot::TNpcSlot": "(void)",
+    "oCNpcTalent::oCNpcTalent": "(void)", "oCItem::oCItem": "(void)", "oCMobInter::oCMobInter": "(void)", "oCMobLockable::oCMobLockable": "(void)", "oCMobContainer::oCMobContainer": "(void)", "oCMOB::oCMOB": "(void)", "zCObject::zCObject": "(void)", "oCRtnManager::SetDailyRoutinePos": "", "oCNpcInventory::Close": "", "zCVob::SetVobName": "", "oCNpc::InMobInteraction": "",
+    "zCWorld::TraceRayFirstHit": "", "zCAICamera::SetTargetList": "",
+    "zCSession::GetWorld": "", "zCSession::GetCameraVob": "", "zCSession::GetViewport": "", "zCSession::GetCamera": "", "oCGame::GetTime": "", "oCGame::SetTime": "", "zCView::Render": "", "oCNpc::CloseInventory": "", "oCNpc::ClearEM": "",
+    "zCParser::GetSymbol": "", "zCParser::GetSymbolInfo": "class zCPar_Symbol *", "zCParser::GetIndex": "", "zCParser::GetParser": "", "zCParser::GetInstance": "(int,int)", "zCParser::GetBaseClass": "",
+    "zCPar_Symbol::GetValue": "zSTRING", "zCPar_Symbol::SetValue": "zSTRING",
     "zCClassDef::zCClassDef": "zSTRING const &,class zSTRING const &,", "zCClassDef::~zCClassDef": "",
     "zCVob::GetEM": "", "zCVob::SetPositionWorld": "", "zCVob::GetHomeWorld": "",
     "oCNpc::GetModel": "", "oCNpc::GetFocusNpc": "", "oCNpc::GetFocusVob": "", "oCNpc::GetNextEnemy": "", "oCNpc::GetEquippedArmor": "", "oCNpc::GetSlotItem": "", "oCNpc::GetRightHand": "", "oCNpc::GetLeftHand": "",
@@ -79,6 +90,7 @@ def main():
                 own.add(int(r["address"], 16))
         own |= {a for a in game.funcs if game.names[a].endswith("::_GetClassDef")}
         own |= {a for a, sig in game.sigs.items() if api.CODE[key][0] <= a < api.CODE[key][1] and any(n in sig for n in MORE_OWN)}
+        own |= {a for a in game.funcs if MORE_NAMES.match(game.names[a])}
         todo, all_own = list(own), set()
         while todo:
             a = todo.pop()
@@ -102,7 +114,7 @@ def main():
         vt = {}
         for a, sig in game.sigs.items():
             m = re.match(r"const (\w+)::`vftable'$", sig.strip())
-            if m and m.group(1) in CLASSES + ["oCNpcInventory", "zCOptionSection"]:
+            if m and m.group(1) in CLASSES + ["oCNpcInventory", "zCOptionSection", "oCItemContainer", "oCNpc_States", "oCNewsMemory", "oCMagFrontier", "TNpcSlot", "oCNpcTalent"]:
                 vt.setdefault(m.group(1), a)
             elif m and m.group(1) in SILENT + tuple(GLOBALS.values()):
                 vt.setdefault(m.group(1), a)
@@ -176,7 +188,7 @@ def api_args(sig):
     parts.append(cur)
     for p in parts:
         p = p.strip()
-        n += 5 if p.endswith("zSTRING") else 3 if p.endswith("zVEC3") else 2 if p in ("double", "__int64") else 1
+        n += 5 if p.endswith("zSTRING") else 3 if re.search(r"zCArray<.*>$", p) else 3 if p.endswith("zVEC3") else 2 if p in ("double", "__int64") else 1
     return n
 
 

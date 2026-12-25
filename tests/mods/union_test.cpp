@@ -562,6 +562,50 @@ check("rows", [translate({ key: "bAllowShowMouseCursor" }, "pl"), translate({ ke
 console.log("bags: ok");
 )js";
 
+/// a function that a plugin gives to the scripts, and a variable of the scripts that it changes. The code is written by hand:
+/// f(int n) { count += n; return n*2+1; }
+const char* const externalScript = R"js(
+const { createSymbols } = require("./lib/symbols.js");
+const { createExternals } = require("./lib/externals.js");
+const { parser } = require("./lib/engines.js").G2;
+const check = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: ${JSON.stringify(a)} is not ${JSON.stringify(b)}`); };
+if (!union.open()) throw new Error("no exe");
+const string = s => { const p = union.alloc(20), t = union.alloc(64); union.str(t, s); union.u32(p + 8, t); return p; };
+const text = p => { const t = union.u32(p + 8); return t === 0 ? "" : union.str(t); };
+const setText = (p, v) => union.u32(p + 8, union.u32(string(v) + 8));
+const table = { COUNT: { index: 7, name: "COUNT", type: 2, count: 1, flags: 0, address: 0, offset: 0, result: 0 }, LIST: { index: 8, name: "LIST", type: 2, count: 3, flags: 0, address: 0, offset: 0, result: 0 },
+    ADD: { index: 20, name: "ADD", type: 5, count: 2, flags: 2, address: 0, offset: 0, result: 2 }, "ADD.A": { index: 21, name: "ADD.A", type: 2, count: 1, flags: 0 }, "ADD.B": { index: 22, name: "ADD.B", type: 3, count: 1, flags: 0 } };
+const called = [], failed = [];
+const scripts = { symbol: k => Object.values(table).find(s => s.index === k || s.name === k) || null, text: () => null, instance: () => null, call: (i, ...a) => { called.push([i, ...a]); return 9; } };
+const engine = require("./lib/tables.js").G2;
+const answer = (name, part, fn) => { for (const [at, args, sig] of engine.functions[name]) if (sig.includes(part)) union.define(at, args < 0 ? { args: -args - 1, cdecl: true } : { args }, fn); };
+const objects = { character: () => undefined, collectAll() { }, again() { }, collectOf() { }, later() { } };
+const symbols = createSymbols({ union, scripts, answer, objects, makeText: setText, setText, textOf: text, parserPtr: parser.object, callFunc: parser.callFunc });
+const externals = createExternals({ union, parser, objects, symbols, textOf: text, setText, owner: () => "T.DLL", failed: (...a) => failed.push(a[1]) });
+symbols.define();
+externals.define();
+
+union.pull();
+const count = union.call(0x7938D0, parser.object, string("Count"));
+check("a variable", [union.i32(count + 0x18), union.u32(count + 0x20) >> 12 & 15], [5, 2]);
+const list = union.call(0x7938C0, parser.object, 8);
+check("an array", union.ints(union.u32(list + 0x18), 3), [0, 0, -4]);
+check("not there", union.call(0x7938D0, parser.object, string("Other")), 0);
+
+const code = union.alloc(128), n = union.alloc(4);
+const bytes = [0x68, n, 0xB9, parser.object, 0xB8, parser.takeInt, [0xFF, 0xD0], 0xA1, n, [0x01, 0x05], count + 0x18, [0x8D, 0x44, 0x00, 0x01, 0x50], 0xB9, parser.object, 0xB8, parser.giveInt, [0xFF, 0xD0, 0x31, 0xC0, 0xC3]];
+let at = code;
+for (const b of bytes) if (Array.isArray(b)) for (const x of b) union.u8(at++, x); else if (b < 256) union.u8(at++, b); else { union.u32(at, b); at += 4; }
+union.call(parser.defineExternal, 0, parser.object, string("Double"), code, 2, 2, 0);
+union.call(parser.defineExternal, 0, parser.object, string("Broken"), 0x10, 0, 0);
+check("the functions", externals.list().map(e => [e.name, e.result, e.types]), [["DOUBLE", 2, [2]], ["BROKEN", 0, []]]);
+check("its value", [externals.run("DOUBLE", [20]), externals.run("DOUBLE", [-1]), externals.run("NOBODY", [])], [41, -1, undefined]);
+check("one that fails", [externals.run("BROKEN", []), externals.run("BROKEN", []), failed, externals.count("T.DLL"), externals.used("T.DLL")], [undefined, undefined, ["BROKEN"], 1, 1]);
+// a function of the scripts that a plugin calls: a text is on the stack itself
+check("a call of the scripts", [union.call(parser.callFunc, 0, parser.object, 20, 3, 0, 0, union.u32(string("abc") + 8), 3, 3), called], [9, [[20, 3, "abc"]]]);
+console.log("externals: ok");
+)js";
+
 /// the calls that a plugin makes, at the addresses of Gothic 2
 const char* const viewScript = R"js(
 const { createViews } = require("./lib/views.js");
@@ -841,6 +885,17 @@ int main(int argc, char** argv) {
   CHECK(bonus({})==50);
 
   // the windows of the interface (zCView): a plugin makes one, puts a picture and texts in it and draws it
+  // the script functions of a plugin; COUNT is 5 in the scripts, LIST has {0,0,-4}
+  std::map<uint32_t,int32_t> variables = {{7*8,5},{8*8+2,-4}};
+  host.unionValue = [&](uint32_t s, uint32_t at, uint32_t& v, bool write) { auto& x = variables[s*8+at]; if(write) x = int32_t(v); else v = uint32_t(x); return true; };
+  std::ofstream(root/"mods"/"union"/"index.js",std::ios::binary) << externalScript;
+  host.clearLog();
+  host.reset(*mod);
+  if(!logged("externals: ok"))
+    for(auto& l:host.lines()) std::printf("%s\n",l.text.c_str());
+  CHECK(logged("externals: ok"));
+  CHECK(variables[7*8]==24);
+
   std::ofstream(root/"mods"/"union"/"index.js",std::ios::binary) << viewScript;
   exe = fakeExe();
   restart({});

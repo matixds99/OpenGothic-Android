@@ -16,7 +16,7 @@ const NEAR = 3000, SOME = 4, EVERY = 500;                    // cm around the he
 
 /// `game` has the objects of the game: {player, npcs, focus}. `makeText(ptr, text)` makes a zSTRING, `textOf(ptr)` reads one,
 /// `symbol(name)` looks into the scripts, `weaponMode(who)` is oCNpc::fmode
-function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log }) {
+function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log, sound, nameOf }) {
     const { fields, vtables, classes, functions, own, variables, silent } = tables[gothic];
     const N = fields.oCNpc, I = fields.oCItem, G = fields.oCGame, W = fields.oCWorld, V = fields.oCNpcInventory, M = fields.oCMobInter;
     const u32 = union.u32, f32 = union.f32;
@@ -79,12 +79,26 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
     }
 
     // --- the characters
+    // A modification may have a character of its own with more fields: then its factory makes them (oCObjectFactory::CreateNpc)
+    let lastMade = 0, factoryAt = 0, factorySlot = -1, factoryOwn = 0;
+    const madeBy = () => { const f = factorySlot < 0 ? 0 : u32(factoryAt); return f === 0 ? factoryOwn : u32(u32(f) + factorySlot); };
+    function born() {
+        const f = madeBy();
+        if (f === factoryOwn) return 0;
+        try {
+            return union.call(f, u32(factoryAt), 0xFFFFFFFF);
+        } catch (e) {
+            log(`the characters of the plugin are not made: ${e.message}`);
+            factorySlot = -1;
+            return 0;
+        }
+    }
     const people = new Map();                                // id -> address
     const who = new Map();                                   // address -> the character of the last call
     function npcObject(c) {
         let ptr = people.get(c.id);
         if (ptr === undefined) {
-            people.set(c.id, ptr = make("oCNpc", engine.npc.size));
+            people.set(c.id, ptr = born() || make("oCNpc", engine.npc.size));
             u32(ptr + N.type, VOB.npc);
             u32(ptr + N.inventory2, vtables.oCNpcInventory);
             u32(ptr + N.inventory2 + V.owner, ptr);
@@ -99,10 +113,27 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
     }
 
     const attributesOf = c => [c.health, c.maxHealth, c.mana, c.maxMana, c.strength, c.dexterity];
+    const paintedAt = new Map(), vars = new Map();           // address -> the frame; the AIVAR that are in the memory
+    let frameNo = 0;
+    const varsOf = c => c.aiVars ? c.aiVars().slice(0, engine.npc.aiVarCount) : Array.from({ length: engine.npc.aiVarCount }, (_, i) => c.aiVar(i) || 0);
+    function paintVars(ptr, c) {
+        if (!c.aiVar) return;
+        const now = varsOf(c), old = vars.get(ptr);
+        for (let i = 0; i < now.length; ++i) if (old === undefined || old[i] !== now[i]) u32(ptr + N.aiscriptvars + i * 4, now[i]);
+        vars.set(ptr, now);
+    }
     const written = new Map();                               // address -> the attributes that were painted
     /// everything of a character that a plugin may read
     function paint(c, deep) {
         const ptr = npcObject(c), s = shadowOf(ptr);
+        // the scripts may ask for the same character many times in a frame: then only the numbers that they change
+        if (paintedAt.get(ptr) === frameNo && (!deep || vars.has(ptr))) {
+            const now = attributesOf(c), old = written.get(ptr);
+            now.forEach((v, i) => { if (v !== old[i]) { old[i] = v; u32(ptr + N.attribute + i * 4, v); } });
+            if (deep) paintVars(ptr, c);
+            return ptr;
+        }
+        paintedAt.set(ptr, frameNo);
         place(ptr, s, N, c.x || 0, c.y || 0, c.z || 0, c.rotation || 0, 40, 180);
         const attributes = attributesOf(c);
         attributes.forEach((v, i) => { u32(ptr + N.attribute + i * 4, v); });      // always: a plugin may have changed them
@@ -114,7 +145,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         (c.protection || []).forEach((v, i) => put(ptr, s, N.protection + i * 4, v));
         putText(ptr, s, N.objectName, c.instance);
         putText(ptr, s, N.name, c.name);
-        if (deep && c.aiVar) for (let i = 0; i < engine.npc.aiVarCount; ++i) put(ptr, s, N.aiscriptvars + i * 4, c.aiVar(i) || 0);
+        if (deep) paintVars(ptr, c);
         return ptr;
     }
 
@@ -125,15 +156,11 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         const health = union.i32(ptr + N.attribute), mana = union.i32(ptr + N.attribute + 8);
         if (health !== before[0]) { before[0] = health; ++acts; c.setHealth(health); }
         if (mana !== before[2]) { before[2] = mana; ++acts; c.setMana(mana); }
-        if (c.setAiVar && c.aiVar) {
-            const s = shadowOf(ptr);
-            // only what was painted, and only for the ones that are painted whole
-            for (let i = 0; i < engine.npc.aiVarCount; ++i) {
-                const at = N.aiscriptvars + i * 4, old = s.get(at);
-                if (old === undefined) break;
-                const now = u32(ptr + at);
-                if (now !== old) { s.set(at, now); ++acts; c.setAiVar(i, now | 0); }
-            }
+        // only for the ones that are painted whole
+        const old = vars.get(ptr);
+        if (old !== undefined && c.setAiVar) {
+            const now = union.ints(ptr + N.aiscriptvars, old.length);
+            for (let i = 0; i < now.length; ++i) if (now[i] !== old[i]) { old[i] = now[i]; ++acts; c.setAiVar(i, now[i]); }
         }
     }
 
@@ -172,7 +199,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
     }
 
     // --- the bag of the hero, it is asked for only when a plugin wants it
-    let bagAt = -1, frameNo = 0, bagItems = [];
+    let bagAt = -1, bagItems = [];
     function heroBag() {
         if (bagAt === frameNo || !game.focus || !game.focus.items) return bagItems;
         bagAt = frameNo;
@@ -232,6 +259,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         worldPtr = make("oCWorld");
         fillList(worldPtr + W.voblist_npcs, []);
         gamePtr = union.alloc(G.size + 0x40);
+        u32(gamePtr, vtables.oCGame);
         u32(gamePtr + G.world, worldPtr);
         infoPtr = union.alloc(fields.oCInformationManager.size + 0x40);
         u32(infoPtr + fields.oCInformationManager.IsDone, 1);
@@ -255,7 +283,13 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
             for (const at of [I.name, I.nameID, I.description, I.objectName]) makeText(ptr + at, "");
             return ptr;
         });
-        answer("oCObjectFactory::CreateNpc", "", () => 0);
+        answer("oCObjectFactory::CreateNpc", "", () => make("oCNpc", engine.npc.size));
+        const asNpc = self => { u32(self, vtables.oCNpc); u32(self + 4, 1); u32(self + N.type, VOB.npc); return self; };
+        answer("oCNpc::oCNpc", "", asNpc);
+        factoryOwn = functions["oCObjectFactory::CreateNpc"][0][0];
+        lastMade = factoryOwn;
+        factoryAt = variables.zfactory[0];
+        for (let i = 0; i < 64 && factorySlot < 0; ++i) if (u32(vtables.oCObjectFactory + i * 4) === factoryOwn) factorySlot = i * 4;
         answer("oCObjectFactory::CreateWorld", "", () => { const w = make("oCWorld"); fillList(w + W.voblist_npcs, []); return w; });
         // a picture of the background by its texture: views.js knows it by the name
         answer("zCView::InsertBack", "zCTexture *", (self, texture) => texture === 0 ? 0 : union.call(engine.view.functions.insertBack, self, texture + N.objectName));
@@ -346,6 +380,10 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         answer("oCNpcInventory::UnpackCategory", "", self => { bagOf(self - N.inventory2); return 0; });
         answer("oCNpcInventory::GetAmount", "", (self, index) => { const i = find(self - N.inventory2, byIndex(index)); return i === undefined ? 0 : i.count; });
         answer("oCNpcInventory::GetItem", "", (self, n) => { const all = bagOf(self - N.inventory2); return n < all.length ? all[n].ptr : 0; });
+        answer("oCNpcInventory::IsEmpty", "", self => bool(bagOf(self - N.inventory2).length === 0));
+        answer("oCNpcInventory::IsIn", "(int,", (self, index, n) => enough(find(self - N.inventory2, byIndex(index)), n));
+        answer("oCNpcInventory::IsIn", "zSTRING", (self, name, n) => { const t = textOf(name); return enough(find(self - N.inventory2, i => sameName(i, t)), n); });
+        answer("oCNpc::CreateItems", "", (self, index, n) => { const s = nameOf(index | 0); if (s !== "") add(self, s, n); return 0; });
         answer("oCNpcInventory::GetNumItemsInCategory", "", self => bagOf(self - N.inventory2).length);
         for (const n of ["oCNpc::GetSlotItem", "oCNpc::GetRightHand", "oCNpc::GetLeftHand", "oCNpc::GetEquippedArmor"]) answer(n, "", () => 0);
         answer("oCItem::GetName", "", (self, at) => give(at, textOf(self + I.name)));
@@ -354,6 +392,13 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         // --- the game
         answer("oCGame::GetSelfPlayerVob", "", () => heroPtr);
         answer("oCGame::GetGameWorld", "", () => worldPtr);
+        answer("zCSession::GetWorld", "", () => worldPtr);
+        answer("zCSession::GetCameraVob", "", () => heroPtr);
+        answer("zCSession::GetViewport", "", () => u32(engine.view.screen));
+        const cameraPtr = union.alloc(0x1000);
+        answer("zCSession::GetCamera", "", () => cameraPtr);
+        answer("oCGame::GetTime", "", (self, day, hour, minute) => { const t = time(); u32(day, t.day); u32(hour, t.hour); u32(minute, t.minute); return 0; });
+        answer("oCGame::SetTime", "", (self, day, hour, minute) => { if (game.world && game.world.setTime) { game.world.setTime(hour | 0, minute | 0); ++acts; } return 0; });
         const time = () => game.world && game.world.time ? game.world.time() : { day: 0, hour: 12, minute: 0 };
         answer("oCWorldTimer::GetDay", "", () => time().day);
         answer("oCWorldTimer::GetTime", "", (self, hour, minute) => { const t = time(); u32(hour, t.hour); u32(minute, t.minute); return 0; });
@@ -363,7 +408,60 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         answer("zCInput_Win32::GetState", "", () => 0, true);
         answer("zCInput::IsBinded", "", () => 0);
         answer("zERROR::Report", "", (self, level, id, text) => { log(`says: ${textOf(text)}`); return 0; });
+        for (const n of ["zERROR::Warning", "zERROR::Message", "zERROR::Fault"]) answer(n, "", (self, text) => { log(`says: ${textOf(text)}`); return 0; });
         answer("zCConsole::Register", "", () => 0);
+        answer("zCOption::Save", "", () => 1);
+        answer("GetCharFromDIK", "", () => 0);
+        answer("_GetDefaultBinding", "", () => 0);
+        answer("zCInput::BindOption", "", () => 0);
+        answer("Game_PlaySound", "", name => { if (sound) sound(textOf(name)); return 0; });
+        answer("oCGame::GetHeroStatus", "", () => 0);
+        answer("oCNpc::ClearVobList", "", self => { u32(self + N.vobList + 8, 0); return 0; });
+        // who is around: {the array, the place in it, the count}
+        const lists = new Map();
+        answer("oCNpc::CreateVobList", "", (self, bits) => {
+            const me = character(self), far = toFloat(bits);
+            if (me === undefined) return 0;
+            const near = [game.player, ...around].filter(c => c && c !== me && c.id !== me.id && c.valid !== false && Math.hypot(c.x - me.x, c.y - me.y, c.z - me.z) <= far).slice(0, 64);
+            if (!lists.has(self)) lists.set(self, union.alloc(64 * 4));
+            const at = lists.get(self);
+            near.forEach((c, i) => u32(at + i * 4, paint(c)));
+            [at, 64, near.length].forEach((v, i) => u32(self + N.vobList + i * 4, v));
+            return 0;
+        });
+        answer("oCNpc::CloseInventory", "", () => 0);
+        answer("oCNpc::ClearEM", "", () => 0);
+        answer("zCView::Render", "", () => 0);
+        answer("oCRtnManager::SetDailyRoutinePos", "", () => 0);
+        // the game does these by itself, or there is no such thing here (the effect, the collision, the sprite of a body)
+        for (const n of ["oCNpcInventory::Close", "zCVob::SetCollDet", "zCVob::SetCollDetStat", "zCVob::SetCollDetDyn", "zCWorld::TraceRayNearestHit", "oCAniCtrl_Human::InitAnimations", "oCAniCtrl_Human::Reset", "oCNpc::CheckModelOverlays",
+            "oCNpc::ClearFocusVob", "oCNpc::SetBodyState", "oCNpc::RemoveEffect", "oCNpcMessage::SetHighPriority", "oCVisualFX::CreateAndPlay", "zCParticleFX::SearchParticleEmitter"]) answer(n, "", () => 0);
+        answer("zCModel::StartAni", "(int,", () => 0);
+        answer("oCNpc::SetEnemy", "", (self, other) => { u32(self + N.enemy, other); return 0; });
+        answer("oCNpc::CanSense", "", () => 1);
+        answer("oCNpc::GetAngles", "", (self, vob, turn, up) => {
+            const m = N.trafoObjToWorld, at = p => [0xC, 0x1C, 0x2C].map(o => f32(p + m + o)), a = at(self), b = at(vob);
+            const d = b.map((v, i) => v - a[i]), right = f32(self + m) * d[0] + f32(self + m + 0x20) * d[2], front = f32(self + m + 8) * d[0] + f32(self + m + 0x28) * d[2];
+            f32(turn, Math.atan2(right, front) * 180 / Math.PI);
+            f32(up, Math.atan2(d[1], Math.hypot(d[0], d[2])) * 180 / Math.PI);
+            return 0;
+        });
+        answer("oCNpc_States::GetStateInfo", "", (self, at) => { const c = character(self - N.state); return give(at, c && c.state || ""); });
+        answer("oCNpc::InMobInteraction", "", () => 0);
+        answer("zCWorld::TraceRayFirstHit", "", () => 0);     // nothing is in the way
+        answer("zCAICamera::SetTargetList", "", () => 0);
+        answer("zCVob::SetVobName", "", (self, name) => { makeText(self + N.objectName, textOf(name)); return 0; });
+        answer("zCModel::StartAni", "zSTRING", (self, name) => { const c = character(owners.get(self)); if (c && c.play && ++acts) c.play(textOf(name)); return 0; });
+        if (engine.npc.create) union.define(engine.npc.create, {}, asNpc);
+        // the program has no such function, Union has put one into the empty place at the end of its code
+        if (engine.npc.inventoryCreate) union.define(engine.npc.inventoryCreate, {}, self => { u32(self, vtables.oCNpcInventory); return self; });
+        // parts of an object that a class of a plugin makes: the memory is zeroed already
+        for (const cls of ["oCItemContainer", "oCNpc_States", "oCNewsMemory", "oCMagFrontier", "TNpcAIState", "TNpcSlot", "oCNpcTalent"])
+            answer(`${cls}::${cls}`, "", self => { if (vtables[cls]) u32(self, vtables[cls]); return self; });
+        for (const cls of ["zCObject", "oCVob", "oCItem", "oCMOB", "oCMobInter", "oCMobLockable", "oCMobContainer"])
+            answer(`${cls}::${cls}`, "", self => { u32(self, vtables[cls]); u32(self + 4, 1); return self; });
+        answer("zCVob::zCVob", "", self => { u32(self, vtables.zCVob); u32(self + 4, 1); return self; });
+        answer("oCItem::GetInstance", "", self => u32(self + I.instanz));
         answer("zCConsole::AddEvalFunc", "", () => 0);
         answer("zCOption::ChangeDir", "", () => 1);
         answer("zCOption::WriteString", "", () => 1);
@@ -387,18 +485,22 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
             if (!textures.has(t)) { const p = make("zCTexture", 0x100); makeText(p + N.objectName, t); textures.set(t, p); }
             return textures.get(t);
         });
-        answer("zCParser::SetInstance", "", () => 1);
     }
 
     const bits = new DataView(new ArrayBuffer(4));
     const toFloat = v => { bits.setUint32(0, v); return bits.getFloat32(0); };
 
     return {
-        define, refresh, paint, npcObject, acts: () => acts,
-        collect: () => { for (const p of collectLater) collect(p); },
+        define, answer, refresh, paint, npcObject, itemObject, collectOf: collect,
+        /// before and after a function of the scripts that a plugin calls: the game is right in both directions
+        collectAll: () => { for (const p of collectLater) collect(p); },
+        again: () => { bagAt = -1; for (const p of collectLater) { const c = who.get(p); if (c !== undefined && c.valid !== false) paint(c, true); } },
+        later: ptr => collectLater.add(ptr),
+        /// a plugin has another factory now: true when the characters have to be made again
+        renewed: () => { const now = madeBy(), other = now !== lastMade; lastMade = now; return other; }, acts: () => acts,
         character, gamePtr: () => gamePtr, infoPtr: () => infoPtr,
         /// another world has other characters
-        forget() { people.clear(); who.clear(); written.clear(); mobs.clear(); around = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear(); }
+        forget() { people.clear(); who.clear(); written.clear(); paintedAt.clear(); vars.clear(); mobs.clear(); around = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear(); }
     };
 }
 

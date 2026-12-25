@@ -5,6 +5,20 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Funkcje skryptów z DLL i szybki start (Union 0.9.0)
+
+- **Start**: `UNION_ABI.DLL` (serce New Balance) wczytuje się w ok. 3 s zamiast 45 s, zwykła wtyczka w ok. 1 s zamiast 2 s (pomiar na komputerze; na telefonie było 39 s). Rdzeń Uniona przeszukiwał 2 GB pamięci przy każdym hooku, bo nie dostawał miejsca blisko kodu gry. Do tego interpreter jest szybszy.
+- **Skrypty wołają funkcje z DLL**: gdy skrypt gry użyje funkcji, której OpenGothic nie ma (np. `RX_SetNpcVar`), a wtyczka ją daje, działa teraz funkcja z DLL. `UNION_ABI.DLL` daje ich ponad 430. W próbie na komputerze, z udawanymi skryptami, ok. 390 wykonało się bez błędu. Nie znaczy to, że każda ma już skutek w grze.
+- **Zmienne skryptów** leżą też w pamięci wtyczek i zmieniają się w obie strony. Wtyczka może wywołać funkcję skryptu.
+- **Własne postacie modyfikacji**: wtyczka może mieć własną klasę postaci z dodatkowymi polami (tak robi New Balance).
+- Wtyczka widzi, czy pliki gry istnieją (np. `AB_Scripts.vdf`), a jej okienka z komunikatami trafiają do logu.
+- Doszły brakujące funkcje Windowsa, m.in. `strftime` i `GlobalMemoryStatusEx`, na których wtyczki się zatrzymywały.
+- `ZMOUSEFIX` i `UNION_DX11_WINDPLUGIN` są na liście niepotrzebnych.
+- Funkcja, która zawiedzie, jest wyłączana, a gra idzie dalej tak jak bez niej. Log pisze, która i dlaczego.
+- Zakładka Union podaje, ile funkcji daje wtyczka i ile z nich gra już użyła.
+- Czego jeszcze nie ma: hooków w środku silnika. `UNION_ABI.DLL` nie przechodzi jeszcze w próbie całego startu świata, bo sprawdza wersję skryptów New Balance, których na komputerze nie mam.
+- Wymaga nowego APK. Na telefonie jeszcze nie sprawdzone.
+
 ### Obiekty gry w pamięci wtyczek (Union 0.8.0)
 
 Wtyczka DLL widzi teraz grę tak, jak widziałaby ją w `Gothic2.exe`: obiekty leżą w pamięci w układzie oryginału, a wtyczka czyta i zmienia je wprost.

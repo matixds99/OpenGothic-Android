@@ -17,6 +17,8 @@ let runtime = null, message = "", plugins = [];
 
 // what the plugin repairs does not exist here, so there is nothing to load
 const unneeded = {
+    "ZMOUSEFIX.DLL": "It repairs the mouse of a computer.",
+    "UNION_DX11_WINDPLUGIN.DLL": "A part of the renderer GD3D11, OpenGothic has its own renderer.",
     "ZBINKFIX.DLL": "OpenGothic plays the videos without binkw32.dll.",
     "ZVIEWEXTENDER.DLL": "A library of windows for other plugins, it does nothing by itself.",
     "ZUNIONUTILS.DLL": "It repairs the window of the original program, OpenGothic has its own.",
@@ -51,7 +53,7 @@ function setUseless(name, why) {
 
 /// A plugin does something when the game asks one of its hooks, or when it works in every frame. One that has drawn nothing in `long`
 /// time, and changed nothing of the hero or of the others, does nothing in its frames either.
-const doesNothing = (p, long) => p.loaded && !p.patches.some(x => runtime.isServed(x)) &&
+const doesNothing = (p, long) => p.loaded && runtime.externals.count(p.name) === 0 && !p.patches.some(x => runtime.isServed(x)) &&
     (p.broken || [PRE_LOOP, GAME_LOOP, POST_LOOP].every(id => p.silent.has(id)) || (long && !p.draws && !p.acts));
 const SOON = 100, LONG = 3 * 60 * 60;       // frames
 
@@ -77,7 +79,7 @@ const speedButton = () => { if (typeof touch !== "undefined") touch.fastForward(
 const hex = v => "0x" + v.toString(16).toUpperCase();
 
 // what the plugins of Union 1.0 give to its core, the numbers are the places in the table of the core, see union.event
-const GAME_ENTRY = 0, GAME_INIT = 1, GAME_LOOP = 3, LOAD_GAME_END = 9, LEVEL_END = 11, PRE_LOOP = 17, POST_LOOP = 18, APPLY_OPTIONS = 20;
+const GAME_ENTRY = 0, GAME_INIT = 1, GAME_LOOP = 3, LOAD_GAME_END = 9, LEVEL_END = 11, DEFINE_EXTERNALS = 16, PRE_LOOP = 17, POST_LOOP = 18, APPLY_OPTIONS = 20;
 let inWorld = "", initialised = false, optionsChanged = false;
 
 // which plugin has asked for a setting: {"SECTION.key": name}, `asking` is the one that runs now
@@ -88,9 +90,11 @@ let asking = "";
 function judge(p) {
     const missing = p.patches.filter(x => !runtime.isServed(x));
     const works = p.patches.length - missing.length;
-    if (p.draws || p.acts) { p.state = p.error ? "part" : "works"; p.detail = (p.draws ? "draws on the screen" : "changes the game") + (p.error ? `\n${p.error}` : ""); return; }
-    p.state = p.patches.length === 0 ? "idle" : missing.length === 0 ? "works" : works > 0 ? "part" : "loaded";
-    p.detail = `${works}/${p.patches.length} hooks` + (missing.length > 0 ? ", missing: " + missing.slice(0, 8).map(x => hex(x[0])).join(" ") : "") +
+    const gives = runtime.externals.count(p.name), asked = runtime.externals.used(p.name);
+    const functions = gives === 0 ? "" : `, ${gives} functions for the scripts of the game, ${asked} of them were called`;
+    if (p.draws || p.acts) { p.state = p.error ? "part" : "works"; p.detail = (p.draws ? "draws on the screen" : "changes the game") + functions + (p.error ? `\n${p.error}` : ""); return; }
+    p.state = p.patches.length === 0 ? "idle" : missing.length === 0 ? "works" : works > 0 || asked > 0 ? "part" : "loaded";
+    p.detail = `${works}/${p.patches.length} hooks` + functions + (missing.length > 0 ? ", missing: " + missing.slice(0, 8).map(x => hex(x[0])).join(" ") : "") +
         (p.error ? `\n${p.error}` : "");
 }
 
@@ -101,12 +105,15 @@ function send(id) {
         try {
             const drawn = runtime.views.count, acts = runtime.acts();
             asking = p.name;
+            runtime.symbols.pull();
             const patches = union.event(p.name, id);
+            runtime.symbols.push();
             if (!p.draws && runtime.views.count > drawn) { p.draws = true; judge(p); report(); }
             if (!p.acts && runtime.acts() > acts) { p.acts = true; judge(p); report(); }
             if (patches === null) { p.silent.add(id); continue; }
             if (patches.length > 0) { p.patches.push(...patches); judge(p); }
         } catch (e) {
+            runtime.symbols.restore();
             p.silent.add(id);
             if (id === GAME_INIT) p.broken = true;      // it has not made its things: nothing more can work
             p.error = `event ${id}: ${e.message}`;
@@ -296,6 +303,9 @@ function showButtons() {
     touch.buttons(list);
 }
 
+/// the scripts of the game; without a world there are none
+const scriptsOf = () => typeof scripts === "undefined" ? { symbol: () => null, text: () => null, instance: () => null, call: () => undefined } : scripts;
+
 function start() {
     runtime = null;
     message = "";
@@ -315,7 +325,7 @@ function start() {
     for (const p of plugins) if (!isOff(p.name) && !p.own && p.name in nothing) { p.own = true; p.state = "skipped"; p.detail = nothing[p.name]; }
     // the program of the game and the core of Union are big: they are read only for a plugin that runs in them
     if (plugins.every(p => p.own || isOff(p.name))) return;
-    if (!(union.version >= 2)) {
+    if (!(union.version >= 3)) {
         for (const p of plugins) if (!p.own && !isOff(p.name)) { p.own = true; p.state = "old"; }
         message = "The plugins that run as DLL need a newer APK of the branch Onion.";
         return;
@@ -329,6 +339,7 @@ function start() {
             return;
         }
         const r = createRuntime({
+            scripts: scriptsOf(), owner: () => asking, failed: (plugin, name, why) => console.warn(`${plugin}: the function ${name} of the scripts is off: ${why}`),
             union, engine, symbol, display, gothic: GothicJS.game, log: t => console.warn(t),
             // the objects of the game, they come with the first world
             game: {
@@ -360,6 +371,10 @@ function start() {
         time(p.name);
     }
     send(GAME_ENTRY);
+    // the scripts of the game may use the functions of the plugins from their first line
+    send(DEFINE_EXTERNALS);
+    if (typeof scripts !== "undefined") for (const { name, types } of runtime.externals.list()) scripts.define(name, (...args) => runtime === null ? undefined : runtime.externals.run(name, args), types);
+    for (const p of plugins) if (p.loaded) judge(p);
     time("their start");
     console.log(`the plugins that run as DLL have started in ${Date.now() - begin} ms: ${times.join(", ")}`);
 }
@@ -401,7 +416,7 @@ function frame(dt) {
         if (name !== "") {
             if (!refresh(0)) return [];
             // the plugins ask for the scripts of the game in Game_Init, so it waits for them
-            if (!initialised) { initialised = true; const begin = Date.now(); send(GAME_INIT); console.log(`the plugins that run as DLL have asked for the world in ${Date.now() - begin} ms`); report(); }
+            if (!initialised) { initialised = true; const begin = Date.now(); send(GAME_INIT); runtime.renew(); console.log(`the plugins that run as DLL have asked for the world in ${Date.now() - begin} ms`); report(); }
             send(first ? LOAD_GAME_END : LEVEL_END);
         }
     }
@@ -413,6 +428,7 @@ function frame(dt) {
     const acts = runtime.acts();
     runtime.collect();
     if (runtime.acts() > acts) for (const p of plugins) if (p.loaded && !p.acts && !p.silent.has(GAME_LOOP)) { p.acts = true; judge(p); }
+    if (frames % 300 === 0) for (const p of plugins) if (p.loaded && runtime.externals.used(p.name) !== p.asked) { p.asked = runtime.externals.used(p.name); judge(p); }
     if (++frames === SOON || frames === LONG) for (const p of plugins) if (doesNothing(p, frames === LONG)) setUseless(p.name, p.detail);
     return runtime.views.end();
 }

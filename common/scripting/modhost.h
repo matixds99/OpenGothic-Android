@@ -148,6 +148,7 @@ class Mod final {
     HudOptions                                 hud;                    // hud.configure(...)
     InventoryOptions                           inventory;              // inventory.configure(...)
     GameRules                                  rules;                  // rules.configure(...)
+    std::map<std::string,JSValue>              externals;              // scripts.define(...), the names in lower case
     std::vector<TouchButton>                   buttons;                // touch.buttons(...)
     std::vector<std::string>                   hideVisuals;            // world.setHiddenVisuals(...)
   };
@@ -203,6 +204,10 @@ class ModHost final {
     std::function<std::vector<UnionFile>()>                         unionPlugins;
     std::function<bool(const std::string& name, std::string& file)> unionRead;
     std::function<bool(const std::string& path, std::string& file)> unionFile;
+    /// what is there in the folder of the game: 0 nothing, 1 a file, 2 a folder
+    std::function<int(const std::vector<std::string>& path)>        unionExists;
+    /// a number of a variable of the scripts of the game (its 32 bits), read or written. false: there is none
+    std::function<bool(uint32_t symbol, uint32_t at, uint32_t& bits, bool write)> unionValue;
     std::function<std::vector<UnionFile>()>                        unionScripts;   // the .D files, unionRead reads them too   // a file of the folder of the game, "System\\Gothic.ini"
 
     // --- mods
@@ -232,6 +237,8 @@ class ModHost final {
     const InventoryOptions& inventoryOptions() const;
     /// The rules of the first running mod with rules.configure, the vanilla ones without such a mod
     const GameRules& gameRules() const;
+    /// The running mod that answers for this function of the scripts of the game, nullptr without one
+    Mod* externalOf(std::string_view name) const;
     /// The buttons of all running mods on the screen of a phone, at most MaxTouchButtons
     std::vector<TouchButton> touchButtons() const;
     static constexpr size_t  MaxTouchButtons = 4;

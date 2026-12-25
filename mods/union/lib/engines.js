@@ -16,7 +16,7 @@ exports.G2 = {
         getAttitude: 0x72FAB0,
         isAPlayer: 0x7425A0,
         attributes: 0x1B8, level: 0x234, experience: 0x42C, experienceNext: 0x430, learningPoints: 0x434,
-        inventory: 0x668, inventoryVtable: 0x83C714, isInventoryOpen: 0x709200, getInstance: 0x72E380
+        inventory: 0x668, inventoryVtable: 0x83C714, inventoryCreate: 0x82DF4B, create: 0x82DF20, isInventoryOpen: 0x709200, getInstance: 0x72E380
     },
     item: { size: 0x400, condAtr: 0x1B4, condValue: 0x1C0 },
     damage: { size: 0x100, attacker: 0x08, victim: 0x0C, type: 0x28 },
@@ -31,7 +31,10 @@ exports.G2 = {
         getDir: 0x465260, rootDir: 24,
         write: [0x461DE0, 0x461E30, 0x461E60, 0x461F90, 0x4638A0, 0x4638C0, 0x4638E0, 0x463900], exists: [0x462950]
     },
-    parser: { getIndex: 0x793470, getSymbol: 0x7938D0, defineExternal: 0x7A0190, getValue: 0x7A1FE0 },
+    parser: { object: 0xAB40C0, callFunc: 0x7929F0, defineExternal: 0x7A0190,
+        // what a function of the scripts takes and gives back
+        takeInt: 0x7A0760, takeFloat: 0x7A0770, takeText: 0x7A07B0, takeInstance: 0x7A08F0, takeInstanceIndex: 0x7A0920,
+        giveInt: 0x7A0960, giveFloat: 0x7A0980, giveInstance: 0x7A09A0, giveText: 0x7A09D0 },
     // zCView, the windows of the interface: `screen` is the variable with the one that has all others
     view: {
         screen: 0xAB6468, vtable: 0x83E30C, inputVtable: 0x83E304, size: 0x100, color: 0x78AEF0,
@@ -53,7 +56,7 @@ exports.G2 = {
         information: 0x65F790, informationFinished: 0x6609D0, slotDir: 0x4397B0,
         keyPressed: 0x4D51C0, keyToggled: 0x4D51D0 },
     // the original code that runs: zSTRING, the memory (Shw32.dll has it) and the C library
-    zstring: { create: 0x4010C0, methods: [
+    zstring: { create: 0x4010C0, assign: 0x4CFAF0, methods: [
         0x4010C0, 0x401160, 0x402AF0, 0x416500, 0x435870, 0x435970, 0x445A20, 0x454680, 0x461E90, 0x4639D0, 0x46A9F0,
         0x46AB00, 0x46AC10, 0x46AD60, 0x46AF80, 0x46B1D0, 0x46B340, 0x46B400, 0x46B520, 0x46B6A0, 0x46B890, 0x46B990,
         0x46BAA0, 0x46BBB0, 0x46BCF0, 0x46BEE0, 0x46BFC0, 0x46C170, 0x46C2D0, 0x46C550, 0x46C630, 0x46C770, 0x46C920,
@@ -76,7 +79,7 @@ exports.G1 = {
         getAttitude: 0x68D340,
         isAPlayer: 0x69E9D0,
         attributes: 0x184, level: 0x1EC, experience: 0x31C, experienceNext: 0x320, learningPoints: 0x324,
-        inventory: 0x550, inventoryVtable: 0x7DD004, isInventoryOpen: 0x668F30, getInstance: 0x68BE50
+        inventory: 0x550, inventoryVtable: 0x7DD004, inventoryCreate: 0x7CFFA3, isInventoryOpen: 0x668F30, getInstance: 0x68BE50
     },
     item: { size: 0x400, condAtr: 0x194, condValue: 0x1A0 },
     damage: { size: 0x100, attacker: 0x08, victim: 0x0C, type: 0x24 },
@@ -91,7 +94,9 @@ exports.G1 = {
         getDir: 0x45FC00, rootDir: 23,
         write: [0x45C900, 0x45C950, 0x45C980, 0x45C9B0, 0x45E1B0, 0x45E1D0, 0x45E1F0, 0x45E210], exists: [0x45D1F0]
     },
-    parser: { getIndex: 0x6EA0C0, getSymbol: 0x6EA520, defineExternal: 0x6F6840, getValue: 0x6F86E0 },
+    parser: { object: 0x8DCE08, callFunc: 0x6E9690, defineExternal: 0x6F6840,
+        takeInt: 0x6F6DF0, takeFloat: 0x6F6E00, takeText: 0x6F6E40, takeInstance: 0x6F6F80,
+        giveInt: 0x6F6FB0, giveFloat: 0x6F6FD0, giveInstance: 0x6F6FF0, giveText: 0x6F7020 },
     // zCView, the windows of the interface: `screen` is the variable with the one that has all others
     view: {
         screen: 0x8DE1BC, vtable: 0x7DEA20, inputVtable: 0x7DEA18, size: 0x100, color: 0x6E1BC0,
@@ -113,7 +118,7 @@ exports.G1 = {
         information: 0x72ABD0, informationFinished: 0x72BCC0, slotDir: 0x436260,
         keyPressed: 0x4C87A0, keyToggled: 0x4C87B0 },
     // the original code that runs: zSTRING, the memory (Shw32.dll has it) and the C library
-    zstring: { create: 0x4013A0, methods: [
+    zstring: { create: 0x4013A0, assign: 0x4C5820, methods: [
         0x401260, 0x4013A0, 0x402B30, 0x415F40, 0x441AC0, 0x45E2E0, 0x465280, 0x465390, 0x4654A0, 0x4655F0, 0x465810,
         0x465910, 0x465A10, 0x465B10, 0x465C60, 0x465DB0, 0x466000, 0x466170, 0x466230, 0x466350, 0x4664D0, 0x4666C0,
         0x4667C0, 0x4668D0, 0x4669E0, 0x466B20, 0x466D10, 0x466DF0, 0x466FA0, 0x467100, 0x467380, 0x467460, 0x4675A0,

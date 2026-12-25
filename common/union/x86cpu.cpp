@@ -7,6 +7,15 @@
 
 using namespace Union;
 
+// the quick path is one function: without this a compiler makes calls of its small parts
+#if defined(__GNUC__) || defined(__clang__)
+#define UNION_INLINE   inline __attribute__((always_inline))
+#define UNION_INLINE_L __attribute__((always_inline))
+#else
+#define UNION_INLINE   inline
+#define UNION_INLINE_L
+#endif
+
 void X86Cpu::unknown(const char* what) const {
   std::string s = std::string("unknown instruction (")+what+") at "+hex(begin)+":";
   for(uint32_t i=0; i<8 && mem.isMapped(begin+i); ++i) {
@@ -15,14 +24,6 @@ void X86Cpu::unknown(const char* what) const {
     s += b;
     }
   throw Fault(s);
-  }
-
-void X86Cpu::run(ptr32_t stop, uint64_t budget) {
-  while(s.eip!=stop) {
-    if(budget--==0)
-      throw Fault("the plugin works too long, at "+hex(s.eip));
-    step();
-    }
   }
 
 template<class T>
@@ -45,6 +46,201 @@ void X86Cpu::setReg(uint8_t i, T v) {
     s.r[i] = (s.r[i]&0xFFFF0000u)|v;
   else
     s.r[i] = v;
+  }
+
+template<class T>
+UNION_INLINE void X86Cpu::szp(T v) {
+  s.zf = v==0;
+  s.sf = (v>>(sizeof(T)*8-1))&1;
+  s.pf = (std::popcount(uint8_t(v))&1)==0;
+  }
+
+template<class T>
+UNION_INLINE T X86Cpu::aluNow(uint8_t op, T a, T b) {
+  constexpr uint32_t sh = sizeof(T)*8-1;
+  T r = 0;
+  switch(op) {
+    case 0: case 2: {                         // add, adc
+      const uint64_t c = (op==2 && s.cf) ? 1 : 0;
+      const uint64_t w = uint64_t(a)+uint64_t(b)+c;
+      r    = T(w);
+      s.cf = (w>>(sizeof(T)*8))&1;
+      s.of = (T((a^r)&(b^r))>>sh)&1;
+      s.af = ((a^b^r)>>4)&1;
+      break;
+      }
+    case 3: case 5: case 7: {                 // sbb, sub, cmp
+      const uint64_t c = (op==3 && s.cf) ? 1 : 0;
+      const uint64_t w = uint64_t(a)-uint64_t(b)-c;
+      r    = T(w);
+      s.cf = uint64_t(a)<uint64_t(b)+c;
+      s.of = (T((a^b)&(a^r))>>sh)&1;
+      s.af = ((a^b^r)>>4)&1;
+      break;
+      }
+    case 1: r = T(a|b); s.cf = s.of = s.af = false; break;
+    case 4: r = T(a&b); s.cf = s.of = s.af = false; break;
+    case 6: r = T(a^b); s.cf = s.of = s.af = false; break;
+    }
+  szp<T>(r);
+  return r;
+  }
+
+template<class T>
+T X86Cpu::alu(uint8_t op, T a, T b) {
+  return aluNow<T>(op,a,b);
+  }
+
+UNION_INLINE bool X86Cpu::cond(uint8_t c) const {
+  bool r = false;
+  switch(c>>1) {
+    case 0: r = s.of; break;
+    case 1: r = s.cf; break;
+    case 2: r = s.zf; break;
+    case 3: r = s.cf || s.zf; break;
+    case 4: r = s.sf; break;
+    case 5: r = s.pf; break;
+    case 6: r = s.sf!=s.of; break;
+    case 7: r = s.zf || s.sf!=s.of; break;
+    }
+  return (c&1) ? !r : r;
+  }
+
+/// The instructions that are nearly everything in the code of a compiler, 32 bits and without a prefix. `p` is the instruction and
+/// at least 16 bytes. false: nothing was done, step() does it
+UNION_INLINE bool X86Cpu::quick(const uint8_t* p) {
+  const auto u32 = [](const uint8_t* a) UNION_INLINE_L { uint32_t v; std::memcpy(&v,a,4); return v; };
+  const auto s8  = [](const uint8_t* a) UNION_INLINE_L { return uint32_t(int32_t(int8_t(*a))); };
+  // modrm at q, the address in `ea`, q is after it
+  const uint8_t* q  = p+1;
+  uint32_t       ea = 0;
+  uint8_t        mod = 0, reg = 0, rm = 0;
+  const auto decode = [&]() UNION_INLINE_L {
+    const uint8_t b = *q++;
+    mod = b>>6;
+    reg = (b>>3)&7;
+    rm  = b&7;
+    if(mod==3)
+      return;
+    if(rm==4) {
+      const uint8_t sib = *q++;
+      const uint8_t idx = (sib>>3)&7, base = sib&7;
+      if(base==5 && mod==0) { ea = u32(q); q += 4; }
+      else                    ea = s.r[base];
+      if(idx!=4)
+        ea += s.r[idx]<<(sib>>6);
+      }
+    else if(rm==5 && mod==0) { ea = u32(q); q += 4; }
+    else                       ea = s.r[rm];
+    if(mod==1)      { ea += s8(q); ++q; }
+    else if(mod==2) { ea += u32(q); q += 4; }
+    };
+  const ptr32_t from = s.eip;
+  // eip is after the instruction before the memory is touched, as in step(): a fault tells the same place
+  const auto done = [&]() UNION_INLINE_L { s.eip = from+uint32_t(q-p); };
+  const auto load = [&]() UNION_INLINE_L { return mod==3 ? s.r[rm] : mem.read<uint32_t>(ea); };
+
+  const uint8_t op = p[0];
+  begin = from;
+  switch(op) {
+    case 0x8B: decode(); done(); s.r[reg] = load(); return true;
+    case 0x89: decode(); done(); if(mod==3) s.r[rm] = s.r[reg]; else mem.write<uint32_t>(ea,s.r[reg]); return true;
+    case 0x8D: decode(); done(); s.r[reg] = ea; return true;
+    case 0x8A: {
+      decode(); done();
+      setReg<uint8_t>(reg,mod==3 ? getReg<uint8_t>(rm) : mem.read<uint8_t>(ea));
+      return true;
+      }
+    case 0x88: {
+      decode(); done();
+      if(mod==3) setReg<uint8_t>(rm,getReg<uint8_t>(reg)); else mem.write<uint8_t>(ea,getReg<uint8_t>(reg));
+      return true;
+      }
+    case 0x50: case 0x51: case 0x52: case 0x53: case 0x54: case 0x55: case 0x56: case 0x57: {
+      const uint32_t v = s.r[op&7];
+      s.eip = from+1;
+      push(v);
+      return true;
+      }
+    case 0x58: case 0x59: case 0x5A: case 0x5B: case 0x5C: case 0x5D: case 0x5E: case 0x5F: {
+      s.eip = from+1;
+      const uint32_t v = pop();
+      s.r[op&7] = v;
+      return true;
+      }
+    case 0x03: case 0x0B: case 0x23: case 0x2B: case 0x33: decode(); done(); s.r[reg] = aluNow<uint32_t>(op>>3,s.r[reg],load()); return true;
+    case 0x3B: decode(); done(); aluNow<uint32_t>(7,s.r[reg],load()); return true;
+    case 0x39: decode(); done(); aluNow<uint32_t>(7,load(),s.r[reg]); return true;
+    case 0x85: decode(); done(); aluNow<uint32_t>(4,load(),s.r[reg]); return true;
+    case 0x84: decode(); done(); aluNow<uint8_t>(4,mod==3 ? getReg<uint8_t>(rm) : mem.read<uint8_t>(ea),getReg<uint8_t>(reg)); return true;
+    case 0x83: {
+      decode();
+      const uint32_t i = s8(q);
+      ++q;
+      done();
+      const uint32_t r = aluNow<uint32_t>(reg,load(),i);
+      if(reg!=7) {
+        if(mod==3) s.r[rm] = r; else mem.write<uint32_t>(ea,r);
+        }
+      return true;
+      }
+    case 0xC7: {
+      decode();
+      if(reg!=0)
+        return false;
+      const uint32_t i = u32(q);
+      q += 4;
+      done();
+      if(mod==3) s.r[rm] = i; else mem.write<uint32_t>(ea,i);
+      return true;
+      }
+    case 0x40: case 0x41: case 0x42: case 0x43: case 0x44: case 0x45: case 0x46: case 0x47:
+    case 0x48: case 0x49: case 0x4A: case 0x4B: case 0x4C: case 0x4D: case 0x4E: case 0x4F: {
+      const bool c = s.cf;
+      s.r[op&7] = aluNow<uint32_t>(op<0x48 ? 0 : 5,s.r[op&7],1);
+      s.cf  = c;
+      s.eip = from+1;
+      return true;
+      }
+    case 0xB8: case 0xB9: case 0xBA: case 0xBB: case 0xBC: case 0xBD: case 0xBE: case 0xBF: s.r[op&7] = u32(p+1); s.eip = from+5; return true;
+    case 0x68: s.eip = from+5; push(u32(p+1)); return true;
+    case 0x6A: s.eip = from+2; push(s8(p+1));  return true;
+    case 0x70: case 0x71: case 0x72: case 0x73: case 0x74: case 0x75: case 0x76: case 0x77:
+    case 0x78: case 0x79: case 0x7A: case 0x7B: case 0x7C: case 0x7D: case 0x7E: case 0x7F:
+      s.eip = from+2+(cond(op&15) ? s8(p+1) : 0);
+      return true;
+    case 0xEB: s.eip = from+2+s8(p+1); return true;
+    case 0xE8: s.eip = from+5; branch(from+5+u32(p+1),true);  return true;
+    case 0xE9: s.eip = from+5; branch(from+5+u32(p+1),false); return true;
+    case 0xC3: s.eip = from+1; s.eip = pop(); return true;
+    case 0x0F: {
+      const uint8_t o2 = p[1];
+      if(o2>=0x80 && o2<=0x8F) {
+        s.eip = from+6+(cond(o2&15) ? u32(p+2) : 0);
+        return true;
+        }
+      if(o2==0xB6 || o2==0xB7) {
+        ++q;
+        decode();
+        done();
+        if(o2==0xB6) s.r[reg] = mod==3 ? getReg<uint8_t>(rm) : mem.read<uint8_t>(ea);
+        else         s.r[reg] = mod==3 ? (s.r[rm]&0xFFFF)    : mem.read<uint16_t>(ea);
+        return true;
+        }
+      return false;
+      }
+    default: return false;
+    }
+  }
+
+void X86Cpu::run(ptr32_t stop, uint64_t budget) {
+  while(s.eip!=stop) {
+    if(budget--==0)
+      throw Fault("the plugin works too long, at "+hex(s.eip));
+    const uint32_t off = s.eip&(GuestMem::PageSize-1);
+    if((s.eip>>GuestMem::PageBits)!=codePage || off>GuestMem::PageSize-16 || !quick(code+off))
+      step();
+    }
   }
 
 X86Cpu::Modrm X86Cpu::modrm() {
@@ -73,44 +269,6 @@ X86Cpu::Modrm X86Cpu::modrm() {
     a += fetch<uint32_t>();
   m.addr = a+segment;
   return m;
-  }
-
-template<class T>
-void X86Cpu::szp(T v) {
-  s.zf = v==0;
-  s.sf = (v>>(sizeof(T)*8-1))&1;
-  s.pf = (std::popcount(uint8_t(v))&1)==0;
-  }
-
-template<class T>
-T X86Cpu::alu(uint8_t op, T a, T b) {
-  constexpr uint32_t sh = sizeof(T)*8-1;
-  T r = 0;
-  switch(op) {
-    case 0: case 2: {                         // add, adc
-      const uint64_t c = (op==2 && s.cf) ? 1 : 0;
-      const uint64_t w = uint64_t(a)+uint64_t(b)+c;
-      r    = T(w);
-      s.cf = (w>>(sizeof(T)*8))&1;
-      s.of = (T((a^r)&(b^r))>>sh)&1;
-      s.af = ((a^b^r)>>4)&1;
-      break;
-      }
-    case 3: case 5: case 7: {                 // sbb, sub, cmp
-      const uint64_t c = (op==3 && s.cf) ? 1 : 0;
-      const uint64_t w = uint64_t(a)-uint64_t(b)-c;
-      r    = T(w);
-      s.cf = uint64_t(a)<uint64_t(b)+c;
-      s.of = (T((a^b)&(a^r))>>sh)&1;
-      s.af = ((a^b^r)>>4)&1;
-      break;
-      }
-    case 1: r = T(a|b); s.cf = s.of = s.af = false; break;
-    case 4: r = T(a&b); s.cf = s.of = s.af = false; break;
-    case 6: r = T(a^b); s.cf = s.of = s.af = false; break;
-    }
-  szp<T>(r);
-  return r;
   }
 
 template<class T>
@@ -172,21 +330,6 @@ T X86Cpu::shift(uint8_t op, T a, uint32_t n) {
   return r;
   }
 
-bool X86Cpu::cond(uint8_t c) const {
-  bool r = false;
-  switch(c>>1) {
-    case 0: r = s.of; break;
-    case 1: r = s.cf; break;
-    case 2: r = s.zf; break;
-    case 3: r = s.cf || s.zf; break;
-    case 4: r = s.sf; break;
-    case 5: r = s.pf; break;
-    case 6: r = s.sf!=s.of; break;
-    case 7: r = s.zf || s.sf!=s.of; break;
-    }
-  return (c&1) ? !r : r;
-  }
-
 uint32_t X86Cpu::eflags() const {
   return 0x202u|(s.cf?1u:0)|(s.pf?4u:0)|(s.af?0x10u:0)|(s.zf?0x40u:0)|(s.sf?0x80u:0)|(s.df?0x400u:0)|(s.of?0x800u:0);
   }
@@ -196,7 +339,7 @@ void X86Cpu::setEflags(uint32_t f) {
   }
 
 void X86Cpu::branch(ptr32_t to, bool call) {
-  if(onBranch)
+  if(to-branchBase<branchSize && onBranch)
     onBranch(begin,to,call);
   if(call)
     push(s.eip);

@@ -1,0 +1,137 @@
+// The variables and the functions of the scripts of the game (Daedalus) in the memory of the plugins, as zCPar_Symbol has them: a plugin asks
+// the parser for one and then reads and writes the number at its place. The numbers go both ways: pull() before the plugins run, push() after.
+"use strict";
+
+const FLOAT = 1, INT = 2, TEXT = 3, FUNC = 5, INSTANCE = 7;
+// zCPar_Symbol
+const AT = { content: 0x18, offset: 0x1C, bits: 0x20, size: 0x3C }, ZSTRING = 0x14;
+const WORDS = 14;                                        // of the arguments of CallFunc
+
+/// `scripts` is the object of the game, `answer(name, part, fn)` defines a function of the engine by its name
+function createSymbols({ union, scripts, answer, objects, makeText, setText, textOf, parserPtr, callFunc }) {
+    const known = new Map();                             // index -> {ptr, s, texts: address, kept: [text]}
+    const byPtr = new Map(), names = new Map();          // address -> the same; NAME -> index, -1: there is none
+    const instances = [];                                // the symbols of characters and things: who it is changes all the time
+
+    function entry(index) {
+        let e = known.get(index);
+        if (e !== undefined) return e;
+        const s = scripts.symbol(index);
+        if (s === null) return null;
+        const ptr = union.alloc(AT.size + 8);
+        e = { ptr, s, texts: 0, kept: [] };
+        known.set(index, e);
+        byPtr.set(ptr, e);
+        makeText(ptr, s.name);
+        const member = (s.flags & 4) !== 0;
+        union.u32(ptr + AT.bits, (s.count & 0xFFF) | (s.type & 15) << 12 | (s.flags & 63) << 16);
+        union.u32(ptr + AT.offset, member ? s.offset : s.type === FUNC ? s.result : 0);
+        union.u32(ptr + AT.content, member || s.type === INT || s.type === FLOAT ? 0 : s.address);
+        if (!member && s.count > 0) {
+            if (s.type === INT || s.type === FLOAT) {
+                const at = s.count > 1 ? union.alloc(s.count * 4) : ptr + AT.content;
+                if (s.count > 1) union.u32(ptr + AT.content, at);
+                union.watch(index, at, s.count);
+            } else if (s.type === TEXT) {
+                e.texts = union.alloc(s.count * ZSTRING);
+                for (let i = 0; i < s.count; ++i) makeText(e.texts + i * ZSTRING, "");
+                union.u32(ptr + AT.content, e.texts);
+                fresh(e);
+            } else if (s.type === INSTANCE) {
+                instances.push(e);
+                who(e);
+            }
+        }
+        return e;
+    }
+    /// the texts of a symbol as they are now
+    function fresh(e) {
+        for (let i = 0; i < e.s.count; ++i) {
+            const t = scripts.text(e.s.index, i) || "";
+            if (e.kept[i] !== t) { e.kept[i] = t; setText(e.texts + i * ZSTRING, t); }
+        }
+    }
+    function who(e) {
+        const c = scripts.instance(e.s.index);
+        union.u32(e.ptr + AT.offset, c === null || typeof c !== "object" ? 0 : typeof c.count === "number" ? objects.itemObject(c, "scripts") : objects.npcObject(c));
+    }
+    function indexOf(name) {
+        const key = name.toUpperCase();
+        let i = names.get(key);
+        if (i === undefined) {
+            const s = scripts.symbol(key);
+            if (s === null) return -1;                   // not kept: the scripts may not be there yet
+            names.set(key, i = s.index);
+        }
+        return i;
+    }
+    const pointer = index => {
+        const e = index < 0 ? null : entry(index);
+        if (e !== null && e.texts !== 0) fresh(e);
+        return e === null ? 0 : e.ptr;
+    };
+
+    const pull = () => { union.pull(); for (const e of instances) who(e); };
+    const push = () => union.push(), restore = () => union.restore();
+
+    /// A function of the scripts that a plugin calls. The value comes back in eax
+    function call(index, words) {
+        const s = scripts.symbol(index);
+        if (s === null || s.type !== FUNC) return 0;
+        // the arguments follow the symbol of the function, a text lies on the stack itself
+        const args = [];
+        let at = 0;
+        for (let i = 0; i < s.count; ++i) {
+            const p = scripts.symbol(index + 1 + i);
+            if (p === null) return 0;
+            const w = words[at] >>> 0;
+            if (p.type === TEXT) { const text = words[at + 2] >>> 0; args.push(text === 0 ? "" : union.str(text)); at += ZSTRING / 4; continue; }
+            args.push(p.type === FLOAT ? toFloat(w) : p.type === INSTANCE ? objects.character(w) || null : w | 0);
+            ++at;
+        }
+        push();
+        objects.collectAll();
+        let r;
+        try { r = scripts.call(index, ...args); } finally { pull(); objects.again(); }
+        return typeof r === "number" ? (s.result === FLOAT ? fromFloat(r) : r) : typeof r === "string" ? given(r) : 0;
+    }
+    let givenText = 0;
+    const given = t => { if (givenText === 0) makeText(givenText = union.alloc(ZSTRING), ""); setText(givenText, t); return givenText; };
+    const view = new DataView(new ArrayBuffer(4));
+    const toFloat = v => { view.setUint32(0, v); return view.getFloat32(0); }, fromFloat = v => { view.setFloat32(0, v); return view.getUint32(0); };
+
+    function define() {
+        answer("zCParser::GetParser", "", () => parserPtr);
+        answer("zCParser::GetIndex", "zSTRING", (self, name) => indexOf(textOf(name)));
+        answer("zCParser::GetSymbol", "zSTRING", (self, name) => pointer(indexOf(textOf(name))));
+        answer("zCParser::GetSymbol", "(int)", (self, index) => pointer(index | 0));
+        answer("zCParser::GetSymbolInfo", "(int)", (self, index) => pointer(index | 0));
+        answer("zCPar_Symbol::GetValue", "zSTRING", (self, at, i) => {
+            const e = byPtr.get(self);
+            setText(at, e === undefined ? "" : scripts.text(e.s.index, i) || "");
+            return 0;
+        });
+        answer("zCPar_Symbol::SetValue", "zSTRING", (self, text, i) => {
+            const e = byPtr.get(self);
+            if (e !== undefined) { scripts.text(e.s.index, i, textOf(text)); if (e.texts !== 0) fresh(e); }
+            return 0;
+        });
+        const setInstance = (index, ptr) => {
+            const c = ptr === 0 ? null : objects.character(ptr);
+            if (index < 0 || c === undefined) return 0;
+            const ok = scripts.instance(index, c) === true;
+            const e = known.get(index);
+            if (ok && e !== undefined) union.u32(e.ptr + AT.offset, ptr);
+            return ok ? 1 : 0;
+        };
+        answer("zCParser::SetInstance", "zSTRING", (self, name, ptr) => setInstance(indexOf(textOf(name)), ptr));
+        answer("zCParser::SetInstance", "(int,", (self, index, ptr) => setInstance(index | 0, ptr));
+        answer("zCParser::CallFunc", "zSTRING", (self, name) => call(indexOf(textOf(name)), []));
+        // (parser, index, arguments...)
+        union.define(callFunc, { args: WORDS + 2, cdecl: true }, (self, index, ...words) => call(index | 0, words));
+    }
+
+    return { define, pull, push, restore, indexOf, count: () => known.size };
+}
+
+exports.createSymbols = createSymbols;

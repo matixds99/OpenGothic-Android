@@ -331,13 +331,14 @@ void ModHost::pumpJobs() {
   }
 
 JSValue ModHost::invoke(Mod& mod, JSValueConst fn, JSValueConst self, int argc, JSValueConst* argv, std::string_view what) {
-  Mod* prev = running;
+  Mod*           prev = running;
+  const uint64_t end  = prev!=nullptr ? deadline : 0;      // a script of the game that a mod has started may call a mod
   running   = &mod;
   deadline  = steadyMs()+400;
   JSValue r = JS_Call(mod.ctx,fn,self,argc,argv);
   if(JS_IsException(r))
     report(mod,what);
-  deadline  = 0;
+  deadline  = end;
   running   = prev;
   pumpJobs();
   return r;
@@ -587,6 +588,19 @@ const GameRules& ModHost::gameRules() const {
   return vanilla;
   }
 
+Mod* ModHost::externalOf(std::string_view name) const {
+  std::string key;
+  for(const auto& m:list) {
+    if(!m->isRunning() || m->externals.empty())
+      continue;
+    if(key.empty())
+      key = lowerCase(std::string(name));
+    if(m->externals.find(key)!=m->externals.end())
+      return m.get();
+    }
+  return nullptr;
+  }
+
 std::vector<TouchButton> ModHost::touchButtons() const {
   std::vector<TouchButton> ret;
   for(const auto& m:list) {
@@ -635,6 +649,10 @@ void ModHost::release(Mod& mod) {
       JS_FreeValue(ctx,h.fn);
     }
   mod.events.clear();
+
+  for(auto& e:mod.externals)
+    JS_FreeValue(ctx,e.second);
+  mod.externals.clear();
 
   for(auto& t:mod.timers) {
     JS_FreeValue(ctx,t.fn);

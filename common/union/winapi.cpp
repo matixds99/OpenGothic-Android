@@ -104,8 +104,12 @@ uint32_t Vm::openFile(const std::string& path, bool write) {
     static const std::string root = "C:\\GOTHIC\\";
     if(upper(p.substr(0,root.size()))==root)
       p = p.substr(root.size());
-    if(p.empty() || p.find("..")!=std::string::npos || p.find(':')!=std::string::npos || p[0]=='\\' || !readFile || !readFile(p,f.data))
-      return 0;
+    if(p.empty() || p.find("..")!=std::string::npos || p.find(':')!=std::string::npos || p[0]=='\\' || !readFile || !readFile(p,f.data)) {
+      // a modification only looks whether its archives are there; what is in them is not given, they are too large
+      const auto end = upper(p.size()<4 ? p : p.substr(p.size()-4));
+      if((end!=".VDF" && end!=".MOD") || kindOf(path)!=1)
+        return 0;
+      }
     }
   lastError = 0;
   nextFile += 4;
@@ -150,7 +154,7 @@ void Vm::setupWindows2() {
           {"FreeLibrary",4},{"FlushFileBuffers",4},{"SetStdHandle",8},{"SetHandleCount",4},{"FreeEnvironmentStringsW",4},{"SetEnvironmentVariableW",8},
           {"CreateDirectoryA",8},{"CreateDirectoryW",8},{"DeleteFileA",4},{"MoveFileA",8},{"CopyFileA",12},{"RemoveDirectoryA",4},{"SetFileAttributesA",8},
           {"SetEndOfFile",4},{"IsValidCodePage",4},{"IsValidLocale",8},{"VerifyVersionInfoW",16}});
-  many(0xFFFFFFFFu,{{"GetStdHandle",4},{"FindFirstFileA",8},{"FindFirstFileExW",24},{"GetFileAttributesA",4},{"GetFileAttributesW",4}});
+  many(0xFFFFFFFFu,{{"GetStdHandle",4},{"FindFirstFileA",8},{"FindFirstFileExW",24}});
   many(0x409,{{"GetUserDefaultLCID",0},{"GetSystemDefaultLangID",0}});
   many(1250,{{"GetACP",0},{"GetOEMCP",0}});
   bind("GetVersion",0,constant(0x1DB10106));               // Windows 7
@@ -210,8 +214,19 @@ void Vm::setupWindows2() {
   bind("GlobalLock",4,[](C& c) { return c.arg(0); });
   bind("GlobalUnlock",4,constant(1));
   bind("VirtualAlloc",16,[this](C& c) -> uint32_t {
-    if(c.arg(0)!=0) {                                      // a commit of what was reserved, a wish for an address is refused
-      return mem.isMapped(c.arg(0),std::max<uint32_t>(c.arg(1),1)) ? c.arg(0) : 0;
+    if(const ptr32_t a = c.arg(0)) {                       // a commit of what was reserved, or a wish for an address
+      const uint32_t size = (std::max<uint32_t>(c.arg(1),1)+0xFFFu)&~0xFFFu;
+      if(mem.isMapped(a,size))
+        return a;
+      // The hooks of the core look for a place near the code: below the program is one. Without it they would try every address
+      // of 2 GB for every hook
+      if((a&0xFFFFu)!=0 || a<0x10000 || a>=ExeBase || size>ExeBase-a)
+        return 0;
+      for(ptr32_t p=a; p<a+size; p+=0x1000)
+        if(mem.isMapped(p))
+          return 0;
+      mem.map(a,size);
+      return a;
       }
     return heap.alloc((c.arg(1)+0xFFFu)&~0xFFFu,0x10000);
     });
@@ -220,11 +235,14 @@ void Vm::setupWindows2() {
     if(c.arg(2)<28)
       return 0;
     const ptr32_t a    = c.arg(0)&~0xFFFu;
-    const bool    used = mem.isMapped(a);
+    // 0: free, that is only the memory below the program; 1: reserved, everything else that is not there; 2: it is there
+    const auto    kind = [this](ptr32_t p) { return mem.isMapped(p) ? 2 : p>=0x10000 && p<ExeBase ? 0 : 1; };
+    const int     k    = kind(a);
     ptr32_t       e    = a+0x1000;
-    while(e!=0 && e-a<0x01000000 && mem.isMapped(e)==used)
+    while(e!=0 && e-a<0x01000000 && kind(e)==k)
       e += 0x1000;
-    const uint32_t info[7] = {a,used ? a : 0,used ? 0x40u : 0,e-a,used ? 0x1000u : 0x10000u,used ? 0x40u : 1u,used ? 0x20000u : 0};
+    const uint32_t state = k==2 ? 0x1000u : k==1 ? 0x2000u : 0x10000u;
+    const uint32_t info[7] = {a,k!=0 ? a : 0,k!=0 ? 0x40u : 0,e-a,state,k==2 ? 0x40u : k==1 ? 0u : 1u,k!=0 ? 0x20000u : 0};
     mem.copyIn(c.arg(1),info,sizeof(info));
     return 28;
     });
@@ -420,8 +438,6 @@ void Vm::setupWindows2() {
   bind("fseek",   0,[seek](C& c) -> uint32_t { return seek(c.arg(0),int32_t(c.arg(1)),c.arg(2))==uint32_t(-1) ? uint32_t(-1) : 0; });
   bind("ftell",   0,[this](C& c) -> uint32_t { auto it = files.find(c.arg(0)); return it==files.end() ? uint32_t(-1) : uint32_t(it->second.pos); });
   many(0,{{"fflush",0},{"setvbuf",0},{"_fileno",0},{"_setmode",0},{"_open_osfhandle",0},{"_fdopen",0},{"rename",0},{"_unlink",0},{"system",0},{"_lock_file",0},{"_unlock_file",0}});
-  bind("_access", 0,constant(0xFFFFFFFFu));
-  bind("_waccess",0,constant(0xFFFFFFFFu));
   bind("__iob_func",0,[this,at = ptr32_t(0)](C&) mutable { if(at==0) at = heap.alloc(256); return at; });
   bind("DefineCRTVersion",16,constant(0));                // for Shw32.dll, see Vm::loadModule
   // Vdfs32g.dll: the volumes of the game are not given to the plugins
@@ -439,12 +455,20 @@ void Vm::setupWindows2() {
           {"GetClipboardData",4},{"SetClipboardData",8},{"GetKeyState",4},{"GetAsyncKeyState",4},{"GetKeyboardState",4},{"SetWindowsHookExA",16},{"UnhookWindowsHookEx",4},{"CallNextHookEx",16},
           {"MapVirtualKeyA",8},{"ToAscii",20},{"SetCursorPos",8},{"GetClipCursor",4},
           {"EnumProcesses",12},{"EnumProcessModules",16},{"GetModuleBaseNameA",16},{"GetFileVersionInfoA",16},{"GetFileVersionInfoSizeA",8},{"VerQueryValueA",16},
-          {"UnDecorateSymbolName",16},{"PathFileExistsA",4},{"Direct3DCreate9",4},{"GetObjectA",12},{"CreateCompatibleBitmap",12},{"SetStretchBltMode",8},
+          {"UnDecorateSymbolName",16},{"Direct3DCreate9",4},{"GetObjectA",12},{"CreateCompatibleBitmap",12},{"SetStretchBltMode",8},
           {"StretchBlt",44},{"BitBlt",36},{"DeleteDC",4},{"CreateFontW",56},{"SelectObject",8},{"SetBkMode",8},{"SetTextColor",8},{"CreateCompatibleDC",4}});
   bind("GetCursorPos",4,[this](C& c) -> uint32_t { mem.write<uint64_t>(c.arg(0),0); return 1; });
   bind("GetSystemMetrics",4,[](C& c) -> uint32_t { return c.arg(0)==0 ? 1280 : c.arg(0)==1 ? 720 : 0; });
-  bind("MessageBoxA",16,[this](C& c) -> uint32_t { throw Fault("message: "+mem.cstr(c.arg(1),1024)); });
-  bind("MessageBoxW",16,[this](C& c) -> uint32_t { throw Fault("message: "+wstr(c.arg(1),1024)); });
+  // there is no window: the text goes to the log and the plugin goes on, as after OK. One that shows it again and again is stopped
+  const auto message = [this,n = std::make_shared<int>(0)](const std::string& t) -> uint32_t {
+    if(++*n>32)
+      throw Fault("message: "+t);
+    if(log)
+      log("message of a plugin: "+t);
+    return 1;
+    };
+  bind("MessageBoxA",16,[this,message](C& c) -> uint32_t { return message(mem.cstr(c.arg(1),1024)); });
+  bind("MessageBoxW",16,[this,message](C& c) -> uint32_t { return message(wstr(c.arg(1),1024)); });
   bind("ImageNtHeader",4,[this](C& c) -> uint32_t { return mem.read<uint16_t>(c.arg(0))==0x5A4D ? c.arg(0)+mem.read<uint32_t>(c.arg(0)+0x3C) : 0; });
   bind("GetModuleInformation",16,[this](C& c) -> uint32_t {
     const ptr32_t b = c.arg(1)==0 ? ExeBase : c.arg(1);
@@ -504,7 +528,17 @@ void Vm::setupWindows2() {
   bind("?_Makeloc@_Locimp@locale@std@@CAPAV123@ABV_Locinfo@3@HPAV123@PBV23@@Z",0,[](C& c) { return c.arg(2); });
   bind("?global@locale@std@@SA?AV12@ABV12@@Z",0,[this](C& c) { mem.write<uint32_t>(c.arg(0),mem.read<uint32_t>(c.arg(1))); return c.arg(0); });
   many(0,{{"??1_Lockit@std@@QAE@XZ",0},{"??1facet@locale@std@@UAE@XZ",0},{"??1_Locimp@locale@std@@MAE@XZ",0},{"??1_Locinfo@std@@QAE@XZ",0},{"?_Incref@facet@locale@std@@QAEXXZ",0},{"?_Decref@facet@locale@std@@QAEPAV123@XZ",0}});
-  const auto locale = [this,at = std::make_shared<ptr32_t>(0)](C&) { if(*at==0) *at = heap.alloc(1024); return *at; };
+  const auto locale = [this,at = std::make_shared<ptr32_t>(0)](C&) {
+    if(*at==0) {
+      // a plugin counts who holds it: these functions do nothing
+      const ptr32_t table = heap.alloc(256), nothing = importOf("MSVCP140.DLL","?_Incref@facet@locale@std@@QAEXXZ");
+      for(uint32_t i=0; i<64; ++i)
+        mem.write<uint32_t>(table+i*4,nothing);
+      *at = heap.alloc(1024);
+      mem.write<uint32_t>(*at,table);
+      }
+    return *at;
+    };
   bind("?_Init@locale@std@@CAPAV_Locimp@12@XZ",0,locale);
   bind("?_Getgloballocale@locale@std@@CAPAV_Locimp@12@XZ",0,locale);
 
@@ -600,7 +634,7 @@ void Vm::setupWindows2() {
 
   // --- more of them: what plugins with a newer C library ask for
   many(0,{{"AcquireSRWLockExclusive",4},{"ReleaseSRWLockExclusive",4},{"AcquireSRWLockShared",4},{"ReleaseSRWLockShared",4},{"WakeAllConditionVariable",4},{"WakeConditionVariable",4},
-          {"GetFileAttributesExW",12},{"GetFileAttributesExA",12},{"Module32FirstW",8},{"Module32NextW",8},{"PeekMessageA",20},{"GetCursorInfo",4},{"_Mtx_init_in_situ",0},{"_Mtx_destroy_in_situ",0},
+          {"Module32FirstW",8},{"Module32NextW",8},{"PeekMessageA",20},{"GetCursorInfo",4},{"_Mtx_init_in_situ",0},{"_Mtx_destroy_in_situ",0},
           {"keybd_event",16},{"RedrawWindow",16},{"SetFocus",4},{"SetActiveWindow",4},{"CoCreateInstance",20},{"CoUninitialize",0},{"CoInitializeEx",8},{"srand",0}});
   many(1,{{"SleepConditionVariableSRW",16},{"SetCurrentDirectoryA",4},{"DeleteObject",4},{"PostMessageA",16},{"ScreenToClient",8},{"__vcrt_InitializeCriticalSectionEx",0}});
   bind("CoCreateInstance",20,constant(0x80040154));        // there is no such class

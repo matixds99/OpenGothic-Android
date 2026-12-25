@@ -45,6 +45,9 @@ class X86Cpu final {
     std::unordered_map<ptr32_t,Trap>               traps;
     /// called for every CALL and for every jump through a pointer or between far places: may throw a Fault
     std::function<void(ptr32_t from, ptr32_t to, bool call)> onBranch;
+    /// only the ways into this part of the memory are told
+    ptr32_t    branchBase = 0;
+    uint32_t   branchSize = 0xFFFFFFFFu;
 
     /// runs until eip is `stop`; a Fault after `budget` instructions
     void     run(ptr32_t stop, uint64_t budget = 20'000'000);
@@ -64,6 +67,7 @@ class X86Cpu final {
 
     double&  st(uint32_t i) { return s.st[(s.top+i)&7]; }
 
+    bool     quick(const uint8_t* p);
     void     step();
     void     step0F();
     void     fpu(uint8_t op);
@@ -90,6 +94,7 @@ class X86Cpu final {
     template<class T> void setRm(const Modrm& m, T v)  { if(m.mod==3) setReg<T>(m.rm,v); else mem.write<T>(m.addr,v); }
     template<class T> void szp(T v);
     template<class T> T    alu(uint8_t op, T a, T b);
+    template<class T> T    aluNow(uint8_t op, T a, T b);
     template<class T> T    shift(uint8_t op, T a, uint32_t n);
     template<class T> void aluBlock(uint8_t form, uint8_t op);
     template<class T> void group3(const Modrm& m);

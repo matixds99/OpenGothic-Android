@@ -11,6 +11,11 @@ class World;
 class Item;
 class Focus;
 
+namespace zenkit {
+  class DaedalusVm;
+  class DaedalusSymbol;
+  }
+
 namespace Tempest {
   class KeyEvent;
   }
@@ -38,6 +43,7 @@ void installHud   (JSContext* ctx);   // hud and savegame, see game_hud.cpp
 void installInventory(JSContext* ctx);   // inventory, its categories and buttons, see game_inventory.cpp
 void installCombat(JSContext* ctx);   // combat, numbers of damage and health in a fight, see game_combat.cpp
 void installRules (JSContext* ctx);   // rules, changes of the rules of the game, see game_rules.cpp
+void installScripts(JSContext* ctx);  // scripts, answers for functions that the scripts call, see game_scripts.cpp
 void installFocus (JSContext* ctx);   // focus, what the player looks at, see game_focus.cpp
 void installUi    (JSContext* ctx);   // ui, the tabs of the menu of the mods, see game_ui.cpp
 void installDebug (JSContext* ctx);   // debug, for the developers: the log, the scripts, the triggers, see game_debug.cpp
@@ -83,6 +89,12 @@ bool canDamage(Npc& attacker, Npc& victim, int32_t damageType);
 void onDamage(Npc& attacker, Npc& victim, int32_t value, int32_t damageType, bool critical);
 /// player:use: the player has read a book or used a thing, the name of the function of the scripts
 void onUseFunction(std::string_view name);
+
+/// The scripts call a function that the game does not have: the arguments are taken from the stack and a value is put there, the one of a mod
+/// (scripts.define) or 0. false: no mod has answered
+bool scriptCall(zenkit::DaedalusVm& vm, zenkit::DaedalusSymbol& sym);
+/// The 32 bits of a number of a variable of the scripts, read or written: the plugins of Union have the variables in their memory
+bool scriptValue(uint32_t symbol, uint32_t at, uint32_t& bits, bool write);
 
 // --- the screen, see hud.configure
 struct HudIcon {

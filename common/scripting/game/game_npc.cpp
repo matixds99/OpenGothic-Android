@@ -548,6 +548,17 @@ JSValue aiVar(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   return JS_NewInt32(ctx,npc->handle().aivar[i]);
   }
 
+/// npc.aiVars(): all of them
+JSValue aiVars(JSContext* ctx, JSValueConst obj, int, JSValueConst*) {
+  Npc* npc = self(ctx,obj);
+  if(npc==nullptr)
+    return JS_UNDEFINED;
+  JSValue a = JS_NewArray(ctx);
+  for(uint32_t i=0; i<zenkit::INpc::aivar_count; ++i)
+    JS_SetPropertyUint32(ctx,a,i,JS_NewInt32(ctx,npc->handle().aivar[i]));
+  return a;
+  }
+
 JSValue setAiVar(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   Npc* npc = self(ctx,obj);
   int32_t i = -1, v = 0;
@@ -750,6 +761,7 @@ void game::installNpc(JSContext* ctx) {
   js::fn(ctx,proto,"flags",     flags,0);
   js::fn(ctx,proto,"setFlags",  setFlags,1);
   js::fn(ctx,proto,"aiVar",     aiVar,1);
+  js::fn(ctx,proto,"aiVars",    aiVars,0);
   js::fn(ctx,proto,"setAiVar",  setAiVar,2);
   js::fn(ctx,proto,"attitude",  attitude,1);
   js::fn(ctx,proto,"permAttitude", permAttitude,1);
