@@ -91,6 +91,9 @@ final class SaveExport {
         }
     }
 
+    /** The folder of the folders that the mods have for their saves: Saves/Odyssee_PL (SaveFolder of the engine). */
+    static final String MOD_FOLDERS = "Saves";
+
     /** The names of the files of the saves: "<game>save_slot_N.sav" (a slot) and "<game>quicksave_N.sav" (the quick save). */
     private static final String[] MARKERS = {"save_slot_", "quicksave_"};
 

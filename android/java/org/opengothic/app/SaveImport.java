@@ -106,10 +106,34 @@ final class SaveImport {
         if (!SaveExport.isSave(fileName) || !SaveExport.belongsToGame(fileName, gameId) || !safeRelative(relative))
             return null;
 
+        // an archive from before the mods had folders: the save goes to the folder of its mod, next to the ones that are there
+        if (relative.indexOf('/') < 0) {
+            String folder = modFolder(root, SaveExport.prefixOf(fileName));
+            if (folder != null)
+                relative = SaveExport.MOD_FOLDERS + "/" + folder + "/" + relative;
+        }
+
         File original = new File(root, relative).getCanonicalFile();
         if (!original.getPath().startsWith(root.getPath() + File.separator))
             return null;
         return original;
+    }
+
+    /** The folder in Saves that has saves with this start of the name, null when no mod has it (the engine moves the save itself then). */
+    private static String modFolder(File root, String prefix) {
+        File[] mods = prefix == null || prefix.isEmpty() ? null : new File(root, SaveExport.MOD_FOLDERS).listFiles();
+        if (mods == null)
+            return null;
+        for (File mod : mods) {
+            String[] names = mod.list();
+            if (names == null)
+                continue;
+            for (String n : names) {
+                if (prefix.equals(SaveExport.prefixOf(n)))
+                    return mod.getName();
+            }
+        }
+        return null;
     }
 
     /** The first slot next to the file that nothing uses yet, so the saves that are there stay untouched. */

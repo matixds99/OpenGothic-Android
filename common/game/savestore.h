@@ -13,6 +13,7 @@
 /// a new one gets the first number that nobody has (0 is the old quick save).
 /// The quick save has QuickSlots files "<game>quicksave_N.sav" (N is 1..QuickSlots) that are written in turn: after the last
 /// one the first is written again, so a damaged quick save never leaves the player without the previous ones.
+/// A mod has all of them in a folder of its own, Gothic::saveFolder.
 class SaveStore final {
   public:
     static constexpr size_t QuickSlots = 5;

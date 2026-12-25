@@ -29,9 +29,9 @@ struct Cached {
 
 std::map<std::string,Cached> cache;
 
-/// "save_slot_" or "thechroniclesofmyrtana_save_slot_": the name of the file of the quick save without the number
+/// "save_slot_" or "thechroniclesofmyrtana_save_slot_": the name of the file of a save without the folder and the number
 std::string filePrefix() {
-  std::string name = Gothic::inst().saveFileName(0);
+  std::string name = Gothic::inst().saveFileName(0).substr(Gothic::inst().saveFolder().size());
   const char  tail[] = "0.sav";
   return name.substr(0,name.size()-(sizeof(tail)-1));
   }
@@ -105,10 +105,11 @@ std::vector<SaveStore::Entry> SaveStore::list() {
   std::vector<Entry> ret;
   const std::string  prefix = filePrefix();
   const std::string  qprefix = quickPrefix();
+  const std::string& folder  = Gothic::inst().saveFolder();
   std::error_code    ec;
   std::map<std::string,bool> seen;
 
-  for(auto& it:std::filesystem::directory_iterator(std::filesystem::path("."),ec)) {
+  for(auto& it:std::filesystem::directory_iterator(std::filesystem::path(folder.empty() ? "." : folder),ec)) {
     if(!it.is_regular_file(ec))
       continue;
     const std::string name = it.path().filename().string();
@@ -125,7 +126,7 @@ std::vector<SaveStore::Entry> SaveStore::list() {
       Entry e;
       e.slot  = slot;
       e.quick = int(quick);
-      e.file  = name;
+      e.file  = folder+name;
       c.valid = readEntry(e);
       c.time  = time;
       c.entry = std::move(e);
@@ -164,7 +165,7 @@ std::string SaveStore::newFile() {
   }
 
 std::string SaveStore::quickFile(size_t n) {
-  return quickPrefix()+std::to_string(n)+".sav";
+  return Gothic::inst().saveFolder()+quickPrefix()+std::to_string(n)+".sav";
   }
 
 size_t SaveStore::nextQuick(std::string& file) {
@@ -305,7 +306,7 @@ bool SaveStore::rename(const Entry& e, std::string_view name) {
   mz_free(buf);
   mz_zip_writer_end(&wr);
   if(ok)
-    cache.erase(e.file);
+    cache.erase(std::filesystem::path(e.file).filename().string());
   return ok;
   }
 

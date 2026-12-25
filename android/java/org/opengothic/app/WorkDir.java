@@ -144,15 +144,36 @@ final class WorkDir {
         }
     }
 
-    /** The saves (*.sav) and the settings (*.ini) that the other folder does not have yet. */
+    /** The saves (*.sav) and the settings (*.ini) that the other folder does not have yet, with the folders of the mods (Saves/X). */
     private static void copySaves(File from, File to) throws IOException {
+        copySaves(from, to, false);
+        File[] mods = new File(from, SaveExport.MOD_FOLDERS).listFiles();
+        if (mods == null)
+            return;
+        for (File mod : mods) {
+            if (!mod.isDirectory())
+                continue;
+            boolean ours = false;   // savegame1 of the original game (in the folder of the game) is not one of ours
+            String[] names = mod.list();
+            for (int i = 0; names != null && i < names.length && !ours; ++i)
+                ours = SaveExport.isSave(names[i]);
+            File dir = new File(to, SaveExport.MOD_FOLDERS + "/" + mod.getName());
+            if (!ours)
+                continue;
+            if (!dir.isDirectory() && !dir.mkdirs())
+                throw new IOException("mkdirs " + dir);
+            copySaves(mod, dir, true);
+        }
+    }
+
+    private static void copySaves(File from, File to, boolean savesOnly) throws IOException {
         File[] files = from.listFiles();
         if (files == null)
             return;
         byte[] buf = new byte[256 * 1024];
         for (File f : files) {
             String n = f.getName().toLowerCase(java.util.Locale.ROOT);
-            if (!f.isFile() || !(n.endsWith(".sav") || n.endsWith(".ini")))
+            if (!f.isFile() || !(savesOnly ? SaveExport.isSave(n) : n.endsWith(".sav") || n.endsWith(".ini")))
                 continue;
             File out = new File(to, f.getName());
             if (out.exists())

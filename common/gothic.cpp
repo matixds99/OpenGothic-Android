@@ -19,6 +19,7 @@
 
 #include "world/objects/npc.h"
 #include "world/objects/staticobj.h"
+#include "game/savefolder.h"
 #include "game/savestore.h"
 
 #include "utils/fileutil.h"
@@ -780,7 +781,26 @@ std::string Gothic::saveGameId() const {
 
 std::string Gothic::saveFileName(size_t slot) const {
   const auto id = saveGameId();
-  return (id.empty() ? std::string() : id+"_")+"save_slot_"+std::to_string(slot)+".sav";
+  return saveFolder()+(id.empty() ? std::string() : id+"_")+"save_slot_"+std::to_string(slot)+".sav";
+  }
+
+const std::string& Gothic::saveFolder() const {
+  // the mod is the same until the end of the program
+  static const std::string folder = [this]() -> std::string {
+    const auto mod = CommandLine::inst().modPath();
+    if(mod.empty())
+      return "";
+    const auto name = SaveFolder::name(TextCodec::toUtf8(std::u16string(mod)));
+    // without a letter in the name of the ini the files of the mod are called like those of the game
+    const auto id   = saveGameId();
+    const bool own  = !id.empty() && id!="g1";
+    size_t     moved = 0;
+    const auto ret  = SaveFolder::prepare(std::filesystem::path("."),name,own ? id+"_" : std::string(),moved);
+    Log::i("the saves of the mod: ",ret.empty() ? "the working folder" : ret.c_str(),moved>0 ? ", moved there: " : "",
+           moved>0 ? std::to_string(moved) : std::string());
+    return ret;
+    }();
+  return folder;
   }
 
 std::string_view Gothic::defaultGameDatFile() const {

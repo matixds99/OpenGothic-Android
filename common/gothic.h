@@ -71,7 +71,10 @@ class Gothic final {
     /// The saved games are kept per game: the file of a mod has the name of the mod in front (a phone with the Chronicles of Myrtana and Gothic 2
     /// has two sets of saves), Gothic 2 has the name of the old versions ("save_slot_N.sav"), Gothic 1 has g1_.
     std::string      saveGameId()         const;
+    /// with the folder: "Saves/Odyssee_PL/odysseepl_save_slot_1.sav"
     std::string      saveFileName(size_t slot) const;
+    /// "Saves/<ini of the mod>/" (made at the first call, the older saves of the mod are moved there), empty: the working folder
+    const std::string& saveFolder()       const;
     std::string_view defaultGameDatFile() const;
     std::string_view defaultOutputUnits() const;
 

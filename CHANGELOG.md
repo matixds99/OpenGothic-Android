@@ -5,6 +5,15 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Osobny katalog zapisów dla każdej modyfikacji
+
+- Zapisy moda są teraz w `Saves/<nazwa pliku .ini>/`, np. `Saves/Odyssee_PL/`, tam gdzie dotąd leżały wszystkie zapisy (pliki aplikacji albo folder gry, zależnie od ustawienia „Lokalizacja”).
+- Dotyczy też Archolos, Gothic II bez dodatku i modów ze Spine, bo gra uruchamia je tak samo. Zwykły Gothic i Gothic II z dodatkiem zostają bez zmian.
+- Dotychczasowe zapisy moda gra przenosi do jego katalogu przy pierwszym starcie. Niczego nie nadpisuje: gdy numer jest zajęty, zapis dostaje wolny.
+- Eksport, import i zmiana lokalizacji zapisów obejmują nowe katalogi. Stare archiwa ZIP z zapisami dalej działają.
+- Starsza wersja aplikacji nie zobaczy zapisów w nowych katalogach.
+- Wymaga nowego APK. Sprawdzone w testach na komputerze, na telefonie jeszcze nie.
+
 ### Wybór modyfikacji na kafelku gry
 
 - Okno „Którą wersję uruchomić?” ma nowe pole **Modyfikacja**. Otwiera ono listę wszystkich modów, których pliki `.ini` są w folderze `System` gry, z tytułem i wersją z pliku.
