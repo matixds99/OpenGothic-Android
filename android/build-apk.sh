@@ -69,7 +69,7 @@ jar cf "$package_dir/classes.jar" -C "$package_dir/classes" .
 cp "$build_dir/opengothic/libGothic2Notr.so" "$package_dir/lib/arm64-v8a/"
 "$ndk_dir/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "$package_dir/lib/arm64-v8a/libGothic2Notr.so"
 
-python3 - "$package_dir" "$repo_dir/android/launcher-assets" <<'PY'
+python3 - "$package_dir" "$repo_dir/android/launcher-assets" "$repo_dir" <<'PY'
 import sys
 import zipfile
 from pathlib import Path
@@ -85,6 +85,16 @@ with zipfile.ZipFile(root / 'base.apk', 'a', compression=zipfile.ZIP_DEFLATED) a
   for f in sorted(assets.rglob('*')):
     if f.is_file():
       z.write(f, 'assets/' + f.relative_to(assets).as_posix())
+  # the licenses (THIRD_PARTY.md): of OpenGothic, of the libraries in lib/ and of the data of gothic-api in the module Union
+  repo = Path(sys.argv[3])
+  names = ('LICENSE', 'LICENSE.txt', 'LICENSE.md', 'license.md', 'license.txt', 'COPYING')
+  licenses = [(repo / 'LICENSE', 'LICENSE'), (repo / 'THIRD_PARTY.md', 'THIRD_PARTY.md'),
+              (repo / 'mods/union/LICENSE-gothic-api.txt', 'gothic-api.txt')]
+  for d in sorted(p for p in (repo / 'lib').iterdir() if p.is_dir()):
+    licenses += [(d / n, d.name + '-' + n) for n in names if (d / n).is_file()][:1]
+  for f, name in licenses:
+    if f.is_file():
+      z.write(f, 'assets/licenses/' + name)
 PY
 
 # 16 KiB page alignment is required by recent Android versions

@@ -58,4 +58,4 @@ a nie tutaj. Z tej listy przydaje się to, co wspólne: 301 funkcji i 153 pola.
 - `ready` znaczy, że mod `union` zna to miejsce, nie że cała wtyczka działa. XP Bar, Ognik, zUtilities i Adv Inventory działają inaczej: są zrobione od nowa,
   więc ich braki na liście nie przeszkadzają.
 
-Nazwy, adresy i układ klas pochodzą z [gothic-api](https://github.com/gothicuef/gothic-api) (Gratt & Union Team, licencja BSD 3-Clause).
+Nazwy, adresy i układ klas pochodzą z [gothic-api](https://github.com/gothicuef/gothic-api) (Gratt & Union Team, licencja BSD 3-Clause, jej tekst: [mods/union/LICENSE-gothic-api.txt](../mods/union/LICENSE-gothic-api.txt), zob. [THIRD_PARTY.md](../THIRD_PARTY.md)).

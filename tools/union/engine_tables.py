@@ -88,7 +88,7 @@ def main():
     # the functions of the original code and the answers that lib/engines.js has by hand
     written = {int(h, 16) for h in re.findall(r"\b0x[0-9A-F]{6}\b", open(os.path.join(os.path.dirname(out), "engines.js"), encoding="utf-8").read())}
     rows = list(csv.DictReader(open(table, encoding="utf-8")))
-    text = ['// made by tools/union/engine_tables.py from the headers of gothic-api (BSD 3-Clause) and the programs of the game: only numbers, no code', '"use strict";', ""]
+    text = ['// made by tools/union/engine_tables.py from the headers of gothic-api (Copyright 2025 Gratt & Union Team, BSD 3-Clause: ../LICENSE-gothic-api.txt)\n// and the programs of the game: only numbers, no code', '"use strict";', ""]
     for key, exe in (("G2", exe2), ("G1", exe1)):
         game = api.Game(key, root)
         prog = api.Program(exe, game, (set(), [], set()))

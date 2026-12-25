@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Licencje (Union 0.9.7)
+
+- **Nowe**: [THIRD_PARTY.md](THIRD_PARTY.md) z licencjami bibliotek z `lib/` i danych z gothic-api, oraz listą tego, czego nie ma w programie ani w repozytorium
+  (gra, Union, zParserExtender, wtyczki, Ninja, Ikarus, LeGo, Toolkit) i dlaczego.
+- Dane `mods/union/lib/tables.js` (adresy i układ pól) pochodzą z gothic-api (Copyright 2025 Gratt & Union Team, BSD 3-Clause). Jej licencja
+  jedzie teraz z modułem: `mods/union/LICENSE-gothic-api.txt`, w programie i w zipie.
+- APK ma licencje w `assets/licenses/` (`CMakeLists.txt` i `android/build-apk.sh`). Działa od następnego budowania APK. Dla samego moda wystarczy zip.
+
 ### Skrypty wtyczek: zParserExtender, Ninja i .patch (Union 0.9.6)
 
 - **Nowe**: moduł Union kompiluje w pamięci skrypty z modyfikacji, tak jak Union na PC. To skrypty zParserExtender (`.d` i `.src` w `System/Autorun`) oraz łatki Ninja (`Ninja/<ŁATKA>/` w VDF).

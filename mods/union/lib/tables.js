@@ -1,4 +1,5 @@
-// made by tools/union/engine_tables.py from the headers of gothic-api (BSD 3-Clause) and the programs of the game: only numbers, no code
+// made by tools/union/engine_tables.py from the headers of gothic-api (Copyright 2025 Gratt & Union Team, BSD 3-Clause: ../LICENSE-gothic-api.txt)
+// and the programs of the game: only numbers, no code
 "use strict";
 
 exports.G2 = {

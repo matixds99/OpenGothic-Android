@@ -336,7 +336,7 @@ This project builds on the work of the Gothic community and the contributors to:
 - [matixds99/Gothic-3-Android](https://github.com/matixds99/Gothic-3-Android) — dedicated Gothic 3 engine port.
 - [Clockwork Origins / Spine](https://github.com/ClockworkOrigins/Spine) and [Sefaris](https://sefaris.eu) — community mod catalogs.
 
-OpenGothic is distributed under the [MIT License](LICENSE). Bundled dependencies and external ports retain their respective licenses. Gothic game assets, scripts and trademarks belong to their respective owners; this is an unofficial community project and does not distribute the original game files.
+OpenGothic is distributed under the [MIT License](LICENSE). Bundled dependencies and external ports retain their respective licenses, listed in [THIRD_PARTY.md](THIRD_PARTY.md) (the APK has them in `assets/licenses/`). Gothic game assets, scripts and trademarks belong to their respective owners; this is an unofficial community project and does not distribute the original game files.
 
 ---
 

@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.6** (25.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.7** (25.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -330,6 +330,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 25.12.2026 | 0.9.7 | licencje: `THIRD_PARTY.md`, nota gothic-api w module i w APK | nie dotyczy gry |
 | 25.12.2026 | 0.9.6 | skrypty zParserExtender, łatki Ninja i `.patch` w module Union | czeka na sprawdzenie |
 | 25.12.2026 | 0.9.5 | odczyt świata Kronik Myrtany | czeka na sprawdzenie |
 | 25.12.2026 | 0.9.4 | okna na dotyk, przezroczystość, 3 błędy z logu, linia `[frames]` | czeka na sprawdzenie |
@@ -386,6 +387,8 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/symbols.js`, `externals.js` | zmienne skryptów i funkcje z DLL |
 | `mods/union/lib/addons/` i `tools.js`, `inventory.js`, `xpbar.js`, `wisp.js` | wtyczki odtworzone w modzie |
 | `mods/union/lib/tables.js` | adresy i układy pól, plik robiony przez `tools/union/engine_tables.py`, nie edytować ręcznie |
+| `mods/union/LICENSE-gothic-api.txt` | licencja gothic-api (BSD 3-Clause), z której pochodzą dane `tables.js`; jedzie z modułem w APK i w zipie |
+| `THIRD_PARTY.md` | licencje bibliotek i danych, oraz czego nie ma w repozytorium i dlaczego; APK ma je w `assets/licenses/` |
 | `mods/union/lib/compiler.js` | kompilator Daedalus: hooki `_OLD`, `namespace`, `while`, kod jak z oryginalnego kompilatora |
 | `mods/union/lib/autorun.js` | które skrypty zParserExtender i łatki Ninja wchodzą i w jakiej kolejności, raport |
 | `mods/union/lib/unionpatch.js` | łatki `.patch` Uniona |
@@ -414,5 +417,9 @@ Dwa ostatnie potrzebują własnych plików gry, sposób uruchamiania jest w [doc
 - Obsługa skryptów i funkcji modyfikacji (zParserExtender, Ninja, `.patch`, kolejne wtyczki) to kod modułu Union w JavaScript. W C++ wolno dodać tylko most,
   który bez modułu nic nie robi. Nie przerabiamy silnika ani skryptów podstawki pod konkretną modyfikację.
 - Do repozytorium nie trafiają pliki gry, Uniona, wtyczek ani modyfikacji.
+- Kod innych projektów tylko na licencji, która na to pozwala (MIT, BSD, zlib, Boost), z wpisem w [THIRD_PARTY.md](THIRD_PARTY.md).
+  Union, zParserExtender, wtyczki, Ikarus i LeGo nie mają podanej licencji, a Ikarus i LeGo z Ninja (Toolkit) mają licencję niekomercyjną
+  i nie wolno ich używać poza Ninja: z nich nie bierzemy kodu, tylko odtwarzamy zachowanie z opisu.
+- Po każdej zmianie moda zip modułu (`union-<wersja>.zip`, z `manifest.json` w środku) idzie na czat, żeby dało się go od razu wgrać.
 - Zmiany Uniona idą tylko na gałąź `Onion`.
 - Po zmianie skryptu trzeba podnieść wersję w `mods/union/manifest.json`, bo wygrywa nowsza wersja moda.

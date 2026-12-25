@@ -272,6 +272,23 @@ if(NOT ANDROID AND EXISTS "${CMAKE_SOURCE_DIR}/mods")
 endif()
 
 if(ANDROID)
+  # the licenses in the APK, assets/licenses (THIRD_PARTY.md): of OpenGothic, of the libraries in lib/ and of the data of gothic-api in
+  # the module Union. android/build-apk.sh puts the same files into its APK.
+  set(LICENSE_ASSETS "${CMAKE_BINARY_DIR}/license-assets")
+  configure_file("${CMAKE_SOURCE_DIR}/LICENSE"        "${LICENSE_ASSETS}/licenses/LICENSE"        COPYONLY)
+  configure_file("${CMAKE_SOURCE_DIR}/THIRD_PARTY.md" "${LICENSE_ASSETS}/licenses/THIRD_PARTY.md" COPYONLY)
+  configure_file("${CMAKE_SOURCE_DIR}/mods/union/LICENSE-gothic-api.txt" "${LICENSE_ASSETS}/licenses/gothic-api.txt" COPYONLY)
+  file(GLOB license_libs LIST_DIRECTORIES true "${CMAKE_SOURCE_DIR}/lib/*")
+  foreach(dir ${license_libs})
+    get_filename_component(lib "${dir}" NAME)
+    foreach(name LICENSE LICENSE.txt LICENSE.md license.md license.txt COPYING)
+      if(EXISTS "${dir}/${name}" AND NOT IS_DIRECTORY "${dir}/${name}")
+        configure_file("${dir}/${name}" "${LICENSE_ASSETS}/licenses/${lib}-${name}" COPYONLY)
+        break()
+      endif()
+    endforeach()
+  endforeach()
+
   add_android_apk(OpenGothic-apk
     PACKAGE_NAME org.opengothic.mobile
     # The version that the launcher compares with the release of the repository (UpdateCheck.java); the code grows with every release
@@ -281,7 +298,7 @@ if(ANDROID)
     MANIFEST android/AndroidManifest.xml
     JAVA_DIRS android/java
     RESOURCE_DIRS android/res
-    ASSET_DIRS android/launcher-assets
+    ASSET_DIRS android/launcher-assets "${LICENSE_ASSETS}"
     # The login to Steam and the download of the games (android/java/org/opengothic/app/SteamSession.java).
     # The cryptography, the unpacking of the content (xz, zstd) and the libraries that the POM of JavaSteam only lists as runtime ones.
     DEPENDENCIES
