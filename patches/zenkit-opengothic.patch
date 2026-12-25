@@ -761,3 +761,95 @@ index 6c23fd2..1ab41d6 100644
  	void AiMove::load(ReadArchive& r, GameVersion version) {
  		// NOTE(lmichaelis): The NDK does not seem to support `reinterpret_pointer_cast`.
  		auto obj = r.read_object(version);
+diff --git a/src/Mesh.cc b/src/Mesh.cc
+index 0462c4a..4ea667e 100644
+--- a/src/Mesh.cc
++++ b/src/Mesh.cc
+@@ -35,6 +35,21 @@ namespace zenkit {
+ 		this->triangulate(leaf_polygons);
+ 	}
+ 
++	/// The number of the entries of a chunk. A damaged file has numbers that cannot be: they would take all the memory of the system before the
++	/// end of the chunk is found
++	static std::uint32_t read_count(Read* c, std::size_t min_size, char const* what) {
++		auto count = c->read_uint();
++		auto here = c->tell();
++		c->seek(0, Whence::END);
++		auto end = c->tell();
++		c->seek(static_cast<ssize_t>(here), Whence::BEG);
++
++		if (count > (end - here) / min_size) {
++			throw ParserError {"Mesh", "the file is damaged: " + std::to_string(count) + " " + what + " in " + std::to_string(end - here) + " bytes"};
++		}
++		return count;
++	}
++
+ 	void Mesh::load(Read* r, bool force_wide_indices) {
+ 		std::uint16_t version {};
+ 
+@@ -55,7 +70,7 @@ namespace zenkit {
+ 			    case MeshChunkType::MATERIAL: {
+ 				    auto matreader = ReadArchive::from(c);
+ 
+-				    this->materials.resize(c->read_uint());
++				    this->materials.resize(read_count(c, 16, "materials"));
+ 				    for (auto& material : this->materials) {
+ 					    material.load(*matreader);
+ 				    }
+@@ -63,7 +78,7 @@ namespace zenkit {
+ 				    break;
+ 			    }
+ 			    case MeshChunkType::VERTICES:
+-				    this->vertices.resize(c->read_uint());
++				    this->vertices.resize(read_count(c, 12, "vertices"));
+ 
+ 				    for (auto& vertex : this->vertices) {
+ 					    vertex = c->read_vec3();
+@@ -71,7 +86,7 @@ namespace zenkit {
+ 
+ 				    break;
+ 			    case MeshChunkType::FEATURES:
+-				    this->features.resize(c->read_uint());
++				    this->features.resize(read_count(c, 24, "features"));
+ 
+ 				    for (auto& feature : this->features) {
+ 					    feature.texture = c->read_vec2();
+@@ -81,7 +96,7 @@ namespace zenkit {
+ 
+ 				    break;
+ 			    case MeshChunkType::POLYGONS: {
+-				    auto poly_count = c->read_uint();
++				    auto poly_count = read_count(c, 24, "polygons");
+ 				    this->geometry.resize(poly_count);
+ 
+ 				    // At least 3 indices per polygon (triangulated).
+@@ -138,7 +153,7 @@ namespace zenkit {
+ 				    break;
+ 			    }
+ 			    case MeshChunkType::LIGHTMAPS_SHARED: {
+-				    auto texture_count = c->read_uint();
++				    auto texture_count = read_count(c, 36, "light maps");
+ 
+ 				    std::vector<std::shared_ptr<Texture>> lightmap_textures {};
+ 				    lightmap_textures.resize(texture_count);
+diff --git a/src/archive/ArchiveBinary.cc b/src/archive/ArchiveBinary.cc
+index 6175abc..073db11 100644
+--- a/src/archive/ArchiveBinary.cc
++++ b/src/archive/ArchiveBinary.cc
+@@ -22,9 +22,15 @@ namespace zenkit {
+ 			}
+ 		}
+ 
+-		if (read->read_line_then_ignore("\n") != "END") {
++		if (read->read_line(false) != "END") {
+ 			throw ParserError {"ReadArchiveBinary", "second END missing"};
+ 		}
++
++		// One empty line ends the header and the data begins behind it. Only this one is skipped: the first byte of the data may be a '\n' of its
++		// own. A world with 10, 266, 522... materials lost the first byte of their count, and the wrong one took hundreds of GB of memory.
++		if (!read->eof() && read->read_char() != '\n') {
++			read->seek(-1, Whence::CUR);
++		}
+ 	}
+ 
+ 	bool ReadArchiveBinary::read_object_begin(ArchiveObject& obj) {

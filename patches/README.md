@@ -1,11 +1,12 @@
 # Local patches of the submodules
 
-`lib/ZenKit` is the upstream GothicKit/ZenKit, OpenGothic needs three changes that are not in it yet:
+`lib/ZenKit` is the upstream GothicKit/ZenKit, OpenGothic needs some changes that are not in it yet, among them:
 
 - `DaedalusVm::invoke_function` - a call of a function with the arguments already on the stack (`AI_Function`, `debug.call`);
 - `DaedalusVm::pop_int` accepts an instance and returns the index of its symbol, as the original engine does (the destructor
   `Bar_Delete(var int)` of LeGo is called with an instance);
 - `INpc::compat_focus_vob` / `compat_interact_mob` - the members of oCNpc that C_NPC does not have.
+- `ReadArchiveBinary::read_header` skips one empty line after the header and not all of them: the data may begin with a byte `0x0A`. A world with 10, 266, 522... materials lost the first byte of their count, and the wrong one (about 1.3 billion) took 200 GB of memory while it was loaded (Chronicles of Myrtana). `Mesh::load` checks the counts of a chunk against its size, so a damaged world is an error and not the end of the memory. Test: `tests/zenkit_mesh_test.cpp`.
 
 CMake applies the patch by itself (`cmake/zenkitpatch.cmake`, before ZenKit is added): a clean clone, the Android build and the CI need nothing more. A tree that has it already is left alone. By hand (the patch fails when it was applied already):
 

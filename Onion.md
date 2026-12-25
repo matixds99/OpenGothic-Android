@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.4** (25.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.5** (25.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -254,10 +254,29 @@ Osobny silnik New Balance (`nb/`) to inny projekt. Union go nie używa i nie zmi
 | Klawisze New Balance w trakcie gry (przyciski na ekranie) | do zrobienia | |
 | Przycięcia w grze | w trakcie, przyczynę pokaże linia `[frames]` w logu | |
 
+### Kroniki Myrtany
+
+| Co | Stan | Wersja |
+|---|---|---|
+| Wtyczki wczytują się (0,8 s, 4 DLL) | działa na telefonie | 0.9.3 |
+| Wczytanie świata | zapychało pamięć przez błąd w odczycie pliku świata; naprawione, czeka na telefon | 0.9.5 |
+| `zCredits` (napisy końcowe, 1 funkcja dla skryptów) | wczytuje się, jej miejsca w silniku jeszcze nie działają | |
+| `zVideoSubtitles` (napisy w filmach) | wczytuje się, jej miejsca w silniku jeszcze nie działają | |
+| `zLocalizedLogEntries` (wpisy w dzienniku) | wczytuje się, jej miejsca w silniku jeszcze nie działają | |
+| `GothicEngineImproveLoadSpeed`, `zGamepad`, `JoyShockLibrary`, `zMouseFix`, `zBinkFix`, `zUnionUtils` | niepotrzebne w OpenGothic | |
+
+Skrypty Kronik korzystają z Ikarusa i LeGo. Te obsługuje sam OpenGothic, bez Uniona, patrz [docs/IKARUS.md](docs/IKARUS.md).
+
+### Inne modyfikacje
+
+Union bierze wtyczki z plików tej modyfikacji, którą uruchamiasz, więc nie trzeba go ustawiać osobno dla każdej. To, ile z nich działa, zależy od samych
+wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log innej modyfikacji pokaże, czego jej brakuje.
+
 ### Dziennik
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 25.12.2026 | 0.9.5 | odczyt świata Kronik Myrtany | czeka na sprawdzenie |
 | 25.12.2026 | 0.9.4 | okna na dotyk, przezroczystość, 3 błędy z logu, linia `[frames]` | czeka na sprawdzenie |
 | 25.12.2026 | 0.9.3 | pętla `UNION_ABI`, `Gothic.ini`, osobne wyłączanie części | gra działa, okno alchemii się otwiera, ale jest białe i nie znika; przycina |
 | 25.12.2026 | 0.9.2 | poprawna rola `SELF` w skryptach | wtyczki nie startowały po zwykłym uruchomieniu (błąd 0.9.2) |
@@ -268,7 +287,7 @@ Starsze wersje: [CHANGELOG.md](CHANGELOG.md).
 
 ### Co dalej
 
-1. Sprawdzić na telefonie okna wytwarzania i to, czy przedmiot trafia do plecaka.
+1. Sprawdzić na telefonie start Kronik Myrtany, okna wytwarzania w New Balance i to, czy przedmiot trafia do plecaka.
 2. Usunąć przycięcia według linii `[frames]`.
 3. Zapisywać zmienne postaci z New Balance razem z zapisem gry.
 4. Dodać przyciski dla klawiszy New Balance.

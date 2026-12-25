@@ -19,6 +19,7 @@ let runtime = null, message = "", plugins = [];
 const unneeded = {
     "ZMOUSEFIX.DLL": "It repairs the mouse of a computer.",
     "GOTHICENGINEIMPROVER.DLL": "It makes the engine of the original program faster, OpenGothic has another one.",
+    "GOTHICENGINEIMPROVELOADSPEED.DLL": "It makes the loading of the original program faster, OpenGothic loads the worlds in its own way.",
     "ZSEARCHVOBFIX_SAIYANSKING.DLL": "It makes a search of the original program faster.",
     "UNION_DX11_WINDPLUGIN.DLL": "A part of the renderer GD3D11, OpenGothic has its own renderer.",
     "ZBINKFIX.DLL": "OpenGothic plays the videos without binkw32.dll.",

@@ -5,6 +5,15 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Kroniki Myrtany: brak startu przez zapchaną pamięć (Union 0.9.5)
+
+- **Naprawione**: gra zajmowała całą pamięć telefonu przy wczytywaniu świata i system ją zamykał. To błąd w odczycie pliku świata, a nie w Unionie, więc bez Uniona byłoby tak samo.
+- Przyczyna: gdy świat ma np. 10, 266 albo 522 materiały, pierwszy bajt tej liczby wygląda jak znak nowej linii. Biblioteka ZenKit go pomijała, odczytywała ok. 1,3 mld materiałów i rezerwowała na nie ok. 200 GB. Zgadza się to z logiem z telefonu.
+- Uszkodzony plik świata daje teraz komunikat, zamiast zapychać pamięć.
+- `GOTHICENGINEIMPROVELOADSPEED` z Kronik jest na liście niepotrzebnych: przyspiesza wczytywanie w oryginalnym silniku. Start jest krótszy o ok. 0,7 s.
+- Budowanie samo podmienia starszą łatkę ZenKit na nową.
+- Wymaga nowego APK. Błąd odtworzony i naprawiony w teście na komputerze, w samych Kronikach na telefonie jeszcze niesprawdzone.
+
 ### Okna New Balance na dotyk (Union 0.9.4)
 
 - **Naprawione białe pola** w oknie alchemii. Obrazki rysowane trybem „dodawania” pomijały przezroczystość, więc ich puste miejsca świeciły na biało.

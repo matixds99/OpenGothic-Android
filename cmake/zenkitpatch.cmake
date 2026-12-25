@@ -26,6 +26,18 @@ if(GIT_FOUND AND EXISTS "${ZENKIT_PATCH}" AND EXISTS "${ZENKIT_DIR}/CMakeLists.t
       WORKING_DIRECTORY "${ZENKIT_APPLY_DIR}"
       RESULT_VARIABLE ZENKIT_APPLIED
       ERROR_VARIABLE  ZENKIT_APPLY_ERROR)
+    if(NOT ZENKIT_APPLIED EQUAL 0 AND EXISTS "${ZENKIT_DIR}/.git")
+      # an older version of the patch is in the tree (the patch grew after a pull): the tree goes back to the commit of the submodule - the changes
+      # of ZenKit live in the patch only - and the new one goes on
+      message(STATUS "ZenKit: an older patch is in lib/ZenKit - the tree is reset to its commit and patched again")
+      execute_process(COMMAND ${GIT_EXECUTABLE} checkout -- . WORKING_DIRECTORY "${ZENKIT_DIR}" OUTPUT_QUIET ERROR_QUIET)
+      execute_process(COMMAND ${GIT_EXECUTABLE} clean -fdq WORKING_DIRECTORY "${ZENKIT_DIR}" OUTPUT_QUIET ERROR_QUIET)
+      execute_process(
+        COMMAND ${GIT_EXECUTABLE} ${ZENKIT_APPLY_ARGS} "${ZENKIT_PATCH}"
+        WORKING_DIRECTORY "${ZENKIT_APPLY_DIR}"
+        RESULT_VARIABLE ZENKIT_APPLIED
+        ERROR_VARIABLE  ZENKIT_APPLY_ERROR)
+    endif()
     if(ZENKIT_APPLIED EQUAL 0)
       message(STATUS "ZenKit: patches/zenkit-opengothic.patch applied")
     else()
