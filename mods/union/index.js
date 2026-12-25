@@ -39,7 +39,7 @@ const unneeded = {
 // The plugins that run as DLL and have changed nothing in the last game: {name: why}. To load them takes seconds (their code runs in an
 // interpreter, and some build big tables), and without them neither the program of the game nor Shw32.dll is read. The list belongs to
 // one version of this mod and of the program: a newer one may know more, so everything is tried again.
-const VERSION = `${GothicJS.version} ${GothicJS.mod.version} ${GothicJS.game}`;
+const VERSION = `${GothicJS.version} ${GothicJS.mod.version} ${typeof union === "undefined" ? 0 : union.version} ${GothicJS.game}`;
 const useless = () => { const all = storage.get("useless", {}); return all.version === VERSION ? all.plugins : {}; };
 
 function setUseless(name, why) {
@@ -50,9 +50,9 @@ function setUseless(name, why) {
 }
 
 /// A plugin does something when the game asks one of its hooks, or when it works in every frame. One that has drawn nothing in `long`
-/// time does nothing in its frames either: a picture is all that they can give to the game.
+/// time, and changed nothing of the hero or of the others, does nothing in its frames either.
 const doesNothing = (p, long) => p.loaded && !p.patches.some(x => runtime.isServed(x)) &&
-    (p.broken || [PRE_LOOP, GAME_LOOP, POST_LOOP].every(id => p.silent.has(id)) || (long && !p.draws));
+    (p.broken || [PRE_LOOP, GAME_LOOP, POST_LOOP].every(id => p.silent.has(id)) || (long && !p.draws && !p.acts));
 const SOON = 100, LONG = 3 * 60 * 60;       // frames
 
 const isOff = name => storage.get("off", []).includes(name);
@@ -88,7 +88,7 @@ let asking = "";
 function judge(p) {
     const missing = p.patches.filter(x => !runtime.isServed(x));
     const works = p.patches.length - missing.length;
-    if (p.draws) { p.state = p.error ? "part" : "works"; p.detail = "draws on the screen" + (p.error ? `\n${p.error}` : ""); return; }
+    if (p.draws || p.acts) { p.state = p.error ? "part" : "works"; p.detail = (p.draws ? "draws on the screen" : "changes the game") + (p.error ? `\n${p.error}` : ""); return; }
     p.state = p.patches.length === 0 ? "idle" : missing.length === 0 ? "works" : works > 0 ? "part" : "loaded";
     p.detail = `${works}/${p.patches.length} hooks` + (missing.length > 0 ? ", missing: " + missing.slice(0, 8).map(x => hex(x[0])).join(" ") : "") +
         (p.error ? `\n${p.error}` : "");
@@ -99,10 +99,11 @@ function send(id) {
     for (const p of plugins) {
         if (!p.loaded || p.broken || p.silent.has(id)) continue;
         try {
-            const drawn = runtime.views.count;
+            const drawn = runtime.views.count, acts = runtime.acts();
             asking = p.name;
             const patches = union.event(p.name, id);
             if (!p.draws && runtime.views.count > drawn) { p.draws = true; judge(p); report(); }
+            if (!p.acts && runtime.acts() > acts) { p.acts = true; judge(p); report(); }
             if (patches === null) { p.silent.add(id); continue; }
             if (patches.length > 0) { p.patches.push(...patches); judge(p); }
         } catch (e) {
@@ -176,6 +177,9 @@ let bags = null;
 
 // the small plugins that are made here too, see lib/addons: {file, def, settings, run}
 let addons = [];
+
+/// the player, null: there is no world
+const hero = () => typeof player !== "undefined" && player.valid !== false ? player : null;
 
 const symbol = name => typeof world === "undefined" ? null : world.symbol(name);
 
@@ -311,6 +315,11 @@ function start() {
     for (const p of plugins) if (!isOff(p.name) && !p.own && p.name in nothing) { p.own = true; p.state = "skipped"; p.detail = nothing[p.name]; }
     // the program of the game and the core of Union are big: they are read only for a plugin that runs in them
     if (plugins.every(p => p.own || isOff(p.name))) return;
+    if (!(union.version >= 2)) {
+        for (const p of plugins) if (!p.own && !isOff(p.name)) { p.own = true; p.state = "old"; }
+        message = "The plugins that run as DLL need a newer APK of the branch Onion.";
+        return;
+    }
     const times = [], begin = Date.now();
     let last = begin;
     const time = what => { const now = Date.now(); times.push(`${what} ${now - last} ms`); last = now; };
@@ -320,7 +329,12 @@ function start() {
             return;
         }
         const r = createRuntime({
-            union, engine, symbol, display, log: t => console.warn(t),
+            union, engine, symbol, display, gothic: GothicJS.game, log: t => console.warn(t),
+            // the objects of the game, they come with the first world
+            game: {
+                get player() { return hero(); }, get npcs() { return typeof npcs === "undefined" ? null : npcs; },
+                get focus() { return typeof focus === "undefined" ? null : focus; }, get world() { return typeof world === "undefined" ? null : world; }
+            },
             store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], seen: (id, normal) => { if (!askedBy.has(id)) askedBy.set(id, asking); seen(id, normal); } }
         });
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
@@ -358,16 +372,25 @@ function report() {
 start();
 report();
 
-/// the player is in a world: a new one, or a savegame
-function enter() {
-    const hero = typeof player !== "undefined" && player.valid !== false ? player : null;
-    runtime.updatePlayer(hero);
-}
-
 let drawn = false, frames = 0;
 
+/// The game in the memory of the plugins. When that fails (a program of the game that is not known, an older APK) the plugins stop, not the
+/// rest of this mod
+function refresh(dt) {
+    try {
+        runtime.refresh(dt, hero());
+        return true;
+    } catch (e) {
+        message = `The plugins that run as DLL have stopped: ${e.message}`;
+        for (const p of plugins) if (p.loaded) { p.loaded = false; p.state = "failed"; p.detail = e.message; }
+        console.warn(message);
+        runtime = null;
+        return false;
+    }
+}
+
 /// what the plugins draw in this frame
-function frame() {
+function frame(dt) {
     if (runtime === null || typeof world === "undefined") return [];
     const name = world.name();
     if (name !== inWorld) {
@@ -376,23 +399,26 @@ function frame() {
         runtime.forget();
         runtime.setGame(name !== "");
         if (name !== "") {
-            enter();
+            if (!refresh(0)) return [];
             // the plugins ask for the scripts of the game in Game_Init, so it waits for them
             if (!initialised) { initialised = true; const begin = Date.now(); send(GAME_INIT); console.log(`the plugins that run as DLL have asked for the world in ${Date.now() - begin} ms`); report(); }
             send(first ? LOAD_GAME_END : LEVEL_END);
         }
     }
     if (name === "") return [];
-    runtime.updatePlayer(typeof player !== "undefined" && player.valid !== false ? player : null);
+    if (!refresh(dt)) return [];
     runtime.views.begin();
     if (optionsChanged) { optionsChanged = false; send(APPLY_OPTIONS); }
     for (const id of [PRE_LOOP, GAME_LOOP, POST_LOOP]) send(id);
+    const acts = runtime.acts();
+    runtime.collect();
+    if (runtime.acts() > acts) for (const p of plugins) if (p.loaded && !p.acts && !p.silent.has(GAME_LOOP)) { p.acts = true; judge(p); }
     if (++frames === SOON || frames === LONG) for (const p of plugins) if (doesNothing(p, frames === LONG)) setUseless(p.name, p.detail);
     return runtime.views.end();
 }
 
 events.on("tick", e => {
-    const picture = frame();
+    const picture = frame(e && e.dt || 0);
     if (bar !== null) picture.push(...bar.tick(e && e.dt || 0));
     if (wisp !== null) picture.push(...wisp.tick(e && e.dt || 0));
     if (tools !== null) picture.push(...tools.tick(e && e.dt || 0));

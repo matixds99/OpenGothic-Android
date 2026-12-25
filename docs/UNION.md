@@ -33,6 +33,9 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/tools.js` | the rules of `zUtilities`, OpenGothic draws it (`hud`, `screen.draw`) |
 | `mods/union/lib/inventory.js` | the rules of `Union_Adv_Inventory`, OpenGothic draws it (`inventory`) |
 | `mods/union/lib/addons/*.js` | the small plugins, a file has `{file, defaults, table, create}` for each: the settings, their rows in the page, and the rules. The engine does the work (`rules`, `focus`, `touch.buttons`) |
+| `mods/union/lib/objects.js` | the objects of the engine in the memory of the plugins: characters, things, the world, the game. They are painted before the plugins run in a frame, and what a plugin has changed goes back to the game |
+| `mods/union/lib/tables.js` | addresses and layouts for both games, made by `tools/union/engine_tables.py` |
+| `common/union/streams.cpp` | the streams of the C++ library (`std::stringstream`) |
 | `mods/union/lib/runtime.js` | the answers for the functions of the engine, the places that OpenGothic runs |
 
 A plugin hooks the engine by writing to its code: a jump at the begin of a function, another address in a `CALL` in the
@@ -51,7 +54,8 @@ when the first world is there and in every frame. The numbers are the places in 
 settings (`zCOption`) answer what is set in the tab Union or the default, the symbols of the scripts come from the game. A character keeps one address
 as long as the world stays, because the plugins remember it.
 
-The other code of the engine does not run. A call of a function without an answer is an error of the plugin: the place
+Functions of the engine that call nothing virtual and nothing of Windows run as they are in the program of the player, on the objects of the
+mod (`own` in `tables.js`). The other code of the engine does not run. A call of a function without an answer is an error of the plugin: the place
 is switched off and the game goes on as without the plugin.
 
 ## The object `union`
@@ -90,5 +94,9 @@ What a plugin does wrong is an `Error`.
 
 To make the next one work: its missing addresses are in the tab Union and in the command `union` of the console. The event is
 added in the game, the piece of the engine to `engines.js` and the functions that it calls to `runtime.js`.
+
+`tests/mods/union_run.cpp` runs real plugins one by one in a pretended world and tells where each of them stops: the next thing to write.
+It also lets the original code read the objects and compares. The files of the game are not in the repository, give it your own:
+`union_run . Gothic2.exe plugin.dll...`
 
 Test: `tests/mods/union_test.cpp`, see `tests/mods/README.md`.

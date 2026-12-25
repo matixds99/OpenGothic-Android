@@ -598,6 +598,43 @@ void Vm::setupWindows2() {
   print("_itow_s",true,false,true,true);    print("_ltow_s",true,false,true,true);    print("_ultow_s",false,false,true,true);
   print("_i64tow_s",true,true,true,true);   print("_ui64tow_s",false,true,true,true);
 
+  // --- more of them: what plugins with a newer C library ask for
+  many(0,{{"AcquireSRWLockExclusive",4},{"ReleaseSRWLockExclusive",4},{"AcquireSRWLockShared",4},{"ReleaseSRWLockShared",4},{"WakeAllConditionVariable",4},{"WakeConditionVariable",4},
+          {"GetFileAttributesExW",12},{"GetFileAttributesExA",12},{"Module32FirstW",8},{"Module32NextW",8},{"PeekMessageA",20},{"GetCursorInfo",4},{"_Mtx_init_in_situ",0},{"_Mtx_destroy_in_situ",0},
+          {"keybd_event",16},{"RedrawWindow",16},{"SetFocus",4},{"SetActiveWindow",4},{"CoCreateInstance",20},{"CoUninitialize",0},{"CoInitializeEx",8},{"srand",0}});
+  many(1,{{"SleepConditionVariableSRW",16},{"SetCurrentDirectoryA",4},{"DeleteObject",4},{"PostMessageA",16},{"ScreenToClient",8},{"__vcrt_InitializeCriticalSectionEx",0}});
+  bind("CoCreateInstance",20,constant(0x80040154));        // there is no such class
+  // the date is the one of the phone, but a plugin takes it only for logs and clocks
+  bind("GetLocalTime",4,[this](C& c) -> uint32_t {
+    const std::time_t t = std::time(nullptr);
+    const std::tm*    l = std::localtime(&t);
+    const int         v[8] = {l->tm_year+1900,l->tm_mon+1,l->tm_wday,l->tm_mday,l->tm_hour,l->tm_min,l->tm_sec,0};
+    for(uint32_t i=0; i<8; ++i)
+      mem.write<uint16_t>(c.arg(0)+i*2,uint16_t(v[i]));
+    return 0;
+    });
+  bind("rand",0,[n = uint32_t(1)](C&) mutable { n = n*214013u+2531011u; return (n>>16)&0x7FFF; });
+  bind("islower",0,[](C& c) -> uint32_t { const uint32_t v = c.arg(0); return v>='a' && v<='z' ? 1 : 0; });
+  bind("strtof",0,[this](C& c) -> uint32_t {
+    const auto s   = mem.cstr(c.arg(0),256);
+    char*      end = nullptr;
+    c.fpush(double(std::strtof(s.c_str(),&end)));
+    if(c.arg(1)!=0)
+      mem.write<uint32_t>(c.arg(1),c.arg(0)+uint32_t(end-s.c_str()));
+    return 0;
+    });
+  bind("strcpy_s",0,[this](C& c) -> uint32_t {
+    const auto s = mem.cstr(c.arg(2));
+    if(s.size()+1>c.arg(1))
+      return 34;                                           // ERANGE
+    mem.copyIn(c.arg(0),s.c_str(),uint32_t(s.size()+1));
+    return 0;
+    });
+  bind("roundf",0,[this](C& c) -> uint32_t { c.fpush(double(std::round(mem.read<float>(c.s.r[C::ESP]+4)))); return 0; });
+  const auto perf = [](C& c, uint64_t v) { c.s.r[C::EDX] = uint32_t(v>>32); return uint32_t(v); };
+  bind("_Query_perf_frequency",0,[perf](C& c) { return perf(c,1000000); });
+  bind("_Query_perf_counter",  0,[perf](C& c) { return perf(c,uint64_t(double(std::clock())*1e6/CLOCKS_PER_SEC)); });
+
   // letters
   const auto letter = [this](const char* name, int (*f)(int)) {
     bind(name,0,[f](C& c) -> uint32_t { const uint32_t v = c.arg(0); return v<128 ? uint32_t(f(int(v))) : 0; });

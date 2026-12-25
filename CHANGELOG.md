@@ -5,6 +5,20 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Obiekty gry w pamięci wtyczek (Union 0.8.0)
+
+Wtyczka DLL widzi teraz grę tak, jak widziałaby ją w `Gothic2.exe`: obiekty leżą w pamięci w układzie oryginału, a wtyczka czyta i zmienia je wprost.
+
+- **Postacie**: bohater, cel, postać w fokusie i postacie w pobliżu, z pozycją, atrybutami, gildią, poziomem, wrogiem, ochroną i zmiennymi skryptów (AIVAR).
+- **Przedmioty**: plecak bohatera, rzecz lub skrzynia, na którą patrzysz.
+- **Świat i gra**: lista postaci, czas, ustawienia, klasy obiektów.
+- **W drugą stronę**: gdy wtyczka zmieni zdrowie, manę, AIVAR, ekwipunek albo nakładkę animacji, zmienia się to w grze.
+- **Kod oryginału**: ok. 850 prostych funkcji Gothica 2 i 565 Gothica 1 działa wprost z pliku gracza na tych obiektach.
+- Doszły strumienie biblioteki C++ i kilkadziesiąt funkcji Windowsa.
+- Wynik na 30 wtyczkach uruchomionych jako prawdziwe DLL (test na komputerze): bez błędu działa 27, wcześniej 15. `UNION_ABI.DLL` z New Balance pierwszy raz się wczytuje i zatrzymuje dopiero przy starcie świata.
+- To, że wtyczka działa bez błędu, nie znaczy, że robi już wszystko. Hooki w środku silnika (np. rysowanie ekwipunku czy menu) nadal czekają.
+- Wymaga nowego APK. Na telefonie jeszcze nie sprawdzone.
+
 ### Obsługa Shw32.dll z Uniona 1.0m
 
 - Rdzeń Uniona 1.0m działa teraz tak samo szybko jak poprzedni. Wcześniej wtyczki DLL startowały z nim 4-7 razy wolniej: zestaw zNoFriendlyFire + zParserExtender w ok. 26 s zamiast 4,5 s (pomiar na komputerze), a zUtilities jako DLL w ogóle się nie wczytywał.

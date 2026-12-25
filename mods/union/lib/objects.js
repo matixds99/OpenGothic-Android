@@ -1,0 +1,405 @@
+// The objects of the original engine in the memory of the plugins: the characters, their things, the world and the game, with the fields at
+// the places where a plugin looks for them, and the answers for the functions that work with them. The numbers are in tables.js.
+//
+// The game goes on in OpenGothic, so an object here is a picture of the real one. It is painted before the plugins run (refresh), and what a
+// plugin has changed in it goes back to the game after them (collect).
+"use strict";
+
+const tables = require("./tables.js");
+
+// zTVobType
+const VOB = { npc: 130, item: 129, mob: 133, inter: 134, door: 137, container: 136 };
+const MOB_CLASS = m => m.container ? "oCMobContainer" : m.door ? "oCMobDoor" : "oCMobInter";
+const DEXTERITY = 5;
+const BODY = { stand: 0, unconscious: 24, dead: 23 };        // BS_* without the flags
+const NEAR = 3000, SOME = 4, EVERY = 500;                    // cm around the hero; characters in a frame; ms between two looks around
+
+/// `game` has the objects of the game: {player, npcs, focus}. `makeText(ptr, text)` makes a zSTRING, `textOf(ptr)` reads one,
+/// `symbol(name)` looks into the scripts, `weaponMode(who)` is oCNpc::fmode
+function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log }) {
+    const { fields, vtables, classes, functions, own, variables, silent } = tables[gothic];
+    const N = fields.oCNpc, I = fields.oCItem, G = fields.oCGame, W = fields.oCWorld, V = fields.oCNpcInventory, M = fields.oCMobInter;
+    const u32 = union.u32, f32 = union.f32;
+
+    // --- what is written already: a call into the memory for every field of every character in every frame would be slow
+    const shadows = new Map();                               // address of an object -> Map(offset -> value)
+    const shadowOf = ptr => { let s = shadows.get(ptr); if (s === undefined) shadows.set(ptr, s = new Map()); return s; };
+    function put(ptr, s, at, value) { const v = value >>> 0; if (s.get(at) !== v) { s.set(at, v); u32(ptr + at, v); } }
+    function putFloat(ptr, s, at, value) { if (s.get(at) !== value) { s.set(at, value); f32(ptr + at, value); } }
+    function putText(ptr, s, at, value) { if (at !== undefined && s.get(at) !== value) { s.set(at, value); makeText(ptr + at, value || ""); } }
+
+    let acts = 0;                                            // how many times a plugin has changed something in the game
+
+    // --- objects that are only there: a plugin asks for them, nothing of the game is in them
+    let worldPtr = 0, gamePtr = 0, infoPtr = 0;
+    const listNode = data => { const n = union.alloc(12); u32(n + 4, data); return n; };
+    function make(cls, size) {
+        const ptr = union.alloc((size || fields[cls].size) + 0x40);
+        if (vtables[cls]) u32(ptr, vtables[cls]);
+        u32(ptr + 4, 1);                                     // the count of the references
+        return ptr;
+    }
+    /// the list {compare, data, next} of these objects; the first one has no data
+    const listNodes = new Map();                             // the head -> its nodes
+    function fillList(head, objects) {
+        let nodes = listNodes.get(head);
+        if (nodes === undefined) listNodes.set(head, nodes = []);
+        while (nodes.length < objects.length) nodes.push(listNode(0));
+        const s = shadowOf(head);
+        let before = head;
+        objects.forEach((o, i) => { put(nodes[i], shadowOf(nodes[i]), 4, o); put(before, before === head ? s : shadowOf(before), 8, nodes[i]); before = nodes[i]; });
+        put(before, before === head ? s : shadowOf(before), 8, 0);
+    }
+
+    function place(ptr, s, F, x, y, z, degrees, size, height) {
+        const a = degrees * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), at = F.trafoObjToWorld, box = F.bbox3D;
+        // rows of a matrix: right, up, front, and the place in the last column
+        [c, 0, n, x, 0, 1, 0, y, -n, 0, c, z, 0, 0, 0, 1].forEach((v, i) => putFloat(ptr, s, at + i * 4, v));
+        [x - size, y, z - size, x + size, y + height, z + size].forEach((v, i) => putFloat(ptr, s, box + i * 4, v));
+        if (F.bsphere3D !== undefined) [x, y + height / 2, z, height / 2].forEach((v, i) => putFloat(ptr, s, F.bsphere3D + i * 4, v));
+        put(ptr, s, F.homeWorld, worldPtr);
+    }
+
+    // --- the things
+    const bags = new Map();                                  // "owner instance" -> {ptr, item, owner}
+    const items = new Map();                                 // address -> {instance, owner, count}
+    function itemObject(i, owner, count = i.count) {
+        const key = `${owner} ${i.instance}`;
+        let ptr = bags.get(key);
+        if (ptr === undefined) { bags.set(key, ptr = make("oCItem")); u32(ptr + I.type, VOB.item); }
+        const s = shadowOf(ptr);
+        items.set(ptr, { instance: i.instance, owner, count });
+        const found = s.get("index") === undefined ? symbol(i.instance) : null;
+        if (s.get("index") === undefined) s.set("index", found === null ? -1 : found.index);
+        for (const [at, v] of [[I.instanz, s.get("index")], [I.amount, count], [I.mainflag, i.category || 0], [I.flags, (i.flags || 0) | (i.equipped ? 1 << 30 : 0)], [I.value, i.value || 0]]) put(ptr, s, at, v);
+        putText(ptr, s, I.objectName, i.instance);
+        putText(ptr, s, I.name, i.name);
+        putText(ptr, s, I.description, i.description || i.name);
+        return ptr;
+    }
+
+    // --- the characters
+    const people = new Map();                                // id -> address
+    const who = new Map();                                   // address -> the character of the last call
+    function npcObject(c) {
+        let ptr = people.get(c.id);
+        if (ptr === undefined) {
+            people.set(c.id, ptr = make("oCNpc", engine.npc.size));
+            u32(ptr + N.type, VOB.npc);
+            u32(ptr + N.inventory2, vtables.oCNpcInventory);
+            u32(ptr + N.inventory2 + V.owner, ptr);
+            for (const [at, cls] of [[N.anictrl, "oCAniCtrl_Human"], [N.human_ai, "oCAIHuman"]]) {
+                const o = make(cls);
+                u32(o + fields[cls].npc, ptr);
+                u32(ptr + at, o);
+            }
+        }
+        who.set(ptr, c);
+        return ptr;
+    }
+
+    const attributesOf = c => [c.health, c.maxHealth, c.mana, c.maxMana, c.strength, c.dexterity];
+    const written = new Map();                               // address -> the attributes that were painted
+    /// everything of a character that a plugin may read
+    function paint(c, deep) {
+        const ptr = npcObject(c), s = shadowOf(ptr);
+        place(ptr, s, N, c.x || 0, c.y || 0, c.z || 0, c.rotation || 0, 40, 180);
+        const attributes = attributesOf(c);
+        attributes.forEach((v, i) => { u32(ptr + N.attribute + i * 4, v); });      // always: a plugin may have changed them
+        written.set(ptr, attributes);
+        const target = c.target;
+        for (const [at, v] of [[N.instanz, c.instanceId], [N.guild, c.guild || 0], [N.level, c.level || 0], [N.fmode, weaponMode(c)], [N.npcType, c.npcType || 0], [N.enemy, target ? npcObject(target) : 0],
+                               [N.experience_points, c.experience || 0], [N.experience_points_next_level, c.experienceNext || 0], [N.learn_points, c.learningPoints || 0]]) if (at !== undefined) put(ptr, s, at, v);
+        if (c.flags) put(ptr, s, N.variousFlags, c.flags());
+        (c.protection || []).forEach((v, i) => put(ptr, s, N.protection + i * 4, v));
+        putText(ptr, s, N.objectName, c.instance);
+        putText(ptr, s, N.name, c.name);
+        if (deep && c.aiVar) for (let i = 0; i < engine.npc.aiVarCount; ++i) put(ptr, s, N.aiscriptvars + i * 4, c.aiVar(i) || 0);
+        return ptr;
+    }
+
+    /// what a plugin has changed in a character goes to the game
+    function collect(ptr) {
+        const c = who.get(ptr), before = written.get(ptr);
+        if (c === undefined || before === undefined || c.valid === false) return;
+        const health = union.i32(ptr + N.attribute), mana = union.i32(ptr + N.attribute + 8);
+        if (health !== before[0]) { before[0] = health; ++acts; c.setHealth(health); }
+        if (mana !== before[2]) { before[2] = mana; ++acts; c.setMana(mana); }
+        if (c.setAiVar && c.aiVar) {
+            const s = shadowOf(ptr);
+            // only what was painted, and only for the ones that are painted whole
+            for (let i = 0; i < engine.npc.aiVarCount; ++i) {
+                const at = N.aiscriptvars + i * 4, old = s.get(at);
+                if (old === undefined) break;
+                const now = u32(ptr + at);
+                if (now !== old) { s.set(at, now); ++acts; c.setAiVar(i, now | 0); }
+            }
+        }
+    }
+
+    // --- what the hero looks at
+    const mobs = new Map();                                  // kind and name -> address
+    function mobObject(m) {
+        const cls = MOB_CLASS(m), key = `${cls} ${m.name}`;
+        let ptr = mobs.get(key);
+        if (ptr === undefined) { mobs.set(key, ptr = make(cls, fields.oCMobContainer.size)); u32(ptr + M.type, VOB[m.container ? "container" : m.door ? "door" : "inter"]); }
+        const s = shadowOf(ptr), hero = game.player;
+        place(ptr, s, { trafoObjToWorld: M.trafoObjToWorld, bbox3D: M.bbox3D, homeWorld: M.homeWorld }, hero.x || 0, hero.y || 0, hero.z || 0, 0, 50, 100);
+        putText(ptr, s, M.name, m.name);
+        putText(ptr, s, M.sceme, m.scheme || "");
+        if (m.container || m.door) {
+            const L = fields.oCMobLockable;
+            putText(ptr, s, L.keyInstance, m.key || "");
+            // the code itself is not known to the scripts, only how long it is
+            putText(ptr, s, L.pickLockStr, "L".repeat(m.lock || 0));
+            put(ptr, s, L.pickLockStr + 0x14, m.locked ? 1 : 0);
+        }
+        return ptr;
+    }
+
+    let focused = 0, focusedNpc = 0, opened = null;
+    function look() {
+        const f = game.focus ? game.focus.get() : null;
+        focused = focusedNpc = 0;
+        if (f === null) return;
+        if (f.kind === "npc" && f.npc) { focused = focusedNpc = paint(f.npc, true); collectLater.add(focused); }
+        else if (f.kind === "item") focused = itemObject({ ...f, category: f.category || 0 }, "ground");
+        else if (f.kind === "mob") {
+            focused = mobObject(f);
+            if (f.container && !f.locked && game.focus.items) fillList(focused + fields.oCMobContainer.containList, game.focus.items(false).map(i => itemObject(i, "chest")));
+        }
+        opened = f;
+    }
+
+    // --- the bag of the hero, it is asked for only when a plugin wants it
+    let bagAt = -1, frameNo = 0, bagItems = [];
+    function heroBag() {
+        if (bagAt === frameNo || !game.focus || !game.focus.items) return bagItems;
+        bagAt = frameNo;
+        bagItems = game.focus.items(true).map(i => ({ ...i, ptr: itemObject(i, "hero") }));
+        if (heroPtr !== 0) fillList(heroPtr + N.inventory2 + V.inventory, bagItems.map(i => i.ptr));
+        return bagItems;
+    }
+    const isHero = ptr => ptr !== 0 && ptr === heroPtr;
+    const bagOf = ptr => isHero(ptr) ? heroBag() : ptr === focusedNpc && ptr !== 0 && game.focus && game.focus.items ? game.focus.items(false).map(i => ({ ...i, ptr: itemObject(i, `npc ${who.get(ptr).id}`) })) : [];
+    const sameName = (i, name) => i.instance.toUpperCase() === name.toUpperCase();
+    const byIndex = index => i => { const s = symbol(i.instance); return s !== null && s.index === (index | 0); };
+
+    // --- a frame
+    let heroPtr = 0, around = [], next = 0, since = EVERY;
+    const collectLater = new Set();
+    function refresh(dt, world) {
+        ++frameNo;
+        collectLater.clear();
+        const hero = game.player;
+        if (!hero || hero.valid === false) { heroPtr = 0; u32(engine.npc.player, 0); return; }
+        heroPtr = paint(hero, true);
+        collectLater.add(heroPtr);
+        u32(engine.npc.player, heroPtr);
+        look();
+        put(heroPtr, shadowOf(heroPtr), N.focus_vob, focused);
+        since += dt;
+        if (since >= EVERY && game.npcs) {
+            since = 0;
+            next = 0;
+            around = game.npcs.nearby(NEAR);
+            fillList(worldPtr + W.voblist_npcs, [heroPtr, ...around.map(npcObject)]);
+        }
+        // the others in turns
+        for (let i = 0; i < SOME && next < around.length; ++i, ++next) if (around[next].valid !== false) { const p = paint(around[next], true); collectLater.add(p); }
+    }
+
+    // --- the answers
+    const names = new Set();
+    /// `fn(self, ...args)`, for a function without an object `fn(...args)`; `part` is a part of the arguments when there are more of the name
+    function answer(name, part, fn, isFloat = false) {
+        for (const [address, args, sig] of functions[name] || []) {
+            if (!sig.includes(part)) continue;
+            names.add(address);
+            union.define(address, args < 0 ? { args: -args - 1, cdecl: true, float: isFloat } : { args, float: isFloat }, fn);
+        }
+    }
+    const character = ptr => who.get(ptr);
+    const bool = v => v ? 1 : 0;
+    /// a text that is given back: the plugin has made a place for it
+    const give = (at, text) => { makeText(at, text); return at; };
+
+    function define() {
+        for (const address of own) union.allow(address);
+        // the classes know their base classes, the constructors of the program would have told them
+        for (const [, [at, base]] of Object.entries(classes)) u32(at + fields.zCClassDef.baseClassDef, base);
+
+        worldPtr = make("oCWorld");
+        fillList(worldPtr + W.voblist_npcs, []);
+        gamePtr = union.alloc(G.size + 0x40);
+        u32(gamePtr + G.world, worldPtr);
+        infoPtr = union.alloc(fields.oCInformationManager.size + 0x40);
+        u32(infoPtr + fields.oCInformationManager.IsDone, 1);
+        u32(gamePtr + G.infoman, union.alloc(0x100));          // the infos of the characters: none
+
+        // the renderer, the sound, the archives: they are there, and what a plugin asks of them does nothing
+        for (const [address, args, isFloat] of silent) union.define(address, { args, float: isFloat === 1 }, () => 0);
+        const globals = {};
+        for (const [name, [address, isPointer, vtable, size]] of Object.entries(variables)) {
+            const ptr = isPointer ? union.alloc(size + 0x100) : address;
+            if (vtable !== 0) u32(ptr, vtable);
+            if (isPointer) u32(address, ptr);
+            globals[name] = ptr;
+        }
+        u32(globals.gameMan + fields.CGameManager.savegameManager, union.alloc(0x100));
+        answer("oCObjectFactory::CreateItem", "", (self, index) => {
+            const ptr = make("oCItem");
+            u32(ptr + I.type, VOB.item);
+            u32(ptr + I.instanz, index);
+            u32(ptr + I.amount, 1);
+            for (const at of [I.name, I.nameID, I.description, I.objectName]) makeText(ptr + at, "");
+            return ptr;
+        });
+        answer("oCObjectFactory::CreateNpc", "", () => 0);
+        answer("oCObjectFactory::CreateWorld", "", () => { const w = make("oCWorld"); fillList(w + W.voblist_npcs, []); return w; });
+        // a picture of the background by its texture: views.js knows it by the name
+        answer("zCView::InsertBack", "zCTexture *", (self, texture) => texture === 0 ? 0 : union.call(engine.view.functions.insertBack, self, texture + N.objectName));
+        answer("zCView::DefPrintwin", "", () => 0);
+        answer("zSCtrlValue::~zSCtrlValue", "", () => 0);
+
+        // objects of the plugins themselves
+        answer("zCClassDef::zCClassDef", "", (self, name, base, create, flags, size) => {
+            const F = fields.zCClassDef, parent = Object.entries(classes).find(([c]) => c === textOf(base));
+            makeText(self + F.className, textOf(name));
+            makeText(self + F.baseClassName, textOf(base));
+            u32(self + F.baseClassDef, parent ? parent[1][0] : 0);
+            u32(self + F.classFlags, flags);
+            u32(self + F.classSize, size);
+            return self;
+        });
+        answer("zCClassDef::~zCClassDef", "", () => 0);
+        answer("zCClassDef::ObjectCreated", "", () => 0);
+        answer("zCClassDef::ObjectDeleted", "", () => 0);
+        // the pictures of the game are never taken away
+        answer("zCObject::Release", "", self => { const n = u32(self + 4); if (n > 1) u32(self + 4, n - 1); return Math.max(1, n - 1); });
+        answer("zCObject::SetObjectName", "", (self, name) => { makeText(self + N.objectName, textOf(name)); return 1; });
+
+        // --- a character
+        answer("oCNpc::GetFocusNpc", "", self => isHero(self) ? focusedNpc : character(self) && character(self).target ? npcObject(character(self).target) : 0);
+        answer("oCNpc::GetFocusVob", "", self => isHero(self) ? focused : 0);
+        answer("oCNpc::GetNextEnemy", "", self => character(self) && character(self).target ? npcObject(character(self).target) : 0);
+        answer("oCNpc::GetInteractMob", "", () => 0);
+        const models = new Map(), managers = new Map();      // of a character -> address
+        const owners = new Map();                            // a model -> its character
+        answer("oCNpc::GetModel", "", self => {
+            if (!models.has(self)) { const m = make("zCModel", 0x400); models.set(self, m); owners.set(m, self); }
+            return models.get(self);
+        });
+        answer("zCVob::GetEM", "", self => { if (!managers.has(self)) managers.set(self, make("zCEventManager", 0x80)); return managers.get(self); });
+        const has = (c, mds) => c !== undefined && (c.overlays || []).some(o => o.toUpperCase().replace(/\.MDS$/, "") === mds.toUpperCase().replace(/\.MDS$/, ""));
+        answer("zCModel::HasAppliedModelProtoOverlay", "", (self, name) => bool(has(character(owners.get(self)), textOf(name))));
+        answer("zCModel::IsAnimationActive", "", (self, name) => { const c = character(owners.get(self)); return bool(c && c.animation && (c.animation() || []).some(a => String(a[0]).toUpperCase() === textOf(name).toUpperCase())); });
+        const mds = name => /\.MDS$/i.test(name) ? name : `${name}.MDS`;
+        answer("oCNpc::ApplyOverlay", "", (self, name) => bool(++acts && character(self) && character(self).addOverlay && character(self).addOverlay(mds(textOf(name)))));
+        answer("oCNpc::RemoveOverlay", "", (self, name) => { const c = character(self); if (c && c.removeOverlay && ++acts) c.removeOverlay(mds(textOf(name))); return 0; });
+        answer("oCNpc::ApplyTimedOverlayMds", "", (self, name, bits) => { const c = character(self); return bool(++acts && c && c.addOverlay && c.addOverlay(mds(textOf(name)), Math.max(1, toFloat(bits)))); });
+        const setAttribute = (self, id, value) => {
+            u32(self + N.attribute + id * 4, value);
+            if (id === 0 || id === 2) collect(self);
+            return 0;
+        };
+        answer("oCNpc::SetAttribute", "", setAttribute);
+        answer("oCNpc::ChangeAttribute", "", (self, id, by) => {
+            const now = union.i32(self + N.attribute + id * 4) + (by | 0), most = id === 0 || id === 2 ? union.i32(self + N.attribute + (id + 1) * 4) : 0x7FFFFFFF;
+            return setAttribute(self, id, Math.max(0, Math.min(most, now)));
+        });
+        answer("oCNpc::GetTalentSkill", "", (self, id) => character(self) && character(self).talent ? character(self).talent(id | 0) : 0);
+        answer("oCNpc::IsHostile", "", (self, other) => bool(character(self) && character(other) && character(self).attitude(character(other)) === 0));
+        answer("oCNpc::GetPermAttitude", "", (self, other) => { const a = character(self), b = character(other); return a && b && a.permAttitude ? a.permAttitude(b) : 2; });
+        answer("oCNpc::IsMonster", "", self => bool(character(self) && character(self).guild > 16));
+        answer("oCNpc::IsDead", "", self => bool(character(self) && character(self).dead));
+        answer("oCNpc::IsUnconscious", "", self => bool(character(self) && character(self).unconscious));
+        answer("oCNpc::GetBodyState", "", self => { const c = character(self); return c && c.dead ? BODY.dead : c && c.unconscious ? BODY.unconscious : BODY.stand; });
+        answer("oCNpc::HasTorch", "", self => bool(character(self) && character(self).torch));
+        answer("oCNpc::IsSelfPlayer", "", self => bool(isHero(self)));
+        answer("oCNpc::GetInstanceName", "", (self, at) => give(at, character(self) ? character(self).instance : ""));
+        answer("oCNpc::GetName", "", (self, at) => give(at, character(self) ? character(self).name : ""));
+        // what is near and in the focus is seen; the game itself looks for the focus with the walls
+        answer("oCNpc::FreeLineOfSight", "", () => 1);
+
+        // --- its things
+        const find = (self, test) => { const i = bagOf(self).find(test); return i === undefined ? undefined : i; };
+        const enough = (i, n) => i !== undefined && i.count >= Math.max(1, n | 0) ? i.ptr : 0;
+        answer("oCNpc::IsInInv", "oCItem *", (self, item, n) => items.has(item) ? enough(find(self, i => sameName(i, items.get(item).instance)), n) : 0);
+        answer("oCNpc::IsInInv", "(int,", (self, index, n) => enough(find(self, byIndex(index)), n));
+        answer("oCNpc::IsInInv", "zSTRING", (self, name, n) => { const t = textOf(name); return enough(find(self, i => sameName(i, t)), n); });
+        const take = (self, i, n) => {
+            const c = character(self);
+            if (c === undefined || i === undefined || !c.removeItem) return 0;
+            c.removeItem(i.instance, Math.max(1, n | 0));
+            ++acts;
+            bagAt = -1;
+            return i.ptr;
+        };
+        answer("oCNpc::RemoveFromInv", "oCItem *", (self, item, n) => items.has(item) ? take(self, find(self, i => sameName(i, items.get(item).instance)), n) : 0);
+        answer("oCNpc::RemoveFromInv", "(int,", (self, index, n) => take(self, find(self, byIndex(index)), n));
+        answer("oCNpc::RemoveFromInv", "zSTRING", (self, name, n) => { const t = textOf(name); return take(self, find(self, i => sameName(i, t)), n); });
+        const add = (self, instance, n) => { const c = character(self); if (c && c.addItem && instance !== "") { c.addItem(instance, Math.max(1, n | 0)); bagAt = -1; ++acts; } };
+        answer("oCNpc::PutInInv", "oCItem *", (self, item) => { if (items.has(item)) add(self, items.get(item).instance, u32(item + I.amount)); return item; });
+        answer("oCNpc::PutInInv", "zSTRING", (self, name, n) => { const t = textOf(name); add(self, t, n); return enough(find(self, i => sameName(i, t)), 1); });
+        answer("oCNpcInventory::UnpackAllItems", "", self => { bagOf(self - N.inventory2); return 0; });
+        answer("oCNpcInventory::UnpackCategory", "", self => { bagOf(self - N.inventory2); return 0; });
+        answer("oCNpcInventory::GetAmount", "", (self, index) => { const i = find(self - N.inventory2, byIndex(index)); return i === undefined ? 0 : i.count; });
+        answer("oCNpcInventory::GetItem", "", (self, n) => { const all = bagOf(self - N.inventory2); return n < all.length ? all[n].ptr : 0; });
+        answer("oCNpcInventory::GetNumItemsInCategory", "", self => bagOf(self - N.inventory2).length);
+        for (const n of ["oCNpc::GetSlotItem", "oCNpc::GetRightHand", "oCNpc::GetLeftHand", "oCNpc::GetEquippedArmor"]) answer(n, "", () => 0);
+        answer("oCItem::GetName", "", (self, at) => give(at, textOf(self + I.name)));
+        answer("oCItem::GetInstanceName", "", (self, at) => give(at, items.has(self) ? items.get(self).instance : ""));
+
+        // --- the game
+        answer("oCGame::GetSelfPlayerVob", "", () => heroPtr);
+        answer("oCGame::GetGameWorld", "", () => worldPtr);
+        const time = () => game.world && game.world.time ? game.world.time() : { day: 0, hour: 12, minute: 0 };
+        answer("oCWorldTimer::GetDay", "", () => time().day);
+        answer("oCWorldTimer::GetTime", "", (self, hour, minute) => { const t = time(); u32(hour, t.hour); u32(minute, t.minute); return 0; });
+        answer("oCWorldTimer::GetTimeString", "", (self, at) => { const t = time(); return give(at, `${t.hour}:${String(t.minute).padStart(2, "0")}`); });
+
+        // --- what has no use here
+        answer("zCInput_Win32::GetState", "", () => 0, true);
+        answer("zCInput::IsBinded", "", () => 0);
+        answer("zERROR::Report", "", (self, level, id, text) => { log(`says: ${textOf(text)}`); return 0; });
+        answer("zCConsole::Register", "", () => 0);
+        answer("zCConsole::AddEvalFunc", "", () => 0);
+        answer("zCOption::ChangeDir", "", () => 1);
+        answer("zCOption::WriteString", "", () => 1);
+        answer("zCOption::InsertChangeHandler", "", () => 1);
+        // the sections of the settings, empty ones: a plugin reads the values with the functions of options.js
+        const sections = new Map(), entries = new Map();
+        const section = name => {
+            if (!sections.has(name)) { const p = union.alloc(fields.zCOptionSection.size + 0x20); makeText(p + fields.zCOptionSection.secName, name); sections.set(name, p); }
+            return sections.get(name);
+        };
+        answer("zCOption::GetSectionByName", "", (self, name) => section(textOf(name).toUpperCase()));
+        answer("zCOption::GetEntryByName", "", (self, sec, name) => {
+            const key = `${sec} ${textOf(name).toUpperCase()}`;
+            if (!entries.has(key)) { const p = union.alloc(fields.zCOptionEntry.size + 0x20); makeText(p + fields.zCOptionEntry.varName, textOf(name)); makeText(p + fields.zCOptionEntry.varValue, ""); entries.set(key, p); }
+            return entries.get(key);
+        });
+        // a texture is known by its name; the pictures are drawn by views.js
+        const textures = new Map();
+        answer("zCTexture::Load", "", name => {
+            const t = textOf(name).toUpperCase();
+            if (!textures.has(t)) { const p = make("zCTexture", 0x100); makeText(p + N.objectName, t); textures.set(t, p); }
+            return textures.get(t);
+        });
+        answer("zCParser::SetInstance", "", () => 1);
+    }
+
+    const bits = new DataView(new ArrayBuffer(4));
+    const toFloat = v => { bits.setUint32(0, v); return bits.getFloat32(0); };
+
+    return {
+        define, refresh, paint, npcObject, acts: () => acts,
+        collect: () => { for (const p of collectLater) collect(p); },
+        character, gamePtr: () => gamePtr, infoPtr: () => infoPtr,
+        /// another world has other characters
+        forget() { people.clear(); who.clear(); written.clear(); mobs.clear(); around = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear(); }
+    };
+}
+
+exports.createObjects = createObjects;

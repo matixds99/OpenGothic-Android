@@ -3,6 +3,7 @@
 
 const { createViews } = require("./views.js");
 const { createOptions } = require("./options.js");
+const { createObjects } = require("./objects.js");
 
 const ATR_STRENGTH = 4, ATR_DEXTERITY = 5;
 const POINT = 64;                       // DAM_POINT
@@ -11,15 +12,12 @@ const POINT = 64;                       // DAM_POINT
 const weaponMode = who => who.weaponState < 2 ? who.weaponState : who.weaponState + 1;
 
 /// `symbol(name)` looks into the scripts of the game: {index, value} or null
-function createRuntime({ union, engine, log, symbol, display, store }) {
-    // the characters that the plugins have seen: they remember the addresses, so a character keeps its own
-    const objects = new Map();          // id -> address
-    const characters = new Map();       // address -> the character of the last call
+function createRuntime({ union, engine, log, symbol, display, store, gothic, game: world }) {
     // the hit with a weapon that runs now (attributeBonus)
     let attacker = null, attackerPtr = 0, victimPtr = 0, weaponPtr = 0, damagePtr = 0;
     // the hit of OnDamage: true when the original function was reached
     let reached = false;
-    let hero = null, gamePtr = 0, inputPtr = 0;
+    let hero = null, inputPtr = 0;
     const symbols = new Map();          // address of a zCPar_Symbol -> value
     const symbolPtr = new Map();        // name -> address
     const off = new Set();              // the places where a plugin has failed
@@ -36,12 +34,16 @@ function createRuntime({ union, engine, log, symbol, display, store }) {
         union.call(engine.zstring.create, ptr, textPtr);
     };
     const views = createViews({ union, view: engine.view, text: zstring, makeText, display });
+    // the characters, their things and the world: a character keeps its address, because the plugins remember it
+    const objects = createObjects({ union, gothic, engine, game: world, makeText, textOf: zstring, symbol, weaponMode, log });
+    const characters = { get: ptr => objects.character(ptr), has: ptr => objects.character(ptr) !== undefined };
     const options = createOptions({ union, option: engine.option, text: zstring, makeText, store });
 
     function define() {
         const { npc, parser, game } = engine;
         for (const address of engine.zstring.methods) union.allow(address);
         for (const [begin, end] of engine.ranges) union.allow(begin, end);
+        objects.define();
 
         union.define(npc.getAttribute, { args: 1 }, (self, id) => {
             const who = isAttacker(self) ? attacker : characters.get(self);
@@ -66,11 +68,7 @@ function createRuntime({ union, engine, log, symbol, display, store }) {
         options.define();
         views.define();
 
-        // the game itself: zeros, and only while a world is there
-        gamePtr = union.alloc(0x400);
-        for (let i = 0; i < 0x400; i += 4) union.u32(gamePtr + i, 0);
-        const information = union.alloc(0x100);
-        union.define(game.information, { cdecl: true }, () => information);
+        union.define(game.information, { cdecl: true }, () => objects.infoPtr());
         union.define(game.informationFinished, {}, () => !(hero && hero.talking));
         union.define(game.slotDir, { args: 2 }, (self, result) => { makeText(result, "current\\"); return result; });
         // the keys: there is no keyboard on a phone
@@ -118,52 +116,18 @@ function createRuntime({ union, engine, log, symbol, display, store }) {
     ];
     const isServed = ([address, size]) => served.some(([b, e]) => address < e && address + size > b);
 
-    /// the character in the memory of the plugins, with the fields that they read
-    function object(who) {
-        const { npc } = engine;
-        let ptr = objects.get(who.id);
-        if (ptr === undefined) {
-            ptr = union.alloc(npc.size);
-            objects.set(who.id, ptr);
-            union.u32(ptr, npc.vtable);
-            union.u32(ptr + npc.inventory, npc.inventoryVtable);
-        }
-        characters.set(ptr, who);
-        return ptr;
-    }
-
-    function update(who) {
-        const { npc } = engine;
-        const ptr = object(who);
-        const target = who.target;
-        union.u32(ptr + npc.fightMode, weaponMode(who));
-        union.u32(ptr + npc.instance, who.instanceId);
-        union.u32(ptr + npc.enemy, target ? object(target) : 0);
-        for (let i = 0; i < npc.aiVarCount; ++i) union.u32(ptr + npc.aiVars + i * 4, who.aiVar(i) || 0);
-        if (who.isPlayer) union.u32(npc.player, ptr);
-        return ptr;
-    }
-
-    /// what the plugins read of the player in every frame
-    function updatePlayer(who) {
-        const { npc } = engine;
+    /// what the plugins find in the memory in this frame
+    function refresh(dt, who) {
         hero = who;
-        if (who === null) { union.u32(npc.player, 0); return; }
-        const ptr = object(who);
-        attributesOf(who).forEach((v, i) => union.u32(ptr + npc.attributes + i * 4, v));
-        for (const [field, v] of [["level", who.level], ["experience", who.experience], ["experienceNext", who.experienceNext], ["learningPoints", who.learningPoints],
-                                  ["instance", who.instanceId], ["fightMode", weaponMode(who)]])
-            union.u32(ptr + npc[field], v);
-        union.u32(npc.player, ptr);
+        objects.refresh(dt);
     }
 
     /// a world is there or not: the plugins look at the pointer of the game
-    function setGame(on) { union.u32(engine.game.pointer, on ? gamePtr : 0); }
+    function setGame(on) { union.u32(engine.game.pointer, on ? objects.gamePtr() : 0); }
 
     /// another world has other characters
     function forget() {
-        objects.clear();
-        characters.clear();
+        objects.forget();
         hero = null;
         union.u32(engine.npc.player, 0);
     }
@@ -192,8 +156,8 @@ function createRuntime({ union, engine, log, symbol, display, store }) {
     function isHitAllowed(hit, player) {
         if (!union.isPatched(onDamageEntry, 4) && !union.isPatched(engine.npc.onDamage, 5)) return true;
         return guarded("the hits", true, () => {
-            if (player) update(player);
-            const from = update(hit.attacker), to = update(hit.victim);
+            if (player) union.u32(engine.npc.player, objects.paint(player, true));
+            const from = objects.paint(hit.attacker, true), to = objects.paint(hit.victim, true);
             fillDamage(from, to, hit.type);
             reached = false;
             union.call(union.u32(onDamageEntry), to, damagePtr);
@@ -224,7 +188,7 @@ function createRuntime({ union, engine, log, symbol, display, store }) {
         });
     }
 
-    return { define, matches, isServed, attributeBonus, isHitAllowed, forget, updatePlayer, setGame, views, options };
+    return { define, matches, isServed, attributeBonus, isHitAllowed, forget, refresh, collect: objects.collect, acts: objects.acts, setGame, views, options };
 }
 
 exports.createRuntime = createRuntime;

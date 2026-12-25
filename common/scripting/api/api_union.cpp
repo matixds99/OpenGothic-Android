@@ -392,6 +392,8 @@ JSValue text(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
 void api::installUnion(JSContext* ctx) {
   JSValue global = JS_GetGlobalObject(ctx);
   JSValue o      = JS_NewObject(ctx);
+  // 2: the streams of the C++ library and texts without the core. A mod with newer tables needs them
+  JS_SetPropertyStr(ctx,o,"version",JS_NewInt32(ctx,2));
   js::fn(ctx,o,"open",     open,     0);
   js::fn(ctx,o,"list",     list,     0);
   js::fn(ctx,o,"load",     load,     1);

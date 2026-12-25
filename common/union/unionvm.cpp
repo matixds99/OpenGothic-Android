@@ -90,6 +90,7 @@ Vm::Vm():cpu(mem), heap(mem,HeapBegin,HeapSize) {
     };
   setupWindows();
   setupWindows2();
+  setupStreams();
   }
 
 ptr32_t Vm::mapImage(const Image& pe, ptr32_t base) {
@@ -196,8 +197,17 @@ ptr32_t Vm::importOf(const std::string& dll, const std::string& name, bool fromE
     // the original code that runs (union.allow) takes the memory from the core, when a plugin has loaded it
     cpu.traps[a] = [this,name](X86Cpu& c) {
       const auto f = exportOf("SHW32.DLL",name);
-      if(f==0)
-        throw Fault("the function of Shw32.dll "+name+" is not loaded");
+      if(f==0) {
+        // no plugin needs the core, but the texts of the engine take memory: shi_malloc, shi_calloc, shi_realloc, shi_free, shi_delete
+        const char* own = name=="#258" ? "malloc" : name=="#265" ? "calloc" : name=="#257" ? "realloc" : name=="#259" || name=="#250" ? "free" : nullptr;
+        const auto  w   = own==nullptr ? windows.end() : windows.find(own);
+        if(w==windows.end())
+          throw Fault("the function of Shw32.dll "+name+" is not loaded");
+        const uint32_t r = w->second.fn(c);
+        c.s.r[X86Cpu::EAX] = r;
+        c.ret(w->second.bytes);
+        return;
+        }
       c.s.eip = f;
       };
     return a;
