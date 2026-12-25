@@ -11,13 +11,14 @@ const tables = require("./tables.js");
 const VOB = { npc: 130, item: 129, mob: 133, inter: 134, door: 137, container: 136 };
 const MOB_CLASS = m => m.container ? "oCMobContainer" : m.door ? "oCMobDoor" : "oCMobInter";
 const DEXTERITY = 5;
+const WEAPONS = ["", "FIST", "1H", "1H", "2H", "BOW", "CBOW", "MAG", "", ""];   // the kinds of oCNpc::fmode in the names of the animations
 const BODY = { stand: 0, unconscious: 24, dead: 23 };        // BS_* without the flags
 const NEAR = 3000, SOME = 4, EVERY = 500;                    // cm around the hero; characters in a frame; ms between two looks around
 
 /// `game` has the objects of the game: {player, npcs, focus}. `makeText(ptr, text)` makes a zSTRING, `textOf(ptr)` reads one,
 /// `symbol(name)` looks into the scripts, `weaponMode(who)` is oCNpc::fmode
 function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log, sound, nameOf }) {
-    const { fields, vtables, classes, functions, own, variables, silent } = tables[gothic];
+    const { fields, vtables, classes, functions, own, variables, silent, empty, animations } = tables[gothic];
     const N = fields.oCNpc, I = fields.oCItem, G = fields.oCGame, W = fields.oCWorld, V = fields.oCNpcInventory, M = fields.oCMobInter;
     const u32 = union.u32, f32 = union.f32;
 
@@ -31,7 +32,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
     let acts = 0;                                            // how many times a plugin has changed something in the game
 
     // --- objects that are only there: a plugin asks for them, nothing of the game is in them
-    let worldPtr = 0, gamePtr = 0, infoPtr = 0, timerPtr = 0;
+    let worldPtr = 0, gamePtr = 0, infoPtr = 0, timerPtr = 0, ticker = 0;
     const listNode = data => { const n = union.alloc(12); u32(n + 4, data); return n; };
     function make(cls, size) {
         const ptr = union.alloc((size || fields[cls].size) + 0x40);
@@ -49,6 +50,14 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         let before = head;
         objects.forEach((o, i) => { put(nodes[i], shadowOf(nodes[i]), 4, o); put(before, before === head ? s : shadowOf(before), 8, nodes[i]); before = nodes[i]; });
         put(before, before === head ? s : shadowOf(before), 8, 0);
+    }
+
+    /// a world has pointers to its lists of the things, the characters and the items
+    const worldLists = { npcs: 0, items: 0 };
+    function newWorld() {
+        const w = make("oCWorld");
+        for (const at of [W.voblist, W.voblist_npcs, W.voblist_items]) u32(w + at, listNode(0));
+        return w;
     }
 
     function place(ptr, s, F, x, y, z, degrees, size, height) {
@@ -113,6 +122,8 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         return ptr;
     }
 
+    let gameMan = 0;
+    const settingsOf = { find: () => undefined };             // options.js
     const attributesOf = c => [c.health, c.maxHealth, c.mana, c.maxMana, c.strength, c.dexterity];
     const paintedAt = new Map(), vars = new Map();           // address -> the frame; the AIVAR that are in the memory
     let frameNo = 0;
@@ -220,6 +231,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         ++frameNo;
         collectLater.clear();
         clock();
+        tickTimer(dt);
         const hero = game.player;
         if (!hero || hero.valid === false) { heroPtr = 0; u32(engine.npc.player, 0); return; }
         heroPtr = paint(hero, true);
@@ -232,7 +244,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
             since = 0;
             next = 0;
             around = game.npcs.nearby(NEAR);
-            fillList(worldPtr + W.voblist_npcs, [heroPtr, ...around.map(npcObject)]);
+            fillList(worldLists.npcs, [heroPtr, ...around.map(npcObject)]);
         }
         // the others in turns
         for (let i = 0; i < SOME && next < around.length; ++i, ++next) if (around[next].valid !== false) { const p = paint(around[next], true); collectLater.add(p); }
@@ -253,8 +265,26 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
     /// a text that is given back: the plugin has made a place for it
     const give = (at, text) => { makeText(at, text); return at; };
 
+    /// ztimer: how long the last frame has taken. Everything that a plugin lets go on or fade away counts with it
+    let ticks = 0, total = 0, frameTime = 16.7;
+    /// every frame of the game, also the ones that the plugins do not see
+    function countFrame(dt) {
+        if (dt > 0) frameTime += (Math.min(dt, 1000) - frameTime) * 0.05;
+    }
+    function tickTimer(dt) {
+        const T = fields.zCTimer;
+        total += dt;
+        ticks = Math.round(total);
+        f32(ticker + T.factorMotion, 1);
+        f32(ticker + T.frameTimeFloat, dt);
+        f32(ticker + T.totalTimeFloat, total);
+        if (T.frameTimeFloatSecs !== undefined) { f32(ticker + T.frameTimeFloatSecs, dt / 1000); f32(ticker + T.totalTimeFloatSecs, total / 1000); }
+        u32(ticker + T.frameTime, Math.round(dt));
+        u32(ticker + T.totalTime, ticks);
+    }
+
     const HOUR = 250000;                                     // of the clock of the engine
-    const time = () => game.world && game.world.time ? game.world.time() : { day: 0, hour: 12, minute: 0 };
+    const time = () => (game.world && game.world.time ? game.world.time() : null) || { day: 0, hour: 12, minute: 0 }; // null: there is no world, in the menu
     function clock() {
         const t = time(), s = shadowOf(timerPtr);
         putFloat(timerPtr, s, 0, (t.hour + t.minute / 60) * HOUR);
@@ -266,8 +296,9 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         // the classes know their base classes, the constructors of the program would have told them
         for (const [, [at, base]] of Object.entries(classes)) u32(at + fields.zCClassDef.baseClassDef, base);
 
-        worldPtr = make("oCWorld");
-        fillList(worldPtr + W.voblist_npcs, []);
+        worldPtr = newWorld();
+        worldLists.npcs = u32(worldPtr + W.voblist_npcs);
+        worldLists.items = u32(worldPtr + W.voblist_items);
         gamePtr = union.alloc(G.size + 0x40);
         u32(gamePtr, vtables.oCGame);
         u32(gamePtr + G.world, worldPtr);
@@ -276,8 +307,17 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         clock();
         infoPtr = union.alloc(fields.oCInformationManager.size + 0x40);
         u32(infoPtr + fields.oCInformationManager.IsDone, 1);
+        // the windows of a dialog, which OpenGothic draws itself: a plugin changes only the colors in them
+        for (const w of ["DlgStatus", "DlgTrade", "DlgChoice"]) u32(infoPtr + fields.oCInformationManager[w], union.alloc(0x200));
         u32(gamePtr + G.infoman, union.alloc(0x100));          // the infos of the characters: none
 
+        // the plugins may call many functions of the engine that have nothing to give back. The ones that are not done here are left out, the log
+        // tells about each of them once
+        for (const [address, args, name] of empty) {
+            let told = false;
+            const skip = () => { if (!told) { told = true; log(`${name} of the engine is not done here`); } return 0; };
+            union.define(address, args < 0 ? { args: -args - 1, cdecl: true } : { args }, skip);
+        }
         // the renderer, the sound, the archives: they are there, and what a plugin asks of them does nothing
         for (const [address, args, isFloat] of silent) union.define(address, { args, float: isFloat === 1 }, () => 0);
         const globals = {};
@@ -287,7 +327,10 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
             if (isPointer) u32(address, ptr);
             globals[name] = ptr;
         }
-        u32(globals.gameMan + fields.CGameManager.savegameManager, union.alloc(0x100));
+        ticker = globals.ztimer;
+        tickTimer(0);
+        gameMan = globals.gameMan;
+        u32(gameMan + fields.CGameManager.savegameManager, union.alloc(0x100));
         answer("oCObjectFactory::CreateItem", "", (self, index) => {
             const ptr = make("oCItem");
             u32(ptr + I.type, VOB.item);
@@ -303,7 +346,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         lastMade = factoryOwn;
         factoryAt = variables.zfactory[0];
         for (let i = 0; i < 64 && factorySlot < 0; ++i) if (u32(vtables.oCObjectFactory + i * 4) === factoryOwn) factorySlot = i * 4;
-        answer("oCObjectFactory::CreateWorld", "", () => { const w = make("oCWorld"); fillList(w + W.voblist_npcs, []); return w; });
+        answer("oCObjectFactory::CreateWorld", "", newWorld);
         // a picture of the background by its texture: views.js knows it by the name
         answer("zCView::InsertBack", "zCTexture *", (self, texture) => texture === 0 ? 0 : union.call(engine.view.functions.insertBack, self, texture + N.objectName));
         answer("zCView::DefPrintwin", "", () => 0);
@@ -332,11 +375,41 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         answer("oCNpc::GetNextEnemy", "", self => character(self) && character(self).target ? npcObject(character(self).target) : 0);
         answer("oCNpc::GetInteractMob", "", () => 0);
         const models = new Map(), managers = new Map();      // of a character -> address
-        const owners = new Map();                            // a model -> its character
+        const owners = new Map(), aniNames = new Map();      // a model -> its character, an animation -> its name
         answer("oCNpc::GetModel", "", self => {
+            withNumbers(self);
             if (!models.has(self)) { const m = make("zCModel", 0x400); models.set(self, m); owners.set(m, self); }
             return models.get(self);
         });
+        // the numbers of the animations are the same for all characters: the place in the list below
+        const names = [], anis = new Map();
+        const numbers = animations.flatMap(([at, name, count]) => {
+            if (count === 1) return [[at, names.push(name)]];
+            const [begin, rest] = [name.slice(0, 2), name.slice(2)];        // S_RUNL with a sword is S_1HRUNL, T_RUN_2_RUNL is T_1HRUN_2_1HRUNL
+            return WEAPONS.slice(0, count).map((w, i) => [at + i * 4, names.push(begin + w + rest.replace("_2_", `_2_${w}`))]);
+        });
+        const numbered = new Set();
+        const withNumbers = self => {
+            if (numbered.has(self)) return;
+            numbered.add(self);
+            const at = u32(self + N.anictrl);
+            if (at !== 0) for (const [place, number] of numbers) u32(at + place, number);
+        };
+        answer("zCModel::GetAniFromAniID", "", (self, number) => {
+            const name = names[(number | 0) - 1];
+            if (name === undefined) return 0;
+            if (!anis.has(name)) { const a = union.alloc(0x100); anis.set(name, a); aniNames.set(a, name); }
+            return anis.get(name);
+        });
+        answer("zCModel::IsAniActive", "", (self, ani) => {
+            const c = character(owners.get(self)), name = aniNames.get(ani);
+            return bool(name !== undefined && c && c.animation && (c.animation() || []).some(a => String(a[0]).toUpperCase() === name));
+        });
+        const skyPtr = make("zCSkyControler_Outdoor", 0x800);
+        answer("zCWorld::GetActiveSkyControler", "", () => skyPtr);
+        answer("CGameManager::MenuEnabled", "", () => 1);
+        answer("vidGetFPSRate", "", () => Math.max(1, Math.round(1000 / Math.max(1, frameTime))));
+        for (const n of ["oCNpc::AssessQuietSound_S", "oCNpc::AssessFightSound_S"]) answer(n, "", () => 0);
         answer("zCVob::GetEM", "", self => { if (!managers.has(self)) managers.set(self, make("zCEventManager", 0x80)); return managers.get(self); });
         const has = (c, mds) => c !== undefined && (c.overlays || []).some(o => o.toUpperCase().replace(/\.MDS$/, "") === mds.toUpperCase().replace(/\.MDS$/, ""));
         answer("zCModel::HasAppliedModelProtoOverlay", "", (self, name) => bool(has(character(owners.get(self)), textOf(name))));
@@ -482,7 +555,6 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         answer("oCItem::GetInstance", "", self => u32(self + I.instanz));
         answer("zCConsole::AddEvalFunc", "", () => 0);
         answer("zCOption::ChangeDir", "", () => 1);
-        answer("zCOption::WriteString", "", () => 1);
         answer("zCOption::InsertChangeHandler", "", () => 1);
         // the sections of the settings, empty ones: a plugin reads the values with the functions of options.js
         const sections = new Map(), entries = new Map();
@@ -494,20 +566,29 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         answer("zCOption::GetEntryByName", "", (self, sec, name) => {
             const key = `${sec} ${textOf(name).toUpperCase()}`;
             if (!entries.has(key)) { const p = union.alloc(fields.zCOptionEntry.size + 0x20); makeText(p + fields.zCOptionEntry.varName, textOf(name)); makeText(p + fields.zCOptionEntry.varValue, ""); entries.set(key, p); }
+            const value = settingsOf.find(sec === 0 ? "" : textOf(sec + fields.zCOptionSection.secName), textOf(name));
+            if (value !== undefined && textOf(entries.get(key) + fields.zCOptionEntry.varValue) !== value) makeText(entries.get(key) + fields.zCOptionEntry.varValue, value);
             return entries.get(key);
         });
         // a texture is known by its name; the pictures are drawn by views.js
-        const textures = new Map();
-        answer("zCTexture::Load", "", name => {
-            const t = textOf(name).toUpperCase();
-            if (!textures.has(t)) { const p = make("zCTexture", 0x100); makeText(p + N.objectName, t); textures.set(t, p); }
-            return textures.get(t);
-        });
+        answer("zCTexture::Load", "", name => textures.of(textOf(name)));
     }
 
     /// The bars of the screen, made by the code of the program as at the start of a game. OpenGothic draws its own ones; a plugin asks these for
     /// their places. The windows of zCView have to be answered already
     function makeBars() {
+        const V = engine.view.functions, screen = u32(engine.view.screen);
+        for (const at of [G.game_text, G.pause_screen, ...Array.from({ length: 6 }, (_, i) => G.array_view + i * 4)]) {
+            const ptr = union.alloc(engine.view.size);
+            union.call(V.create, ptr);
+            u32(gamePtr + at, ptr);
+            union.call(V.insertItem, screen, ptr, 0);
+        }
+        // the window of the start screen, where the plugins write their version: it is over when they run, nothing shows it
+        const start = union.alloc(engine.view.size);
+        union.call(V.create, start);
+        u32(gameMan + fields.CGameManager.initScreen, start);
+        u32(gameMan + fields.CGameManager.vidScreen, screen);
         const create = functions["oCViewStatusBar::oCViewStatusBar"][0][0], init = functions["oCViewStatusBar::Init"][0][0], ONE = 0x3F800000;
         for (const [bar, x, y] of [["hpBar", 100, 7800], ["manaBar", 6700, 7800], ["swimBar", 3400, 7800], ["focusBar", 3400, 100]]) {
             const ptr = union.alloc(0x200);
@@ -517,11 +598,21 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         }
     }
 
+    const loaded = new Map(), pictures = new Map();          // NAME -> address and back
+    const textures = {
+        of(name) {
+            const t = name.trim().toUpperCase();
+            if (!loaded.has(t)) { const p = make("zCTexture", 0x100); makeText(p + N.objectName, t); loaded.set(t, p); pictures.set(p, t); }
+            return loaded.get(t);
+        },
+        name: at => pictures.get(at) || ""
+    };
+
     const bits = new DataView(new ArrayBuffer(4));
     const toFloat = v => { bits.setUint32(0, v); return bits.getFloat32(0); };
 
     return {
-        define, answer, makeBars, refresh, paint, npcObject, itemObject, collectOf: collect,
+        define, answer, countFrame, settings: settingsOf, textures, makeBars, refresh, paint, npcObject, itemObject, collectOf: collect,
         /// before and after a function of the scripts that a plugin calls: the game is right in both directions
         collectAll: () => { for (const p of collectLater) collect(p); },
         again: () => { bagAt = -1; for (const p of collectLater) { const c = who.get(p); if (c !== undefined && c.valid !== false) paint(c, true); } },

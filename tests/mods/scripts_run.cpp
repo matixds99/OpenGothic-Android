@@ -219,6 +219,31 @@ int main(int argc, char** argv) {
   const char* version = std::getenv("SCRIPTS_VERSION");
   host.unionFile    = [version](const std::string& p, std::string& f) { if(version==nullptr || p.find("ab_version.txt")==std::string::npos) return false; f = version; return true; };
   host.unionExists  = [](const std::vector<std::string>& p) { return p.size()==2 && p[1].starts_with("AB_") ? 1 : 0; };
+  // SCRIPTS_INI: "bMainDiff=1,bSkipLogo=1" of the section AST
+  std::map<std::string,std::string> ini;
+  if(const char* t = std::getenv("SCRIPTS_INI"))
+    for(std::string s = t; !s.empty();) {
+      const auto end = s.find(','), eq = s.find('=');
+      if(eq<end)
+        ini["AST."+s.substr(0,eq)] = s.substr(eq+1,end==std::string::npos ? end : end-eq-1);
+      s = end==std::string::npos ? "" : s.substr(end+1);
+      }
+  host.unionSetting = [&](const std::string& s, const std::string& n, std::string& v) {
+    auto i = ini.find(s+"."+n);
+    if(i==ini.end())
+      return false;
+    v = i->second;
+    return true;
+    };
+  host.unionKeep = [&](const std::vector<std::array<std::string,3>>& all) {
+    for(auto& v:all) {
+      ini[v[0]+"."+v[1]] = v[2];
+      if(std::getenv("SCRIPTS_TRACE"))
+        std::printf("  Gothic.ini: [%s] %s=%s\n",v[0].c_str(),v[1].c_str(),v[2].c_str());
+      }
+    };
+  uint64_t now = 1000000;                                  // a frame takes 16 ms, however long this program needs for it
+  host.unionClock   = [&] { return now; };
   host.unionResource= [](const std::string& n) { return n.starts_with("NB_"); };
   host.unionValue   = game::scriptValue;
   host.unionRead    = [&](const std::string& n, std::string& f) { f = n=="SHW32.DLL" ? core : n==name ? file : ""; return !f.empty(); };
@@ -226,7 +251,7 @@ int main(int argc, char** argv) {
     JSValue g = JS_GetGlobalObject(ctx);
     js::fn(ctx,g,"person",person,2);
     JS_FreeValue(ctx,g);
-    for(const std::string& code:{world,std::string(AROUND)+"globalThis.player = new Person(0); world.name = () => ''; globalThis.npcs = {nearby: () => [], get: () => null, all: () => []};"}) {
+    for(const std::string& code:{world,std::string(AROUND)+"globalThis.player = new Person(0); world.name = () => ''; world.time = () => null; globalThis.npcs = {nearby: () => [], get: () => null, all: () => []};"}) {
       JSValue v = JS_Eval(ctx,code.c_str(),code.size(),"world",JS_EVAL_TYPE_GLOBAL);
       if(JS_IsException(v))
         std::fprintf(stderr,"the world is wrong\n");
@@ -247,7 +272,7 @@ int main(int argc, char** argv) {
   auto* mod = host.find("union");
   if(mod==nullptr || !host.reset(*mod))
     std::printf("the mod does not start\n");
-  const auto tick = [&] { host.emit("tick",[](JSContext* ctx) { JSValue o = JS_NewObject(ctx); JS_SetPropertyStr(ctx,o,"dt",JS_NewInt32(ctx,16)); return o; }); };
+  const auto tick = [&] { now += 16; host.emit("tick",[](JSContext* ctx) { JSValue o = JS_NewObject(ctx); JS_SetPropertyStr(ctx,o,"dt",JS_NewInt32(ctx,16)); return o; }); };
   tick();
   log();
 
@@ -256,7 +281,7 @@ int main(int argc, char** argv) {
     if(how=="frames") {
       const int n = std::max(1,std::atoi(what.c_str()));
       bool      k = false;
-      host.evaluate(*mod,"world.name = () => 'NEWWORLD.ZEN'; 0",k);
+      host.evaluate(*mod,"world.name = () => 'NEWWORLD.ZEN'; world.time = () => ({day: 0, hour: 8, minute: 0}); 0",k);
       worldThere = true;
       std::vector<double> ms;
       for(int f=0; f<n; ++f) {
@@ -268,6 +293,23 @@ int main(int argc, char** argv) {
       std::sort(ms.begin(),ms.end());
       std::printf("  the middle one %.2f ms, the worst %.2f ms\n",ms[ms.size()/2],ms.back());
       std::printf("  the hero: life %d of %d, level %d, experience %d, learning points %d\n",people[0]->h->attribute[0],people[0]->h->attribute[1],people[0]->h->level,people[0]->h->exp,people[0]->h->lp);
+      if(std::getenv("SCRIPTS_DRAW")!=nullptr) {
+        std::string r = host.evaluate(*mod,"pictureNow.map(i => JSON.stringify(i)).join('|')",k);
+        for(size_t p=0; (p=r.find('|',p))!=std::string::npos;)
+          r.replace(p,1,"\n    ");
+        std::printf("  on the screen:\n    %s\n",r.c_str());
+        }
+      log();
+      continue;
+      }
+    if(how=="new" || how=="load" || how=="level") {
+      // another game or another world, then some frames of it
+      bool k = false;
+      host.evaluate(*mod,how=="level" ? "world.name = () => 'OLDWORLD.ZEN'; 0" : "sessionNow = {number: sessionNow.number+1, loaded: "+std::string(how=="load" ? "true" : "false")+"}; 0",k);
+      for(int f=0; f<200; ++f)
+        tick();
+      std::printf("== %s\n",how.c_str());
+      std::printf("  the hero: life %d of %d, level %d\n",people[0]->h->attribute[0],people[0]->h->attribute[1],people[0]->h->level);
       log();
       continue;
       }

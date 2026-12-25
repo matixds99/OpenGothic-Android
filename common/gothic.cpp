@@ -969,6 +969,13 @@ void Gothic::settingsSetS(std::string_view sec, std::string_view name, std::stri
   instance->onSettingsChanged();
   }
 
+void Gothic::settingsKeep(const std::vector<std::array<std::string,3>>& values) {
+  for(auto& v:values)
+    if(!v[0].empty() && !v[1].empty())
+      instance->iniFile->set(v[0],v[1],std::string_view(v[2]));
+  instance->iniFile->flush();
+  }
+
 float Gothic::settingsGetF(std::string_view sec, std::string_view name) {
   if(name.empty())
     return 0;

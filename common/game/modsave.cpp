@@ -41,8 +41,10 @@ void ModSave::erase(const std::string& mod, const std::string& key) {
     m->second.erase(key);
   }
 
-void ModSave::clear() {
+void ModSave::clear(bool isLoaded) {
   std::lock_guard<std::mutex> guard(sync);
+  loaded = isLoaded;
+  ++games;
   data.clear();
   touched = Tempest::Application::tickCount();
   }

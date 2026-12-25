@@ -79,7 +79,7 @@ const speedButton = () => { if (typeof touch !== "undefined") touch.fastForward(
 const hex = v => "0x" + v.toString(16).toUpperCase();
 
 // what the plugins of Union 1.0 give to its core, the numbers are the places in the table of the core, see union.event
-const GAME_ENTRY = 0, GAME_INIT = 1, GAME_LOOP = 3, LOAD_GAME_END = 9, LEVEL_END = 11, DEFINE_EXTERNALS = 16, PRE_LOOP = 17, POST_LOOP = 18, APPLY_OPTIONS = 20;
+const GAME_ENTRY = 0, GAME_INIT = 1, GAME_LOOP = 3, NEW_GAME_BEGIN = 6, NEW_GAME_END = 7, LOAD_GAME_BEGIN = 8, LOAD_GAME_END = 9, LEVEL_BEGIN = 10, LEVEL_END = 11, DEFINE_EXTERNALS = 16, PRE_LOOP = 17, POST_LOOP = 18, APPLY_OPTIONS = 20;
 let inWorld = "", initialised = false, optionsChanged = false;
 
 // which plugin has asked for a setting: {"SECTION.key": name}, `asking` is the one that runs now
@@ -91,11 +91,27 @@ function judge(p) {
     const missing = p.patches.filter(x => !runtime.isServed(x));
     const works = p.patches.length - missing.length;
     const gives = runtime.externals.count(p.name), asked = runtime.externals.used(p.name);
+    const off = p.parts ? `\n${p.parts} of its parts are off, the log tells which` : "";
     const functions = gives === 0 ? "" : `, ${gives} functions for the scripts of the game, ${asked} of them were called`;
-    if (p.draws || p.acts) { p.state = p.error ? "part" : "works"; p.detail = (p.draws ? "draws on the screen" : "changes the game") + functions + (p.error ? `\n${p.error}` : ""); return; }
+    if (p.draws || p.acts) { p.state = p.error || p.parts ? "part" : "works"; p.detail = (p.draws ? "draws on the screen" : "changes the game") + functions + off + (p.error ? `\n${p.error}` : ""); return; }
     p.state = p.patches.length === 0 ? "idle" : missing.length === 0 ? "works" : works > 0 || asked > 0 ? "part" : "loaded";
     p.detail = `${works}/${p.patches.length} hooks` + functions + (missing.length > 0 ? ", missing: " + missing.slice(0, 8).map(x => hex(x[0])).join(" ") : "") +
-        (p.error ? `\n${p.error}` : "");
+        off + (p.error ? `\n${p.error}` : "");
+}
+
+/// The functions inside of a plugin that have failed: it goes on without them. The log tells every one once
+let failures = 0;
+function lookForFailures() {
+    if (!union.failures) return;
+    for (const f of union.failures(failures)) {
+        ++failures;
+        const p = plugins.find(x => x.name === f.plugin);
+        console.warn(`${f.plugin}: a part of it is off, ${f.place}: ${f.why}`);
+        if (p === undefined) continue;
+        p.parts = (p.parts || 0) + 1;
+        if (runtime !== null) runtime.views.partOff(p.name);
+        judge(p);
+    }
 }
 
 /// an event for all plugins; the ones without a function for it are not asked again
@@ -105,9 +121,11 @@ function send(id) {
         try {
             const drawn = runtime.views.count, acts = runtime.acts();
             asking = p.name;
+            runtime.views.by(p.name);
             runtime.symbols.pull();
             const patches = union.event(p.name, id);
             runtime.symbols.push();
+            lookForFailures();
             if (!p.draws && runtime.views.count > drawn) { p.draws = true; judge(p); report(); }
             if (!p.acts && runtime.acts() > acts) { p.acts = true; judge(p); report(); }
             if (patches === null) { p.silent.add(id); continue; }
@@ -116,6 +134,7 @@ function send(id) {
             runtime.symbols.restore();
             p.silent.add(id);
             if (id === GAME_INIT) p.broken = true;      // it has not made its things: nothing more can work
+            if (id === GAME_INIT || id === GAME_LOOP) runtime.views.hide(p.name);
             p.error = `event ${id}: ${e.message}`;
             judge(p);
             console.warn(`${p.name}: ${p.error}`);
@@ -135,6 +154,7 @@ function setSetting(id, value) {
     if (old !== undefined) delete all[old];
     if (value !== undefined) all[id] = value;
     optionsChanged = true;
+    if (runtime !== null) runtime.options.changed(id);
     storage.set("settings", all);
     storage.save();
     if (tools !== null) { tools.apply(); speedButton(); }
@@ -346,14 +366,16 @@ function start() {
                 get player() { return hero(); }, get npcs() { return typeof npcs === "undefined" ? null : npcs; },
                 get focus() { return typeof focus === "undefined" ? null : focus; }, get world() { return typeof world === "undefined" ? null : world; }
             },
-            store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], seen: (id, normal) => { if (!askedBy.has(id)) askedBy.set(id, asking); seen(id, normal); } }
+            store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], set: (id, v) => { storage.set("settings", { ...settings(), [sameId(settings(), id)]: v }); storage.save(); }, seen: (id, normal) => { if (!askedBy.has(id)) askedBy.set(id, asking); seen(id, normal); } }
         });
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
         r.define();
         runtime = r;
         time("the program of the game");
     } catch (e) {
-        message = e.message;
+        message = `The plugins that run as DLL do not start: ${e.message}`;
+        for (const p of plugins) if (!p.own && !isOff(p.name)) { p.state = "failed"; p.detail = e.message; }
+        console.warn(message);
         return;
     }
     for (const p of plugins) {
@@ -424,32 +446,52 @@ function refresh(dt) {
     }
 }
 
+const SHORTEST = 12, LONGEST = 66;      // ms between two frames of the plugins
+let cost = 0, told = false;             // ms that one of their frames takes, about
+let inGame = -1, owed = 0, lastPicture = [];
+
 /// what the plugins draw in this frame
 function frame(dt) {
     if (runtime === null || typeof world === "undefined") return [];
     const name = world.name();
-    if (name !== inWorld) {
-        const first = inWorld === "";
+    const session = savegame.game ? savegame.game() : { number: 0, loaded: true };
+    if (name !== inWorld || (name !== "" && session.number !== inGame)) {
+        const another = session.number !== inGame || inWorld === "", first = inGame === -1;
         inWorld = name;
         runtime.leave(name !== "");
         runtime.setGame(true);
         if (name !== "") {
             if (!refresh(0)) return [];
             begin();
-            send(first ? LOAD_GAME_END : LEVEL_END);
+            // the first one is for what the plugins remember of the game before
+            const [before, after] = !another ? [LEVEL_BEGIN, LEVEL_END] : session.loaded ? [LOAD_GAME_BEGIN, LOAD_GAME_END] : [NEW_GAME_BEGIN, NEW_GAME_END];
+            if (!first) send(before);
+            send(after);
+            inGame = session.number;
         }
     }
-    if (name === "") return [];
-    if (!refresh(dt)) return [];
+    if (name === "") { lastPicture = []; return []; }
+    // The plugins are made for about 60 frames in a second. A phone with 90 or 120 would run them twice as often for nothing: the frames between
+    // show the same picture again. A big plugin on a slow phone gets a third of the time and not all of it
+    owed += dt;
+    runtime.countFrame(dt);
+    if (owed < Math.max(SHORTEST, Math.min(LONGEST, cost * 3)) && !optionsChanged) return lastPicture.slice();
+    const passed = owed, start = Date.now();
+    owed = 0;
+    if (!refresh(passed)) { lastPicture = []; return []; }
     runtime.views.begin();
     if (optionsChanged) { optionsChanged = false; send(APPLY_OPTIONS); }
     for (const id of [PRE_LOOP, GAME_LOOP, POST_LOOP]) send(id);
+    runtime.options.keep();
     const acts = runtime.acts();
     runtime.collect();
     if (runtime.acts() > acts) for (const p of plugins) if (p.loaded && !p.acts && !p.silent.has(GAME_LOOP)) { p.acts = true; judge(p); }
     if (frames % 300 === 0) for (const p of plugins) if (p.loaded && runtime.externals.used(p.name) !== p.asked) { p.asked = runtime.externals.used(p.name); judge(p); }
     if (++frames === SOON || frames === LONG) for (const p of plugins) if (doesNothing(p, frames === LONG)) setUseless(p.name, p.detail);
-    return runtime.views.end();
+    lastPicture = runtime.views.end().slice();
+    cost += (Math.min(200, Date.now() - start) - cost) * 0.05;
+    if (!told && frames >= 600) { told = true; console.log(`the plugins that run as DLL take ${cost.toFixed(1)} ms of a frame`); }
+    return lastPicture.slice();
 }
 
 events.on("tick", e => {

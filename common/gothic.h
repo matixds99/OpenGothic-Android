@@ -1,7 +1,9 @@
 #pragma once
 
+#include <array>
 #include <string>
 #include <memory>
+#include <vector>
 #include <thread>
 
 #include <Tempest/Signal>
@@ -233,6 +235,8 @@ class Gothic final {
     static uint64_t                       settingsGeneration() { return settingsGen; }
     static std::string_view               settingsGetS(std::string_view sec, std::string_view name);
     static void                           settingsSetS(std::string_view sec, std::string_view name, std::string_view val);
+    /// {section, name, value} of a modification, saved at once. Nobody is told: the program itself does not use them
+    static void                           settingsKeep(const std::vector<std::array<std::string,3>>& values);
     static float                          settingsGetF(std::string_view sec, std::string_view name);
     static void                           settingsSetF(std::string_view sec, std::string_view name, float val);
     static float                          settingsSoundVolume();

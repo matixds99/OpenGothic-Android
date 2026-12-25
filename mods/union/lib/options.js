@@ -1,7 +1,9 @@
-// zCOption, the settings that a plugin reads. The player changes them in the tab Union, the rest is what the plugin takes
-// when nothing is set.
+// zCOption, the settings that a plugin reads and writes. The ones that the player has changed in the tab Union come first, then Gothic.ini of the
+// game, then what the plugin takes when nothing is set.
 "use strict";
 
+// what OpenGothic itself reads: a plugin gets back what it has written there, the file stays as it is
+const OURS = new Set(["GAME", "VIDEO", "SOUND", "KEYS", "ENGINE", "INTERNAL", "PERFORMANCE", "OPTIONS", "SKY_OUTDOOR", "RENDERER_D3D", "MOBILE"]);
 const DIR_SYSTEM = 0, DIR_SAVEGAMES = 2;
 
 /// `store` keeps {"SECTION.key": value} and what the plugins take without one (seen)
@@ -10,13 +12,44 @@ function createOptions({ union, option, text, makeText, store }) {
     const bits = new DataView(new ArrayBuffer(4));
     const toFloat = v => { bits.setUint32(0, v); return bits.getFloat32(0); };
 
+    const written = new Map(), waiting = new Map();      // "SECTION.KEY" -> the text; the ones that are not in the file yet
+    const nameOf = (section, key) => `${section}.${key}`.toUpperCase();
+    /// the text of a setting, undefined when it is nowhere
+    function find(section, key) {
+        const own = written.get(nameOf(section, key));
+        if (own !== undefined) return own;
+        const set = store.get(`${section.toUpperCase()}.${key}`);
+        if (set !== undefined) return set === true ? "1" : set === false ? "0" : String(set);
+        const file = union.setting ? union.setting(section, key) : null;
+        return file === null ? undefined : file;
+    }
+    const YES = /^\s*(true|yes|on)\s*$/i;
+    const number = t => YES.test(t) ? 1 : parseFloat(t) || 0;
     function read(kind, section, key, normal) {
         const id = `${section.toUpperCase()}.${key}`;
-        const set = store.get(id);
-        const value = set === undefined ? normal : kind === "text" ? String(set) : kind === "bool" ? Number(set) !== 0 : kind === "int" ? Math.trunc(Number(set)) || 0 : Number(set) || 0;
+        const set = find(section, key);
+        const value = set === undefined ? normal : kind === "text" ? set : kind === "bool" ? number(set) !== 0 : kind === "int" ? Math.trunc(number(set)) : number(set);
         store.seen(id, normal);
         known.set(id, { id, section, key, kind, normal, value });
         return value;
+    }
+
+    function write(section, key, value, temporary) {
+        const id = nameOf(section, key);
+        if (key === "" || find(section, key) === value) return 1;
+        written.set(id, value);
+        // the choice of the player in the tab would come before the file at the next start
+        if (!temporary && store.set && store.has(`${section.toUpperCase()}.${key}`)) store.set(`${section.toUpperCase()}.${key}`, value);
+        if (!temporary && !OURS.has(section.toUpperCase())) waiting.set(id, [section, key, value]);
+        return 1;
+    }
+    /// the file is written between two frames and not more often than once in a second: a new game writes many settings while it loads
+    let last = 0;
+    function keep(now = Date.now()) {
+        if (waiting.size === 0 || now - last < 1000) return;
+        last = now;
+        if (union.keepSettings) union.keepSettings([...waiting.values()]);
+        waiting.clear();
     }
 
     function define() {
@@ -31,8 +64,15 @@ function createOptions({ union, option, text, makeText, store }) {
                 return result;
             });
         }
-        for (const address of option.write) union.define(address, { args: 4 }, () => 1);
-        for (const address of option.exists) union.define(address, { args: 2 }, (self, section, key) => store.has(`${text(section).toUpperCase()}.${union.str(key)}`));
+        // (section, key, value, temporary); a zSTRING lies on the stack itself, its text is the third word
+        for (const [f, name] of [[option.write, key => key === 0 ? "" : union.str(key)], [option.writeNamed, text]]) {
+            union.define(f.bool, { args: 4 }, (self, section, key, v, temporary) => write(text(section), name(key), v ? "1" : "0", temporary));
+            union.define(f.int, { args: 4 }, (self, section, key, v, temporary) => write(text(section), name(key), String(v | 0), temporary));
+            union.define(f.dword, { args: 4 }, (self, section, key, v, temporary) => write(text(section), name(key), String(v >>> 0), temporary));
+            union.define(f.float, { args: 4 }, (self, section, key, v, temporary) => write(text(section), name(key), String(Math.round(toFloat(v) * 1e6) / 1e6), temporary));
+            union.define(f.text, { args: 8 }, (self, section, key, a, b, at, c, d, temporary) => write(text(section), name(key), at === 0 ? "" : union.str(at), temporary));
+        }
+        for (const address of option.exists) union.define(address, { args: 2 }, (self, section, key) => find(text(section), union.str(key)) !== undefined);
 
         // the folders of the game (zTOptionPaths), see openFile of the emulator
         const folders = new Map();
@@ -46,7 +86,7 @@ function createOptions({ union, option, text, makeText, store }) {
         });
     }
 
-    return { define, list: () => [...known.values()] };
+    return { define, find, keep, changed: id => written.delete(id.toUpperCase()), list: () => [...known.values()] };
 }
 
 exports.createOptions = createOptions;

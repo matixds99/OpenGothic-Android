@@ -212,7 +212,7 @@ UNION_INLINE bool X86Cpu::quick(const uint8_t* p) {
     case 0xEB: s.eip = from+2+s8(p+1); return true;
     case 0xE8: s.eip = from+5; branch(from+5+u32(p+1),true);  return true;
     case 0xE9: s.eip = from+5; branch(from+5+u32(p+1),false); return true;
-    case 0xC3: s.eip = from+1; s.eip = pop(); return true;
+    case 0xC3: ret(0); return true;
     case 0x0F: {
       const uint8_t o2 = p[1];
       if(o2>=0x80 && o2<=0x8F) {
@@ -341,8 +341,23 @@ void X86Cpu::setEflags(uint32_t f) {
 void X86Cpu::branch(ptr32_t to, bool call) {
   if(to-branchBase<branchSize && onBranch)
     onBranch(begin,to,call);
-  if(call)
+  if(call) {
+    if(watched && parts.size()<PartDepth) {
+      Part p;
+      p.to   = to;
+      p.back = s.eip;
+      p.top  = s.top;
+      p.tag  = s.tag;
+      std::memcpy(p.r,s.r,sizeof(p.r));
+      if(onPart(p))
+        return;
+      if(p.to!=0) {
+        parts.push_back(p);
+        partEnd = p.r[ESP]-4;
+        }
+      }
     push(s.eip);
+    }
   s.eip = to;
   }
 
@@ -562,8 +577,8 @@ void X86Cpu::step() {
     case 0xB8: case 0xB9: case 0xBA: case 0xBB: case 0xBC: case 0xBD: case 0xBE: case 0xBF:
       if(p66) setReg<uint16_t>(lo,fetch<uint16_t>()); else s.r[lo] = fetch<uint32_t>();
       return;
-    case 0xC2: { const uint32_t n = fetch<uint16_t>(); s.eip = pop(); s.r[ESP] += n; return; }
-    case 0xC3: s.eip = pop(); return;
+    case 0xC2: ret(fetch<uint16_t>()); return;
+    case 0xC3: ret(0); return;
     case 0xC9: s.r[ESP] = s.r[EBP]; s.r[EBP] = pop(); return;
     case 0xCC: throw Fault("breakpoint at "+hex(begin));
     case 0xCD: throw Fault("interrupt at "+hex(begin));

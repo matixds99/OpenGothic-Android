@@ -422,8 +422,13 @@ bool Vm::event(const std::string& plugin, uint32_t ev) {
     }
   const bool start  = ev<=Game_Init;
   const auto before = start ? textNow() : std::vector<uint8_t>();
-  for(auto f:fn)
-    call(f,0,0,{},start ? LoadBudget : CallBudget);
+  running = &*p;
+  for(auto f:fn) {
+    if(ev==Game_Entry)
+      call(f,0,0,{},LoadBudget); else
+      runParts(f,start ? LoadBudget : CallBudget);
+    }
+  running = nullptr;
   if(start && !fn.empty())
     for(auto& c:changes(before))
       p->patches.push_back(c);
@@ -450,6 +455,87 @@ void Vm::define(ptr32_t address, uint32_t bytes, std::function<uint32_t(X86Cpu&)
     };
   }
 
+/// An answer of the host may call the plugins again: the parts of the event outside of it wait
+struct Unwatched {
+  explicit Unwatched(X86Cpu& c):c(c),on(c.watched),end(c.partEnd),part(std::move(c.parts)) { c.watched = false; c.partEnd = 0; c.parts.clear(); }
+  ~Unwatched() { c.watched = on; c.partEnd = end; c.parts = std::move(part); }
+  X86Cpu&                   c;
+  bool                      on;
+  uint32_t                  end;
+  std::vector<X86Cpu::Part> part;
+  };
+
+/// How many bytes of arguments a function takes from the stack: the RET before the padding (INT3) that Visual C++ writes behind a function
+uint32_t Vm::argumentsOf(ptr32_t a) const {
+  for(int i=0; i<4 && mem.isMapped(a,5) && mem.read<uint8_t>(a)==0xE9; ++i)
+    a += 5+mem.read<uint32_t>(a+1);
+  for(uint32_t i=0; i<0x40000 && mem.isMapped(a+i,4); ++i) {
+    const auto c = mem.read<uint8_t>(a+i);
+    if(c==0xC3 && mem.read<uint8_t>(a+i+1)==0xCC)
+      return 0;
+    if(c==0xC2 && mem.read<uint8_t>(a+i+2)==0 && mem.isMapped(a+i+3) && mem.read<uint8_t>(a+i+3)==0xCC && mem.read<uint8_t>(a+i+1)%4==0)
+      return mem.read<uint8_t>(a+i+1);
+    }
+  return 0;
+  }
+
+/// The function of an event. When something inside of it fails, the machine goes back to the call of the first two levels that has led there, and
+/// goes on behind it as if the function had given 0. When its caller fails too, that one is given up. An event with nothing to give up fails.
+void Vm::runParts(ptr32_t function, uint64_t budget) {
+  Unwatched    outer{cpu};
+  const auto saved = cpu.s;
+  const auto skip  = [this](const X86Cpu::Part& p) {
+    std::memcpy(cpu.s.r,p.r,sizeof(p.r));
+    cpu.s.r[X86Cpu::ESP] += argumentsOf(p.to);
+    cpu.s.r[X86Cpu::EAX]  = 0;
+    cpu.s.top = p.top;
+    cpu.s.tag = p.tag;
+    cpu.s.df  = false;
+    cpu.s.eip = p.back;
+    };
+  cpu.onPart  = [this,skip](const X86Cpu::Part& p) {
+    const auto i = failedAt.find(p.back);
+    if(i==failedAt.end() || failed[i->second].count<MostFailures)
+      return false;
+    skip(p);
+    return true;
+    };
+  cpu.push(ReturnPad);
+  cpu.s.df    = false;
+  cpu.s.eip   = function;
+  cpu.watched = true;
+  for(uint32_t tries=0;; ++tries) {
+    try {
+      cpu.run(ReturnPad,budget);
+      break;
+      }
+    catch(const Fault& e) {
+      std::string what = e.what();
+      if(what.find(" [")==std::string::npos)
+        what += " ["+place(cpu.s.eip)+callers()+"]";
+      mem.write<uint32_t>(Teb,0xFFFFFFFFu);
+      // a function of Windows or of the engine is not a part: how many arguments it takes is not known
+      while(!cpu.parts.empty() && (running==nullptr || cpu.parts.back().to-running->base>=running->size))
+        cpu.dropPart();
+      if(cpu.parts.empty() || tries>=256 || what.find("wants to end the game")!=std::string::npos) {
+        cpu.s = saved;
+        throw Fault(what);
+        }
+      const auto p = cpu.parts.back();
+      cpu.dropPart();
+      auto [i,isNew] = failedAt.emplace(p.back,failed.size());
+      if(isNew)
+        failed.push_back({running->name,place(p.to),"",0});
+      auto& f = failed[i->second];
+      f.why   = what;
+      // an endless loop costs a long time, once is enough
+      f.count = what.find("too long")!=std::string::npos ? MostFailures : f.count+1;
+      skip(p);
+      }
+    }
+  cpu.s = saved;
+  }
+
 /// "ZNOFRIENDLYFIRE.DLL+0x1234" for the messages
 std::string Vm::place(ptr32_t a) const {
   const Module* best = nullptr;
@@ -459,6 +545,27 @@ std::string Vm::place(ptr32_t a) const {
   if(a<DllBegin || a>=nextDll || best==nullptr)
     return hex(a);
   return best->name+"+"+hex(a-best->base);
+  }
+
+/// who has called the function that runs now, the last three by their frames (ebp): " < A.DLL+0x10 < A.DLL+0x20"
+std::string Vm::callers() const {
+  std::string ret;
+  ptr32_t     at = cpu.s.r[X86Cpu::EBP];
+  // a call of a function that is not there: who has called is still on the top of the stack
+  if(!mem.isMapped(cpu.s.eip) && mem.isMapped(cpu.s.r[X86Cpu::ESP],4))
+    ret += " < "+place(mem.read<uint32_t>(cpu.s.r[X86Cpu::ESP]));
+  for(int i=0; i<Callers; ++i) {
+    if(at<StackTop-StackSize || at>StackTop-8 || at%4!=0)
+      break;
+    const auto from = mem.read<uint32_t>(at+4), next = mem.read<uint32_t>(at);
+    if(from==ReturnPad || from<0x10000)
+      break;
+    ret += " < "+place(from);
+    if(next<=at)
+      break;
+    at = next;
+    }
+  return ret;
   }
 
 /// The core makes a list of all addresses in the code of the exe and looks through it, or through all bytes, for every hook that
@@ -665,6 +772,7 @@ void Vm::addTo(ptr32_t array, const std::vector<uint32_t>& values) {
   }
 
 uint32_t Vm::call(ptr32_t address, uint32_t ecx, uint32_t edx, const std::vector<uint32_t>& args, uint64_t budget) {
+  Unwatched  outer{cpu};
   const auto saved = cpu.s;
   try {
     for(size_t i=args.size(); i>0; --i)
@@ -679,7 +787,7 @@ uint32_t Vm::call(ptr32_t address, uint32_t ecx, uint32_t edx, const std::vector
   catch(const Fault& e) {
     std::string what = e.what();
     if(what.find(" [")==std::string::npos)
-      what += " ["+place(cpu.s.eip)+"]";
+      what += " ["+place(cpu.s.eip)+callers()+"]";
     cpu.s = saved;
     mem.write<uint32_t>(Teb,0xFFFFFFFFu);
     throw Fault(what);
@@ -690,6 +798,7 @@ uint32_t Vm::call(ptr32_t address, uint32_t ecx, uint32_t edx, const std::vector
   }
 
 void Vm::run(ptr32_t start, ptr32_t stop, uint32_t (&regs)[8]) {
+  Unwatched  outer{cpu};
   const auto saved = cpu.s;
   const uint32_t esp = cpu.s.r[X86Cpu::ESP];
   std::memcpy(cpu.s.r,regs,sizeof(regs));
@@ -703,7 +812,7 @@ void Vm::run(ptr32_t start, ptr32_t stop, uint32_t (&regs)[8]) {
   catch(const Fault& e) {
     std::string what = e.what();
     if(what.find(" [")==std::string::npos)
-      what += " ["+place(cpu.s.eip)+"]";
+      what += " ["+place(cpu.s.eip)+callers()+"]";
     cpu.s = saved;
     mem.write<uint32_t>(Teb,0xFFFFFFFFu);
     throw Fault(what);
@@ -779,7 +888,9 @@ std::string Vm::format(ptr32_t fmt, ptr32_t args, bool wideText) const {
 
 void Vm::setupWindows() {
   using C = X86Cpu;
-  const auto ms = [] {
+  const auto ms = [this] {
+    if(clock)
+      return clock();
     return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
     };
   const auto constant = [](uint32_t v) { return [v](C&) { return v; }; };

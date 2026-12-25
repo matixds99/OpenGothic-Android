@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <unordered_map>
+#include <vector>
 
 #include "guestmem.h"
 
@@ -37,6 +38,15 @@ class X86Cpu final {
 
     using Trap = std::function<void(X86Cpu&)>;
 
+    /// A call that can be given up: how the machine was before it (parts, see Vm::runParts)
+    struct Part {
+      ptr32_t  to   = 0;            // the function
+      ptr32_t  back = 0;            // where it comes back
+      uint32_t r[8] = {};
+      uint8_t  top  = 0, tag = 0;
+      };
+    static constexpr size_t PartDepth = 2;
+
     explicit X86Cpu(GuestMem& mem):mem(mem) {}
 
     GuestMem&  mem;
@@ -49,15 +59,23 @@ class X86Cpu final {
     ptr32_t    branchBase = 0;
     uint32_t   branchSize = 0xFFFFFFFFu;
 
+    /// the calls of the first levels that run now, while `watched`. onPart is asked before each of them, true: it is not called, onPart has moved
+    /// the machine behind it
+    std::vector<Part>                parts;
+    bool                             watched = false;
+    std::function<bool(const Part&)> onPart;
+    uint32_t                         partEnd = 0;  // the place of the return address of the last of `parts`
+
     /// runs until eip is `stop`; a Fault after `budget` instructions
     void     run(ptr32_t stop, uint64_t budget = 20'000'000);
 
     void     push(uint32_t v) { s.r[ESP]-=4; mem.write<uint32_t>(s.r[ESP],v); }
+    void     dropPart() { parts.pop_back(); partEnd = parts.empty() ? 0 : parts.back().r[ESP]-4; }
     uint32_t pop()            { const uint32_t v = mem.read<uint32_t>(s.r[ESP]); s.r[ESP]+=4; return v; }
     /// an argument of the function whose trap runs
     uint32_t arg(uint32_t i) const { return mem.read<uint32_t>(s.r[ESP]+4+i*4); }
     /// the end of a trap: the return to the caller, `bytes` of arguments are taken from the stack
-    void     ret(uint32_t bytes) { s.eip = pop(); s.r[ESP]+=bytes; }
+    void     ret(uint32_t bytes) { if(s.r[ESP]==partEnd) dropPart(); s.eip = pop(); s.r[ESP]+=bytes; }
 
     double   fpop() { const double v = st(0); s.tag &= uint8_t(~(1u<<s.top)); s.top = (s.top+1)&7; return v; }
     void     fpush(double v) { s.top = (s.top+7)&7; s.tag |= uint8_t(1u<<s.top); s.st[s.top] = v; }

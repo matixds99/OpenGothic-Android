@@ -35,7 +35,8 @@ globalThis.effects = { particles: () => true, add: () => 0, move: () => false, r
 globalThis.items = { nearby: () => [], corpses: () => [], removeTorches: () => 0 };
 globalThis.hud = { configure() { }, refreshLabels() { } };
 globalThis.touch = { fastForward() { }, speed: () => 1, toggleSpeed() { }, buttons() { } };
-globalThis.savegame = { get: (k, d) => d, set: () => true, age: () => 0, quickLoad() { } };
+globalThis.sessionNow = { number: 1, loaded: false };
+globalThis.savegame = { get: (k, d) => d, set: () => true, age: () => 0, quickLoad() { }, game: () => sessionNow };
 // the functions of the scripts that the plugins define: callScripts() calls each of them once with something for every argument
 globalThis.answers = {};
 // a variable for every name that is asked, a number; `scriptCalls` are the functions that a plugin has called

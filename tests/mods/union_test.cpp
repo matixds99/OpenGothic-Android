@@ -615,7 +615,7 @@ check("the functions", externals.list().map(e => [e.name, e.result, e.types]), [
 check("its value", [externals.run("DOUBLE", [20]), externals.run("DOUBLE", [-1]), externals.run("NOBODY", [])], [41, -1, undefined]);
 check("one that fails", [externals.run("BROKEN", []), externals.run("BROKEN", []), failed, externals.count("T.DLL"), externals.used("T.DLL")], [undefined, undefined, ["BROKEN"], 1, 1]);
 // a function of the scripts that a plugin calls: a text is on the stack itself
-check("a call of the scripts", [union.call(parser.callFunc, 0, parser.object, 20, 3, 0, 0, union.u32(string("abc") + 8), 3, 3), called], [9, [[20, 3, "abc"]]]);
+check("a call of the scripts", [union.u32(union.call(parser.callFunc, 0, parser.object, 20, 3, 0, 0, union.u32(string("abc") + 8), 3, 3)), called], [9, [[20, 3, "abc"]]]);
 console.log("externals: ok");
 )js";
 

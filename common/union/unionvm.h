@@ -56,6 +56,8 @@ class Vm final {
     GuestHeap heap;
     /// what the core of Union calls the engine: 1 Gothic 1, 2 Gothic Sequel, 3 Gothic 2, 4 Night of the Raven
     uint32_t  engine = 4;
+    /// the time in milliseconds, for tests; empty: the clock of the computer
+    std::function<uint64_t()> clock;
     /// messages: what the plugins do not have here
     std::function<void(const std::string&)> log;
     /// the file of a DLL that a plugin needs (SHW32.DLL, the core of Union 1.0, or another plugin), false: there is none
@@ -78,7 +80,18 @@ class Vm final {
     /// the address of an export of a loaded DLL, 0: there is none
     ptr32_t       exportOf(const std::string& module, const std::string& name) const;
     /// Calls the function of the plugin for the event, false: it has none. What it changes in the exe is added to its patches.
+    /// A plugin does its work in many functions that it calls one after another. One that fails is given up and the others go on, see runParts.
     bool          event(const std::string& plugin, uint32_t event);
+
+    /// a function of a plugin that has failed inside of an event; it is not called any more after MostFailures times
+    struct Failure {
+      std::string plugin;
+      std::string place;            // the function
+      std::string why;              // of the last time
+      uint32_t    count = 0;
+      };
+    static constexpr uint32_t MostFailures = 3;
+    const std::vector<Failure>& failures() const { return failed; }
 
     /// The host answers for the function of the engine; `bytes` is what it takes from the stack (the arguments of
     /// thiscall and stdcall, 0 for cdecl). A plugin may hook it: the function begins with a NOP of 5 bytes.
@@ -125,6 +138,14 @@ class Vm final {
     std::string   wstr(ptr32_t a, uint32_t limit = 65536) const;
     void          writeWide(ptr32_t dst, const std::string& s);
     std::string   place(ptr32_t a) const;
+    std::string   callers() const;
+    void          runParts(ptr32_t function, uint64_t budget);
+    uint32_t      argumentsOf(ptr32_t function) const;
+    std::vector<Failure>                    failed;
+    std::unordered_map<ptr32_t,size_t>      failedAt;       // the place of the call -> its number in `failed`
+    const Plugin*                           running = nullptr;
+
+    static constexpr int Callers = 4;
     ptr32_t       dynamicCast(ptr32_t object, int32_t delta, ptr32_t target) const;
     int           kindOf(const std::string& path) const;
     uint32_t      openFile(const std::string& path, bool write);

@@ -516,7 +516,7 @@ const zenkit::VNpc* applyWorld(World& world, const Records& records, Counters& c
 }
 
 GameSession::GameSession(const OriginalSave& src) {
-  ModSave::inst().clear();
+  ModSave::inst().clear(true);
   zenkit::SaveGame save(zenkit::GameVersion::GOTHIC_2);
   save.load(src.dir);
   const std::string current = worldStem(save.metadata.world);

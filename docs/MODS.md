@@ -217,7 +217,7 @@ What the player looks at. `focus.get()` → `null` or `{kind, name, ...}`: `"npc
 `touch.buttons([{id, text, image, on}, null, ...])` - up to 4 buttons on the screen of a phone, `null` keeps a place free, so the others do not move. The player can move them in the editor of the buttons. `touch.fastForward(on)` shows the button of the speed, `touch.speed()`, `touch.toggleSpeed()`.
 
 ### `savegame`
-What belongs to the game that runs: `savegame.get(key, default)`, `savegame.set(key, value)` (anything that is JSON, 256 KB of a mod). It is empty in a new game and comes back with the savegame. `savegame.age()` → ms since the game was saved or loaded, `savegame.quickLoad()`.
+What belongs to the game that runs: `savegame.get(key, default)`, `savegame.set(key, value)` (anything that is JSON, 256 KB of a mod). It is empty in a new game and comes back with the savegame. `savegame.age()` → ms since the game was saved or loaded, `savegame.game()` → `{number, loaded}`: the number is another one for every game that is begun or loaded, `loaded` is false in a new one, `savegame.quickLoad()`.
 
 ### `input`
 `input.isDown(key)`.

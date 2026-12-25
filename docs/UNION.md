@@ -51,18 +51,30 @@ A plugin of Union 1.0 is loaded with the real `Shw32.dll`, which places its hook
 (`Game_Entry`, `Game_Init`, `Game_Loop`, ...): `union.event(name, number)` calls one of them. The mod does it when the game starts,
 when the first world is there and in every frame. The numbers are the places in the table of the core
 (`unionvm.h`). zSTRING and the memory are the original code of the exe (`union.allow`), the
-settings (`zCOption`) answer what is set in the tab Union or the default, the symbols of the scripts come from the game. A character keeps one address
+settings (`zCOption`) answer what is set in the tab Union, then `Gothic.ini`, then the default, the symbols of the scripts come from the game. A character keeps one address
 as long as the world stays, because the plugins remember it.
 
 Functions of the engine that call nothing virtual and nothing of Windows run as they are in the program of the player, on the objects of the
 mod (`own` in `tables.js`). The other code of the engine does not run. A call of a function without an answer is an error of the plugin: the place
 is switched off and the game goes on as without the plugin.
 
+The function of an event is a list of calls (the loop of `UNION_ABI` has about 110). Each of them is a part of its own: when one fails, the VM takes the
+stack and the registers back to where it was called, goes on after it and does not call it again. Three failures at most are told of a plugin
+(`union.failures`), with the places that called it. A window over the whole screen that does not change for 3 s is not drawn when a part of its plugin is off:
+it is a fade that nobody ends.
+
+Simple functions of the engine that give nothing back and are not done here (`empty` in `tables.js`) do nothing, and the log names each of them once.
+
+The loop runs about 60 times in a second at most, and less often when it takes more than a third of the time. The log tells after 600 frames how long it takes.
+A new game sends the events 6 and 7, a savegame 8 and 9, another world 10 and 11 (`savegame.game()` tells which it is). What a plugin writes with
+`zCOption::Write...` goes to `Gothic.ini`, but not in the sections that OpenGothic reads itself (`OURS` in `options.js`).
+
 ## The object `union`
 
 `scripts()` → `[{name, where}]` (the `.D` files), `source(name)` → the text of one or `null`, `open()` → `false` without the program of the game, `list()` → `[{name, where}]`, `load(name)` → `{name, base, size, patches: [[address, size], ...]}`,
 `define(address, {args, cdecl, float}, fn)` (`fn(this, ...args)`, before the plugins are loaded), `allow(address[, end])` (the original code of
 this function or of this range may run), `event(name, number)` → the new patches or `null` (the plugin has no function for it), `call(address, ecx, ...args)`, `run(start, stop, {eax, ecx, edx, ebx, esp, ebp, esi, edi})` → the registers,
+`failures(from)` → `[{plugin, place, why}]`, `setting(section, name)` → the text in `Gothic.ini` or `null`, `keepSettings([[section, name, value], ...])`,
 `file(name, content)` (a file that the plugins find in any folder, it is not on the disk), `isPatched(address, size)`, `alloc(size)`, `free(address)`, `str(address[, text])`, `u8`, `u16`, `u32`, `i32`, `f32` `(address[, value])`.
 `watch(symbol, address, count)` puts the numbers of a variable of the scripts to an address, `pull()` and `push()` carry what has changed to the
 memory and back, `restore()` forgets what a plugin has written before it failed, `ints(address, count)` reads many numbers at once. `version` is 4.
@@ -86,7 +98,8 @@ A plugin may read the texts of a modification (`*.ini`, `*.txt` in `System`, `_w
 `tests/mods/scripts_run.cpp` runs the real scripts of a modification (`GOTHIC.DAT`) with a real plugin, without the game:
 `scripts_run . Gothic2.exe UNION_ABI.DLL GOTHIC.DAT dead:OGRE born:NONE_100_XARDAS talk:DIA_XARDAS_FIRSTEXIT_INFO frames:200`. It tells when a function
 of the plugin has lost `SELF`, `SCRIPTS_PUT=1 ... call:STARTUP_NEWWORLD` makes all characters of a world. It is built with the headers of the game and
-ZenKit, with `-fno-access-control`.
+ZenKit, with `-fno-access-control`. `load`, `new` and `level` go to another game or world, `SCRIPTS_DRAW=1` prints what is on the screen, `SCRIPTS_INI="bShowFPS=0"` sets
+settings of the section `AST`.
 
 `UNION_LOADING=1` plays the loading of a new game in a second thread with 1500 characters.
 `UNION_CALLS=1 union_run ...` calls every function that a plugin gives once and tells which of them fail.

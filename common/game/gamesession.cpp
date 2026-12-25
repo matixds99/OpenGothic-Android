@@ -69,7 +69,7 @@ void GameSession::HeroStorage::putToWorld(World& owner, std::string_view wayPoin
 
 
 GameSession::GameSession(std::string file) {
-  ModSave::inst().clear();
+  ModSave::inst().clear(false);
   cam.reset(new Camera());
 
   Gothic::inst().setLoadingProgress(0);
@@ -120,7 +120,7 @@ GameSession::GameSession(std::string file) {
   }
 
 GameSession::GameSession(Serialize &fin) {
-  ModSave::inst().clear();
+  ModSave::inst().clear(true);
   Gothic::inst().setLoadingProgress(0);
   setupSettings();
 

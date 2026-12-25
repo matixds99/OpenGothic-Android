@@ -40,13 +40,15 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
         union.str(textPtr, value);
         union.call(engine.zstring.assign, ptr, textPtr);
     };
-    const views = createViews({ union, view: engine.view, text: zstring, makeText, display });
+    const views = createViews({ union, view: engine.view, text: zstring, makeText, display, textures: { of: name => objects.textures.of(name), name: at => objects.textures.name(at) } });
     // the characters, their things and the world: a character keeps its address, because the plugins remember it
     const objects = createObjects({ union, gothic, engine, game: world, makeText, textOf: zstring, symbol, weaponMode, log, nameOf: index => { const s = scripts.symbol(index); return s === null ? "" : s.name; }, sound: typeof effects !== "undefined" && effects.sound ? name => effects.sound(name) : null });
     const characters = { get: ptr => objects.character(ptr), has: ptr => objects.character(ptr) !== undefined };
     const symbols = createSymbols({ union, scripts, answer: objects.answer, objects, makeText, setText, textOf: zstring, parserPtr: engine.parser.object, callFunc: engine.parser.callFunc });
     const externals = createExternals({ union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed });
     const options = createOptions({ union, option: engine.option, text: zstring, makeText, store });
+    objects.settings.find = options.find;
+    const countFrame = objects.countFrame;
 
     function define() {
         const { npc, game } = engine;
@@ -201,7 +203,7 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
         });
     }
 
-    return { define, matches, isServed, attributeBonus, isHitAllowed, leave, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, setGame, views, options, externals, symbols };
+    return { countFrame, define, matches, isServed, attributeBonus, isHitAllowed, leave, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, setGame, views, options, externals, symbols };
 }
 
 exports.createRuntime = createRuntime;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <filesystem>
@@ -224,6 +225,11 @@ class ModHost final {
     std::function<int(const std::vector<std::string>& path)>        unionExists;
     /// is there a file of this name in the archives of the game?
     std::function<bool(const std::string& name)>                    unionResource;
+    /// a setting of the game (Gothic.ini), false: there is none. unionKeep saves {section, name, value}
+    std::function<bool(const std::string& section, const std::string& name, std::string& value)> unionSetting;
+    std::function<void(const std::vector<std::array<std::string,3>>& values)> unionKeep;
+    /// the clock of the plugins in milliseconds, only tests have one
+    std::function<uint64_t()>                                       unionClock;
     /// a number of a variable of the scripts of the game (its 32 bits), read or written. false: there is none
     std::function<bool(uint32_t symbol, uint32_t at, uint32_t& bits, bool write)> unionValue;
     std::function<std::vector<UnionFile>()>                        unionScripts;   // the .D files, unionRead reads them too   // a file of the folder of the game, "System\\Gothic.ini"

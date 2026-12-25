@@ -26,13 +26,14 @@ FIELDS = {
     "oCNpcInventory": "contents npcContainer titleText invMode selectedItem offset maxSlotsCol maxSlotsColScr maxSlotsRow maxSlotsRowScr right frame inventory owner packAbility",
     "oCGame": "world csman camVob viewport singleStep game_drawall game_testmode showPlayerStatus hpBar manaBar swimBar focusBar infoman wldTimer game_text pause_screen array_view",
     "oCWorld": "voblist voblist_npcs voblist_items",
-    "oCInformationManager": "Npc Player IsDone Mode",
+    "oCInformationManager": "DlgStatus DlgTrade DlgChoice Npc Player IsDone Mode",
     "oCAniCtrl_Human": "npc walkmode hitAniID actionMode",
     "oCAIHuman": "npc walkmode",
     "oCMobInter": "objectName refCtr trafoObjToWorld bbox3D homeWorld type name focusOverride hp damage isDestroyed moveable takeable state state_num state_target sceme triggerTarget",
     "oCMobLockable": "keyInstance pickLockStr locked",
     "oCMobContainer": "contains containList",
-    "CGameManager": "savegameManager gameSession",
+    "CGameManager": "savegameManager gameSession initScreen vidScreen",
+    "zCTimer": "factorMotion frameTimeFloat totalTimeFloat frameTimeFloatSecs totalTimeFloatSecs lastTimer frameTime totalTime minFrameTime",
     "zCRnd_D3D": "vid_xdim vid_ydim vid_bpp",
     "zCClassDef": "className baseClassName scriptClassName baseClassDef classFlags classSize",
     "zCOptionSection": "secName entryList",
@@ -44,7 +45,7 @@ CLASSES = ("zCObject zCVob oCVob oCNpc oCItem oCMOB oCMobInter oCMobLockable oCM
 GLOBALS = {"zrenderer": "zCRnd_D3D", "zsound": "zCSndSys_MSS", "zmusic": "zCMusicSys_DirectMusic", "zarcFactory": "zCArchiverFactory", "zfactory": "oCObjectFactory", "gameMan": "CGameManager",
            "zoptions": "zCOption", "zgameoptions": "zCOption", "parser": "zCParser", "ztimer": "zCTimer", "zresMan": "zCResourceManager", "zsndMan": "zCSoundManager"}
 # the virtual functions of these do nothing and give 0
-SILENT = ("oCGame", "oCWorld", "oCNpc", "oCItem", "zCInput_Win32", "zCRnd_D3D", "zCSndSys_MSS", "zCMusicSys_DirectMusic", "zCArchiverFactory", "zCResourceManager", "zCModel", "zCEventManager")
+SILENT = ("oCGame", "oCWorld", "oCNpc", "oCItem", "zCInput_Win32", "zCRnd_D3D", "zCSndSys_MSS", "zCMusicSys_DirectMusic", "zCArchiverFactory", "zCResourceManager", "zCModel", "zCEventManager", "zCSkyControler_Outdoor")
 # functions with other functions inside that are not in the list of the plugins, but are safe
 MORE_OWN = ("zSTRING::`vector deleting destructor'", "zSTRING::`scalar deleting destructor'")
 # a variable of the scripts in the memory of the plugins, lib/symbols.js: these only read and write its fields
@@ -75,13 +76,15 @@ WANTED = {
     "zCModel::HasAppliedModelProtoOverlay": "zSTRING const &", "zCModel::IsAnimationActive": "",
     "zCOption::GetSectionByName": "", "zCOption::GetEntryByName": "", "zCOption::GetSection": "", "zCOption::WriteString": "", "zCOption::ChangeDir": "", "zCOption::InsertChangeHandler": "",
     "zCInput::IsBinded": "", "zERROR::Report": "", "zCView::Printwin": "", "zCConsole::Register": "", "zCConsole::AddEvalFunc": "", "zCTexture::Load": "zSTRING &", "oCGame::GetSelfPlayerVob": "", "oCGame::GetGameWorld": "",
-    "oCNpc::SetTalentSkill": "", "oCNpc::RemoveFromSlot": "zSTRING", "oCNpc::PutInSlot": "zSTRING", "oCNpc::CanUse": "", "oCNpc::TurnToEnemy": "", "oCNpc::StopFaceAni": "", "oCNpc::BeamTo": "", "oCItemContainer::GetContents": "", "zCVob::SetSleeping": "", "oCViewStatusBar::oCViewStatusBar": "(void)", "oCViewStatusBar::Init": "", "oCZoneMusic::GetHerostatus": "",
+    "oCNpc::SetTalentSkill": "", "oCNpc::RemoveFromSlot": "zSTRING", "oCNpc::PutInSlot": "zSTRING", "oCNpc::CanUse": "", "oCNpc::TurnToEnemy": "", "oCNpc::StopFaceAni": "", "oCNpc::BeamTo": "", "zCModel::GetAniFromAniID": "", "zCModel::IsAniActive": "", "zCWorld::GetActiveSkyControler": "", "CGameManager::MenuEnabled": "", "vidGetFPSRate": "", "oCNpc::AssessQuietSound_S": "", "oCNpc::AssessFightSound_S": "", "oCItemContainer::GetContents": "", "zCVob::SetSleeping": "", "oCViewStatusBar::oCViewStatusBar": "(void)", "oCViewStatusBar::Init": "", "oCZoneMusic::GetHerostatus": "",
     "oCWorldTimer::GetTimeString": "", "oCWorldTimer::GetDay": "", "oCWorldTimer::GetTime": "", "zCParser::CallFunc": "", "zCParser::SetInstance": "", "oCInformationManager::GetInformationManager": "", "oCInformationManager::HasFinished": "",
 }
 
 
 def main():
     root, table, exe2, exe1, out = sys.argv[1:6]
+    # the functions of the original code and the answers that lib/engines.js has by hand
+    written = {int(h, 16) for h in re.findall(r"\b0x[0-9A-F]{6}\b", open(os.path.join(os.path.dirname(out), "engines.js"), encoding="utf-8").read())}
     rows = list(csv.DictReader(open(table, encoding="utf-8")))
     text = ['// made by tools/union/engine_tables.py from the headers of gothic-api (BSD 3-Clause) and the programs of the game: only numbers, no code', '"use strict";', ""]
     for key, exe in (("G2", exe2), ("G1", exe1)):
@@ -148,6 +151,19 @@ def main():
                 if f not in all_own and "~" not in sig and "deleting" not in sig and "_purecall" not in sig:
                     quiet[f] = [api_args(sig)+(1 if re.match(r"(?:\w+: )?(?:virtual )?class (\w+) __", sig) else 0), 1 if re.search(r"\bfloat __thiscall", sig) else 0]
                 at += 4
+        # the functions without a value that the plugins of the list call and nobody answers: they are left out
+        done = all_own | set(quiet) | {a for f in functions.values() for a, *_ in f} | written
+        empty = []
+        for r in rows:
+            if r["game"] != key or r["kind"] != "call": continue
+            a = int(r["address"], 16)
+            sig = game.sigs.get(a, "")
+            if a in done or a not in game.funcs or "(" not in sig: continue
+            if re.match(r"(?:\w+: )?(?:static )?(?:virtual )?void __", sig) or "::~" in sig:
+                done.add(a)
+                empty.append([a, api_args(sig) if "__cdecl" not in sig.split("(")[0] else -api_args(sig)-1, game.names[a]])
+        # the numbers of the animations that a character has: {place: name}, an array has one for every kind of weapon
+        ani = [[o, n.lstrip("_").upper(), s // 4] for o, s, owner, n, typ in game.layout("oCAniCtrl_Human") if re.match(r"_?[st]_", n)]
         num = lambda v: "0x%X" % v
         text.append(f"exports.{key} = {{")
         text.append("    fields: {")
@@ -165,6 +181,14 @@ def main():
         for n, f in functions.items():
             text.append(f'        "{n}": [' + ", ".join(f'[{num(a)}, {k}, "{s}"]' for a, k, s in f) + "],")
         text.append("    },")
+        text.append("    // functions without a value that nobody answers: [address, places on the stack, the name]")
+        text.append("    empty: [")
+        for a, n, name in sorted(empty): text.append(f'        [{num(a)}, {n}, "{name}"],')
+        text.append("    ],")
+        text.append("    // the animations of oCAniCtrl_Human: [place, name, how many]")
+        text.append("    animations: [")
+        for i in range(0, len(ani), 8): text.append("        " + ", ".join(f'[{num(o)}, "{n}", {c}]' for o, n, c in ani[i:i+8]) + ",")
+        text.append("    ],")
         text.append("    own: [")
         line = sorted(all_own)
         for i in range(0, len(line), 16):
@@ -172,12 +196,15 @@ def main():
         text.append("    ]")
         text.append("};")
         print(key, "silent", len(quiet), "variables", {n: v[2] for n, v in variables.items()})
+        print(key, "empty", len(empty), "animations", len(ani))
         print(key, "own", len(all_own), "functions", sum(len(f) for f in functions.values()), "missing", [n for n in WANTED if n not in functions], "vtables", len(vt), "classes", len(classes))
     open(out, "w", encoding="utf-8").write("\n".join(text)+"\n")
 
 
 def api_args(sig):
-    """How many places of 4 bytes the arguments take"""
+    """How many places of 4 bytes the arguments take on the stack; __fastcall has the first two (the object is one) in registers"""
+    if "__fastcall" in sig.split("(")[0]:
+        return max(0, api_args(sig.replace("__fastcall", "__thiscall"))-(2 if "static" in sig else 1))
     inner = sig[sig.index("(")+1:sig.rindex(")")]
     if inner.strip() in ("", "void"):
         return 0

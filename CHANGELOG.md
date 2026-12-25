@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Praca `UNION_ABI.DLL` w grze (Union 0.9.3)
+
+- **Naprawione**: w 0.9.2 po zwykłym uruchomieniu gry nie startowała żadna wtyczka DLL. Mod pytał o godzinę już w menu, gdzie świata jeszcze nie ma, i błąd zatrzymywał wszystkie. Błąd doszedł w 0.9.2.
+- **Naprawiony biały lub czarny ekran**: New Balance zasłania ekran obrazem, który sam powoli znika. Pętla wtyczki zatrzymywała się na błędzie i obraz zostawał. Teraz znika po ok. 5 s.
+- **Pętla `UNION_ABI.DLL` działa co klatkę**. Składa się z ok. 110 części. W teście ze skryptami New Balance przechodzą wszystkie. Gdy któraś zawiedzie, wyłącza się tylko ona, a log podaje jej miejsce.
+- **Ustawienia z `Gothic.ini`**: wtyczki czytają prawdziwe ustawienia gracza (np. sekcję `[AST]` z New Balance) i zapisują tam swoje. Sekcji, z których korzysta sam OpenGothic, nie zmieniają.
+- Wtyczka dowiaduje się, czy to nowa gra, wczytany zapis, czy przejście do innego świata. Nowe w API modów: `savegame.game()`.
+- Wtyczki pracują najwyżej ok. 60 razy na sekundę i nie zajmują więcej niż ok. 1/3 czasu klatki. Log podaje, ile im to zajmuje.
+- Ok. 260 prostych funkcji silnika, których jeszcze nie ma, nic nie robi zamiast zatrzymywać wtyczkę. Log wymienia te, których wtyczka użyła.
+- Czego jeszcze nie ma: zmiennych postaci z New Balance w zapisie gry oraz zmian w walce i ekwipunku, które wymagają tych brakujących funkcji.
+- Wymaga nowego APK. Na telefonie jeszcze nie sprawdzone.
+
 ### Obce rozmowy i poziomy na początku New Balance (Union 0.9.2)
 
 - **Naprawione**: na początku nowej gry w New Balance u Xardasa pojawiały się rozmowy z końca historii (np. o Świątyni Śniącego), a bohater dostawał kilkanaście poziomów i PN. Przyczyna: wtyczka, wołana przy śmierci postaci (`RX_CallOnDead`), czytała, kim jest `SELF`, a mod podawał jej „nikogo”. Ten „nikt” wracał potem do skryptu, więc skrypt śmierci (`ZS_DEAD`) uznawał, że zginął każdy boss po kolei, i dawał za to doświadczenie, wpisy i zdarzenia. Błąd doszedł w 0.9.0.

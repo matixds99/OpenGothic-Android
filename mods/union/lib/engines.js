@@ -29,7 +29,8 @@ exports.G2 = {
         read: { bool: 0x462160, int: 0x462390, dword: 0x4624F0, float: 0x462650, text: 0x4627E0 },
         readNamed: { bool: 0x463A00, int: 0x463A20, dword: 0x463A40, float: 0x463A60, text: 0x463A90 },
         getDir: 0x465260, rootDir: 24,
-        write: [0x461DE0, 0x461E30, 0x461E60, 0x461F90, 0x4638A0, 0x4638C0, 0x4638E0, 0x463900], exists: [0x462950]
+        write: { bool: 0x461DE0, int: 0x461E30, dword: 0x461E60, float: 0x461F90, text: 0x461FD0 },
+        writeNamed: { bool: 0x4638A0, int: 0x4638C0, dword: 0x4638E0, float: 0x463900, text: 0x463930 }, exists: [0x462950]
     },
     parser: { object: 0xAB40C0, callFunc: 0x7929F0, defineExternal: 0x7A0190,
         // what a function of the scripts takes and gives back
@@ -38,7 +39,7 @@ exports.G2 = {
     // zCView, the windows of the interface: `screen` is the variable with the one that has all others
     view: {
         screen: 0xAB6468, vtable: 0x83E30C, inputVtable: 0x83E304, size: 0x100, color: 0x78AEF0,
-        flags: 0x14, blend: 0x20, x: 0x44, y: 0x48, width: 0x4C, height: 0x50, pixelX: 0x54, pixelY: 0x58, pixelWidth: 0x5C, pixelHeight: 0x60,
+        flags: 0x14, blend: 0x20, tint: 0x24, alpha: 0x28, owner: 0x3C, texture: 0x40, fontTint: 0x68, x: 0x44, y: 0x48, width: 0x4C, height: 0x50, pixelX: 0x54, pixelY: 0x58, pixelWidth: 0x5C, pixelHeight: 0x60,
         functions: {
             baseCreate: 0x68DEE0, baseDestroy: 0x68DF70, inputCreate: 0x7A53F0, inputDestroy: 0x7A5400,
             create: 0x7A5640, createAt: 0x7A5700, init: 0x7A5990, initAt: 0x7A5B20, destroy: 0x7A57C0,
@@ -92,7 +93,8 @@ exports.G1 = {
         read: { bool: 0x45CB80, int: 0x45CDB0, dword: 0x45CEA0, float: 0x45CF90, text: 0x45D080 },
         readNamed: { bool: 0x45E310, int: 0x45E330, dword: 0x45E350, float: 0x45E370, text: 0x45E3A0 },
         getDir: 0x45FC00, rootDir: 23,
-        write: [0x45C900, 0x45C950, 0x45C980, 0x45C9B0, 0x45E1B0, 0x45E1D0, 0x45E1F0, 0x45E210], exists: [0x45D1F0]
+        write: { bool: 0x45C900, int: 0x45C950, dword: 0x45C980, float: 0x45C9B0, text: 0x45C9F0 },
+        writeNamed: { bool: 0x45E1B0, int: 0x45E1D0, dword: 0x45E1F0, float: 0x45E210, text: 0x45E240 }, exists: [0x45D1F0]
     },
     parser: { object: 0x8DCE08, callFunc: 0x6E9690, defineExternal: 0x6F6840,
         takeInt: 0x6F6DF0, takeFloat: 0x6F6E00, takeText: 0x6F6E40, takeInstance: 0x6F6F80,
@@ -100,7 +102,7 @@ exports.G1 = {
     // zCView, the windows of the interface: `screen` is the variable with the one that has all others
     view: {
         screen: 0x8DE1BC, vtable: 0x7DEA20, inputVtable: 0x7DEA18, size: 0x100, color: 0x6E1BC0,
-        flags: 0x10, blend: 0x1C, x: 0x40, y: 0x44, width: 0x48, height: 0x4C, pixelX: 0x50, pixelY: 0x54, pixelWidth: 0x58, pixelHeight: 0x5C,
+        flags: 0x10, blend: 0x1C, tint: 0x20, alpha: 0x24, owner: 0x38, texture: 0x3C, fontTint: 0x64, x: 0x40, y: 0x44, width: 0x48, height: 0x4C, pixelX: 0x50, pixelY: 0x54, pixelWidth: 0x58, pixelHeight: 0x5C,
         functions: {
             baseCreate: 0x752E70, baseDestroy: 0x752F00, inputCreate: 0x6FB800, inputDestroy: 0x6FB810,
             create: 0x6FBB60, createAt: 0x6FBC20, init: 0x6FBEB0, initAt: 0x6FC040, destroy: 0x6FBCE0,

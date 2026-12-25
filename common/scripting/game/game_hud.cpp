@@ -141,6 +141,14 @@ JSValue saveAge(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   return JS_NewFloat64(ctx,double(ModSave::inst().age()));
   }
 
+/// savegame.game(): {number, loaded}, the number is another one in every game that is begun or loaded
+JSValue saveGame(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  JSValue o = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx,o,"number",JS_NewInt32(ctx,int32_t(ModSave::inst().game())));
+  JS_SetPropertyStr(ctx,o,"loaded",JS_NewBool(ctx,ModSave::inst().isLoaded()));
+  return o;
+  }
+
 /// savegame.quickLoad(): the newest quick save, after this frame
 JSValue quickLoad(JSContext*, JSValueConst, int, JSValueConst*) {
   ModHost::inst().quickLoadAsked = true;
@@ -374,6 +382,7 @@ void game::installHud(JSContext* ctx) {
   js::fn(ctx,save,"get",saveGet,2);
   js::fn(ctx,save,"set",saveSet,2);
   js::fn(ctx,save,"age",saveAge,0);
+  js::fn(ctx,save,"game",saveGame,0);
   js::fn(ctx,save,"quickLoad",quickLoad,0);
   JS_SetPropertyStr(ctx,global,"savegame",save);
   JS_FreeValue(ctx,global);

@@ -80,13 +80,13 @@ function createSymbols({ union, scripts, answer, objects, makeText, setText, tex
     /// A function of the scripts that a plugin calls. The value comes back in eax
     function call(index, words) {
         const s = scripts.symbol(index);
-        if (s === null || s.type !== FUNC) return 0;
+        if (s === null || s.type !== FUNC) return nothing();
         // the arguments follow the symbol of the function, a text lies on the stack itself
         const args = [];
         let at = 0;
         for (let i = 0; i < s.count; ++i) {
             const p = scripts.symbol(index + 1 + i);
-            if (p === null) return 0;
+            if (p === null) return nothing();
             const w = words[at] >>> 0;
             if (p.type === TEXT) { const text = words[at + 2] >>> 0; args.push(text === 0 ? "" : union.str(text)); at += ZSTRING / 4; continue; }
             args.push(p.type === FLOAT ? toFloat(w) : p.type === INSTANCE ? objects.character(w) || null : w | 0);
@@ -96,9 +96,13 @@ function createSymbols({ union, scripts, answer, objects, makeText, setText, tex
         objects.collectAll();
         let r;
         try { r = scripts.call(index, ...args); } finally { pull(); objects.again(); }
-        return typeof r === "number" ? (s.result === FLOAT ? fromFloat(r) : r) : typeof r === "string" ? given(r) : 0;
+        // the engine gives the place of the number, never 0
+        if (resultPtr === 0) resultPtr = union.alloc(8);
+        union.u32(resultPtr, typeof r === "number" ? (s.result === FLOAT ? fromFloat(r) : r) >>> 0 : typeof r === "string" ? given(r) : 0);
+        return resultPtr;
     }
-    let givenText = 0;
+    const nothing = () => { if (resultPtr === 0) resultPtr = union.alloc(8); union.u32(resultPtr, 0); return resultPtr; };
+    let givenText = 0, resultPtr = 0;
     const given = t => { if (givenText === 0) makeText(givenText = union.alloc(ZSTRING), ""); setText(givenText, t); return givenText; };
     const view = new DataView(new ArrayBuffer(4));
     const toFloat = v => { view.setUint32(0, v); return view.getFloat32(0); }, fromFloat = v => { view.setFloat32(0, v); return view.getUint32(0); };

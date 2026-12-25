@@ -1,6 +1,8 @@
 #include "scripting/modjs.h"
 #include "scripting/modutil.h"
 
+#include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstring>
 #include <map>
@@ -107,6 +109,7 @@ JSValue open(JSContext* ctx, JSValueConst, int, JSValueConst*) {
       };
     vm->exists = [](const std::vector<std::string>& p) { auto& h = ModHost::inst(); return h.unionExists ? h.unionExists(p) : 0; };
     vm->resource = [](const std::string& n) { auto& h = ModHost::inst(); return h.unionResource && h.unionResource(n); };
+    vm->clock = ModHost::inst().unionClock;
     vm->loadExe(exe);
     for(auto& f:s.answers)
       JS_FreeValue(ctx,f);
@@ -270,6 +273,59 @@ JSValue event(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     p = find();
     return !has || p==nullptr ? JS_NULL : patchList(ctx,p->patches,from);
     });
+  }
+
+/// union.failures(from): the functions of the plugins that have failed inside of an event, from this number on: [{plugin, place, why, count}]
+JSValue failures(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  return guarded(ctx,[&] {
+    const auto& all = process(ctx).failures();
+    JSValue     a   = JS_NewArray(ctx);
+    uint32_t    n   = 0;
+    for(size_t i=argument(ctx,argc,argv,0); i<all.size(); ++i) {
+      JSValue o = JS_NewObject(ctx);
+      JS_SetPropertyStr(ctx,o,"plugin",JS_NewString(ctx,all[i].plugin.c_str()));
+      JS_SetPropertyStr(ctx,o,"place", JS_NewString(ctx,all[i].place.c_str()));
+      JS_SetPropertyStr(ctx,o,"why",   JS_NewString(ctx,all[i].why.c_str()));
+      JS_SetPropertyStr(ctx,o,"count", JS_NewUint32(ctx,all[i].count));
+      JS_SetPropertyUint32(ctx,a,n++,o);
+      }
+    return a;
+    });
+  }
+
+/// union.setting(section, name): the text of it in Gothic.ini, null without one
+JSValue setting(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto&       host = ModHost::inst();
+  std::string value;
+  if(argc<2 || !host.unionSetting || !host.unionSetting(js::str(ctx,argv[0]),js::str(ctx,argv[1]),value))
+    return JS_NULL;
+  return JS_NewString(ctx,gameToUtf8(value).c_str());
+  }
+
+/// union.keepSettings([[section, name, value], ...]): saves them in Gothic.ini
+JSValue keepSettings(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  std::vector<std::array<std::string,3>> all;
+  for(uint32_t i=0; argc>0 && i<4096; ++i) {
+    JSValue line = JS_GetPropertyUint32(ctx,argv[0],i);
+    if(!JS_IsObject(line)) {
+      JS_FreeValue(ctx,line);
+      break;
+      }
+    std::array<std::string,3> v;
+    for(uint32_t r=0; r<3; ++r) {
+      JSValue t = JS_GetPropertyUint32(ctx,line,r);
+      v[r] = utf8ToGame(js::str(ctx,t));
+      JS_FreeValue(ctx,t);
+      }
+    JS_FreeValue(ctx,line);
+    // a line of the file is one line
+    if(std::none_of(v.begin(),v.end(),[](const std::string& t) { return t.find_first_of("\r\n")!=std::string::npos; }))
+      all.push_back(std::move(v));
+    }
+  auto& host = ModHost::inst();
+  if(!all.empty() && host.unionKeep)
+    host.unionKeep(all);
+  return JS_UNDEFINED;
   }
 
 /// union.call(address, ecx, ...args)
@@ -476,6 +532,9 @@ void api::installUnion(JSContext* ctx) {
   js::fn(ctx,o,"define",   define,   3);
   js::fn(ctx,o,"allow",    allow,    1);
   js::fn(ctx,o,"event",    event,    2);
+  js::fn(ctx,o,"failures", failures, 1);
+  js::fn(ctx,o,"setting",  setting,  2);
+  js::fn(ctx,o,"keepSettings",keepSettings,1);
   js::fn(ctx,o,"call",     call,     2);
   js::fn(ctx,o,"run",      run,      3);
   js::fn(ctx,o,"isPatched",isPatched,2);

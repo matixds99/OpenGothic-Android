@@ -93,6 +93,14 @@ void game::setupUnion(ModHost& host) {
 
   host.unionResource = [](const std::string& name) { return !name.empty() && Resources::hasFile(upper(name)); };
 
+  host.unionSetting = [](const std::string& section, const std::string& name, std::string& value) {
+    if(!Gothic::settingsHas(section,name))
+      return false;
+    value = std::string(Gothic::settingsGetS(section,name));
+    return true;
+    };
+  host.unionKeep = [](const std::vector<std::array<std::string,3>>& values) { Gothic::settingsKeep(values); };
+
   // the names are the same in upper and in lower case, as on Windows. {} when there is no such
   const auto locate = [](const std::vector<std::string>& path) {
     std::error_code       ec;
