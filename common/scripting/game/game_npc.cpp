@@ -6,6 +6,7 @@
 #include "game/gamescript.h"
 #include "game/globaleffects.h"
 #include "gothic.h"
+#include "resources.h"
 #include "world/objects/item.h"
 #include "world/objects/npc.h"
 #include "world/world.h"
@@ -20,7 +21,7 @@ namespace {
 enum Prop : int {
   Valid, Id, Name, Instance, Level, Health, MaxHealth, Mana, MaxMana, Strength, Dexterity, Experience, Dead, GuildOf,
   IsPlayer, X, Y, Z, Position, Rotation, Puppet, InstanceId, WeaponState_, WeaponItem, Overlays, Armor, RangedItem, Unconscious, Talking, RangedShots, CompatibilityState, Target, ExperienceNext, LearningPoints,
-  NpcType, State, Protections, BodyEmpty, DamageTypes, Ammo
+  NpcType, State, Protections, BodyEmpty, DamageTypes, Ammo, Torch
   };
 
 constexpr const char* HiddenId    = "__id";
@@ -54,6 +55,7 @@ JSValue get(JSContext* ctx, JSValueConst obj, int prop) {
     case Experience: return JS_NewInt32(ctx,npc->experience());
     case ExperienceNext: return JS_NewInt32(ctx,npc->experienceNext());
     case LearningPoints: return JS_NewInt32(ctx,npc->learningPoints());
+    case Torch:      return JS_NewBool(ctx,npc->isUsingTorch());
     case Dead:       return JS_NewBool(ctx,npc->isDead());
     case GuildOf:      return JS_NewUint32(ctx,npc->guild());
     case IsPlayer:   return JS_NewBool(ctx,npc->isPlayer());
@@ -387,6 +389,67 @@ JSValue setOverlays(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* ar
   return JS_UNDEFINED;
   }
 
+/// addOverlay(name, ms = 0), removeOverlay(name): the animations of an MDS file, for a time or until they are taken off
+JSValue addOverlay(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc* npc = self(ctx,obj);
+  if(npc==nullptr || argc<1)
+    return JS_FALSE;
+  double ms = 0;
+  if(argc>1)
+    JS_ToFloat64(ctx,&ms,argv[1]);
+  const auto name = js::str(ctx,argv[0]);
+  if(!Resources::hasFile(name) && Resources::loadSkeleton(name)==nullptr)
+    return JS_FALSE;
+  npc->addOverlay(name,ms>0 ? uint64_t(std::min(ms,86400000.0)) : 0);
+  return JS_NewBool(ctx,npc->hasOverlay(name));
+  }
+
+JSValue removeOverlay(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc* npc = self(ctx,obj);
+  if(npc!=nullptr && argc>0)
+    npc->delOverlay(js::str(ctx,argv[0]));
+  return JS_UNDEFINED;
+  }
+
+/// play(name): the character plays an animation once ("T_DONTKNOW"), false when it does not know it or is busy
+JSValue play(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc* npc = self(ctx,obj);
+  if(npc==nullptr || argc<1 || npc->isDown() || npc->interactive()!=nullptr || npc->isInAir() || npc->isSwim() || npc->isDive())
+    return JS_FALSE;
+  return JS_NewBool(ctx,npc->playAnimByName(js::str(ctx,argv[0]),BS_NONE)!=nullptr);
+  }
+
+/// talent(n): the skill of the character in a talent of the scripts (NPC_TALENT_*)
+JSValue talent(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc*    npc = self(ctx,obj);
+  int32_t n   = -1;
+  if(npc==nullptr || argc<1 || JS_ToInt32(ctx,&n,argv[0])!=0 || n<0 || n>=TALENT_MAX_G2)
+    return JS_NewInt32(ctx,0);
+  return JS_NewInt32(ctx,npc->talentSkill(Talent(n)));
+  }
+
+/// setTorch(on): the burning torch in the hand. true: it is as asked
+JSValue setTorch(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc* npc = self(ctx,obj);
+  if(npc==nullptr || argc<1 || npc->isDown())
+    return JS_FALSE;
+  const bool on = JS_ToBool(ctx,argv[0])>0;
+  npc->setTorch(on);
+  return JS_NewBool(ctx,npc->isUsingTorch()==on);
+  }
+
+/// useItem(instance): the character uses a thing of its bag, as from the inventory
+JSValue useItem(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc* npc = self(ctx,obj);
+  if(npc==nullptr || argc<1 || npc->isDown() || npc->interactive()!=nullptr)
+    return JS_FALSE;
+  const auto id = game::findInstance(npc->world(),js::str(ctx,argv[0]));
+  if(id==size_t(-1) || npc->inventory().itemCount(id)==0)
+    return JS_FALSE;
+  npc->useItem(id);
+  return JS_TRUE;
+  }
+
 /// setArmor(instance): a puppet wears the armor of its owner, "" takes it off
 JSValue setArmor(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   Npc* npc = self(ctx,obj);
@@ -652,6 +715,7 @@ void game::installNpc(JSContext* ctx) {
   getter(ctx,proto,"bodyEmpty",  BodyEmpty);
   getter(ctx,proto,"damageType", DamageTypes);
   getter(ctx,proto,"ammo",       Ammo);
+  getter(ctx,proto,"torch",      Torch);
 
   js::fn(ctx,proto,"setHealth", setHealth,1);
   js::fn(ctx,proto,"heal",      heal,1);
@@ -667,6 +731,12 @@ void game::installNpc(JSContext* ctx) {
   js::fn(ctx,proto,"setWeapon", setWeapon,2);
   js::fn(ctx,proto,"setOverlays",setOverlays,1);
   js::fn(ctx,proto,"setArmor",  setArmor,1);
+  js::fn(ctx,proto,"addOverlay",   addOverlay,2);
+  js::fn(ctx,proto,"removeOverlay",removeOverlay,1);
+  js::fn(ctx,proto,"play",      play,1);
+  js::fn(ctx,proto,"talent",    talent,1);
+  js::fn(ctx,proto,"setTorch",  setTorch,1);
+  js::fn(ctx,proto,"useItem",   useItem,1);
   js::fn(ctx,proto,"setEquipment",setEquipment,2);
   js::fn(ctx,proto,"hurtBy",    hurtBy,2);
   js::fn(ctx,proto,"takeInteraction",takeInteraction,0);

@@ -5,6 +5,24 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Pozostałe wtyczki z paczki (Union 0.7.0)
+
+Mod robi je sam, z ustawieniami i obrazkami wtyczek, więc nie potrzebują plików exe ani `Shw32.dll`. Każda ma swoją stronę w *Ustawienia → Pluginy*.
+
+- **SplashDamage** (AoEWeaponDamage): cios bronią trafia też innych wrogów w zasięgu, domyślnie za 10% obrażeń. Sojuszników i neutralnych nie rusza.
+- **FreeAim**: łuk, kusza i lecące czary strzelają tam, gdzie patrzy kamera, z celownikiem na środku ekranu. Przy namierzonym celu wszystko działa po staremu.
+- **HackChest**: zamek otworzysz siłą, zręcznością albo magią. Trzy przyciski pojawiają się, gdy patrzysz na zamkniętą skrzynię lub drzwi.
+- **QuickLoot**: przycisk „ZBIERZ” zabiera od razu wszystko z ciała albo skrzyni i pokazuje listę.
+- **zMarkItems**: obrazki na nieprzeczytanych dokumentach, nowych rzeczach i tych, których masz więcej.
+- **zMiscUtils**: liczba w nazwie („Złoto (x99)”), nazwa czaru na zwoju, usuwanie zużytych kluczy, najnowsze zadania na górze, długość godziny, kroki w bok bez obrotu, pomijanie całej rozmowy (przytrzymaj palec). Bez „FastFood”.
+- **zTorchControl**: przycisk pochodni, pochodnia wraca po teleporcie, dalekie pochodnie znikają.
+- **AcrobaticSwitch**: przycisk „SKOK” zmienia rodzaj skoku.
+- **SoundDialogFocus**: dźwięki otoczenia są cichsze w rozmowie.
+- **MSAPISynthDialogs**: kwestie bez nagrania czyta syntezator telefonu.
+- Niepotrzebne w OpenGothic, z wyjaśnieniem na liście: DMusic8, FixSoundManager, zFastSaveLoadGame, TimedOverlays, Hotbar, EngineFixes, zBugFixes, Gothic1_Fix, UnfuckedFlyingCreatures, zParserExtender, GothicRichPresence.
+- Nowe dla modów: `rules`, `focus`, `touch.buttons`, `inventory.icons` i kilka metod postaci, opis w [docs/MODS.md](docs/MODS.md).
+- Wymaga nowego APK. Skrypty sprawdzone w testach na komputerze, w samej grze na telefonie jeszcze nic z tego nie było uruchamiane.
+
 ### Lista: czego wtyczki Uniona potrzebują od silnika
 
 - [docs/UNION_LISTA.md](docs/UNION_LISTA.md): funkcje, hooki i pola obiektów, których używa 29 wtyczek z paczki i `UNION_ABI.DLL` z New Balance, z kolejnością prac.

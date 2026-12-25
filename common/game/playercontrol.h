@@ -5,6 +5,7 @@
 #include "constants.h"
 
 #include <array>
+#include <optional>
 
 class DialogMenu;
 class InventoryMenu;
@@ -55,6 +56,7 @@ class PlayerControl final {
 
     Focus focus() const;
     bool  hasActionFocus() const;
+    bool  isAiming() const { return aiming; }
 
     bool  tickMove(uint64_t dt);
     bool  tickCameraMove(uint64_t dt);
@@ -154,6 +156,7 @@ class PlayerControl final {
 
     bool           cacheFocus=false;
     Focus          currentFocus;
+    bool           aiming = false;     // the hero aims with the camera, see GameRules::freeAim
     Npc*           lockedNpc = nullptr;   //!< the target held by the lock button
     float          rotMouse=0;
     float          rotMouseY=0;
@@ -193,6 +196,8 @@ class PlayerControl final {
     void           setPos(std::array<float,3> a, uint64_t dt, float speed);
     void           assignRunAngle(Npc& pl, float rotation, uint64_t dt);
     void           setAnimRotate (Npc& pl, float rotation, int anim, bool force, uint64_t dt);
+    /// The place in the middle of the screen: the first thing there (a character, a wall), 50 m at most
+    std::optional<Tempest::Vec3> aimPoint(Npc& pl) const;
     void           processAutoRotate(Npc& pl, float& rot, uint64_t dt);
     void           processLockRotate(Npc& pl, float& rot, uint64_t dt);
 

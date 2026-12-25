@@ -1006,6 +1006,32 @@ void AndroidInput::Controller::paintHotbarSlot(Painter& p, Font&, size_t index) 
   paintSprite(p,controls.pressed(index) || selected ? IconInvSlotSelected : IconInvSlot,r,(b.enabled ? 0.95f : 0.65f)*opacity);
   }
 
+/// A button of a mod: its picture, or its text
+void AndroidInput::Controller::paintModButton(Painter& p, Font& font, size_t index) {
+  const auto&  b     = controls.buttons()[index];
+  const size_t i     = size_t(b.special-Mobile::Special::FirstModButton);
+  const auto   pic   = i<hud.modButtons.size() ? hud.modButtons[i] : Hud::Picture();
+  const auto&  r     = b.rect;
+  const float  rad   = std::min(r.w,r.h)/2;
+  const float  cx    = r.x+r.w/2, cy = r.y+r.h/2;
+  const float  ghost = b.dimmed ? 0.3f : float(preferences().opacity)/100.f;
+  const bool   lit   = controls.pressed(index) || (pic.image==nullptr && !pic.dim);
+  paintSprite(p,lit ? IconButtonPressed : IconButton,{cx-rad,cy-rad,rad*2,rad*2},ghost);
+  if(pic.image!=nullptr) {
+    const float side = rad*1.25f;
+    p.setBrush(Brush(*pic.image,Color(1.f,1.f,1.f,(pic.dim ? 0.55f : 0.95f)*ghost),Painter::Alpha));
+    p.drawRect(cx-side/2,cy-side/2,side,side,0.f,0.f,float(pic.image->w()),float(pic.image->h()));
+    return;
+    }
+  // the text fits in the circle
+  float size = rad*0.52f;
+  setFontSize(p,font,size);
+  const float tw = float(font.textSize(b.label).w);
+  if(tw>rad*1.6f)
+    setFontSize(p,font,size*rad*1.6f/tw);
+  drawCentered(p,font,r,b.label);
+  }
+
 void AndroidInput::Controller::paintButton(Painter& p, Font& font, size_t index) {
   const auto& b      = controls.buttons()[index];
   const bool  active = controls.pressed(index) || (b.special==Mobile::Special::Speed && hud.fastForward) ||
@@ -1028,6 +1054,10 @@ void AndroidInput::Controller::paintButton(Painter& p, Font& font, size_t index)
     const float x = r.x+12*s, y = r.y+35*s, track = r.w-24*s;
     fill(p,{x,y-2*s,track,4*s},Color(0.55f,0.48f,0.35f));
     disc(p,x+track*float(value-20)/80.f,y,7*s,Color(1.f,0.82f,0.45f));
+    return;
+    }
+  if(game && b.special>=Mobile::Special::FirstModButton && b.special<Mobile::Special::FirstModButton+Mobile::MaxModButtons) {
+    paintModButton(p,font,index);
     return;
     }
   const int icon = iconFor(b);

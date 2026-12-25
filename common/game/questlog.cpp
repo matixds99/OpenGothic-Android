@@ -1,4 +1,5 @@
 #include "questlog.h"
+#include "scripting/modhost.h"
 #include "serialize.h"
 
 #include <algorithm>
@@ -37,6 +38,8 @@ void QuestLog::addEntry(std::string_view name, std::string_view entry) {
     if(m->mark==Mark::Read)
       m->mark = m->entry.size()==1 ? Mark::New : Mark::Changed;
     touched(*m);
+    if(Scripting::ModHost::inst().gameRules().newTopicFirst)
+      moveToTop(name);
     }
   }
 

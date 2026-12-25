@@ -211,6 +211,10 @@ void describeItem(JSContext* ctx, JSValueConst o, World& world, Npc& pl, Item& i
   put(ctx,v,"mine",   (h.owner!=0 && size_t(h.owner)==pl.instanceSymbol()) || (h.owner_guild!=0 && uint32_t(h.owner_guild)==pl.guild()));
   put(ctx,v,"foreignRoom",foreign);
   put(ctx,v,"watched",watched);
+  put(ctx,v,"name",       gameToUtf8(it.displayName()));
+  put(ctx,v,"description",gameToUtf8(it.description()));
+  put(ctx,v,"count",      double(it.count()));
+  put(ctx,v,"category",   double(uint32_t(it.mainFlag())));
   JS_SetPropertyStr(ctx,o,"item",v);
   }
 
@@ -281,6 +285,7 @@ bool game::focusStyle(const Focus& focus, FocusStyle& out) {
         out.hasColor = true;
         out.color    = c;
         }
+      out.name = utf8ToGame(text(ctx,o,"name"));
       icons(ctx,o,"nameIcons",out.nameIcons);
       icons(ctx,o,"barIcons", out.barIcons);
       });

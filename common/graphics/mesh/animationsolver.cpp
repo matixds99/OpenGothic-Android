@@ -1,4 +1,8 @@
 #include "animationsolver.h"
+
+#include <algorithm>
+#include <cctype>
+#include "scripting/modhost.h"
 #include <Tempest/Log>
 
 #include "world/objects/interactive.h"
@@ -84,6 +88,16 @@ void AnimationSolver::addOverlay(const Skeleton* sk, uint64_t time) {
   ov.skeleton = sk;
   ov.time     = time;
   overlay.push_back(ov);
+  // a mod: the animations of some of them win over the ones that come later (the sprint of a potion over the ring of haste)
+  const auto& last = Scripting::ModHost::inst().gameRules().lastOverlays;
+  if(!last.empty())
+    std::stable_partition(overlay.begin(),overlay.end(),[&](const Overlay& o) {
+      return std::none_of(last.begin(),last.end(),[&](const std::string& n) {
+        const auto s = o.skeleton->name();
+        return n.size()==s.size() && std::equal(n.begin(),n.end(),s.begin(),[](char a, char b) {
+          return std::toupper(static_cast<unsigned char>(a))==std::toupper(static_cast<unsigned char>(b)); });
+        });
+      });
   invalidateCache();
   }
 

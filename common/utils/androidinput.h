@@ -95,6 +95,7 @@ class Controller {
         bool                      dim   = false;   // nothing is in the category
         };
       std::vector<Picture> inventoryTabs, inventoryExtras;
+      std::vector<Picture> modButtons;      // `dim`: the button is off
       bool  inventoryTransfer = false;
       std::string useLabel;           // action of the selected item in the inventory
       bool  targetLocked = false;
@@ -111,6 +112,7 @@ class Controller {
     void  cancel();
     void  inventoryLists(bool two) { controls.inventoryLists(two); }
     void  inventoryTabs(const Mobile::InventoryTabs& t) { controls.inventoryTabs(t); }
+    void  modButtons(const std::vector<std::string>& labels) { controls.modButtons(labels); }
     void  gui(float scale) { controls.gui(scale); }
     void  keyboard(bool on) { controls.showKeyboard(on); }
     void  combatLayout(bool armed) { controls.combatLayout(armed); }
@@ -161,6 +163,7 @@ class Controller {
     int     iconFor(const Mobile::Button& b) const;
     void    paintButton(Tempest::Painter& p, Tempest::Font& font, size_t index);
     void    paintHotbarSlot(Tempest::Painter& p, Tempest::Font& font, size_t index);
+    void    paintModButton(Tempest::Painter& p, Tempest::Font& font, size_t index);
     void    paintInventoryButton(Tempest::Painter& p, Tempest::Font& font, size_t index);
     void    paintStick(Tempest::Painter& p);
     void    paintSprite(Tempest::Painter& p, Icon id, const Mobile::Rect& r, float alpha) const;

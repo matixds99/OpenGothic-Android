@@ -81,6 +81,7 @@ class MainWindow : public Tempest::Window {
     void paintFocus     (Tempest::Painter& p, const Focus& fc, const Tempest::Matrix4x4& vp);
     void paintFocus     (Tempest::Painter& p, Tempest::Rect rect);
 
+    void paintAim       (Tempest::Painter& p);
     void paintFocusBar  (Tempest::Painter& p, const Npc& npc, const std::vector<Scripting::game::HudIcon>& icons, Tempest::Rect bar, bool overName);
     int  barWidth() const;
     int  barHeight(int width) const;

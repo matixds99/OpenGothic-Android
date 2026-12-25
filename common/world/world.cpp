@@ -826,7 +826,7 @@ size_t World::hasItems(std::string_view tag, size_t itemCls) {
   return wobj.hasItems(tag,itemCls);
   }
 
-Bullet& World::shootSpell(const Item &itm, const Npc &npc, const Npc *target) {
+Bullet& World::shootSpell(const Item &itm, const Npc &npc, const Npc *target, const Tempest::Vec3* aim) {
   Tempest::Vec3   dir     = {1.f,0.f,0.f};
   auto            pos     = npc.collosionCenter();
   const VisualFx* vfx     = script().spellVfx(itm.spellId());
@@ -846,6 +846,8 @@ Bullet& World::shootSpell(const Item &itm, const Npc &npc, const Npc *target) {
     dir.x = std::cos(a);
     dir.z = std::sin(a);
     pos  = npc.mapWeaponBone();
+    if(aim!=nullptr)
+      dir = *aim-pos;
     }
 
   // the ice lance of the original flies faster than the other projectile spells
@@ -862,7 +864,7 @@ Bullet& World::shootSpell(const Item &itm, const Npc &npc, const Npc *target) {
   return b;
   }
 
-Bullet& World::shootBullet(const Item &itm, const Npc &npc, const Npc *target, const Interactive* inter) {
+Bullet& World::shootBullet(const Item &itm, const Npc &npc, const Npc *target, const Interactive* inter, const Tempest::Vec3* aim) {
   Tempest::Vec3 dir = {1.f,0.f,0.f};
   auto          pos = npc.mapWeaponBone();
 
@@ -876,11 +878,11 @@ Bullet& World::shootBullet(const Item &itm, const Npc &npc, const Npc *target, c
     dir/=t;
     dir.y += 0.5f*DynamicWorld::gravity*t;
     } else
-  if(inter!=nullptr) {
-    auto  tgPos = inter->position();
+  if(inter!=nullptr || aim!=nullptr) {
+    auto  tgPos = aim!=nullptr ? *aim : inter->position();
     dir = tgPos-pos;
 
-    float lxz   = std::sqrt(dir.x*dir.x+0*0+dir.z*dir.z);
+    float lxz   = std::max(1.f,std::sqrt(dir.x*dir.x+0*0+dir.z*dir.z));
     float speed = DynamicWorld::bulletSpeed;
     float t     = lxz/speed;
 
@@ -1228,6 +1230,11 @@ void World::detectNpcNear(std::function<void (Npc &)> f) {
 
 void World::detectNpc(const Tempest::Vec3& p, const float r, const std::function<void(Npc&)>& f) {
   wobj.detectNpc(p.x,p.y,p.z,r,f);
+  }
+
+void World::detectInteractive(const std::function<void(Interactive&)>& f) {
+  for(size_t i=0; i<wobj.mobsiCount(); ++i)
+    f(wobj.mobsi(i));
   }
 
 void World::detectItem(const Tempest::Vec3& p, const float r, const std::function<void(Item&)>& f) {

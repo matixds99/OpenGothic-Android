@@ -16,7 +16,7 @@ static float mix(float x, float y, float a) {
   return x + (y-x)*a;
   }
 
-DamageCalculator::Val DamageCalculator::damageValue(Npc& src, Npc& other, const Bullet* b, bool isSpell, const DamageCalculator::Damage& splDmg, const CollideMask bMsk) {
+DamageCalculator::Val DamageCalculator::damageValue(Npc& src, Npc& other, const Bullet* b, bool isSpell, const DamageCalculator::Damage& splDmg, const CollideMask bMsk, float scale) {
   DamageCalculator::Val ret;
   if(b!=nullptr) {
     ret = rangeDamage(src,other,*b,bMsk,isSpell ? &splDmg : nullptr);
@@ -25,7 +25,7 @@ DamageCalculator::Val DamageCalculator::damageValue(Npc& src, Npc& other, const 
     ret = rangeDamage(src,other,splDmg,bMsk);
     }
   else {
-    ret = swordDamage(src,other);
+    ret = swordDamage(src,other,scale);
     }
 
 #if 0
@@ -146,7 +146,7 @@ DamageCalculator::Val DamageCalculator::rangeDamage(Npc&, Npc& nother, Damage dm
   return Val(value,true,invincible);
   }
 
-DamageCalculator::Val DamageCalculator::swordDamage(Npc& nsrc, Npc& nother) {
+DamageCalculator::Val DamageCalculator::swordDamage(Npc& nsrc, Npc& nother, float scale) {
   if(!checkDamageMask(nsrc,nother,nullptr))
     return Val(0,true,true);
 
@@ -160,7 +160,8 @@ DamageCalculator::Val DamageCalculator::swordDamage(Npc& nsrc, Npc& nother) {
   int       str        = Scripting::game::attributeBonus(nsrc,nother,dtype,nsrc.attribute(Attribute::ATR_STRENGTH));
   int       critChance = int(script.rand(100));
 
-  int value = 0;
+  auto part  = [scale](int v) { return scale==1.f ? v : int(float(v)*scale); };
+  int  value = 0;
 
   if(auto w = nsrc.inventory().activeWeapon()) {
     if(w->is2H())
@@ -191,7 +192,7 @@ DamageCalculator::Val DamageCalculator::swordDamage(Npc& nsrc, Npc& nother) {
       }
 
     if(!invincible) {
-      value = std::max(str + dmg - prot,0);
+      value = std::max(part(str + dmg) - prot,0);
       if(src.hitchance[tal]<=critChance)
         value = (value-1)/10;
       }
@@ -207,8 +208,8 @@ DamageCalculator::Val DamageCalculator::swordDamage(Npc& nsrc, Npc& nother) {
         continue;
       int vd = 0;
       if(nsrc.talentValue(tal)<=critChance)
-        vd = std::max(str +     src.damage[i] - other.protection[i],0); else
-        vd = std::max(str + mul*src.damage[i] - other.protection[i],0);
+        vd = std::max(part(str +     src.damage[i]) - other.protection[i],0); else
+        vd = std::max(part(str + mul*src.damage[i]) - other.protection[i],0);
       if(other.protection[i]>=0) { // Filter immune
         value += vd;
         invincible = false;

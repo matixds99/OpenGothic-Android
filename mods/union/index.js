@@ -10,13 +10,26 @@ const { createWisp, FILE: WISP, SECTION: WISP_SECTION } = require("./lib/wisp.js
 const { createXpBar, FILE: XP_BAR } = require("./lib/xpbar.js");
 const { createInventory, translate: translateInventory, FILE: INVENTORY } = require("./lib/inventory.js");
 const { createTools, translate, FILE: TOOLS, SECTION: TOOLS_SECTION } = require("./lib/tools.js");
+const { createSettings, rowsOf, valueOf } = require("./lib/addons/common.js");
+const ADDONS = ["rules", "hackchest", "quickloot", "markitems", "miscutils", "torch", "speech"].flatMap(n => require(`./lib/addons/${n}.js`));
 let runtime = null, message = "", plugins = [];
 
 // what the plugin repairs does not exist here, so there is nothing to load
 const unneeded = {
     "ZBINKFIX.DLL": "OpenGothic plays the videos without binkw32.dll.",
     "ZVIEWEXTENDER.DLL": "A library of windows for other plugins, it does nothing by itself.",
-    "ZUNIONUTILS.DLL": "It repairs the window of the original program, OpenGothic has its own."
+    "ZUNIONUTILS.DLL": "It repairs the window of the original program, OpenGothic has its own.",
+    "ZPARSEREXTENDER.DLL": "A library of the scripts for other plugins, it does nothing by itself.",
+    "DMUSIC8.DLL": "It repairs the music of DirectX, OpenGothic plays the music by itself.",
+    "FIXSOUNDMANAGER.DLL": "It repairs the sound driver of the original program, OpenGothic has its own.",
+    "ZFASTSAVELOADGAME.DLL": "It makes the savegames of the original program faster, OpenGothic writes its own.",
+    "UNION_TIMEDOVERLAYS.DLL": "OpenGothic keeps the timed overlays (the sprint of a potion) in its savegames.",
+    "UNFUCKEDFLYINGCREATURES.DLL": "It repairs the flying monsters that sink into the ground in the original program.",
+    "ENGINEFIXES.DLL": "It repairs errors of the original program (videos, trade, triggers).",
+    "ZBUGFIXES.DLL": "It repairs errors of the original program.",
+    "GOTHIC1_FIX.DLL": "It repairs the controls of the original Gothic 1, OpenGothic has its own.",
+    "UNION_HOTBAR_1.0K.DLL": "The bar with the numbers at the bottom of the screen takes things from the inventory already.",
+    "GOTHICRICHPRESENCE.DLL": "It shows the game in Discord on a computer."
 };
 
 const isOff = name => storage.get("off", []).includes(name);
@@ -81,6 +94,7 @@ function setSetting(id, value) {
     if (tools !== null) tools.apply();
     if (bar !== null) bar.apply();
     if (bags !== null) bags.apply();
+    for (const a of addons) if (a.run.apply) a.run.apply();
 }
 
 /// what a plugin takes when nothing is set: the menu shows it also before the plugin has asked in this game
@@ -121,6 +135,9 @@ let bar = null;
 
 // Union_Adv_Inventory: the same, see lib/inventory.js
 let bags = null;
+
+// the small plugins that are made here too, see lib/addons: {file, def, settings, run}
+let addons = [];
 
 const symbol = name => typeof world === "undefined" ? null : world.symbol(name);
 
@@ -182,6 +199,50 @@ function startInventory() {
     events.on("world:change", bags.newGame);
 }
 
+/// the objects that came with a newer program than the first ones
+const has = { rules: typeof rules !== "undefined", focus: typeof focus !== "undefined", tts: typeof tts !== "undefined" };
+
+function startAddons() {
+    for (const def of ADDONS) {
+        const p = plugins.find(x => x.name.toUpperCase() === def.file);
+        if (p === undefined || isOff(p.name)) continue;
+        p.own = true;
+        if (!has[def.needs] || !has.rules) { p.state = "old"; continue; }
+        try {
+            const settings = createSettings({ defaults: def.defaults, value: settingOf, seen });
+            const game = { rules, focus, tts, effects, inventory, items, savegame, screen, world, player, input, touch };
+            const run = def.create({ game, gothic: GothicJS.game, settings, language: () => language, say: t => screen.print(t) });
+            addons.push({ file: def.file, def, settings, run });
+            p.state = "works";
+            p.detail = "made by this mod with the settings of the plugin";
+        } catch (e) { p.state = "failed"; p.detail = e.message; }
+    }
+    if (addons.length === 0) return;
+    const each = (event, method, value) => { for (const { run } of addons) if (run[method]) events.on(event, e => run[method](value(e))); };
+    each("hud:focus", "focus", e => e);
+    each("player:use", "used", e => e.function);
+    each("inventory:close", "closed", e => e);
+    each("dialog:line", "line", e => e);
+    each("world:change", "newGame", e => e);
+    if (typeof touch !== "undefined" && touch.buttons) events.on("touch:button", e => {
+        const at = e.id.indexOf(" "), a = addons.find(x => x.file === e.id.slice(0, at));
+        if (a !== undefined) a.run.press(e.id.slice(at + 1));
+    });
+}
+
+let shown = "[]";
+/// The buttons on the screen of a phone. Every one has a place of its own, the first plugin that wants it has it
+function showButtons() {
+    if (!addons.some(a => a.run.buttons) || !touch.buttons) return;
+    const places = [];
+    for (const { file, run } of addons) for (const b of run.buttons ? run.buttons() : [])
+        if (!places[b.slot]) places[b.slot] = { id: `${file} ${b.id}`, text: b.text, image: b.image && screen.hasImage(b.image) ? b.image : "", on: b.on };
+    const list = Array.from(places, b => b || null), now = JSON.stringify(list);
+    if (now === shown) return;
+    shown = now;
+    touch.buttons(list);
+}
+
 function start() {
     runtime = null;
     message = "";
@@ -191,6 +252,7 @@ function start() {
     startTools();
     startXpBar();
     startInventory();
+    startAddons();
     if (plugins.length === 0) { message = "No plugins in System/Autorun or in the VDF files."; return; }
     for (const p of plugins) if (!isOff(p.name) && p.name.toUpperCase() in unneeded) { p.own = true; p.state = "unneeded"; p.detail = unneeded[p.name.toUpperCase()]; }
     // the program of the game and the core of Union are big: they are read only for a plugin that runs in them
@@ -270,6 +332,8 @@ events.on("tick", e => {
     if (bar !== null) picture.push(...bar.tick(e && e.dt || 0));
     if (wisp !== null) picture.push(...wisp.tick(e && e.dt || 0));
     if (tools !== null) picture.push(...tools.tick(e && e.dt || 0));
+    for (const { run } of addons) if (run.tick) picture.push(...run.tick(e && e.dt || 0));
+    showButtons();
     if (typeof screen !== "undefined" && (picture.length > 0 || drawn)) screen.draw(picture);
     drawn = picture.length > 0;
 });
@@ -278,6 +342,7 @@ events.on("key:down", ({ key }) => {
     if (wisp !== null && key === "F5" && input.isDown("Shift")) wisp.key();
     if (bar !== null && key === "H" && input.isDown("Shift")) bar.key();
     if (tools !== null) tools.key(key);
+    for (const { run } of addons) if (run.key) run.key(key);
 });
 
 // a hit with a weapon: the plugins may change how much of the strength and of the dexterity is added
@@ -302,6 +367,16 @@ if (wisp !== null) {
 
 console.registerCommand("union", () => report(), "the plugins of Union and what works of them");
 
+/// the settings of a small plugin in its page
+function addonRows(name) {
+    const a = addons.find(x => x.file === name.toUpperCase());
+    return a === undefined ? [] : rowsOf(a.def.table, a.settings, language, a.file);
+}
+
+/// all settings of the small plugins, for the tab Union
+const addonOptions = () => addons.flatMap(a => Object.entries(a.def.defaults).flatMap(([section, keys]) => Object.entries(keys).map(([key, normal]) => (
+    { id: `${section.toUpperCase()}.${key}`, section, key, kind: typeof normal === "number" ? "float" : "text", normal }))));
+
 // the page in the options of the game (Ustawienia -> Pluginy)
 if (typeof menu !== "undefined") {
     const pages = createPages({
@@ -312,10 +387,17 @@ if (typeof menu !== "undefined") {
         isOff, setOff,
         value: settingOf,
         set: (section, key, value) => setSetting(`${section.toUpperCase()}.${key}`, value),
-        extra: name => wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : tools !== null && name.toUpperCase() === TOOLS ? tools.rows() : [],
-        translate: (row, l) => { const r = translateInventory(row, l); return r === null ? null : translate(r, l); },
+        extra: name => wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : tools !== null && name.toUpperCase() === TOOLS ? tools.rows() : addonRows(name),
+        translate: (row, l) => {
+            const small = ADDONS.reduce((r, d) => r === null || !d.translate ? r : d.translate(r, l), row), r = small === null ? null : translateInventory(small, l);
+            return r === null ? null : translate(r, l);
+        },
         changeExtra: (id, now) => {
-            if (id === "wisp call") wisp.call(!!now);
+            if (id.startsWith("addon ")) {
+                const [file, section, key] = id.slice(6).split("|"), a = addons.find(x => x.file === file);
+                if (a !== undefined) setSetting(`${section.toUpperCase()}.${key}`, valueOf(a.def.table, section, key, now));
+            }
+            else if (id === "wisp call") wisp.call(!!now);
             else if (id === "tools reminder") setSetting(`${TOOLS_SECTION.toUpperCase()}.SaveReminder`, tools.reminder(now));
             else if (id === "wisp light") setSetting(`${WISP_SECTION.toUpperCase()}.Light`, now ? 1 : 0);
         },
@@ -339,7 +421,7 @@ if (typeof ui !== "undefined") {
             if (wisp !== null && p.name.toUpperCase() === WISP && ui.checkbox(wisp.rows()[0].label, wisp.isCalled()) !== wisp.isCalled()) wisp.call(!wisp.isCalled());
             ui.separator();
         }
-        const list = [...(runtime === null ? [] : runtime.options.list()), ...(bar === null ? [] : bar.options()), ...(bags === null ? [] : bags.options())];
+        const list = [...(runtime === null ? [] : runtime.options.list()), ...(bar === null ? [] : bar.options()), ...(bags === null ? [] : bags.options()), ...addonOptions()];
         if (list.length > 0) ui.text("Settings of the plugins");
         for (const o of list) ui.withId(o.id, () => {
             const label = `${o.key}  (${o.section})`;

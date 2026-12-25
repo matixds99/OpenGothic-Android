@@ -151,6 +151,25 @@ void Controls::features(bool speed, bool strafe, bool isGothic1) {
   rebuild();
   }
 
+void Controls::modButtons(const std::vector<std::string>& labels) {
+  if(modLabels==labels)
+    return;
+  modLabels = labels;
+  if(modLabels.size()>size_t(MaxModButtons))
+    modLabels.resize(size_t(MaxModButtons));
+  if(current!=Mode::Game || settingsOpen || keyboard)
+    return;
+  // The player walks and turns the camera while the buttons change: only the fingers on them are let go
+  for(auto& p:fingers) {
+    auto& f = p.second;
+    if(f.button>=0 && size_t(f.button)<layout.size() && layout[size_t(f.button)].special>=Special::FirstModButton &&
+       layout[size_t(f.button)].special<Special::FirstModButton+MaxModButtons)
+      f.blocked = true;
+    }
+  if(!editing)
+    rebuild();
+  }
+
 void Controls::playerDead(bool value) {
   if(dead==value)
     return;
@@ -564,6 +583,16 @@ void Controls::buildGame(const Anchor&) {
     // slots touch each other, the half unit gap only protects from rounding
     add(width/2-slot*5*s+float(i)*slot*s+0.25f*s,height-(HotbarBottom+slot)*s,
         slot-0.5f,slot-0.5f,label.c_str(),Key(int(Key::One)+i));
+    }
+
+  // The buttons of mods, around the jump and the action. They are the last ones: they come and go with what the player looks at,
+  // and the places of the other buttons in the list must not change under the fingers, see modButtons
+  if(!dead || editing) {
+    static const float at[MaxModButtons][2] = {{134,308},{198,304},{72,330},{236,352}};
+    static const char* ids[MaxModButtons]   = {"mod1","mod2","mod3","mod4"};
+    for(size_t i=0; i<modLabels.size(); ++i)
+      if(!modLabels[i].empty() || editing)
+        icon(ids[i],right(at[i][0]),bottom(at[i][1]),52,modLabels[i].c_str(),Key::Enter,false,Special::FirstModButton+int(i));
     }
   applyAvailability();
   }

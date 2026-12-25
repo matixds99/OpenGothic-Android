@@ -669,6 +669,21 @@ void PlayerControl::implMove(uint64_t dt) {
 
   Npc::Anim ani = Npc::Anim::Idle;
 
+  // a mod: the hero shoots where the camera looks (Union_FreeAim), but not while a target is locked
+  bool freeAim = false;
+  aiming = false;
+  pl.setAimAt(std::nullopt);
+  if(Scripting::ModHost::inst().gameRules().freeAim && lockedNpc==nullptr && pl.isPlayer()) {
+    const auto* item = pl.inventory().activeWeapon();
+    freeAim = ws==WeaponState::Bow || ws==WeaponState::CBow || (ws==WeaponState::Mage && item!=nullptr && item->isSpellShoot());
+    if(freeAim) {
+      const bool held = actrl[ActGeneric] || actrl[ActForward] || ctrl[KeyCodec::ActionGeneric];
+      allowRot = pl.isRotationAllowed() || held;
+      aiming   = held || ws==WeaponState::Mage;
+      pl.setAimAt(aimPoint(pl));
+      }
+    }
+
   // DIAGNOSTICS: the player moves an npc that the spell of control has handed over; why it does not move (twice a second)
   if(w->isControlled(pl)) {
     static uint64_t lastLog = 0;
@@ -809,7 +824,11 @@ void PlayerControl::implMove(uint64_t dt) {
 
   if((ws==WeaponState::Bow || ws==WeaponState::CBow) && pl.hasAmmunition()) {
     if(actrl[ActGeneric] || actrl[ActForward]) {
-      if(auto other = pl.target()) {
+      if(freeAim) {
+        pl.setDirection(rot);
+        pl.aimBow();
+        }
+      else if(auto other = pl.target()) {
         auto dp = other->position()-pl.position();
         pl.turnTo(dp.x,dp.z,true,dt);
         pl.aimBow();
@@ -838,6 +857,9 @@ void PlayerControl::implMove(uint64_t dt) {
 
   if(ws==WeaponState::Mage) {
     if(actrl[ActGeneric] || actrl[ActForward] || ctrl[KeyCodec::ActionGeneric]) {
+      if(freeAim) {
+        pl.setDirection(rot);
+        } else
       if(auto other = pl.target()) {
         auto dp = other->centerPosition() - pl.centerPosition();
         pl.turnTo(dp.x,dp.z,true,dt);
@@ -1031,7 +1053,10 @@ void PlayerControl::implMove(uint64_t dt) {
     }
 
   setAnimRotate(pl, rot, ani==Npc::Anim::Idle ? rotation : 0, movement.turnRightLeft.any(), dt);
-  if(actrl[ActGeneric] || ani==Npc::Anim::MoveL || ani==Npc::Anim::MoveR || pl.isFinishingMove()) {
+  // a mod: a jump back and side steps go straight, they do not turn the hero to the enemy (zMiscUtils)
+  const bool straight = Scripting::ModHost::inst().gameRules().stepsFree && !pl.isFinishingMove() &&
+                        (ani==Npc::Anim::MoveL || ani==Npc::Anim::MoveR || ani==Npc::Anim::MoveBack);
+  if(!straight && !freeAim && (actrl[ActGeneric] || ani==Npc::Anim::MoveL || ani==Npc::Anim::MoveR || pl.isFinishingMove())) {
     processAutoRotate(pl,rot,dt);
     }
 
@@ -1175,6 +1200,21 @@ void PlayerControl::setAnimRotate(Npc& pl, float rotation, int anim, bool force,
   turnAniSmooth = wrld.tickCount() + 100;
   rotationAni   = anim;
   pl.setAnimRotate(anim);
+  }
+
+std::optional<Tempest::Vec3> PlayerControl::aimPoint(Npc& pl) const {
+  auto* camera = Gothic::inst().camera();
+  if(camera==nullptr)
+    return std::nullopt;
+  const auto c    = camera->listenerPosition();
+  // what is between the camera and the hero is not aimed at
+  const float back = std::max(0.f,Tempest::Vec3::dotProduct(pl.centerPosition()-c.pos,c.front));
+  const auto from = c.pos+c.front*(back+30.f);
+  const auto to   = from+c.front*5000.f;
+  const auto hit  = pl.world().physic()->rayNpc(from,to,&pl);
+  if(hit.npcHit!=nullptr)
+    return from+c.front*std::max(0.f,Tempest::Vec3::dotProduct(hit.npcHit->centerPosition()-from,c.front));
+  return hit.hasCol ? hit.v : to;
   }
 
 void PlayerControl::processAutoRotate(Npc& pl, float& rot, uint64_t dt) {

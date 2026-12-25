@@ -204,7 +204,7 @@ void InventoryMenu::close() {
   typing = false;
   search.clear();
   searchKey.clear();
-  Scripting::game::inventorySelect(nullptr);
+  Scripting::game::inventoryClosed();
   }
 
 void InventoryMenu::open(Npc &pl) {
@@ -910,6 +910,7 @@ void InventoryMenu::drawSlot(Painter &p, DrawPass pass, const Inventory::Iterato
 
     if(Scripting::ModHost::inst().hudOptions().labelBehind)
       drawLabel(p,*it,x,y,id==sel.sel);
+    drawIcons(p,*it,page,x,y,true);
     const int dsz = (id==sel.sel ? 5 : 0);
 #ifdef OPENGOTHIC_TOUCH_UI
     renderer.drawItem(x-dsz, y-dsz, slotSize().w+2*dsz, slotSize().h+2*dsz, *it, &touchClip);
@@ -917,6 +918,7 @@ void InventoryMenu::drawSlot(Painter &p, DrawPass pass, const Inventory::Iterato
     renderer.drawItem(x-dsz, y-dsz, slotSize().w+2*dsz, slotSize().h+2*dsz, *it);
 #endif
     } else {
+    drawIcons(p,*it,page,x,y,false);
     if(!Scripting::ModHost::inst().hudOptions().labelBehind)
       drawLabel(p,*it,x,y,id==sel.sel);
     auto fnt = Resources::font(scale);
@@ -951,6 +953,21 @@ void InventoryMenu::drawSlot(Painter &p, DrawPass pass, const Inventory::Iterato
                    vint);
       }
     }
+  }
+
+/// the pictures of a mod: a document that was not read, a new item (inventory.icons)
+void InventoryMenu::drawIcons(Painter& p, const Item& it, const Page& page, int x, int y, bool behind) {
+  const bool own = player!=nullptr && page.is(&player->inventory());
+  Scripting::game::inventoryIcons(it,own,behind,[&](const Scripting::InventoryOptions::Icon& i) {
+    auto* t = Resources::loadTexture(i.image);
+    if(t==nullptr)
+      return;
+    const float sx = float(slotSize().w)/8192.f, sy = float(slotSize().h)/8192.f;
+    p.setBrush(Brush(*t,Color(1.f,1.f,1.f,i.alpha),Painter::Alpha));
+    p.drawRect(x+int(float(i.box[0])*sx),y+int(float(i.box[1])*sy),int(float(i.box[2]-i.box[0])*sx),int(float(i.box[3]-i.box[1])*sy),
+               0,0,t->w(),t->h());
+    p.setBrush(Color(1.0));
+    });
   }
 
 /// a sign of the kind of the item in the corner of its slot, a mod chooses it (hud:label)

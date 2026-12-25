@@ -16,6 +16,7 @@
 #include "world/waypath.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include <zenkit/addon/daedalus.hh>
@@ -370,6 +371,8 @@ class Npc final {
     void      setActiveSpellInfo(int32_t info);
     int32_t   activeSpellLevel() const;
     bool      aimBow();
+    /// The hero shoots at this place and not at his target (the free aim of a mod, see GameRules)
+    void      setAimAt(std::optional<Tempest::Vec3> p) { aimAt = p; }
     bool      shootBow(Interactive* focOverride = nullptr);
     /// Diagnostic counter of projectiles actually created; resets on load.
     uint32_t  rangedShotCount() const { return rangedProjectiles; }
@@ -667,6 +670,7 @@ class Npc final {
     void      takeDrownDamage();
 
     void      dropTorch(bool burnout = false);
+    void      commitSplash();
 
     void      saveAiState(Serialize& fout) const;
     void      loadAiState(Serialize& fin);
@@ -740,6 +744,8 @@ class Npc final {
     Inventory                      invent;
     uint32_t                       quickItems[8] = {}; // item symbol + 1; zero is unbound
     bool                           invTorch = false;
+    float                          hitScale = 1.f;       // of the blow that is dealt now, see commitSplash
+    std::optional<Tempest::Vec3>   aimAt;
 
     // last hit
     Npc*                           lastHit          = nullptr;

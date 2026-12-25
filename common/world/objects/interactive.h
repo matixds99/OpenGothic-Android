@@ -76,6 +76,9 @@ class Interactive : public Vob {
     uint32_t            pickLockProgress() const { return compatPickLockProgress; }
     void                setPickLockProgress(uint32_t count);
     bool                needToLockpick(const Npc& pl) const;
+    /// A chest that can be emptied without opening it: the lock is open (or the player has the key, it is used then), and nothing happens
+    /// in the world when it opens
+    bool                isOpenForLoot(Npc& pl);
 
     Inventory&          inventory();
     void                setSlotItem(MeshObjects::Mesh&& itm, std::string_view slot);

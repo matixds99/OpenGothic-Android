@@ -303,6 +303,22 @@ JSValue lootCorpse(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return JS_TRUE;
   }
 
+/// items.removeTorches(range): the burning torches on the ground that are farther from the player are gone. Returns how many
+JSValue removeTorches(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto*  world = Gothic::inst().world();
+  auto*  pl    = Gothic::inst().player();
+  double range = -1;
+  if(world==nullptr || pl==nullptr || argc<1 || JS_ToFloat64(ctx,&range,argv[0])!=0 || !(range>=0))
+    return JS_NewInt32(ctx,0);
+  std::vector<Item*> far;
+  for(uint32_t n=0; auto* it=world->itmById(n); ++n)
+    if(it->isTorchBurn() && (it->position()-pl->position()).quadLength()>float(range*range))
+      far.push_back(it);
+  for(auto* it:far)
+    world->removeItem(*it);
+  return JS_NewInt32(ctx,int(far.size()));
+  }
+
 /// items.count(): how many items lie in the world
 JSValue count(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   auto* world = Gothic::inst().world();
@@ -324,6 +340,7 @@ void game::installItems(JSContext* ctx) {
   js::fn(ctx,items,"count",     count,     0);
   js::fn(ctx,items,"corpses",   corpses,   3);
   js::fn(ctx,items,"lootCorpse",lootCorpse,3);
+  js::fn(ctx,items,"removeTorches",removeTorches,1);
   JS_SetPropertyStr(ctx,global,"items",items);
   JS_FreeValue(ctx,global);
   }

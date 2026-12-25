@@ -1,4 +1,5 @@
 #include "worldsound.h"
+#include "scripting/modhost.h"
 
 #include <Tempest/SoundEffect>
 
@@ -451,7 +452,12 @@ void WorldSound::tickSlot(Effect& slot) {
 
     if((pos-head).quadLength()<slot.maxDist*slot.maxDist)
       occ = dyn->soundOclusion(head, pos);
-    slot.setOcclusion(std::max(0.f,1.f-occ));
+    float v = std::max(0.f,1.f-occ);
+    // a mod: the sounds around are quiet while the hero talks (SoundDialogFocus). The lines of the talk are not played here
+    const float talk = Scripting::ModHost::inst().gameRules().talkVolume;
+    if(talk<1.f && owner.isInDialog())
+      v = std::max(v*talk,std::min(v,0.05f));
+    slot.setOcclusion(v);
     }
   }
 

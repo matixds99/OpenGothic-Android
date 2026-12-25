@@ -142,14 +142,17 @@ globalThis.drawn = [];
 globalThis.screen = {
   size: () => ({ width: 2400, height: 1080, gap: { x: 3400, y: 6500, width: 1392, height: 260 } }),
   textSize: (text, font) => ({ width: text.length * 55, height: 230 }),
-  print: () => {}, draw: items => { drawn = items; if (globalThis.onDraw) onDraw(items); }
+  hasImage: () => false, print: () => {}, draw: items => { drawn = items; if (globalThis.onDraw) onDraw(items); }
 };
 globalThis.input = { isDown: () => false };
 globalThis.effects = { particles: () => true, add: () => 0, move: () => false, remove: () => false };
 globalThis.hud = { configure: o => { globalThis.configured = o; }, refreshLabels: () => {} };
 globalThis.savegame = { get: (k, d) => d, set: () => true, age: () => 0, quickLoad: () => {} };
 globalThis.inventory = { configure: () => {}, list: () => {}, marks: () => {}, button: () => {}, message: () => {}, panel: () => {}, search: () => {}, refresh: () => {} };
-globalThis.touch = { fastForward: () => {}, speed: () => 1, toggleSpeed: () => {} };
+globalThis.touch = { fastForward: () => {}, speed: () => 1, toggleSpeed: () => {}, buttons: b => { globalThis.modButtons = b; } };
+globalThis.tts = { start: () => {}, stop: () => {}, speak: () => true };
+globalThis.rules = { configure: o => { globalThis.ruled = { ...globalThis.ruled, ...o }; } };
+globalThis.focus = { get: () => null, items: () => [], loot: () => null, unlock: () => false, keyUsed: () => false };
 globalThis.npcs = { nearby: () => [] };
 globalThis.items = { nearby: () => [], corpses: () => [] };
 globalThis.world = { isPaused: () => false, name: () => "TEST.ZEN", symbol: n => n === "AIV_PARTYMEMBER" ? { index: 7, value: 15 } : null };
@@ -223,6 +226,102 @@ check("another world", Math.round(one().x), 19800);
 wisp.call(false);
 check("sent away", [run(100), alive.size, said[said.length - 1]], [[], 0, "Ognik odes\u0142any"]);
 console.log("wisp: ok");
+)js";
+
+/// the small plugins: lib/addons
+const char* const addonsScript = R"js(
+const { createSettings, rowsOf, valueOf } = require("./lib/addons/common.js");
+const all = ["rules", "hackchest", "quickloot", "markitems", "miscutils", "torch", "speech"].flatMap(n => require(`./lib/addons/${n}.js`));
+const check = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: ${JSON.stringify(a)} is not ${JSON.stringify(b)}`); };
+const settings = {}, defaults = {};
+let rule = {}, said = [], kept = {}, bag = {}, inFocus = null, chest = [], icons = null, unlocked = 0, overlays = [], playing = [], shift = false, spoken = [], torches = [], used = true;
+const hero = {
+    valid: true, dead: false, weaponState: 0, weaponItem: "ITMW_1H", strength: 30, dexterity: 40, mana: 10, maxMana: 60, x: 0, y: 0, z: 0, torch: false, skill: 0,
+    get overlays() { return overlays; }, animation: () => playing, addOverlay: n => { overlays = [...overlays, n]; return true; }, removeOverlay: n => { overlays = overlays.filter(o => o !== n); },
+    play: () => true, talent: () => hero.skill, itemCount: i => bag[i] || 0, hasItem: i => (bag[i] || 0) > 0, addItem: (i, n) => { bag[i] = (bag[i] || 0) + n; },
+    removeItem: (i, n) => { bag[i] -= n; if (bag[i] <= 0) delete bag[i]; }, setMana: n => { hero.mana = n; }, setTorch: on => { hero.torch = on; return true; }
+};
+const thing = i => ({ instance: i, name: i.toLowerCase(), count: bag[i] || 1, category: i.startsWith("ITWR") ? 64 : 2, useFunction: i.startsWith("ITWR") ? `USE${i}` : "" });
+const game = {
+    player: hero, rules: { configure: o => { rule = { ...rule, ...o }; } }, input: { isDown: () => shift }, effects: { add: () => 1, sound: () => { } }, inventory: { icons: i => { icons = i; } },
+    items: { removeTorches: r => { torches.push(r); return 0; } }, savegame: { get: (k, d) => k in kept ? kept[k] : d, set: (k, v) => { kept[k] = v; } },
+    tts: { start: () => { }, stop: () => { }, speak: (t, o) => { spoken.push([t, o.female]); } },
+    screen: { hasImage: () => true, size: () => ({ width: 1600, height: 800, gap: null }), textSize: () => ({ width: 10, height: 200 }), preload: () => { } },
+    world: { isPaused: () => false, symbol: n => n === "NPC_TALENT_PICKLOCK" ? { index: 1, value: 5 } : null },
+    focus: { get: () => inFocus, unlock: () => { ++unlocked; inFocus.locked = false; return true; }, keyUsed: () => used, items: own => own ? Object.keys(bag).map(thing) : chest.map(thing),
+        loot: () => { const got = chest.map(thing); chest = []; return got; } }
+};
+function make(file, gothic = "G2") {
+    const def = all.find(d => d.file === file);
+    const s = createSettings({ defaults: def.defaults, value: (section, key) => { const id = `${section.toUpperCase()}.${key}`; return id in settings ? settings[id] : null; }, seen: (id, v) => { defaults[id] = v; } });
+    return { def, s, run: def.create({ game, gothic, settings: s, language: () => "pl", say: t => said.push(t) }) };
+}
+const last = () => said[said.length - 1];
+
+const splash = make("SPLASHDAMAGE.DLL");
+check("splash", rule, { splashTargets: -1, splashDamage: 0.1 });
+check("rows", rowsOf(splash.def.table, splash.s, "pl", "SPLASHDAMAGE.DLL").map(r => [r.id, r.label, r.value, r.items[r.value]]),
+    [["addon SPLASHDAMAGE.DLL|SplashDamage|splashTargets", "Dodatkowe cele", 0, "wszystkie"], ["addon SPLASHDAMAGE.DLL|SplashDamage|damageMultiplier", "Obra\u017cenia dodatkowych cel\u00f3w", 0, "10%"]]);
+settings["SPLASHDAMAGE.damageMultiplier"] = valueOf(splash.def.table, "SplashDamage", "damageMultiplier", 2); splash.run.apply();
+check("more damage", rule.splashDamage, 0.5);
+make("FREEAIM.DLL"); make("SOUNDDIALOGFOCUS.DLL");
+check("aim and sound", [rule.freeAim, rule.aimImage, rule.talkVolume], [true, "RETICLECIRCLE.TGA", 0.15]);
+
+const jump = make("UNIONPLUGIN_ACROBATICSWITCH_V3.DLL").run;
+jump.tick(200); check("a normal jump", overlays, []);
+jump.press(); jump.tick(200); check("the other jump", [overlays, jump.buttons()[0].on], [["HUMANS_JUMPSWITCH.MDS"], true]);
+playing = [["S_JUMP", 10]]; jump.press(); jump.tick(200); check("in the air", overlays.length, 1);
+playing = []; jump.tick(200); check("back", overlays, []);
+
+// the locks: a code of 6 needs 30
+const hack = make("HACKCHEST.DLL").run;
+const lock = extra => { inFocus = { kind: "mob", name: "Skrzynia", container: true, door: false, locked: true, lock: 6, key: "", hasKey: false, empty: false, scheme: "CHESTBIG", ...extra }; };
+lock(); hack.tick(200);
+check("buttons", hack.buttons().map(b => [b.id, b.on]), [["strength", true], ["dexterity", true], ["mana", true]]);
+hack.press("strength"); hack.tick(500); check("not yet", unlocked, 0); hack.tick(500); check("strength", [unlocked, last()], [1, "Zamek otwarty."]);
+lock({ lock: 9 }); hack.press("strength"); hack.tick(2000); check("too weak", [unlocked, last()], [1, "Potrzebujesz 45 si\u0142y, \u017ceby to otworzy\u0107."]);
+lock(); hack.press("dexterity"); check("the talent", last(), "Nie znam si\u0119 na otwieraniu zamk\u00f3w.");
+hero.skill = 1; hack.press("dexterity"); check("a lockpick", last(), "Potrzebuj\u0119 wytrychu.");
+bag.ITKE_LOCKPICK = 2; hack.press("dexterity"); hack.tick(2000); check("dexterity", [unlocked, bag.ITKE_LOCKPICK], [2, 1]);
+lock(); hack.press("mana"); hack.tick(2000); check("magic", [unlocked, hero.mana], [3, 5]);
+lock({ lock: 0, key: "ITKE_X" }); hack.tick(200); hack.press("strength"); check("a key", [hack.buttons().length, last()], [0, "Potrzebuj\u0119 w\u0142a\u015bciwego klucza."]);
+lock(); hero.weaponState = 3; hack.press("strength"); check("a weapon in the hand", last(), "Schowaj bro\u0144."); hero.weaponState = 0;
+lock(); hack.press("strength"); lock({ name: "Drzwi" }); hack.tick(2000); check("another lock", unlocked, 3);
+
+const loot = make("UNION_QUICKLOOT.DLL").run;
+lock(); chest = ["ITMI_GOLD", "ITFO_APPLE"]; loot.tick(200); check("locked", loot.buttons(), []);
+lock({ locked: false }); loot.tick(200); check("open", loot.buttons().map(b => b.slot), [0]);
+loot.press(); const lines = loot.tick(300); check("taken", lines.map(l => l.text), ["+ itmi_gold x1", "+ itfo_apple x1"]);
+check("one under the other", lines[0].y < lines[1].y, true);
+loot.tick(100); for (let i = 0; i < 50; ++i) loot.tick(100); check("gone", loot.tick(100), []);
+
+bag = { ITWR_MAP: 1, ITMI_GOLD: 10 }; chest = []; inFocus = null;
+const marks = make("ZMARKITEMS.DLL").run;
+marks.tick(600); check("unread", icons.map(i => [i.image, i.instances, i.own, i.behind]), [["GREENBOOK.TGA", ["ITWR_MAP"], false, false]]);
+marks.used("USEITWR_MAP"); marks.tick(600); check("read", icons, []);
+bag.ITMI_GOLD = 20; bag.ITFO_APPLE = 1; marks.tick(600);
+check("new", icons.map(i => [i.image, i.instances, i.box]), [["ARROWUP.TGA", ["ITMI_GOLD"], [4200, 1200, 6800, 3800]], ["GREENPLUS.TGA", ["ITFO_APPLE"], [3900, 900, 7100, 4100]]]);
+marks.closed(); check("looked at", icons, []);
+
+const misc = make("ZMISCUTILS.DLL").run;
+check("misc", [rule.newTopicFirst, rule.skipTalk, rule.stepsFree, rule.hourSeconds, rule.lastOverlays], [true, true, true, 0, ["HUMANS_SPRINT.MDS"]]);
+const nameOf = item => { const e = { kind: "item", item }; misc.focus(e); return e.name; };
+check("names", [nameOf({ name: "Z\u0142oto", description: "Moneta", count: 99, category: 1 }), nameOf({ name: "Zw\u00f3j", description: "Ognista strza\u0142a", count: 1, category: 512 }), nameOf({ name: "Miecz", description: "x", count: 1, category: 2 })],
+    ["Z\u0142oto (x99)", "Ognista strza\u0142a", undefined]);
+settings["ZMISCUTILS.RemoveKeys"] = 1; bag = { ITKE_1: 1 };
+lock({ key: "ITKE_1", hasKey: true, lock: 0 }); misc.tick(300); inFocus.locked = false; misc.tick(300); check("the key opens more", bag.ITKE_1, 1);
+used = false; misc.tick(300); check("the key is gone", [bag.ITKE_1, last()], [undefined, "Usuni\u0119to klucz: itke_1"]);
+
+bag = { ITLSTORCH: 2 }; const torch = make("ZTORCHCONTROL.DLL").run;
+torch.tick(1100); check("torches", [torch.buttons()[0].on, torches], [false, [5000]]);
+torch.press(); torch.tick(100); check("lit", [hero.torch, bag.ITLSTORCH], [true, 1]);
+hero.torch = false; hero.weaponState = 6; torch.tick(100); hero.x = 9000; hero.weaponState = 0; torch.tick(100); check("after the teleport", bag.ITLSTORCH, 2);
+torch.tick(100); hero.x = 0; torch.tick(100); check("once", bag.ITLSTORCH, 2);
+
+const speech = make("MSAPISYNTHDIALOGS.DLL").run;
+speech.line({ text: "a", recorded: true, voice: 3 }); speech.line({ text: "b", recorded: false, voice: 3 }); check("only without a recording", spoken, [["b", false]]);
+settings["MSAPISYNTHDIALOGS.Synth"] = 2; settings["MSAPISYNTHDIALOGS.Gender"] = 0; speech.line({ text: "c", recorded: true, voice: 3, player: false }); check("all", spoken[1], ["c", true]);
+console.log("addons: ok");
 )js";
 
 /// zUtilities: the colors of the names, the labels, the numbers of the damage
@@ -571,6 +670,14 @@ bool isAllowed(const std::string& attacker, const std::string& victim) {
   return out;
   }
 
+std::string evaluate(const std::string& code) {
+  bool ok  = false;
+  auto ret = ModHost::inst().evaluate(*ModHost::inst().find("union"),code,ok);
+  if(ok && ret.size()>1 && ret.front()=='"')
+    ret = ret.substr(1,ret.size()-2);
+  return ok ? ret : "error: "+ret;
+  }
+
 bool logged(const std::string& text) {
   for(auto& l:ModHost::inst().lines())
     if(l.text.find(text)!=std::string::npos)
@@ -716,6 +823,12 @@ int main(int argc, char** argv) {
   std::ofstream(root/"mods"/"union"/"index.js",std::ios::binary) << toolsScript;
   restart({});
   CHECK(logged("tools: ok"));
+  std::ofstream(root/"mods"/"union"/"index.js",std::ios::binary) << addonsScript;
+  restart({});
+  for(auto& l:host.lines())
+    if(l.level==ModHost::LogLine::Error)
+      std::fprintf(stderr,"%s\n",l.text.c_str());
+  CHECK(logged("addons: ok"));
   host.stop(*mod);
   std::ofstream(root/"mods"/"union"/"index.js",std::ios::binary) << barScript;
   restart({});
@@ -764,6 +877,28 @@ int main(int argc, char** argv) {
   CHECK(pageText("en",page)=="ZUTILITIES | Enabled=yes | Save reminder=off");
   for(int i=0; i<3; ++i)
     host.emit("tick",[](JSContext* ctx) { return JS_NewObject(ctx); });
+  }
+  // the small ones: a page with the settings, a button on the screen
+  restart({{"SPLASHDAMAGE.DLL","not read"},{"HACKCHEST.DLL","not read"},{"UNIONPLUGIN_ACROBATICSWITCH_V3.DLL","not read"},{"ZMARKITEMS.DLL","not read"},{"ZMISCUTILS.DLL","not read"},
+           {"ZTORCHCONTROL.DLL","not read"},{"UNION_QUICKLOOT.DLL","not read"},{"MSAPISYNTHDIALOGS.DLL","not read"},{"FREEAIM.DLL","not read"},{"SOUNDDIALOGFOCUS.DLL","not read"},{"ZBUGFIXES.DLL","not read"}});
+  for(const char* n:{"SPLASHDAMAGE","HACKCHEST","UNIONPLUGIN_ACROBATICSWITCH_V3","ZMARKITEMS","ZMISCUTILS","ZTORCHCONTROL","UNION_QUICKLOOT","MSAPISYNTHDIALOGS","FREEAIM","SOUNDDIALOGFOCUS"})
+    if(!logged(std::string(n)+".DLL: works")) {
+      for(auto& l:host.lines())
+        std::fprintf(stderr,"%s\n",l.text.c_str());
+      CHECK(false);
+      }
+  CHECK(logged("ZBUGFIXES.DLL: unneeded") && !logged("missing"));
+  for(int i=0; i<3; ++i)
+    host.emit("tick",[](JSContext* ctx) { return JS_NewObject(ctx); });
+  CHECK(evaluate("JSON.stringify(modButtons)")=="[null,null,{\"id\":\"UNIONPLUGIN_ACROBATICSWITCH_V3.DLL acrobatic\",\"text\":\"SKOK\",\"image\":\"\",\"on\":false}]");
+  {
+  MenuPage page;
+  pageText("en",page);
+  press(page,"SPLASHDAMAGE");
+  CHECK(pageText("en",page)=="SPLASHDAMAGE | Enabled=yes | Additional targets=all | Damage of the additional targets=10%");
+  press(page,"Damage of the additional targets",2);
+  CHECK(pageText("en",page)=="SPLASHDAMAGE | Enabled=yes | Additional targets=all | Damage of the additional targets=50%");
+  CHECK(evaluate("String(ruled.splashDamage)")=="0.5");
   }
   exe = fakeExe();
 

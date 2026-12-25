@@ -284,6 +284,7 @@ void MainWindow::paintEvent(PaintEvent& event) {
       const bool inCamera = world->script().dmaCutsceneStatusHidden() || !world->script().dmaPlayerStatusShown();
       if(!inCamera) {
         paintFocus(p,focus,vp);
+        paintAim(p);
         CombatFx::inst().paint(p,vp,w(),h(),Gothic::interfaceScale(this));
         WorldMarkers::inst().paint(p,vp,w(),h(),Gothic::interfaceScale(this));
         }
@@ -951,6 +952,24 @@ void MainWindow::paintFocusBar(Painter& p, const Npc& npc, const std::vector<Scr
     x += std::max(drawHudIcon(p,fnt,i,x,overName ? edge-size : edge,size),1)+gap;
   }
 
+/// The middle of the screen while the hero aims with the camera (a mod, see GameRules::freeAim)
+void MainWindow::paintAim(Painter& p) {
+  const auto& rules = Scripting::ModHost::inst().gameRules();
+  if(!rules.freeAim || !player.isAiming() || dialogs.isActive())
+    return;
+  const int size = std::max(8,std::min(w(),h())/20);
+  if(auto* t = rules.aimImage.empty() ? nullptr : Resources::loadTexture(rules.aimImage)) {
+    p.setBrush(Brush(*t,Painter::Alpha));
+    p.drawRect((w()-size)/2,(h()-size)/2,size,size,0,0,t->w(),t->h());
+    } else {
+    const int d = std::max(2,size/10);
+    p.setBrush(Brush(Color(1.f,1.f,1.f,0.8f),Painter::Alpha));
+    p.drawRect(w()/2-size/3,h()/2-d/2,size*2/3,d);
+    p.drawRect(w()/2-d/2,h()/2-size/3,d,size*2/3);
+    }
+  p.setBrush(Color(1.0));
+  }
+
 void MainWindow::paintFocus(Painter& p, const Focus& focus, const Matrix4x4& vp) {
   if(!focus || dialogs.isActive())
     return;
@@ -980,7 +999,8 @@ void MainWindow::paintFocus(Painter& p, const Focus& focus, const Matrix4x4& vp)
   const bool  hasBar = focus.npc!=nullptr && !focus.npc->isDead() &&
                        !(focus.npc->handle().aivar[15]!=0 && world->script().dmaHidesPartyFocus());   // CoM: no bar for the companions
 
-  auto tsize = fnt.textSize(focus.displayName());
+  const std::string name = style.name.empty() ? std::string(focus.displayName()) : style.name;
+  auto tsize = fnt.textSize(name);
   if(hud.active && hud.focusBar && hasBar) {
     // the bar stands over the name, there has to be a place for it and for what is over it
     const int bw   = barWidth();
@@ -999,15 +1019,15 @@ void MainWindow::paintFocus(Painter& p, const Focus& focus, const Matrix4x4& vp)
   if(style.hasColor) {
     // a mod: the color by the attitude, by the lock, by the owner of the thing
     const auto cl = Tempest::Color(float((style.color>>16)&0xFF)/255.f,float((style.color>>8)&0xFF)/255.f,float(style.color&0xFF)/255.f,1.f);
-    fnt.tinted(cl).drawText(p,ix,iy,focus.displayName());
+    fnt.tinted(cl).drawText(p,ix,iy,name);
     } else
   if(world->script().dmaFocusNameColor(nameColor)) {
     // LeGo FocusNames: the color of the name by the attitude to the hero
     const auto cl = Tempest::Color(float((nameColor>>16)&0xFF)/255.f,float((nameColor>>8)&0xFF)/255.f,
                                    float(nameColor&0xFF)/255.f,float((nameColor>>24)&0xFF)/255.f);
-    fnt.tinted(cl).drawText(p,ix,iy,focus.displayName());
+    fnt.tinted(cl).drawText(p,ix,iy,name);
     } else {
-    fnt.drawText(p,ix,iy,focus.displayName());
+    fnt.drawText(p,ix,iy,name);
     }
 
   {
@@ -1519,6 +1539,10 @@ uint64_t MainWindow::tick() {
     errorScreen.poll();
   if(errorScreen.isActive())
     clearInput();
+  {
+    auto* w = Gothic::inst().world();
+    Scripting::game::noteFocus(w!=nullptr && !dialogs.isActive() && !inventory.isActive() ? w->validateFocus(player.focus()) : Focus());
+  }
   Scripting::game::tick();
   if(Scripting::ModHost::inst().quickLoadAsked) {
     Scripting::ModHost::inst().quickLoadAsked = false;
@@ -2397,6 +2421,10 @@ void MainWindow::onMobileAction(int id) {
     }
   if(mobileContext()!=Mobile::Mode::Game)
     return;
+  if(id>=Mobile::Special::FirstModButton && id<Mobile::Special::FirstModButton+Mobile::MaxModButtons) {
+    Scripting::game::touchButton(size_t(id-Mobile::Special::FirstModButton));
+    return;
+    }
   if(id==Mobile::Special::Target)
     player.cycleTarget();
   if(id==Mobile::Special::Spell) {
@@ -2442,6 +2470,12 @@ void MainWindow::updateMobileControls() {
   updateMobileAvailability();
   androidControls.inventoryLists(inventory.mobileTwoLists());
   androidControls.inventoryTabs(inventory.mobileTabs());
+  {
+    std::vector<std::string> labels;
+    for(auto& b:Scripting::ModHost::inst().touchButtons())
+      labels.push_back(b.text);
+    androidControls.modButtons(labels);
+  }
   androidControls.gui(Gothic::interfaceScale(this));
   if(androidControls.update(*this,mobileContext())) {
     clearInput();
@@ -2558,6 +2592,8 @@ void MainWindow::updateMobileOverlay() {
   hud.inventoryTransfer = inventory.isOpen()!=InventoryMenu::State::Equip;
   hud.targetLocked = player.hasLock();
   hud.fastForward  = fastForward;
+  for(auto& b:Scripting::ModHost::inst().touchButtons())
+    hud.modButtons.push_back({b.image.empty() ? nullptr : Resources::loadTexture(b.image),!b.on});
   if(mobileContext()==Mobile::Mode::Inventory)
     hud.useLabel = std::string(inventory.mobileActionLabel());
 

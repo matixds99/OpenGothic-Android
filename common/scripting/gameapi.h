@@ -2,6 +2,7 @@
 
 #include "modjs.h"
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -36,6 +37,8 @@ void installTouch (JSContext* ctx);   // touch, the controls of the touch interf
 void installHud   (JSContext* ctx);   // hud and savegame, see game_hud.cpp
 void installInventory(JSContext* ctx);   // inventory, its categories and buttons, see game_inventory.cpp
 void installCombat(JSContext* ctx);   // combat, numbers of damage and health in a fight, see game_combat.cpp
+void installRules (JSContext* ctx);   // rules, changes of the rules of the game, see game_rules.cpp
+void installFocus (JSContext* ctx);   // focus, what the player looks at, see game_focus.cpp
 void installUi    (JSContext* ctx);   // ui, the tabs of the menu of the mods, see game_ui.cpp
 void installDebug (JSContext* ctx);   // debug, for the developers: the log, the scripts, the triggers, see game_debug.cpp
 void installTts   (JSContext* ctx);   // tts, the speech synthesizer of the phone, see game_tts.cpp
@@ -49,6 +52,11 @@ Npc*    resolveNpc(JSContext* ctx, JSValueConst obj);
 
 /// Index of the character in the world, -1 if it is not there
 int64_t npcIndex(World& world, const Npc& npc);
+
+/// touch:button: a button of a mod was tapped
+void        touchButton(size_t index);
+/// What the player looks at in this frame, for the object `focus`
+void        noteFocus(const Focus& f);
 
 /// What a character plays: [[sequence, ms since it has started, comb, body state], ...]
 JSValue animationOf(JSContext* ctx, Npc& npc);
@@ -83,6 +91,7 @@ struct HudIcon {
   uint32_t    color = 0xFFFFFF;
   };
 struct FocusStyle {
+  std::string          name;      // instead of the name of the thing, in the code page of the game
   bool                 hasColor = false;
   uint32_t             color    = 0xFFFFFF;
   std::vector<HudIcon> nameIcons; // behind the name
@@ -97,6 +106,8 @@ void clearLabels();
 // --- the inventory, see inventory.configure
 /// The item is in the category of the mod (its index), or its name has the text of the search (see searchKey)
 bool inventoryMatches(const Item& item, int category, std::string_view search);
+/// The pictures of a mod in the slot of the item, under it or over it (inventory.icons)
+void inventoryIcons(const Item& item, bool own, bool behind, const std::function<void(const InventoryOptions::Icon&)>& f);
 /// The item has the mark of a new one
 bool inventoryMarked(const Item& item);
 /// A text of the player without the accents and in lower case
@@ -109,6 +120,8 @@ void inventorySelect(const Item* selected);
 void inventoryTick(uint64_t dt);
 /// What is known of the items is asked again
 void clearInventory();
+/// inventory:close: the player has looked at his things
+void inventoryClosed();
 
 /// combat:attributes: what the attributes of the attacker add to a hit with a weapon, the plugins of Union may change it
 int32_t attributeBonus(Npc& attacker, Npc& victim, int32_t damageType, int32_t bonus);

@@ -99,6 +99,17 @@ void DialogMenu::tick(uint64_t dt) {
     pl->world().script().dmaDialogChoice(entry,subChoice,int(dlgSel));
     }
 
+  // a mod: the talk is skipped line by line while Shift or a finger is held (zMiscUtils)
+  if(state==State::Active && !prompt.active && current.time>1 && Scripting::ModHost::inst().gameRules().skipTalk) {
+    bool held = Scripting::game::isKeyDown("Shift");
+#ifdef OPENGOTHIC_TOUCH_UI
+    if(touchHeldAt!=0 && Application::tickCount()-touchHeldAt>=600)
+      held = touchSkips = true;
+#endif
+    if(held)
+      skipPhrase();
+    }
+
   if(state==State::PreStart) {
     except.clear();
     dlgTrade=false;
@@ -805,6 +816,12 @@ void DialogMenu::paintTouchChoice(PaintEvent& e) {
   }
 
 void DialogMenu::mobileTouch(float x, float y, int phase) {
+  if(phase==0) {
+    touchHeldAt = isChoiceMenuActive() ? 0 : std::max<uint64_t>(1,Application::tickCount());
+    touchSkips  = false;
+    }
+  else if(phase>=2)
+    touchHeldAt = 0;
   if(!isChoiceMenuActive()) {
     touchDrag = false;
     return;
@@ -835,6 +852,11 @@ void DialogMenu::mobileTouch(float x, float y, int phase) {
 void DialogMenu::mobileTap(float x, float y) {
   if(state==State::Idle || trade.isOpen()!=InventoryMenu::State::Closed)
     return;
+  // the finger was held to skip the talk, it does not choose the answer that is under it now
+  if(touchSkips) {
+    touchSkips = false;
+    return;
+    }
 
   if(prompt.active) {
     prompt.keyboardRequest = true;

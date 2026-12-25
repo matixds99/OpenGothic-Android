@@ -586,6 +586,12 @@ bool Interactive::needToLockpick(const Npc& pl) const {
   return !(pickLockStr.empty() || isLockCracked);
   }
 
+bool Interactive::isOpenForLoot(Npc& pl) {
+  if(!isContainer() || !triggerTarget.empty() || !onStateFunc.empty() || needToLockpick(pl))
+    return false;
+  return checkUseConditions(pl);
+  }
+
 void Interactive::setPickLockProgress(uint32_t count) {
   const auto limit = std::min<size_t>(pickLockStr.size(),0x3fffffffu);
   compatPickLockProgress = uint32_t(std::min<size_t>(count,limit));

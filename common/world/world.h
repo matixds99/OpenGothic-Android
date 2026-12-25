@@ -71,6 +71,7 @@ class World final {
 
     uint32_t             mobsiId(const Interactive* ptr) const;
     Interactive*         mobsiById(uint32_t id);
+    void                 detectInteractive(const std::function<void(Interactive&)>& f);
 
     uint32_t             itmId(const void* ptr) const;
     Item*                itmById(uint32_t id);
@@ -196,8 +197,8 @@ class World final {
     void                 removeItem (Item& it);
     size_t               hasItems(std::string_view tag, size_t itemCls);
 
-    Bullet&              shootBullet(const Item &itmId, const Npc& npc, const Npc* target, const Interactive* inter);
-    Bullet&              shootSpell(const Item &itm, const Npc &npc, const Npc *target);
+    Bullet&              shootBullet(const Item &itmId, const Npc& npc, const Npc* target, const Interactive* inter, const Tempest::Vec3* aim = nullptr);
+    Bullet&              shootSpell(const Item &itm, const Npc &npc, const Npc *target, const Tempest::Vec3* aim = nullptr);
 
     void                 sendPassivePerc  (Npc& self, Npc& other, int32_t perc);
     void                 sendPassivePerc  (Npc& self, Npc& other, Npc& victim, int32_t perc);

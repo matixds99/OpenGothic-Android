@@ -18,6 +18,43 @@ JSValue isFastForward(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   return JS_NewBool(ctx,js::mod(ctx).fastForward);
   }
 
+/// touch.buttons([{id, text, image, on}]): buttons of the mod on the screen of the game, at most 4 of all mods. A tap is the event
+/// touch:button with the id. `on: false` is a dim button. No argument: no buttons.
+/// null in the list: the place of this button is free now, the others stay where they are
+JSValue buttons(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto& all = js::mod(ctx).buttons;
+  std::vector<TouchButton> next;
+  int64_t n = 0;
+  if(argc>0 && JS_IsArray(argv[0]) && JS_GetLength(ctx,argv[0],&n)==0) {
+    for(int64_t i=0; i<n && next.size()<ModHost::MaxTouchButtons; ++i) {
+      JSValue e = JS_GetPropertyInt64(ctx,argv[0],i);
+      if(JS_IsNull(e))
+        next.push_back(TouchButton());
+      else if(JS_IsObject(e)) {
+        TouchButton b;
+        auto str = [&](const char* key) {
+          JSValue     v = JS_GetPropertyStr(ctx,e,key);
+          std::string s = JS_IsString(v) ? js::str(ctx,v) : std::string();
+          JS_FreeValue(ctx,v);
+          return s;
+          };
+        b.id    = str("id");
+        b.image = str("image");
+        b.text  = str("text");
+        b.on    = true;
+        js::getBool(ctx,e,"on",b.on);
+        if(b.text.empty())
+          b.text = b.id;
+        if(!b.id.empty())
+          next.push_back(std::move(b));
+        }
+      JS_FreeValue(ctx,e);
+      }
+    }
+  all = std::move(next);
+  return JS_UNDEFINED;
+  }
+
 /// touch.speed(): how fast the game runs now, 1 is normal. touch.toggleSpeed(): as the button of the speed
 JSValue speed(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   return JS_NewFloat64(ctx,double(ModHost::inst().speedNow));
@@ -31,6 +68,18 @@ JSValue toggleSpeed(JSContext*, JSValueConst, int, JSValueConst*) {
 
 }
 
+void game::touchButton(size_t index) {
+  auto& host = ModHost::inst();
+  const auto all = host.touchButtons();
+  if(index>=all.size() || all[index].id.empty() || !host.hasHandlers("touch:button"))
+    return;
+  host.filter("touch:button",[&](JSContext* ctx) {
+    JSValue o = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx,o,"id",JS_NewString(ctx,all[index].id.c_str()));
+    return o;
+    },[](JSContext*, JSValueConst) {});
+  }
+
 /// touch: the controls of the touch interface (Android). On a computer the calls do nothing.
 void game::installTouch(JSContext* ctx) {
   JSValue global = JS_GetGlobalObject(ctx);
@@ -39,6 +88,7 @@ void game::installTouch(JSContext* ctx) {
   js::fn(ctx,touch,"isFastForward", isFastForward, 0);
   js::fn(ctx,touch,"speed",         speed,         0);
   js::fn(ctx,touch,"toggleSpeed",   toggleSpeed,   0);
+  js::fn(ctx,touch,"buttons",       buttons,       1);
   JS_SetPropertyStr(ctx,global,"touch",touch);
   JS_FreeValue(ctx,global);
   }

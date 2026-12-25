@@ -80,6 +80,8 @@ class DialogMenu : public Tempest::Widget {
     void scrollToSelection();
 
     float touchScroll      = 0;
+    uint64_t touchHeldAt   = 0;       // since when a finger is on the screen while somebody speaks, 0: none
+    bool     touchSkips    = false;   // this finger has skipped lines, see GameRules::skipTalk
     float touchStartY      = 0;
     float touchStartScroll = 0;
     bool  touchDrag        = false;

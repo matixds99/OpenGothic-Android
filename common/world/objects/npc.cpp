@@ -2561,11 +2561,47 @@ bool Npc::setGoToLadder() {
   return false;
   }
 
+/// The other enemies in reach of the blow (a mod, see GameRules): in front of the hero, standing, seen by him and at his height. The nearest
+/// first. Without a target in the focus the first one takes the whole blow.
+void Npc::commitSplash() {
+  const auto rules = Scripting::ModHost::inst().gameRules();   // a copy: a mod may stop while the hits are told to it
+  const auto ws    = weaponState();
+  if(rules.splashTargets==0 || !isPlayer() || (ws!=WeaponState::W1H && ws!=WeaponState::W2H))
+    return;
+  Npc* const main = currentTarget;
+  std::vector<Npc*> all;
+  owner.detectNpcNear([&](Npc& n) {
+    if(&n==this || &n==main || n.isDown())
+      return;
+    if(!fghAlgo.isInAttackRange(*this,n,owner.script()) || !fghAlgo.isInFocusAngle(*this,n))
+      return;
+    if(std::abs(n.position().y-position().y)>200.f || !canSeeNpc(n,true))
+      return;
+    // the companions and the ones who mean no harm are not in the way: the blow is for the enemies
+    if(!isEnemy(n) && !n.isEnemy(*this))
+      return;
+    all.push_back(&n);
+    });
+  std::sort(all.begin(),all.end(),[&](Npc* a, Npc* b) { return qDistTo(*a)<qDistTo(*b); });
+
+  int  left  = rules.splashTargets<0 ? int(all.size()) : rules.splashTargets;
+  bool whole = main==nullptr;
+  for(auto* n:all) {
+    if(left--<=0)
+      break;
+    hitScale = whole ? 1.f : rules.splashDamage;
+    whole    = false;
+    n->takeDamage(*this,nullptr);
+    }
+  hitScale = 1.f;
+  }
+
 void Npc::commitDamage() {
   const bool heroInvolved = isPlayer() || (currentTarget!=nullptr && currentTarget->isPlayer());
   if(currentTarget==nullptr) {
     if(isPlayer())
       Log::d("[fight] the blow of the hero has no target: nothing is in the focus");
+    commitSplash();
     return;
     }
   const bool inRange = fghAlgo.isInAttackRange(*this,*currentTarget,owner.script());
@@ -2588,11 +2624,9 @@ void Npc::commitDamage() {
       Log::d("[fight-body] ",n->displayName()," (",id,"): ",n->fightBodyInfo());
       }
     }
-  if(!inRange)
-    return;
-  if(!inAngle)
-    return;
-  currentTarget->takeDamage(*this,nullptr);
+  if(inRange && inAngle)
+    currentTarget->takeDamage(*this,nullptr);
+  commitSplash();
   }
 
 void Npc::takeDamage(Npc &other, const Bullet* b) {
@@ -2695,7 +2729,7 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
   dontKill       = dmaDamage.dontKill;
   if(isSpell)
     dmg = dmaDamage.damage;
-  hitResult = DamageCalculator::damageValue(other,*this,b,isSpell,dmg,bMask);
+  hitResult = DamageCalculator::damageValue(other,*this,b,isSpell,dmg,bMask,b==nullptr && !isSpell ? other.hitScale : 1.f);
   owner.script().dmaDamageEnd(*this,dmaDamage);
   dontKill = dmaDamage.dontKill;
   if(!isSpell && !isDown() && hitResult.hasHit)
@@ -4463,7 +4497,7 @@ void Npc::commitSpell() {
         dmg[i] = spl.damage_per_level*lvl;
         }
 
-    auto& b = owner.shootSpell(*active, *this, currentTarget);
+    auto& b = aimAt.has_value() ? owner.shootSpell(*active,*this,nullptr,&*aimAt) : owner.shootSpell(*active, *this, currentTarget);
     b.setDamage(dmg);
     b.setOrigin(this);
     b.setTarget(nullptr);
@@ -5572,7 +5606,7 @@ bool Npc::shootBow(Interactive* focOverride) {
   if(itm==nullptr)
     return false;
 
-  auto& b = owner.shootBullet(*itm,*this,currentTarget,focOverride);
+  auto& b = aimAt.has_value() ? owner.shootBullet(*itm,*this,nullptr,nullptr,&*aimAt) : owner.shootBullet(*itm,*this,currentTarget,focOverride);
   ++rangedProjectiles;
 
   invent.delItem(size_t(munition),1,*this);

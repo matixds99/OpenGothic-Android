@@ -14,6 +14,7 @@
 #include <quickjs.h>
 
 #include "scripting/combatoptions.h"
+#include "scripting/gamerules.h"
 #include "scripting/hudoptions.h"
 #include "scripting/inventoryoptions.h"
 
@@ -146,6 +147,8 @@ class Mod final {
     CombatOptions                              combat;                 // combat.configure(...)
     HudOptions                                 hud;                    // hud.configure(...)
     InventoryOptions                           inventory;              // inventory.configure(...)
+    GameRules                                  rules;                  // rules.configure(...)
+    std::vector<TouchButton>                   buttons;                // touch.buttons(...)
     std::vector<std::string>                   hideVisuals;            // world.setHiddenVisuals(...)
   };
 
@@ -227,6 +230,11 @@ class ModHost final {
     const HudOptions& hudOptions() const;
     /// The categories of the inventory of the first running mod with inventory.configure
     const InventoryOptions& inventoryOptions() const;
+    /// The rules of the first running mod with rules.configure, the vanilla ones without such a mod
+    const GameRules& gameRules() const;
+    /// The buttons of all running mods on the screen of a phone, at most MaxTouchButtons
+    std::vector<TouchButton> touchButtons() const;
+    static constexpr size_t  MaxTouchButtons = 4;
     /// The speed of the game now (1: the normal one), and the wish of a mod to switch it: see touch.toggleSpeed
     float  speedNow     = 1.f;
     bool   speedToggled = false;

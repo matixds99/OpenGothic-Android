@@ -31,7 +31,8 @@ class DamageCalculator {
       void     operator /= (int32_t v) { for(auto& i:val) i/=v; }
       };
 
-    static Val     damageValue(Npc& src, Npc& other, const Bullet* b, bool isSpell, const DamageCalculator::Damage& splDmg, const CollideMask bMsk);
+    /// `scale`: a part of the damage of a weapon, before the armor (the other targets of a blow, see GameRules)
+    static Val     damageValue(Npc& src, Npc& other, const Bullet* b, bool isSpell, const DamageCalculator::Damage& splDmg, const CollideMask bMsk, float scale = 1.f);
     static Val     damageFall(Npc& src, float speed);
     static auto    rangeDamageValue(Npc& src) -> Damage;
     static int32_t damageTypeMask(Npc& npc);
@@ -41,6 +42,6 @@ class DamageCalculator {
 
     static Val     rangeDamage(Npc& src, Npc& other, const Bullet& b, const CollideMask bMsk, const Damage* overrideDamage = nullptr);
     static Val     rangeDamage(Npc& src, Npc& other, Damage dmg, const CollideMask bMsk);
-    static Val     swordDamage(Npc& src, Npc& other);
+    static Val     swordDamage(Npc& src, Npc& other, float scale);
   };
 

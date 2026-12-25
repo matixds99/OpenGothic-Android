@@ -25,7 +25,18 @@ struct InventoryOptions {
     uint32_t    color = 0xFFFFFF;
     };
 
+  /// a picture in the slot of an item (inventory.icons), also without categories of the mod
+  struct Icon {
+    std::string                     image;
+    std::unordered_set<std::string> instances;                 // upper case
+    int                             box[4] = {0,0,8192,8192};  // left, top, right, bottom: the slot is 8192 wide and high
+    float                           alpha  = 1.f;
+    bool                            own    = false;            // only in the bag of the player
+    bool                            behind = false;            // under the item
+    };
+
   bool                     active  = false;
+  std::vector<Icon>        icons;         // the first one is drawn first
   std::vector<Category>    categories;    // at most MaxCategories
   std::vector<Button>      buttons;       // next to the actions of the item, at most MaxButtons
   bool                     tabs    = true;

@@ -238,6 +238,7 @@ class InventoryMenu : public Tempest::Widget {
     void          drawItems (Tempest::Painter& p, DrawPass pass, const Page &inv, const PageLocal &sel, int x, int y, int wcount, int hcount);
     void          drawSlot  (Tempest::Painter& p, DrawPass pass, const Inventory::Iterator& it,
                              const Page& page, const PageLocal &sel, int x, int y, size_t id);
+    void          drawIcons (Tempest::Painter& p, const Item& it, const Page& page, int x, int y, bool behind);
     void          drawLabel (Tempest::Painter& p, const Item& it, int x, int y, bool selected);
     bool          isUsedAmmo(const Item& it, const Page& page) const;
     void          drawGold  (Tempest::Painter& p, Npc &player, int x, int y);

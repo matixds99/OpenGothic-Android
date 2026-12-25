@@ -14,6 +14,7 @@
 #include "serialize.h"
 #include "camera.h"
 #include "modsave.h"
+#include "scripting/modhost.h"
 #include "gothic.h"
 
 using namespace Tempest;
@@ -369,7 +370,9 @@ void GameSession::tick(uint64_t dt) {
 
   ticks+=dt;
 
-  uint64_t add = dt*multTime + wrldTimePart;
+  // a mod may set the length of an hour (zMiscUtils)
+  const float hour = Scripting::ModHost::inst().gameRules().hourSeconds;
+  uint64_t add = dt*(hour>0.f ? uint64_t(3600.f*1000.f/hour) : multTime) + wrldTimePart;
   wrldTimePart = add%divTime;
   wrldTime.addMilis(add/divTime);
 

@@ -150,13 +150,21 @@ const Known* ask(const Item& it) {
 
 InventoryOptions& options(JSContext* ctx) { return js::mod(ctx).inventory; }
 
+/// the names of the instances, they are asked for every slot in every frame
+std::unordered_map<size_t,std::string>& iconCache() {
+  static std::unordered_map<size_t,std::string> c;
+  return c;
+  }
+
 /// inventory.configure({categories: [{id, name, image, selected, all}], buttons: [{id, image, selected}], tabs, side, sync, cycle, compare,
 /// tips, tipsColor, slot, slotSelected, slotEquipped, slotEquippedSelected, newText, compareText, searchText}). The first mod counts.
 JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto& o = options(ctx);
   game::clearInventory();
   if(argc<1 || !JS_IsObject(argv[0])) {
+    auto keep = std::move(o.icons);
     o = InventoryOptions();
+    o.icons = std::move(keep);
     return JS_UNDEFINED;
     }
   JSValueConst v = argv[0];
@@ -164,6 +172,7 @@ JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   n.active = true;
   n.lists  = std::move(o.lists);
   n.marks  = std::move(o.marks);
+  n.icons  = std::move(o.icons);
   n.panel  = std::move(o.panel);
   eachOf(ctx,v,"categories",int64_t(InventoryOptions::MaxCategories),[&](JSValueConst e) {
     InventoryOptions::Category c;
@@ -210,6 +219,46 @@ JSValue list(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
 /// inventory.marks([instances]): the items with the text newText
 JSValue marks(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   options(ctx).marks = argc>0 ? names(ctx,argv[0]) : std::unordered_set<std::string>();
+  return JS_UNDEFINED;
+  }
+
+/// inventory.icons([{image, instances, box: [left, top, right, bottom], alpha, own, behind}]): pictures in the slots of the items
+JSValue iconsOf(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto& o = options(ctx).icons;
+  o.clear();
+  iconCache().clear();
+  int64_t n = 0;
+  if(argc<1 || !JS_IsArray(argv[0]) || JS_GetLength(ctx,argv[0],&n)!=0)
+    return JS_UNDEFINED;
+  for(int64_t i=0; i<std::min<int64_t>(n,8); ++i) {
+    JSValue e = JS_GetPropertyInt64(ctx,argv[0],i);
+    if(JS_IsObject(e)) {
+      InventoryOptions::Icon c;
+      c.image     = text(ctx,e,"image");
+      JSValue l   = JS_GetPropertyStr(ctx,e,"instances");
+      c.instances = names(ctx,l);
+      JS_FreeValue(ctx,l);
+      JSValue b   = JS_GetPropertyStr(ctx,e,"box");
+      for(uint32_t k=0; k<4 && JS_IsArray(b); ++k) {
+        JSValue v = JS_GetPropertyUint32(ctx,b,k);
+        int32_t x = c.box[k];
+        if(JS_IsNumber(v) && JS_ToInt32(ctx,&x,v)==0)
+          c.box[k] = std::clamp(x,0,8192);
+        JS_FreeValue(ctx,v);
+        }
+      JS_FreeValue(ctx,b);
+      JSValue a = JS_GetPropertyStr(ctx,e,"alpha");
+      double  d = 1;
+      if(JS_IsNumber(a) && JS_ToFloat64(ctx,&d,a)==0 && d==d)
+        c.alpha = std::clamp(float(d),0.f,1.f);
+      JS_FreeValue(ctx,a);
+      js::getBool(ctx,e,"own",   c.own);
+      js::getBool(ctx,e,"behind",c.behind);
+      if(!c.image.empty() && !c.instances.empty())
+        o.push_back(std::move(c));
+      }
+    JS_FreeValue(ctx,e);
+    }
   return JS_UNDEFINED;
   }
 
@@ -265,6 +314,7 @@ JSValue refresh(JSContext* ctx, JSValueConst, int, JSValueConst*) {
 }
 
 void game::clearInventory() {
+  iconCache().clear();
   known().clear();
   }
 
@@ -289,6 +339,24 @@ bool game::inventoryMarked(const Item& it) {
     return false;
   const auto* k = ask(it);
   return k!=nullptr && o.marks.find(k->instance)!=o.marks.end();
+  }
+
+void game::inventoryIcons(const Item& it, bool own, bool behind, const std::function<void(const InventoryOptions::Icon&)>& f) {
+  const auto& o = ModHost::inst().inventoryOptions();
+  if(o.icons.empty())
+    return;
+  auto* world = Gothic::inst().world();
+  if(world==nullptr)
+    return;
+  auto& name = iconCache()[it.clsId()];
+  if(name.empty()) {
+    name = instanceName(*world,it.clsId());
+    for(auto& c:name)
+      c = char(std::toupper(static_cast<unsigned char>(c)));
+    }
+  for(auto& i:o.icons)
+    if(i.behind==behind && (own || !i.own) && i.instances.find(name)!=i.instances.end())
+      f(i);
   }
 
 std::string game::searchKey(std::string_view gameText) {
@@ -327,6 +395,13 @@ void game::inventoryButton(size_t index, const Item* selected) {
     put(ctx,e,"name",    k==nullptr ? std::string() : gameToUtf8(selected->displayName()));
     return e;
     });
+  }
+
+void game::inventoryClosed() {
+  inventorySelect(nullptr);
+  auto& host = ModHost::inst();
+  if(host.hasHandlers("inventory:close"))
+    host.emit("inventory:close",[](JSContext* ctx) { return JS_NewObject(ctx); });
   }
 
 void game::inventorySelect(const Item* selected) {
@@ -420,6 +495,7 @@ void game::installInventory(JSContext* ctx) {
   js::fn(ctx,o,"configure",configure,1);
   js::fn(ctx,o,"list",     list,     2);
   js::fn(ctx,o,"marks",    marks,    1);
+  js::fn(ctx,o,"icons",    iconsOf,  1);
   js::fn(ctx,o,"button",   button,   2);
   js::fn(ctx,o,"message",  message,  1);
   js::fn(ctx,o,"panel",    panel,    1);

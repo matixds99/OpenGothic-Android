@@ -68,6 +68,7 @@ namespace Special {
     Heading       = 251,  // the settings: the title of a group of rows (drawn, a touch does nothing)
     FirstCategory = 64,   // the tabs of the inventory, at most MaxTabs
     FirstExtra    = 96,   // the buttons of a mod in the inventory, at most MaxExtras
+    FirstModButton = 112,  // the buttons of mods on the screen of the game, at most MaxModButtons
     PrevTab       = 104,  // a gamepad: the previous and the next tab of the inventory
     NextTab       = 105
     };
@@ -102,6 +103,7 @@ enum Setting : int {
 constexpr int CategoryCount = 9;
 constexpr int MaxTabs       = 24;
 constexpr int MaxExtras     = 4;
+constexpr int MaxModButtons = 4;
 
 /// The tabs of the categories and the buttons that a mod has added
 struct InventoryTabs {
@@ -133,7 +135,8 @@ inline float hotbarSlot(float buttons) {
 /// Names of the buttons of the HUD that can be moved and switched off (see Controls::hudPlace)
 constexpr const char* HudIds[] = {
   "menu", "character", "speed", "log", "map", "sneak", "walk", "stepleft", "stepright", "stepforward", "stepback",
-  "action", "hitleft", "hitright", "block", "jump", "inventory", "target", "spells", "weapon", "quicksave", "human"
+  "action", "hitleft", "hitright", "block", "jump", "inventory", "target", "spells", "weapon", "quicksave", "human",
+  "mod1", "mod2", "mod3", "mod4"
   };
 constexpr int HudIdCount = int(sizeof(HudIds)/sizeof(HudIds[0]));
 
@@ -218,6 +221,8 @@ class Controls {
     /// are an option
     void  features(bool speed, bool strafe, bool gothic1=false);
     bool  speedAllowed() const { return featureSpeed; }
+    /// The buttons of mods on the screen of the game, their texts. An empty text: this place is free
+    void  modButtons(const std::vector<std::string>& labels);
     /// The player is dead: the button of the speed is hidden, the button that loads the newest save is shown
     void  playerDead(bool dead);
 
@@ -360,6 +365,7 @@ class Controls {
     InventoryTabs invTabs;
     bool     padVisible = false;
     bool     featureSpeed  = false;   // a mod has asked for the fast forward
+    std::vector<std::string> modLabels;
     bool     featureStrafe = true;    // the step buttons: the side steps and the arrows forward and back
     bool     dead          = false;   // the player is dead
     bool     editing    = false;      // the editor of the HUD
