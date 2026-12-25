@@ -27,6 +27,7 @@
 #include "world/aiqueue.h"
 #include "focus.h"
 #include "resources.h"
+#include "utils/frameclock.h"
 
 const char* materialTag(ItemMaterial src) {
   switch(src) {
@@ -516,7 +517,10 @@ void World::tick(uint64_t dt) {
   if(!doTicks)
     return;
   wobj.tick(dt,dt);
+  {
+  FrameClock::Scope part(FrameClock::Physics);
   wdynamic->tick(dt);
+  }
   tickControl();
   if(auto pl = player())
     wsound.tick(*pl);

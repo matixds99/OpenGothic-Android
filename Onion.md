@@ -285,6 +285,10 @@ Wyłączone części wracają po ponownym uruchomieniu gry. Miejsce i powód są
 - Po 600 klatkach log podaje, ile milisekund zajmują: `the plugins that run as DLL take ... ms of a frame`.
 
 - Gdy gra przycina, log pisze co 5 s linię `[frames]`: ile klatek trwało ponad 50 ms i na co czekała najdłuższa (mody, świat, interfejs, rysowanie, GPU).
+  Od nowego APK świat jest rozbity na części: postacie (`the characters`), ich spostrzeżenia (`their perception`), skrypty gry, funkcje klatek
+  Ikarusa, fizykę, zdarzenia modów i funkcje skryptów z modów. Skrypty gry i zdarzenia modów liczą się także w częściach, z których je wywołano.
+- Log 0.9.8 z New Balance (Khorinis, początek gry): średnio 35–58 ms na klatkę. W najdłuższych klatkach świat zajmuje 50–78 ms, mody 2–16 ms,
+  rysowanie 1–5 ms. Przycięcia robi więc ruch świata, nie wtyczki. Nowa linia `[frames]` pokaże, która jego część.
 
 Pomiar na telefonie (Xiaomi 25102PCBEG, Adreno 840, New Balance, wersja 0.9.3): wtyczki zajmują średnio **2,7 ms** na klatkę, a `UNION_ABI` wczytuje się **2,6 s**.
 
@@ -330,7 +334,8 @@ Osobny silnik New Balance (`nb/`) to inny projekt. Union go nie używa i nie zmi
 | Zmienne postaci w zapisie gry | do zrobienia | |
 | Walka i ekwipunek liczone przez DLL | do zrobienia | |
 | Klawisze New Balance w trakcie gry (przyciski na ekranie) | do zrobienia | |
-| Przycięcia w grze | w trakcie, przyczynę pokaże linia `[frames]` w logu | |
+| Przycięcia w grze (20–45 kl./s) | według logu 0.9.8 zwalnia ruch świata (50–78 ms), nie wtyczki; nowy APK rozbije go na części w linii `[frames]` | |
+| Biały ekran wczytywania nowej gry | brak obrazka `LOADING.TGA` dawał biały prostokąt; nowy APK rysuje czarne tło i pisze w logu przyczynę (`the picture of the loading ...`) | |
 | Skrypty `System/Autorun` (`BLANK.D`, `BassMusicController`) | nie wchodziły przez brak pamięci; naprawione, czeka na telefon | 0.9.8 |
 | Czerwony napis „Plik z lokalizacją Khorinis nie pasuje do modyfikacji” | `UNION_ABI` nie znajdował dwóch punktów świata; naprawione, czeka na telefon | 0.9.8 |
 | Skrypty `System/Autorun` wchodzą (`BLANK.D` w 736 ms) | działa na telefonie | 0.9.8 |
@@ -399,6 +404,7 @@ Czego szukać w `log.txt`:
 | `the function ... of the scripts is off` | wyłączona funkcja dla skryptów |
 | `... of the engine is not done here` | wtyczka użyła funkcji silnika, której jeszcze nie ma |
 | `[frames] ... slow, the longest ... ms` | gra przycinała, a po dwukropku jest podział najdłuższej klatki |
+| `the picture of the loading ...` | obrazek ekranu wczytywania: jego rozmiar albo powód, dla którego go nie ma |
 | `The plugins that run as DLL have stopped` | stanęły wszystkie DLL, powód jest w tej samej linii |
 
 ## Dla programistów

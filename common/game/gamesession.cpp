@@ -16,6 +16,7 @@
 #include "modsave.h"
 #include "scripting/modhost.h"
 #include "gothic.h"
+#include "utils/frameclock.h"
 
 using namespace Tempest;
 
@@ -376,7 +377,10 @@ void GameSession::tick(uint64_t dt) {
   wrldTimePart = add%divTime;
   wrldTime.addMilis(add/divTime);
 
+  {
+  FrameClock::Scope part(FrameClock::Ikarus);
   vm->tick(dt);
+  }
   wrld->tick(dt);
   // std::this_thread::sleep_for(std::chrono::milliseconds(60));
 

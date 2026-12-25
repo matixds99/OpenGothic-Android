@@ -16,6 +16,7 @@
 #include "utils/dbgpainter.h"
 #include "utils/fileext.h"
 #include "gothic.h"
+#include "utils/frameclock.h"
 
 #include <Tempest/Painter>
 #include <Tempest/Application>
@@ -197,6 +198,8 @@ void WorldObjects::tick(uint64_t dt, uint64_t dtPlayer) {
   auto       camera  = Gothic::inst().camera();
   const bool freeCam = (camera!=nullptr && camera->isFree());
   const auto pl      = owner.player();
+  {
+  FrameClock::Scope part(FrameClock::Npcs);
   for(size_t i=0; i<npcArr.size(); ++i) {
     auto& npc = *npcArr[i];
     uint64_t d = (pl==&npc ? dtPlayer : dt);
@@ -204,6 +207,7 @@ void WorldObjects::tick(uint64_t dt, uint64_t dtPlayer) {
       continue;
     npc.tick(d);
     }
+  }
 
   for(auto& i:routines) {
     auto s = i.stateByTime(owner.time());
@@ -281,6 +285,7 @@ void WorldObjects::tick(uint64_t dt, uint64_t dtPlayer) {
   if(pl==nullptr)
     return;
 
+  FrameClock::Scope part(FrameClock::Perception);
   for(auto& ptr:npcNear) {
     Npc& i = *ptr;
     if(i.isPlayer() || i.isDead() || i.isPuppet())

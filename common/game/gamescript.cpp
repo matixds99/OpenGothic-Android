@@ -21,6 +21,7 @@
 #include "commandline.h"
 #include "gothic.h"
 #include "game/dialogtest.h"
+#include "utils/frameclock.h"
 
 using namespace Tempest;
 
@@ -1568,6 +1569,7 @@ int GameScript::invokeState(Npc* npc, Npc* oth, Npc* vic, ScriptFn fn) {
       }
     }
 
+  FrameClock::Scope part(FrameClock::GameScripts);
   ScopeCtx ctx   (*this, npc!=nullptr ? npc->processPolicy() : NpcProcessPolicy::AiNormal);
   ScopeVar self  (*vm.global_self(),   npc != nullptr ? npc->handlePtr() : nullptr);
   ScopeVar other (*vm.global_other(),  oth != nullptr ? oth->handlePtr() : nullptr);

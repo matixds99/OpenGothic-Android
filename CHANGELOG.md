@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Ekran wczytywania i przycięcia (nowy APK)
+
+- **Naprawione**: biały ekran przy wczytywaniu nowej gry w New Balance. Gdy obrazek `LOADING.TGA` się nie wczytał, silnik rysował pusty obrazek,
+  czyli biały prostokąt. Teraz tło jest czarne, a log pisze rozmiar obrazka albo przyczynę jego braku (`the picture of the loading ...`).
+- Linia `[frames]` rozbija świat na części: postacie, ich spostrzeżenia, skrypty gry, funkcje klatek Ikarusa, fizykę, zdarzenia modów i funkcje
+  skryptów z modów. W logu 0.9.8 świat zajmował 50–78 ms najdłuższych klatek, a mody 2–16 ms. Nowa linia pokaże, co w świecie zwalnia.
+- Obie zmiany są w C++, więc działają od nowego APK. Zip modułu Union się nie zmienia.
+
 ### New Balance: łatki .patch (Union 0.9.9)
 
 - **Naprawione**: 14 łatek z `System/` w `AB_Scripts.vdf` (`AB_Patch.patch`, `zDontDeleteMonsters.patch`…) nie było czytanych. Silnik szukał łatek

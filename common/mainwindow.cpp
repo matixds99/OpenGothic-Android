@@ -260,6 +260,10 @@ void MainWindow::paintEvent(PaintEvent& event) {
         p.setBrush(Brush(*back,Painter::NoBlend));
         p.drawRect(0,0,this->w(),this->h(),
                    0,0,back->w(),back->h());
+        } else {
+        // no picture: black, not the white of an empty texture
+        p.setBrush(Brush(Color(0.f,0.f,0.f,1.f),Painter::NoBlend));
+        p.drawRect(0,0,this->w(),this->h());
         }
       if(loadBox!=nullptr && !loadBox->isEmpty()) {
         if(Gothic::inst().version().game==1) {
@@ -1406,6 +1410,9 @@ void MainWindow::drawSaving(Painter &p) {
     p.setBrush(Brush(*back,Painter::NoBlend));
     p.drawRect(0,0,this->w(),this->h(),
                0,0,back->w(),back->h());
+    } else {
+    p.setBrush(Brush(Color(0.f,0.f,0.f,1.f),Painter::NoBlend));
+    p.drawRect(0,0,this->w(),this->h());
     }
 
   if(saveback==nullptr)
@@ -1688,6 +1695,40 @@ uint64_t MainWindow::tick() {
     }
   update();
   return total;
+  }
+
+/// the line [frames] of the log, see utils/frameclock.h
+void FrameClock::frame(bool inGame) {
+  auto&      c = inst();
+  c.main     = std::this_thread::get_id();
+  const auto t = Clock::now();
+  const auto d = t-c.last;
+  c.last = t;
+  if(inGame && c.wasInGame) {
+    ++c.frames;
+    c.sum += d;
+    if(d>=Slow)
+      ++c.slow;
+    if(d>c.longest) {
+      c.longest = d;
+      c.worst   = c.now;
+      }
+    }
+  if(!inGame)
+    c.reset(t);
+  c.wasInGame = inGame;
+  c.now       = {};
+  if(inGame && t-c.since>=Every) {
+    if(c.slow>0 && c.frames>0) {
+      const auto& w = c.worst;
+      Tempest::Log::d("[frames] ",c.frames," in 5 s, ",ms(c.sum)/int(c.frames)," ms each, ",c.slow," slow, the longest ",ms(c.longest)," ms: ",
+                      "the mods ",ms(w[Mods]),", the world ",ms(w[World])," (the characters ",ms(w[Npcs]),", their perception ",ms(w[Perception]),
+                      ", the scripts of the game ",ms(w[GameScripts]),", Ikarus ",ms(w[Ikarus]),", physics ",ms(w[Physics]),
+                      ", the events of the mods ",ms(w[ModEvents]),", the scripts in the mods ",ms(w[Scripts]),"), ",
+                      "the interface ",ms(w[Paint]),", the drawing ",ms(w[Render]),", the GPU ",ms(w[Submit]));
+      }
+    c.reset(t);
+    }
   }
 
 void MainWindow::updateAnimation(uint64_t dt) {

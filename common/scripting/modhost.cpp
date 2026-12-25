@@ -1,5 +1,6 @@
 #include "modhost.h"
 
+#include <optional>
 #include <algorithm>
 #include <cstring>
 
@@ -9,6 +10,7 @@
 
 #include "modjs.h"
 #include "modutil.h"
+#include "utils/frameclock.h"
 
 namespace fs = std::filesystem;
 
@@ -407,6 +409,10 @@ void ModHost::emitTo(Mod& mod, const std::string& name, JSValueConst arg, bool h
   Lock lock(*this);
   if(mod.ctx==nullptr)
     return;
+  // the events that come from the world (a hit, a character), not the tick of the mods
+  std::optional<FrameClock::Scope> part;
+  if(FrameClock::inside(FrameClock::World))
+    part.emplace(FrameClock::ModEvents);
   auto it = mod.events.find(name);
   if(it==mod.events.end() || it->second.empty())
     return;

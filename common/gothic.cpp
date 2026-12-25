@@ -326,7 +326,9 @@ void Gothic::setLoadingProgress(int v) {
   }
 
 const Tempest::Texture2d* Gothic::loadingBanner() const {
-  return loadTex.isEmpty() ? &saveTex : &loadTex;
+  if(!loadTex.isEmpty())
+    return &loadTex;
+  return saveTex.isEmpty() ? nullptr : &saveTex;
   }
 
 SoundFx *Gothic::loadSoundFx(std::string_view name) {
@@ -562,6 +564,15 @@ void Gothic::implStartLoadSave(std::string_view banner,
                                bool load,
                                const std::function<std::unique_ptr<GameSession>(std::unique_ptr<GameSession>&&)> f) {
   loadTex = banner.empty() ? Texture2d() : Resources::loadTextureUncached(banner);
+  // without a picture the loading screen is black: an empty texture was drawn white (New Balance)
+  if(!banner.empty()) {
+    if(!loadTex.isEmpty())
+      Log::i("the picture of the loading: ",banner," ",loadTex.w(),"x",loadTex.h());
+    else if(Resources::hasTexture(banner))
+      Log::e("the picture of the loading ",banner," is in the archives, but it cannot be read (its format or the memory of the graphics)");
+    else
+      Log::e("the picture of the loading ",banner," is not in the archives");
+    }
   loadProgress.store(0);
 
   auto zero=LoadState::Idle;
