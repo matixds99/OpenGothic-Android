@@ -98,9 +98,18 @@ function parse(source) {
     }
 
     const meta = {}, symbols = [];
+    // namespace NAME { ... } of zParserExtender (zUnionMenu.d of Union): the symbols inside are in that namespace
+    const spaces = [];
+    const add = s => symbols.push(spaces.length ? { ...s, space: spaces[spaces.length - 1] } : s);
     while (!peek("end")) {
         if (skip(";")) continue;
+        if (spaces.length && skip("}")) { spaces.pop(); continue; }
         const word = take("name");
+        if (word === "NAMESPACE") {
+            spaces.push(take("name"));
+            take("{");
+            continue;
+        }
         if (word === "META") {
             take("{");
             while (!skip("}")) {
@@ -118,24 +127,24 @@ function parse(source) {
             take("=");
             let value;
             if (skip("{")) { value = []; while (!peek("}")) { value.push(expression()); if (!skip(",")) break; } take("}"); } else value = expression();
-            symbols.push({ kind: "const", name, value });
+            add({ kind: "const", name, value });
         } else if (word === "VAR") {
             take("name");
-            for (const name of names()) symbols.push({ kind: "var", name });
+            for (const name of names()) add({ kind: "var", name });
         } else if (word === "FUNC") {
             take("name");
             const name = take("name"), args = [];
             take("(");
             while (!peek(")")) { if (isName("VAR")) ++at; take("name"); args.push(names()[0]); if (!skip(",")) break; }
             take(")");
-            symbols.push({ kind: "func", name, args, body: block() });
+            add({ kind: "func", name, args, body: block() });
         } else if (word === "INSTANCE" || word === "PROTOTYPE") {
             const list = names();
             take("(");
             const base = take("name");
             take(")");
             const body = peek("{") ? block() : [];
-            for (const name of list) symbols.push({ kind: "instance", name, base, body });
+            for (const name of list) add({ kind: "instance", name, base, body });
         } else if (word === "CLASS") {
             take("name");
             block();
@@ -158,9 +167,11 @@ class Scripts {
     /// adds a file, the symbols of a later one replace the ones of the same name
     add({ meta, symbols }) {
         const space = meta.NAMESPACE || "";
-        if (!this.spaces.has(space)) this.spaces.set(space, new Map());
-        const map = this.spaces.get(space);
-        for (const s of symbols) map.set(s.name, { ...s, space, now: undefined });
+        for (const s of symbols) {
+            const own = s.space || space;                    // a namespace block in the file, or the one of META
+            if (!this.spaces.has(own)) this.spaces.set(own, new Map());
+            this.spaces.get(own).set(s.name, { ...s, space: own, now: undefined });
+        }
         return space;
     }
 

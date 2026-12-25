@@ -310,6 +310,10 @@ class ModHost final {
 
     /// Calls a function of a mod, the time of it is limited (callLimitMs)
     uint64_t callLimitMs = 400;
+    /// The memory of all the mods together. A handler that needs more for a while (the event "parser") raises it, and sets
+    /// MemoryLimit again when it ends: the memory that is not used any more is collected first
+    static constexpr size_t MemoryLimit = size_t(192)*1024*1024;
+    void     memoryLimit(size_t bytes);
     JSValue invoke(Mod& mod, JSValueConst fn, JSValueConst self, int argc, JSValueConst* argv, std::string_view what);
     void    report(Mod& mod, std::string_view what);
 

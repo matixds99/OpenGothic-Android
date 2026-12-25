@@ -361,24 +361,105 @@ function readMeta(text) {
 // -------------------------------------------------------------------------------------------------------- the script
 /// What the compiler sees of the script that is loaded: the symbols of `parser.symbols()`, the values on demand, the code.
 /// Every change waits here and goes to the parser at once, with `changes()`.
+/// The names of the symbols: a table of hashes over the names of the DAT (a Map of 270 000 names takes 27 MB in QuickJS), and over
+/// it the names that the compiler has given, taken away or moved
+class NameIndex {
+    constructor(names) {
+        this.names = names;
+        let cap = 16;
+        while (cap < names.length * 2) cap *= 2;
+        this.mask = cap - 1;
+        this.slots = new Int32Array(cap).fill(-1);
+        for (let i = 0; i < names.length; i++) {
+            let h = NameIndex.hash(names[i]) & this.mask;
+            while (this.slots[h] >= 0 && names[this.slots[h]] !== names[i]) h = (h + 1) & this.mask;
+            this.slots[h] = i;                                   // the same name twice: the last one, as Map.set
+        }
+        this.over = new Map();                                   // name -> index, -1: the name is not there any more
+    }
+    static hash(s) { let h = 0x811C9DC5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; }
+    get(name) {
+        const o = this.over.get(name);
+        if (o !== undefined) return o < 0 ? undefined : o;
+        let h = NameIndex.hash(name) & this.mask;
+        for (let i = this.slots[h]; i >= 0; h = (h + 1) & this.mask, i = this.slots[h]) if (this.names[i] === name) return i;
+        return undefined;
+    }
+    set(name, i) { this.over.set(name, i); }
+    delete(name) { this.over.set(name, -1); }
+}
+
+const FIELDS = ["type", "flags", "count", "parent", "address", "rtype"];
+
+/// [[name, type, flags, count, parent, address, rtype]] (parser.symbols()) as {names, data}, what parser.table() gives. With `consume` the
+/// arrays of the list are let go one by one: the list of New Balance takes 77 MB, and it is not kept beside the table
+function packSymbols(list, consume = false) {
+    const n = list.length, names = new Array(n), data = new Int32Array(n * 6);
+    for (let i = 0; i < n; i++) {
+        const s = list[i];
+        names[i] = s[0];
+        for (let k = 0; k < 6; k++) data[i * 6 + k] = s[k + 1];
+        if (consume) list[i] = undefined;
+    }
+    if (consume) list.length = 0;
+    return { names, data };
+}
+
+/// The symbols of a DAT and its code. `symbols`: what parser.symbols() gives, [[name, type, flags, count, parent, address, rtype]], or
+/// parser.table(), {names, data: Int32Array of type, flags, count, parent, address, rtype for each symbol}. The symbols of the DAT stay
+/// in the table; a symbol becomes an object only when the compiler takes it (sym, find) or makes it (push). New Balance has 270 000
+/// symbols: as objects they did not fit into the memory of the mods.
 class Script {
     constructor(symbols, valueOf, code) {
-        this.base = symbols.length;
-        this.syms = symbols.map((s, i) => ({ name: s[0], type: s[1], flags: s[2], count: s[3], parent: s[4], address: s[5], rtype: s[6], index: i }));
-        this.original = this.syms.map(s => ({ name: s.name, address: s.address, parent: s.parent }));
+        const t = Array.isArray(symbols) ? packSymbols(symbols) : symbols;
+        this.names = t.names;
+        this.data = t.data;
+        this.base = this.names.length;
+        this.taken = new Map();                         // index -> the object of a symbol of the DAT
+        this.added = [];                                // the new symbols, from the index `base` on
         this.valueOf = valueOf;
         this.oldValues = new Map();                     // "index:at" -> value, of the symbols that were there
-        this.code = code;
-        this.byName = new Map();
-        for (const s of this.syms) this.byName.set(s.name, s.index);
+        // the code: a Uint8Array, or a function that gives it when it is needed first (not in the same moment as the symbols)
+        this.bytes = typeof code === "function" ? null : code;
+        this.loadCode = typeof code === "function" ? code : null;
+        this.byName = new NameIndex(this.names);
         this.strings = 10000;
-        for (const s of this.syms) {
-            const m = /^\u02D9(\d+)$/.exec(s.name);
+        for (const name of this.names) {
+            if (name.charCodeAt(0) !== 0x2D9) continue;
+            const m = /^\u02D9(\d+)$/.exec(name);
             if (m) this.strings = Math.max(this.strings, Number(m[1]) + 1);
         }
     }
-    sym(i) { return this.syms[i]; }
-    find(name) { const i = this.byName.get(name); return i === undefined ? null : this.syms[i]; }
+    get code() { if (this.bytes === null) { this.bytes = this.loadCode(); this.loadCode = null; } return this.bytes; }
+    set code(v) { this.bytes = v; this.loadCode = null; }
+    /// how many symbols there are, the new ones too
+    get size() { return this.base + this.added.length; }
+    sym(i) {
+        if (i >= this.base) return this.added[i - this.base];
+        let s = this.taken.get(i);
+        if (s === undefined) {
+            const d = this.data, o = i * 6;
+            s = { name: this.names[i], type: d[o], flags: d[o + 1], count: d[o + 2], parent: d[o + 3], address: d[o + 4], rtype: d[o + 5], index: i };
+            this.taken.set(i, s);
+        }
+        return s;
+    }
+    /// a field of a symbol without making an object of it (the loops over all symbols)
+    field(i, k) {
+        if (i >= this.base) return this.added[i - this.base][FIELDS[k]];
+        const s = this.taken.get(i);
+        return s === undefined ? this.data[i * 6 + k] : s[FIELDS[k]];
+    }
+    nameOf(i) {
+        if (i >= this.base) return this.added[i - this.base].name;
+        const s = this.taken.get(i);
+        return s === undefined ? this.names[i] : s.name;
+    }
+    push(s) { this.added.push(s); }
+    truncate(size) { this.added.length = Math.max(0, size - this.base); }
+    /// all the symbols as objects: for the tests and small scripts
+    get syms() { return Array.from({ length: this.size }, (_, i) => this.sym(i)); }
+    find(name) { const i = this.byName.get(name); return i === undefined ? null : this.sym(i); }
     isConst(s) { return (s.flags & F.CONST) !== 0; }
     isMember(s) { return (s.flags & F.MEMBER) !== 0; }
     isExternal(s) { return (s.flags & F.EXTERNAL) !== 0; }
@@ -391,14 +472,13 @@ class Script {
     /// the changes for parser.apply
     changes() {
         const renames = [], addresses = [], parents = [], values = [];
-        for (let i = 0; i < this.base; i++) {
-            const s = this.syms[i], o = this.original[i];
-            if (s.name !== o.name) renames.push([i, s.name]);
-            if (s.address !== o.address) addresses.push([i, s.address]);
-            if (s.parent !== o.parent) parents.push([i, s.parent]);
+        for (const [i, s] of [...this.taken].sort((a, b) => a[0] - b[0])) {
+            if (s.name !== this.names[i]) renames.push([i, s.name]);
+            if (s.address !== this.data[i * 6 + 4]) addresses.push([i, s.address]);
+            if (s.parent !== this.data[i * 6 + 3]) parents.push([i, s.parent]);
         }
         for (const [key, v] of this.oldValues) { const [i, k] = key.split(":").map(Number); values.push([i, k, v]); }
-        const symbols = this.syms.slice(this.base).map(s => ({
+        const symbols = this.added.map(s => ({
             name: s.name, type: s.type, flags: s.flags, count: s.count, parent: s.parent, address: s.address, rtype: s.rtype,
             generated: s.generated ? 1 : 0, classSize: s.classSize ?? -1, classOffset: s.classOffset ?? -1, memberOffset: s.memberOffset ?? -1,
             values: s.values && (s.type === T.INT || s.type === T.FLOAT || s.type === T.STRING) ? s.values : undefined,
@@ -406,7 +486,11 @@ class Script {
         const code = this.code.buffer.byteLength === this.code.length ? this.code.buffer : this.code.slice().buffer;
         return { base: this.base, renames, symbols, values, addresses, parents, code };
     }
-    get changed() { return this.syms.length > this.base || this.oldValues.size > 0 || this.syms.some((s, i) => i < this.base && (s.name !== this.original[i].name || s.address !== this.original[i].address)); }
+    get changed() {
+        if (this.added.length > 0 || this.oldValues.size > 0) return true;
+        for (const [i, s] of this.taken) if (s.name !== this.names[i] || s.address !== this.data[i * 6 + 4] || s.parent !== this.data[i * 6 + 3]) return true;
+        return false;
+    }
 }
 
 const size = (op) => op === OP.PUSHVV ? 6 : [OP.BL, OP.BZ, OP.B, OP.PUSHI, OP.BE, OP.PUSHV, OP.PUSHVI, OP.GMOVI].includes(op) ? 5 : 1;
@@ -423,10 +507,10 @@ function createCompiler(script) {
 
     // --------------------------------------------------------------------------------------------- changes
     const add = (def) => {
-        const s = { flags: 0, count: 0, parent: -1, address: -1, rtype: T.VOID, ...def, name: upper(def.name), index: sc.syms.length };
+        const s = { flags: 0, count: 0, parent: -1, address: -1, rtype: T.VOID, ...def, name: upper(def.name), index: sc.size };
         if (!(s.flags & F.MEMBER) && (s.type === T.INT || s.type === T.FLOAT || s.type === T.STRING))
             s.values = new Array(s.count).fill(s.type === T.STRING ? "" : 0);
-        sc.syms.push(s);
+        sc.push(s);
         const old = sc.byName.get(s.name);
         sc.byName.set(s.name, s.index);
         tx.undo.push(() => { if (old === undefined) sc.byName.delete(s.name); else sc.byName.set(s.name, old); });
@@ -434,7 +518,7 @@ function createCompiler(script) {
         return s.index;
     };
     const rename = (i, name) => {
-        const s = sc.syms[i], old = s.name;
+        const s = sc.sym(i), old = s.name;
         if (sc.byName.get(old) === i) sc.byName.delete(old);
         const shadowed = sc.byName.get(name);
         s.name = name;
@@ -445,7 +529,7 @@ function createCompiler(script) {
             sc.byName.set(old, i);
         });
     };
-    const setField = (i, field, v) => { const s = sc.syms[i], old = s[field]; s[field] = v; tx.undo.push(() => { s[field] = old; }); };
+    const setField = (i, field, v) => { const s = sc.sym(i), old = s[field]; s[field] = v; tx.undo.push(() => { s[field] = old; }); };
     const setValue = (s, k, v) => {
         if (s.values) { const old = s.values[k]; s.values[k] = v; tx.undo.push(() => { s.values[k] = old; }); return; }
         const key = `${s.index}:${k}`, had = sc.oldValues.has(key), old = sc.oldValues.get(key);
@@ -502,10 +586,11 @@ function createCompiler(script) {
         const cls = classOf(obj);
         if (cls >= 0) return sc.find(`${sc.sym(cls).name}.${name}`) || fail(line, `the class ${sc.sym(cls).name} has no '${name}'`);
         let found = null;
-        for (const s of sc.syms) {
-            if (!sc.isMember(s)) continue;
-            const dot = s.name.indexOf(".");
-            if (dot >= 0 && s.name.slice(dot + 1) === name) {
+        for (let i = 0; i < sc.size; i++) {
+            if (!(sc.field(i, 1) & F.MEMBER)) continue;
+            const n = sc.nameOf(i), dot = n.indexOf(".");
+            if (dot >= 0 && n.slice(dot + 1) === name) {
+                const s = sc.sym(i);
                 if (found !== null && found.parent !== s.parent) fail(line, `the class of '${obj.name}' is not known and more classes have '${name}'`);
                 found = s;
             }
@@ -636,7 +721,7 @@ function createCompiler(script) {
     };
     const frameOf = (s) => {
         const out = [];
-        for (let i = s.index + 1; i < sc.syms.length && sc.sym(i).name.startsWith(s.name + "."); i++) out.push(i);
+        for (let i = s.index + 1; i < sc.size && sc.nameOf(i).startsWith(s.name + "."); i++) out.push(i);
         return out;
     };
     /// the old code of a hooked function (NAME_OLD) gets its own parameters and locals, so the new one may use the old ones
@@ -943,9 +1028,10 @@ function createCompiler(script) {
             // and the old code that NAME_OLD runs takes its own parameters and locals
             code = code.slice();
             const starts = new Set();
-            for (const s of sc.syms) {
-                const hasCode = s.type === T.PROTOTYPE || s.type === T.INSTANCE || (s.type === T.FUNC && sc.isConst(s) && !sc.isExternal(s) && !sc.isMember(s));
-                if (hasCode && s.address >= 0 && s.address < code.length) starts.add(s.address);
+            for (let i = 0; i < sc.size; i++) {
+                const type = sc.field(i, 0), flags = sc.field(i, 1), address = sc.field(i, 4);
+                const hasCode = type === T.PROTOTYPE || type === T.INSTANCE || (type === T.FUNC && (flags & F.CONST) && !(flags & (F.EXTERNAL | F.MEMBER)));
+                if (hasCode && address >= 0 && address < code.length) starts.add(address);
             }
             for (const addr of tx.moved.keys()) if (addr >= 0 && addr < code.length) starts.add(addr);
             const remapAt = new Map(tx.frames.map(f => [f.address, f.remap]));
@@ -981,7 +1067,7 @@ function createCompiler(script) {
     const compile = (files, options = {}) => {
         const base = { merge: options.merge || "hook", nativeWhile: !!options.nativeWhile };
         metas = []; opts = []; names = []; cur = 0;
-        const symBase = sc.syms.length, stringsBase = sc.strings;
+        const symBase = sc.size, stringsBase = sc.strings;
         tx = { undo: [], out: [], calls: [], moved: new Map(), frames: [], work: [], sinks: new Map(), declared: new Map(), replaced: [], added: 0, hooked: 0 };
         fn = null; scope = null; fnClass = -1; loopStack = [];
         try {
@@ -1013,7 +1099,7 @@ function createCompiler(script) {
             return r;
         } catch (e) {
             for (let i = tx.undo.length; i > 0; i--) tx.undo[i - 1]();
-            sc.syms.length = symBase;
+            sc.truncate(symBase);
             sc.strings = stringsBase;
             tx = null;
             const file = cur < names.length ? names[cur] : "";
@@ -1032,6 +1118,7 @@ function createCompiler(script) {
 }
 
 exports.Script = Script;
+exports.packSymbols = packSymbols;
 exports.createCompiler = createCompiler;
 exports.readMeta = readMeta;
 exports.parseFile = parseFile;

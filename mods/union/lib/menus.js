@@ -3,6 +3,7 @@
 "use strict";
 
 const { parse, Scripts, CONSTANTS: C } = require("./daedalus.js");
+const { readMeta } = require("./compiler.js");
 
 const FIELDS = new Set(["BACKPIC", "BACKWORLD", "POSX", "POSY", "DIMX", "DIMY", "ALPHA", "MUSICTHEME", "EVENTTIMERMSEC", "ITEMS", "FLAGS", "DEFAULTOUTGAME", "DEFAULTINGAME",
     "FONTNAME", "TEXT", "ALPHAMODE", "TYPE", "ONSELACTION", "ONSELACTION_S", "ONCHGSETOPTION", "ONCHGSETOPTIONSECTION", "ONEVENTACTION", "OPENDELAYTIME", "OPENDURATION",
@@ -41,14 +42,22 @@ function createMenus({ sources, game, language, log }) {
     const forGame = engines => !engines || engines.split(",").some(e => e === game || (game === "G2" && e === "G2A") || (game === "G1" && e === "G1"));
     for (const { name, where, text } of sources) {
         try {
+            // the scripts of the other parsers are not read here: zUnionTrigger.d and zUnionVob.d of Union have no META, so they are
+            // for the game, as zParserExtender takes them (a META after a comment is still looked for)
+            const head = readMeta(text);
+            if (head.present ? head.parser !== "MENU" : !/\bPARSER\s*=\s*MENU\b/i.test(text)) continue;
             const file = parse(text);
             if (file.meta.PARSER !== "MENU" || !forGame(file.meta.ENGINE)) continue;
             // two plugins may call their entries by the same name (the XP bar has the one of the inventory): both are kept
-            const taken = scripts.names(AUTO, file.meta.NAMESPACE || "").map(n => n.slice(n.indexOf(":") + 1));
-            for (const s of file.symbols) if (s.name.startsWith(AUTO)) while (taken.includes(s.name)) s.name += "_";
-            const space = scripts.add(file);
+            const spaceOf = s => s.space || file.meta.NAMESPACE || "";
+            for (const s of file.symbols) {
+                if (!s.name.startsWith(AUTO)) continue;
+                const taken = scripts.names(AUTO, spaceOf(s)).map(n => n.slice(n.indexOf(":") + 1));
+                while (taken.includes(s.name)) s.name += "_";
+            }
+            scripts.add(file);
             for (const s of file.symbols)
-                if (s.kind === "instance" && s.name.startsWith(AUTO)) found.push({ file: name, where, item: space ? `${space}:${s.name}` : s.name });
+                if (s.kind === "instance" && s.name.startsWith(AUTO)) found.push({ file: name, where, item: spaceOf(s) ? `${spaceOf(s)}:${s.name}` : s.name });
         } catch (e) {
             log(`${name}: ${e.message}`);
         }

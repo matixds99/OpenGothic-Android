@@ -116,7 +116,10 @@ int main(int argc, char** argv) {
     };
     const a = createAutorun({ union, log: t => console.log(t) });
     globalThis.seen = null;
-    events.on("parser", e => { globalThis.seen = e; a.onParser(e, parser); globalThis.results = a.results(); });
+    // parser.table() is parser.symbols() in an Int32Array: the module takes it when it is there
+    const sameTable = () => { const t = parser.table(), s = parser.symbols(); return t.data instanceof Int32Array && t.names.length === s.length &&
+      s.every((x, i) => x[0] === t.names[i] && x.slice(1).every((v, k) => v === t.data[i * 6 + k])); };
+    events.on("parser", e => { globalThis.seen = e; globalThis.same = sameTable(); a.onParser(e, parser); globalThis.results = a.results(); });
     globalThis.outside = () => { try { parser.symbols(); return "no error"; } catch (e) { return e.message; } };
   )JS");
   host.scan();
@@ -128,6 +131,7 @@ int main(int argc, char** argv) {
   auto sc = emptyDat();
   game::parserLoaded(sc,"GAME","GOTHIC.DAT");
   CHECK(eval(host,"seen.name + ' ' + seen.engine + ' ' + seen.mod + ' ' + seen.vdfs.join()")=="GAME G2A TESTMOD Test.mod");
+  CHECK(eval(host,"same")=="true");
   std::printf("%s\n",eval(host,"results.map(r => r.name + ': ' + r.state + (r.detail ? ' (' + r.detail + ')' : '')).join('\\n')").c_str());
   CHECK(eval(host,"results.filter(r => r.state === 'compiled').length")=="4");
   CHECK(eval(host,"results.find(r => r.name === 'D_BROKEN.D').detail").find("D_BROKEN.D:1: 'NOTHING' is not known")!=std::string::npos);

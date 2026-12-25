@@ -216,7 +216,9 @@ function startScripts() {
     patchFiles(false);
     events.on("parser", e => {
         if (isOff(SCRIPTS)) return;
+        // nothing of a handler that stops goes in: the scripts of the game stay as they are
         try { autorun.onParser(e, parser); }
+        catch (err) { autorun.failed(e, err); }
         finally { scriptsState(); }
     });
 }

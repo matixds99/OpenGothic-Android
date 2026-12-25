@@ -438,16 +438,16 @@ void Resources::loadVdfs(const std::vector<std::u16string>& modvdfs, bool modFil
   StartClock::mark("the archives are open");
   inst->collectUnionHost();
   {
-  // the parts of Union and Ninja that the mod brings: OpenGothic does not run them (yet), the log of a player tells what
-  // the mod may miss and which plugins are worth doing (docs: the plan of the support of Union)
+  // the parts of Union and Ninja that the mod brings. OpenGothic itself runs none of them: the module Union does (the DLL in its
+  // memory, the scripts and patches when a DAT is loaded), and without it the game is as it was. Its own log says what went in
   auto& u = inst->unionFound;
   if(u.empty()) {
     Log::i("Union: no plugins, scripts of zParserExtender, patches or Ninja");
     } else {
-    logUnionList("Union: plugins of Windows, not run by OpenGothic",u.plugins);
-    logUnionList("Union: scripts of zParserExtender (System/Autorun), not run yet",u.scripts);
-    logUnionList("Union: patches of the engine (.patch), not applied",u.patches);
-    logUnionList("Ninja: script patches, not run",u.ninja);
+    logUnionList("Union: plugins of Windows, for the module Union",u.plugins);
+    logUnionList("Union: scripts of zParserExtender (System/Autorun), for the module Union",u.scripts);
+    logUnionList("Union: patches of the engine (.patch), for the module Union",u.patches);
+    logUnionList("Ninja: script patches, for the module Union",u.ninja);
     }
   }
 

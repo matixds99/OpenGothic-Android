@@ -21,12 +21,19 @@ ModHost& ModHost::inst() {
 
 ModHost::ModHost() {
   rt = JS_NewRuntime();
-  JS_SetMemoryLimit(rt,size_t(192)*1024*1024);
+  JS_SetMemoryLimit(rt,MemoryLimit);
   JS_SetMaxStackSize(rt,size_t(1)*1024*1024);
   JS_SetInterruptHandler(rt,interrupt,this);
   JS_SetModuleLoaderFunc(rt,normalizeModule,loadModule,this);
   now     = steadyMs();
   creator = worker = std::this_thread::get_id();
+  }
+
+void ModHost::memoryLimit(size_t bytes) {
+  if(rt==nullptr)
+    return;
+  JS_RunGC(rt);
+  JS_SetMemoryLimit(rt,bytes);
   }
 
 ModHost::Lock::Lock(ModHost& host):guard(host.mutex) {

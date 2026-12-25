@@ -181,6 +181,48 @@ JSValue symbols(JSContext* ctx, JSValueConst, int, JSValueConst*) {
     });
   }
 
+/// parser.table(): {names, data} - the names of the symbols and an Int32Array with type, flags, count, parent, address and rtype of each
+/// one. The same as parser.symbols() in a small part of the memory: an array for each of the 270 000 symbols of New Balance took 77 MB
+JSValue table(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  return guarded(ctx,[&] {
+    auto&                sc  = script(ctx);
+    const auto&          all = sc.symbols();
+    std::vector<int32_t> data(all.size()*6);
+    JSValue              names = JS_NewArray(ctx);
+    uint32_t             i = 0;
+    for(auto& s:all) {
+      uint32_t flags = 0;
+      if(s.is_const())    flags |= zenkit::DaedalusSymbolFlag::CONST;
+      if(s.has_return())  flags |= zenkit::DaedalusSymbolFlag::RETURN;
+      if(s.is_member())   flags |= zenkit::DaedalusSymbolFlag::MEMBER;
+      if(s.is_external()) flags |= zenkit::DaedalusSymbolFlag::EXTERNAL;
+      int32_t* d = &data[size_t(i)*6];
+      d[0] = int32_t(s.type());
+      d[1] = int32_t(flags);
+      d[2] = int32_t(s.count());
+      d[3] = int32_t(s.parent());
+      d[4] = int32_t(s.address());
+      d[5] = int32_t(s.rtype());
+      JS_SetPropertyUint32(ctx,names,i++,JS_NewString(ctx,gameToUtf8(s.name()).c_str()));
+      }
+    JSValue buf = JS_NewArrayBufferCopy(ctx,reinterpret_cast<const uint8_t*>(data.data()),data.size()*sizeof(int32_t));
+    if(JS_IsException(buf)) {
+      JS_FreeValue(ctx,names);
+      return buf;
+      }
+    JSValue arr = JS_NewTypedArray(ctx,1,&buf,JS_TYPED_ARRAY_INT32);
+    JS_FreeValue(ctx,buf);
+    if(JS_IsException(arr)) {
+      JS_FreeValue(ctx,names);
+      return arr;
+      }
+    JSValue o = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx,o,"names",names);
+    JS_SetPropertyStr(ctx,o,"data", arr);
+    return o;
+    });
+  }
+
 /// parser.value(index, at): the value of a constant or a variable, null: it has none
 JSValue value(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return guarded(ctx,[&]() -> JSValue {
@@ -359,6 +401,7 @@ void game::installParser(JSContext* ctx) {
   JSValue global = JS_GetGlobalObject(ctx);
   JSValue o      = JS_NewObject(ctx);
   js::fn(ctx,o,"symbols",symbols,0);
+  js::fn(ctx,o,"table",  table,  0);
   js::fn(ctx,o,"value",  value,  2);
   js::fn(ctx,o,"code",   code,   0);
   js::fn(ctx,o,"apply",  apply,  1);
@@ -372,14 +415,17 @@ void game::parserLoaded(zenkit::DaedalusScript& sc, std::string_view name, std::
   if(!host.hasHandlers("parser"))
     return;
   // the compiler of a big patch takes longer than the 400 ms of a handler; both go back as they were
+  // the scripts of a big modification need more memory for a while: New Balance has 270 000 symbols. After the event the memory
+  // that the handler has let go is given back and the limit of all the mods is the old one again
   struct Scope {
     ModHost&                host;
     zenkit::DaedalusScript* last  = editing;
     uint64_t                limit = host.callLimitMs;
-    ~Scope() { editing = last; host.callLimitMs = limit; }
+    ~Scope() { editing = last; host.callLimitMs = limit; host.memoryLimit(ModHost::MemoryLimit); }
     } scope{host};
   editing          = &sc;
   host.callLimitMs = 20000;
+  host.memoryLimit(ModHost::MemoryLimit + size_t(384)*1024*1024);
   const std::string n(name), f(file);
   const auto        game = host.unionGame ? host.unionGame() : ModHost::UnionGame();
   host.emit("parser",[&](JSContext* ctx) {

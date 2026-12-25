@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.7** (25.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.8** (25.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -234,6 +234,10 @@ Na PC część modyfikacji nie przychodzi jako DLL, tylko jako skrypty wtyczek. 
 - W zakładce **Union** jest wiersz **Scripts**. Pokazuje, co weszło, co pominięto i dlaczego (np. `for G1, the game is G2A`), a co ma błąd (plik i linia).
   Wyłączenie tego wiersza wyłącza wszystkie skrypty wtyczek i łatki od następnego wczytania gry.
 - Nowe zmienne skryptów trafiają do zapisu gry. Zapis wczytany bez Uniona je pomija.
+- Duże modyfikacje mieszczą się w pamięci modów (od 0.9.8). Kompilator nie robi obiektu z każdego symbolu, tylko z tych, których dotyka.
+  Skrypty gry New Balance mają 270 tys. symboli. W 0.9.7 potrzebowały 219 MB przy limicie 192 MB, więc nic nie wchodziło (w logu `event 'parser': null`).
+  Teraz potrzebują 83 MB na obecnym APK i 28 MB na nowym. Nowy APK daje też na czas kompilacji 384 MB więcej pamięci.
+- Menu wtyczek rozumie bloki `namespace NAZWA { ... }` (np. `zUnionMenu.d` Uniona) i pomija skrypty nie dla menu (`zUnionTrigger.d`, `zUnionVob.d`).
 
 **Czego jeszcze nie ma:**
 
@@ -275,8 +279,9 @@ Pełna tabela jest w [docs/UNION.md](docs/UNION.md#what-works).
 
 - 27 z 30 wtyczek uruchomionych jako prawdziwe DLL przechodzi bez błędu. To nie znaczy, że każda robi już w grze wszystko.
 - Okno alchemii New Balance: otwieranie, zmiana zakładki dotknięciem i zamykanie (0.9.4).
-- Skrypty zParserExtender i łatki Ninja (0.9.6). Kod z kompilatora daje w maszynie ZenKit te same wyniki co w małej maszynie testów. Z prawdziwymi
-  skryptami gry i prawdziwymi łatkami jeszcze niesprawdzone.
+- Skrypty zParserExtender i łatki Ninja (0.9.6). Kod z kompilatora daje w maszynie ZenKit te same wyniki co w małej maszynie testów.
+- Skrypty `System/Autorun` New Balance na prawdziwym `GOTHIC.DAT` (0.9.8): `BLANK.D` się kompiluje, w QuickJS z limitem pamięci gry, w ok. 1,2 s na komputerze.
+  Menu `BassMusicController` daje wpis i stronę z 7 wierszami.
 
 **Czego jeszcze nie ma:**
 
@@ -307,6 +312,8 @@ Osobny silnik New Balance (`nb/`) to inny projekt. Union go nie używa i nie zmi
 | Walka i ekwipunek liczone przez DLL | do zrobienia | |
 | Klawisze New Balance w trakcie gry (przyciski na ekranie) | do zrobienia | |
 | Przycięcia w grze | w trakcie, przyczynę pokaże linia `[frames]` w logu | |
+| Skrypty `System/Autorun` (`BLANK.D`, `BassMusicController`) | nie wchodziły przez brak pamięci; naprawione, czeka na telefon | 0.9.8 |
+| Czerwony napis „Plik z lokalizacją Khorinis nie pasuje do modyfikacji” | `UNION_ABI` nie znajdował dwóch punktów świata; naprawione, czeka na telefon | 0.9.8 |
 
 ### Kroniki Myrtany
 
@@ -330,8 +337,9 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 25.12.2026 | 0.9.8 | pamięć kompilatora, `SearchVobByName` dla wtyczek, `namespace` w menu wtyczek | czeka na sprawdzenie |
 | 25.12.2026 | 0.9.7 | licencje: `THIRD_PARTY.md`, nota gothic-api w module i w APK | nie dotyczy gry |
-| 25.12.2026 | 0.9.6 | skrypty zParserExtender, łatki Ninja i `.patch` w module Union | czeka na sprawdzenie |
+| 25.12.2026 | 0.9.6 | skrypty zParserExtender, łatki Ninja i `.patch` w module Union | New Balance: skrypty nie weszły (brak pamięci), 7 razy czerwony napis o Khorinis, `NAMESPACE is not known` w menu |
 | 25.12.2026 | 0.9.5 | odczyt świata Kronik Myrtany | czeka na sprawdzenie |
 | 25.12.2026 | 0.9.4 | okna na dotyk, przezroczystość, 3 błędy z logu, linia `[frames]` | czeka na sprawdzenie |
 | 25.12.2026 | 0.9.3 | pętla `UNION_ABI`, `Gothic.ini`, osobne wyłączanie części | gra działa, okno alchemii się otwiera, ale jest białe i nie znika; przycina |
@@ -392,6 +400,7 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/compiler.js` | kompilator Daedalus: hooki `_OLD`, `namespace`, `while`, kod jak z oryginalnego kompilatora |
 | `mods/union/lib/autorun.js` | które skrypty zParserExtender i łatki Ninja wchodzą i w jakiej kolejności, raport |
 | `mods/union/lib/unionpatch.js` | łatki `.patch` Uniona |
+| `mods/union/lib/worldsearch.js` | `oCWorld::SearchVobByName` dla wtyczek: punkty świata OpenGothic jako voby |
 
 ### Jak dodać brakującą funkcję silnika
 

@@ -7,7 +7,7 @@
 // compiled into it in the memory, the files of the game stay as they are. See docs/UNION.md.
 "use strict";
 
-const { Script, createCompiler, readMeta, T } = require("./compiler.js");
+const { Script, createCompiler, readMeta, packSymbols, T } = require("./compiler.js");
 
 /// the version that the scripts of a patch see: the loader of Ninja 2 without its copies of Ikarus and LeGo
 const NINJA_VERSION = 2000;
@@ -229,10 +229,12 @@ function createAutorun({ union, log = () => { } }) {
         const calls = inits.map(n => `${n}();`).join(" ");
         const targets = [];
         if (event.engine === "G1") {
-            for (const s of sc.syms) {
-                const m = /^INIT_(.+)$/.exec(s.name);
-                if (m && m[1] !== "GLOBAL" && !m[1].includes(".") && s.type === T.FUNC && s.count === 0 && s.rtype === T.VOID && sc.find(`STARTUP_${m[1]}`) !== null)
-                    targets.push(s.name);
+            for (let i = 0; i < sc.size; i++) {
+                const name = sc.nameOf(i);
+                if (!name.startsWith("INIT_")) continue;
+                const m = /^INIT_(.+)$/.exec(name);
+                if (m && m[1] !== "GLOBAL" && !m[1].includes(".") && sc.field(i, 0) === T.FUNC && sc.field(i, 2) === 0 && sc.field(i, 5) === T.VOID && sc.find(`STARTUP_${m[1]}`) !== null)
+                    targets.push(name);
             }
         } else targets.push("INIT_GLOBAL");
         const text = targets.map(t => sc.find(t) === null ? `func void ${t}() { ${calls} };` : `func void ${t}() { ${t}_Old(); ${calls} };`).join("\n");
@@ -246,7 +248,10 @@ function createAutorun({ union, log = () => { } }) {
     function onParser(event, parser) {
         const begin = Date.now();
         for (const key of [...results.keys()]) if (key.startsWith(event.name + " ")) results.delete(key);
-        const sc = new Script(parser.symbols(), (i, k) => parser.value(i, k), new Uint8Array(parser.code()));
+        // parser.table() (a newer program): the symbols in one Int32Array. parser.symbols() gives an array for each one, which are let go
+        // while the table is made. The code is copied only when something is compiled
+        const table = typeof parser.table === "function" ? parser.table() : packSymbols(parser.symbols(), true);
+        const sc = new Script(table, (i, k) => parser.value(i, k), () => new Uint8Array(parser.code()));
         const compiler = createCompiler(sc);
         extender(event, compiler);
         ninja(event, sc, compiler);
@@ -260,7 +265,15 @@ function createAutorun({ union, log = () => { } }) {
     /// is there something for the parsers: the scripts of System/Autorun or a patch of Ninja
     const any = () => union.scripts().length > 0 || union.ninja().length > 0;
 
-    return { onParser, results: () => [...results.values()], summary: () => last, any };
+    /// the handler stopped with `error` (QuickJS gives null when the memory of the mods is full): one row for the parser in the report,
+    /// in words that tell the player what happened
+    function failed(event, error) {
+        const why = error === null ? "the memory of the mods is full, the scripts of the game are too big" : String(error && error.message || error);
+        for (const key of [...results.keys()]) if (key.startsWith(event.name + " ")) results.delete(key);
+        note(event.name, "zParserExtender", "(all)", "failed", why);
+    }
+
+    return { onParser, failed, results: () => [...results.values()], summary: () => last, any };
 }
 
 exports.createAutorun = createAutorun;

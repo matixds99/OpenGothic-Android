@@ -139,13 +139,26 @@ engine of OpenGothic and the files of the game are not changed for it:
 The engine gives the scripts of a DAT while it is loaded, before its machine is made: the event `parser` `{name, file, engine, mod, vdfs}`
 (`name` GAME, SFX, PFX, VFX, CAMERA, MUSIC, FIGHT; MENU.DAT is loaded before the mods start, its scripts are the menus of `lib/menus.js`) and the object
 `parser` (`common/scripting/game/game_parser.cpp`) for the handler of it: `symbols()` → `[[name, type, flags, count, parent, address, rtype], ...]`,
-`value(index, at)`, `code()` → an `ArrayBuffer`, `apply({base, renames, symbols, values, addresses, parents, code})`. Without a mod with a handler the
-DAT is loaded as before. A handler may take 20 s instead of 400 ms. The scripts are compiled at every new game and every load of a savegame;
+`table()` → `{names, data}` (the same in an `Int32Array` of 6 numbers for each symbol, since 0.9.8), `value(index, at)`, `code()` → an `ArrayBuffer`,
+`apply({base, renames, symbols, values, addresses, parents, code})`. Without a mod with a handler the DAT is loaded as before. A handler may take 20 s
+instead of 400 ms, and the mods may have 384 MB more memory while it runs (since 0.9.8; after it the memory that is let go is collected and the limit is
+192 MB again).
+
+The compiler keeps the symbols of the DAT in a table and makes an object only of the ones it takes or makes (`Script` in `lib/compiler.js`). The 270 000
+symbols of New Balance took 219 MB of the memory of the mods in 0.9.7, more than the limit; now they take 83 MB with `symbols()` (the APK of 0.9.7) and
+28 MB with `table()`. The scripts are compiled at every new game and every load of a savegame;
 the row **Scripts** in the tab Union tells what has been compiled, skipped (why) and what has failed (the file and the line), and turns it all off.
 
 Not done yet: the new functions of the engine that zParserExtender gives the scripts (a script that calls one is not compiled: the name is not known),
 `Ninja_<PATCH>_Menu`, `NINJA_SYMBOLS_START*`, the output units and the animations of Ninja, Ikarus and LeGo of Ninja (a patch that wants them is
 compiled only when the scripts of the modification have them), the `Parser = Menu` of zParserExtender, `CompileDat` (no `.dat` is written).
+The menus of the plugins (`lib/menus.js`) read the blocks `namespace NAME { ... }` (zUnionMenu.d of Union) since 0.9.8, and leave alone the scripts
+that are not for the menu (zUnionTrigger.d and zUnionVob.d have no META, so they are for the game).
+
+The plugins see the world of OpenGothic: `oCWorld::SearchVobByName` (`lib/worldsearch.js`, since 0.9.8) answers with a vob at a point of the world
+(a waypoint, a freepoint, a start point) of that name. `UNION_ABI` of New Balance looks for `FP_SWEEP_MANSION_005` and `FP_NW_NEWFORT_004` in
+Khorinis and tells the scripts (`RX_CheckNwVobs`) that the file of the world is wrong when there are none: the red text "the file with the location
+Khorinis does not fit the modification" of 0.9.7.
 
 `node --test tests/js/*.test.js` tests the compiler, the loader and the `.patch` files with a small machine of Daedalus (`tests/js/daedalus_machine.js`).
 

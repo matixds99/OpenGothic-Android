@@ -5,6 +5,19 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### New Balance: skrypty Autorun i napis o Khorinis (Union 0.9.8)
+
+- **Naprawione**: skrypty z `System/Autorun` nie wchodziły w New Balance, a log pokazywał `event 'parser': null`. To był brak pamięci.
+  Kompilator robił obiekt z każdego z 270 tys. symboli i potrzebował 219 MB przy limicie modów 192 MB. Teraz trzyma je w tablicy, a obiekt robi tylko
+  z tych, których dotyka. Na obecnym APK potrzebuje 83 MB, na nowym (`parser.table()`) 28 MB. Nowy APK podnosi też limit o 384 MB na czas zdarzenia `parser`.
+- **Naprawione**: czerwony napis „Plik z lokalizacją Khorinis nie pasuje do modyfikacji New Balance!”. Wypisują go skrypty, gdy `UNION_ABI.DLL` ustawi
+  `RX_CheckNwVobs`. Wtyczka szuka w świecie (`oCWorld::SearchVobByName`) punktów `FP_SWEEP_MANSION_005` i `FP_NW_NEWFORT_004`, a świat w pamięci wtyczek
+  nie miał vobów. Teraz odpowiada punktami świata OpenGothic (`mods/union/lib/worldsearch.js`).
+- **Naprawione**: `ZUNIONMENU.D: "NAMESPACE" is not known` (oraz `ZUNIONTRIGGER.D`, `ZUNIONVOB.D`). Menu wtyczek rozumie bloki `namespace`, a skryptów
+  bez `Parser = Menu` nie czyta.
+- Log silnika nie pisze już „not run yet” o skryptach, łatkach i DLL. Pisze, że są dla modułu Union. Zmiana jest w C++, więc pojawi się z nowym APK.
+- Dla gry wystarczy zip. Nowy APK daje mniej pamięci (`parser.table()`), wyższy limit przy kompilacji i nowy tekst w logu.
+
 ### Licencje (Union 0.9.7)
 
 - **Nowe**: [THIRD_PARTY.md](THIRD_PARTY.md) z licencjami bibliotek z `lib/` i danych z gothic-api, oraz listą tego, czego nie ma w programie ani w repozytorium

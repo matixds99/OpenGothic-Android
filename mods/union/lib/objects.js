@@ -6,6 +6,7 @@
 "use strict";
 
 const tables = require("./tables.js");
+const { defineVobSearch } = require("./worldsearch.js");
 
 // zTVobType
 const VOB = { npc: 130, item: 129, mob: 133, inter: 134, door: 137, container: 136 };
@@ -329,6 +330,17 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         }
         // the renderer, the sound, the archives: they are there, and what a plugin asks of them does nothing
         for (const [address, args, isFloat] of silent) union.define(address, { args, float: isFloat === 1 }, () => 0);
+        // oCWorld::SearchVobByName: the free points and the way points of the world (lib/worldsearch.js, the plugin of New Balance)
+        defineVobSearch({
+            union, gothic, vtable: vtables.oCWorld, world: () => game.world || null, textOf,
+            newVob: (name, p) => {
+                const v = make("zCVob", I.size);
+                const s = shadowOf(v);
+                putText(v, s, I.objectName, name);
+                place(v, s, I, p.x, p.y, p.z, 0, 50, 100);
+                return v;
+            }
+        });
         const globals = {};
         for (const [name, [address, isPointer, vtable, size]] of Object.entries(variables)) {
             const ptr = isPointer ? union.alloc(size + 0x100) : address;

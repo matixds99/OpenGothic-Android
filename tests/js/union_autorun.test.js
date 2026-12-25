@@ -226,3 +226,15 @@ INT @MyValue = 3
     assert.equal(memory.get(0x403000), -2);
     assert.match(done[0].detail, /4 writes/);
 });
+
+test("autorun: a handler that stops (the memory is full) is one row in the report, in words", () => {
+    const { createAutorun } = require("../../mods/union/lib/autorun.js");
+    const logs = [];
+    const a = createAutorun({ union: { scripts: () => [], ninja: () => [], patches: () => [], text: () => null, setting: () => null }, log: t => logs.push(t) });
+    a.failed({ name: "GAME" }, null);
+    const r = a.results();
+    assert.equal(r.length, 1);
+    assert.equal(r[0].state, "failed");
+    assert.match(r[0].detail, /memory of the mods is full/);
+    assert.match(logs[0], /\(GAME\): failed/);
+});
