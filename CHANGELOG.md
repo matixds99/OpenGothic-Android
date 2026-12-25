@@ -5,6 +5,21 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### New Balance: łatki .patch (Union 0.9.9)
+
+- **Naprawione**: 14 łatek z `System/` w `AB_Scripts.vdf` (`AB_Patch.patch`, `zDontDeleteMonsters.patch`…) nie było czytanych. Silnik szukał łatek
+  w paczkach tylko w `System/Autorun`. Moduł sam pyta o znane pliki, więc działa to już na obecnym APK. Nowy APK wymienia je w logu.
+- **Naprawione**: `the characters of the plugin are not made: ... 0x82DF77 is not answered`. Moduł wpisywał do programu gry w pamięci wtyczek także
+  kod z łatek, a `Union.patch` skakał nim z `CreateNpc` do własnego kodu. Teraz wpisuje tylko dane. Kod po sekcjach programu rozpoznaje jako
+  `not needed in OpenGothic`.
+- **Naprawione**: `AB_Patch.patch` cały brany za łatkę innego silnika przez komentarz za `#engine [G2A]`.
+- **Nowe**: w łatkach działają zmienne (`INT begin = 0x...`), `IF`/`ELSE`/`END`, opcje `@SYSTEMPACK:SEKCJA:Klucz` (brak opcji to 0, jak w Unionie),
+  odczyt pamięci `@adres` i komentarze `;`.
+- **Nowe**: zasady gry z `AB_Patch.patch` w module (`lib/patchrules.js`): broń z `ownerGuild = 123` bije zręcznością (86 broni złodziei i rapierów),
+  kusza bije siłą. Opis wszystkich łatek New Balance: `lib/patchinfo.js` i Onion.md.
+- Nowy APK: zdarzenie `combat:attributes` także przy strzale (`ranged: true`), a broń ma `instance`, `ownerGuild`, `flags`, `crossbow`. Bez niego
+  broń złodziei działa (moduł czyta ją ze skryptów gry), a kusze zostają na zręczności.
+
 ### New Balance: skrypty Autorun i napis o Khorinis (Union 0.9.8)
 
 - **Naprawione**: skrypty z `System/Autorun` nie wchodziły w New Balance, a log pokazywał `event 'parser': null`. To był brak pamięci.

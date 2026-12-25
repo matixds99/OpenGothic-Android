@@ -14,6 +14,7 @@ const { createTools, translate, FILE: TOOLS, SECTION: TOOLS_SECTION } = require(
 const { createSettings, rowsOf, valueOf } = require("./lib/addons/common.js");
 const { createAutorun } = require("./lib/autorun.js");
 const { applyPatches } = require("./lib/unionpatch.js");
+const { createPatchRules } = require("./lib/patchrules.js");
 const ADDONS = ["rules", "hackchest", "quickloot", "markitems", "miscutils", "torch", "speech"].flatMap(n => require(`./lib/addons/${n}.js`));
 let runtime = null, message = "", plugins = [];
 
@@ -204,14 +205,20 @@ const sources = () => {
 // The .patch files of Union go into the program of the game in the memory of the DLL plugins (lib/unionpatch.js), in the same row.
 const SCRIPTS = "Scripts";
 let autorun = null, patched = [];
+// the rules of the game of the .patch files (DAM_DEX_OwnerGuild, STR_CROSSBOW of New Balance), see lib/patchrules.js
+const patchRules = createPatchRules({ log: t => console.log(t) });
 
-/// the .patch files: read at the start, written when the program of the game is there for the DLL plugins
-const patchFiles = ready => { if (!isOff(SCRIPTS)) patched = applyPatches({ union, game: GothicJS.game, ready, log: t => console.log(t) }); scriptsState(); };
+/// the .patch files: read at the start, their data written when the program of the game is there for the DLL plugins
+const patchFiles = ready => {
+    if (!isOff(SCRIPTS)) { patched = applyPatches({ union, game: GothicJS.game, ready, log: t => console.log(t) }); patchRules.set(patched.rules); }
+    scriptsState();
+};
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t) });
-    if (!autorun.any() && union.patches().length === 0) { autorun = null; return; }
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc) });
+    // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
+    if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) { autorun = null; return; }
     plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
     patchFiles(false);
     events.on("parser", e => {
@@ -573,9 +580,12 @@ events.on("key:down", ({ key }) => {
 
 // a hit with a weapon: the plugins may change how much of the strength and of the dexterity is added
 events.on("combat:attributes", e => {
-    if (runtime === null) return;
-    const bonus = runtime.attributeBonus(e);
-    if (bonus !== null) e.bonus = bonus;
+    // the plugins work in the blows only (oCNpc::OnDamage_Hit of a weapon in the hand), a shot is the event with `ranged`
+    if (runtime !== null && e.ranged !== true) {
+        const bonus = runtime.attributeBonus(e);
+        if (bonus !== null) e.bonus = bonus;
+    }
+    if (!isOff(SCRIPTS)) patchRules.attributes(e);
 });
 
 // a hit before it hurts: the plugins may stop it (friendly fire)

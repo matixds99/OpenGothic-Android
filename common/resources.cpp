@@ -296,6 +296,14 @@ void Resources::collectUnion(const std::string& where) {
     };
   if(auto* autorun = gothicAssets.resolve("SYSTEM/AUTORUN"))
     walk(*autorun,"");
+  // the .patch files in System/ of a volume: Union takes them as the ones of the folder (New Balance has 14 there, AB_Patch.patch)
+  if(auto* system = gothicAssets.resolve("SYSTEM")) {
+    for(auto& c:system->children()) {
+      const std::string name = upperAscii(c.name());
+      if(c.type()==zenkit::VfsNodeType::FILE && name.size()>6 && name.ends_with(".PATCH") && unionSeen.insert("SYSTEM/"+name).second)
+        unionFound.patches.push_back("SYSTEM/" + name + " (" + where + ")");
+      }
+    }
   if(auto* ninja = gothicAssets.resolve("NINJA")) {
     for(auto& c:ninja->children())
       if(c.type()==zenkit::VfsNodeType::DIRECTORY && unionSeen.insert(upperAscii("NINJA/"+c.name())).second)
@@ -327,7 +335,8 @@ void Resources::collectUnionHost() {
         continue;
       const auto name = e.path().filename().generic_u8string();
       const std::string file(name.begin(),name.end());
-      if(upperAscii(file).size()>6 && upperAscii(file).ends_with(".PATCH"))
+      // the same file in a volume is counted once: union.text reads the one of the folder first
+      if(upperAscii(file).size()>6 && upperAscii(file).ends_with(".PATCH") && unionSeen.insert("SYSTEM/"+upperAscii(file)).second)
         classifyAutorun(unionFound,file,"System");
       }
     }

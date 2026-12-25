@@ -11,6 +11,7 @@ const lib = name => require(path.join(__dirname, "..", "..", "mods", "union", "l
 const { Script, createCompiler, T, F } = lib("compiler.js");
 const { createAutorun } = lib("autorun.js");
 const { machine } = require("./daedalus_machine.js");
+const { programMemory } = require("./union_memory.js");
 
 const GAME = `
 class C_NPC { var int id; var string name; };
@@ -174,12 +175,15 @@ test("the .patch files of Union: the blocks of the engine, the writes, what is n
 INT @0x00500000 = 1
 #/patch
 #/engine
-#engine [G2A]
+#engine [G2A] GOTHIC II NOTR		Gothic2.exe 2.6 (fix)
 #patch static [Fix]
-HEX @0x00401000 = 'E9 EB 00'   ; a jump
+HEX @0x00403100 = 'E9 EB 00'   ; three bytes
 FLOAT @0x00402000 = 1.5
 INT @ZenDef(0x1, 0x2, 0x3, 0x00403000) = -2
 BOOL @0x00404000 = true
+#/patch
+#patch [Code]
+HEX @0x00401000 = 'C3'
 #/patch
 #patch [Asm]
 #assembler [0x00405000]
@@ -195,37 +199,41 @@ INT @MyValue = 3
     const r = parsePatch(text, "G2A");
     const by = Object.fromEntries(r.patches.map(p => [p.name, p]));
     assert.equal(by.OnlyG1.matches, false);
-    assert.equal(by.Fix.matches, true);
+    assert.equal(by.Fix.matches, true, "a comment after the brackets of #engine");
     assert.deepEqual(by.Fix.writes, [
-        { type: "HEX", address: 0x401000, value: [0xE9, 0xEB, 0x00] }, { type: "FLOAT", address: 0x402000, value: 1.5 },
+        { type: "HEX", address: 0x403100, value: [0xE9, 0xEB, 0x00] }, { type: "FLOAT", address: 0x402000, value: 1.5 },
         { type: "INT", address: 0x403000, value: -2 }, { type: "BOOL", address: 0x404000, value: 1 }]);
     assert.ok(by.Asm.unsupported.length > 0);
     assert.ok(by.Var.unsupported.length > 0);
     assert.deepEqual(r.disabled, ["FIX2"]);
 
-    const memory = new Map();
-    const union = {
+    // the memory of the plugins with the header of a program: code at 0x401000, data at 0x402000
+    const { union, bytes } = programMemory();
+    const files = { "SYSTEM/UNION.PATCH": text, "SYSTEM/OFF.PATCH": "#disable [Fix]\n" };
+    Object.assign(union, {
         patches: () => [{ name: "UNION.PATCH", where: "System", path: "SYSTEM/UNION.PATCH" }, { name: "OFF.PATCH", where: "System", path: "SYSTEM/OFF.PATCH" }],
-        text: p => p === "SYSTEM/UNION.PATCH" ? text : p === "SYSTEM/OFF.PATCH" ? "#disable [Fix]\n" : null,
-        u8: (a, v) => memory.set(a, v), i32: (a, v) => memory.set(a, v), f32: (a, v) => memory.set(a, v)
-    };
+        text: p => files[p] ?? null
+    });
+    const written = () => bytes.size;
     // the program of the game is not in the memory of the plugins: nothing is written
     assert.equal(applyPatches({ union, game: "G2", ready: false })[0].state, "waiting");
-    assert.equal(memory.size, 0);
-    // #disable of another file turns Fix off
+    assert.equal(written(), 0);
+    // #disable of another file turns Fix off; Code changes code, Asm too: they are not written, Var is not read
     const out = applyPatches({ union, game: "G2", ready: true });
-    assert.equal(out[0].state, "failed");
+    assert.equal(out[0].state, "part");
     assert.match(out[0].detail, /Fix: disabled/);
-    assert.equal(memory.size, 0);
-    union.text = p => p === "SYSTEM/UNION.PATCH" ? text : null;
-    union.patches = () => [{ name: "UNION.PATCH", where: "System", path: "SYSTEM/UNION.PATCH" }];
+    assert.match(out[0].detail, /Code: not needed in OpenGothic/);
+    assert.match(out[0].detail, /Asm: not needed in OpenGothic/);
+    assert.match(out[0].detail, /Var: not done/);
+    assert.equal(written(), 0);
+    delete files["SYSTEM/OFF.PATCH"];
     const done = applyPatches({ union, game: "G2", ready: true });
     assert.equal(done[0].state, "part");
-    assert.equal(memory.get(0x401001), 0xEB);
-    assert.equal(memory.get(0x402000), 1.5);
-    assert.equal(memory.get(0x403000), -2);
+    assert.equal(bytes.get(0x403101), 0xEB);
+    assert.equal(bytes.get(0x401000), undefined, "the code of the program stays as it is");
     assert.match(done[0].detail, /4 writes/);
 });
+
 
 test("autorun: a handler that stops (the memory is full) is one row in the report, in words", () => {
     const { createAutorun } = require("../../mods/union/lib/autorun.js");

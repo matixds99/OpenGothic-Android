@@ -252,6 +252,7 @@ bool DamageCalculator::checkDamageMask(Npc& nsrc, Npc& nother, const Bullet* b, 
 DamageCalculator::Damage DamageCalculator::rangeDamageValue(Npc& src) {
   const int dtype = damageTypeMask(src);
   int d = Gothic::inst().version().game==2 ? src.attribute(Attribute::ATR_DEXTERITY) : 0;
+  d = Scripting::game::rangedAttributeBonus(src,dtype,d);
   Damage ret={};
   for(unsigned int i=0;i<zenkit::DamageType::NUM;++i){
     if((dtype & (1<<i))==0)

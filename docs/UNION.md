@@ -130,11 +130,16 @@ engine of OpenGothic and the files of the game are not changed for it:
   `SFX`, `VFX`, `Camera`, `Fight` with the postfix or without it. `NINJA_VERSION` (2000), `NINJA_MODNAME` (the name of the ini of the modification,
   `GOTHICGAME` without one), `NINJA_PATCHES` (0) and `NINJA_ID_<PATCH>` are made or filled, `Ninja_<PATCH>_Init()` runs after `Init_Global` (in Gothic 1
   after `Init_<world>`): a hook of these functions.
-- `lib/unionpatch.js`: the `.patch` files (`System/*.patch`, `System/Autorun/*.patch`, in the volumes). `#engine [G1, G2A]` (the program that the plugins
-  run in: `GothicMod.exe` 1.08k or `Gothic2.exe` 2.6), `#patch [Name]`, `#disable [Name]`, and the writes `HEX`, `INT`, `FLOAT`, `BOOL @address = value`
-  with an address as a number or `ZenDef(g1, g1a, g2, g2a)`. They go into the program in the memory of the DLL plugins, before the plugins start: they
-  change what the plugins run and read there, not the engine of OpenGothic. A block with anything else (`#assembler`, the variables of a patch, `IF`,
-  the functions of Union) is left out and named in the report.
+- `lib/unionpatch.js`: the `.patch` files (`System/*.patch`, `System/Autorun/*.patch`, both also in the volumes; the files of `lib/patchinfo.js` in
+  `System/` of a volume are asked for by the mod, the program of 0.9.8 does not list them). `#engine [G1, G2A]` (the program that the plugins run in:
+  `GothicMod.exe` 1.08k or `Gothic2.exe` 2.6, a comment may follow), `#patch [Name]`, `#disable [Name]`, the variables of a patch (`INT begin = 0x...`),
+  `IF`/`ELSE IF`/`ELSE`/`END`, the options `@FILE:SECTION:Key` (only `GAME`, Gothic.ini, is known; an option that is not there is 0, as in Union),
+  `@address` as a read of the memory, and the writes `HEX`, `INT`, `FLOAT`, `BOOL @address = value` with an address as a number or
+  `ZenDef(g1, g1a, g2, g2a)`. Only the data goes into the program in the memory of the DLL plugins, before the plugins start. A patch that changes
+  code (a write into a section of code of the program, `#assembler`, `CALL(...)`) is not written: OpenGothic does not run the old engine, and the
+  mod answers the functions of the engine from their first bytes, so a jump of a patch there broke the plugins (`Union.patch` and `CreateNpc` of
+  `UNION_ABI`, 0.9.8). `lib/patchinfo.js` tells what the known patches do; the ones that change the rules of the game are made by
+  `lib/patchrules.js` in `combat:attributes` (`DAM_DEX_OwnerGuild` and `STR_CROSSBOW` of New Balance).
 
 The engine gives the scripts of a DAT while it is loaded, before its machine is made: the event `parser` `{name, file, engine, mod, vdfs}`
 (`name` GAME, SFX, PFX, VFX, CAMERA, MUSIC, FIGHT; MENU.DAT is loaded before the mods start, its scripts are the menus of `lib/menus.js`) and the object

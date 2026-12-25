@@ -43,8 +43,9 @@ const yes = (v, normal) => {
     return t === "1" || t === "TRUE" || t === "YES";
 };
 
-/// `union`: scripts(), ninja(), text(path), setting(section, key); `log(text)`
-function createAutorun({ union, log = () => { } }) {
+/// `union`: scripts(), ninja(), text(path), setting(section, key); `log(text)`; `onScript(event, sc)`: the scripts of a parser are
+/// there, after the plugins have compiled theirs (lib/patchrules.js reads them)
+function createAutorun({ union, log = () => { }, onScript = null }) {
     const results = new Map();          // what happened to every script in the last DAT of its parser
     let last = "";
 
@@ -255,6 +256,10 @@ function createAutorun({ union, log = () => { } }) {
         const compiler = createCompiler(sc);
         extender(event, compiler);
         ninja(event, sc, compiler);
+        if (onScript !== null) {
+            try { onScript(event, sc); }
+            catch (e) { log(`the scripts of ${event.name} cannot be read: ${e === null ? "the memory of the mods is full" : e.message || e}`); }
+        }
         if (!sc.changed) return;
         parser.apply(sc.changes());
         const s = compiler.stats;

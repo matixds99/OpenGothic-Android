@@ -86,7 +86,8 @@ void game::setupUnion(ModHost& host) {
       ModHost::UnionFile f;
       f.name  = rel.substr(sl==std::string::npos ? 0 : sl+1);
       f.where = where;
-      f.path  = (where=="System" ? std::string("SYSTEM/") : prefix) + rel;
+      // System/X.PATCH of a volume has its path already
+      f.path  = rel.rfind("SYSTEM/",0)==0 ? rel : (where=="System" ? std::string("SYSTEM/") : prefix) + rel;
       ret.push_back(std::move(f));
       }
     return ret;
@@ -258,33 +259,43 @@ bool game::canDamage(Npc& attacker, Npc& victim, int32_t damageType) {
   return allowed;
   }
 
-int32_t game::attributeBonus(Npc& attacker, Npc& victim, int32_t damageType, int32_t bonus) {
+/// the weapon of a hit for the mods: {instance, condAtr, condValue, ownerGuild, flags, crossbow} or null
+static JSValue weaponOf(JSContext* ctx, Npc& owner, const Item* it) {
+  if(it==nullptr)
+    return JS_NULL;
+  auto&   h   = it->handle();
+  JSValue atr = JS_NewArray(ctx), val = JS_NewArray(ctx);
+  for(uint32_t i=0; i<3; ++i) {
+    JS_SetPropertyUint32(ctx,atr,i,JS_NewInt32(ctx,h.cond_atr[i]));
+    JS_SetPropertyUint32(ctx,val,i,JS_NewInt32(ctx,h.cond_value[i]));
+    }
+  JSValue w = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx,w,"instance",  JS_NewString(ctx,game::instanceName(owner.world(),it->clsId()).c_str()));
+  JS_SetPropertyStr(ctx,w,"condAtr",   atr);
+  JS_SetPropertyStr(ctx,w,"condValue", val);
+  JS_SetPropertyStr(ctx,w,"ownerGuild",JS_NewInt32(ctx,h.owner_guild));
+  JS_SetPropertyStr(ctx,w,"flags",     JS_NewInt32(ctx,int32_t(h.flags)));
+  JS_SetPropertyStr(ctx,w,"crossbow",  JS_NewBool(ctx,it->isCrossbow()));
+  return w;
+  }
+
+/// the event combat:attributes, of a blow (a victim) or of a shot (no victim yet, `ranged`)
+static int32_t attributesOf(Npc& attacker, Npc* victim, const Item* weapon, int32_t damageType, int32_t bonus) {
   auto& host = ModHost::inst();
   if(!host.hasHandlers("combat:attributes"))
     return bonus;
 
   host.filter("combat:attributes",[&](JSContext* ctx) {
     JSValue o = JS_NewObject(ctx);
-    JS_SetPropertyStr(ctx,o,"attacker",  wrapNpc(ctx,attacker));
-    JS_SetPropertyStr(ctx,o,"victim",    wrapNpc(ctx,victim));
+    JS_SetPropertyStr(ctx,o,"attacker",  game::wrapNpc(ctx,attacker));
+    JS_SetPropertyStr(ctx,o,"victim",    victim==nullptr ? JS_NULL : game::wrapNpc(ctx,*victim));
     JS_SetPropertyStr(ctx,o,"type",      JS_NewInt32(ctx,damageType));
     JS_SetPropertyStr(ctx,o,"strength",  JS_NewInt32(ctx,attacker.attribute(ATR_STRENGTH)));
     JS_SetPropertyStr(ctx,o,"dexterity", JS_NewInt32(ctx,attacker.attribute(ATR_DEXTERITY)));
     JS_SetPropertyStr(ctx,o,"weaponMode",JS_NewInt32(ctx,int32_t(attacker.weaponState())));
+    JS_SetPropertyStr(ctx,o,"ranged",    JS_NewBool(ctx,victim==nullptr));
     JS_SetPropertyStr(ctx,o,"bonus",     JS_NewInt32(ctx,bonus));
-    JSValue w = JS_NULL;
-    if(auto* it = attacker.inventory().activeWeapon()) {
-      auto& h = it->handle();
-      JSValue atr = JS_NewArray(ctx), val = JS_NewArray(ctx);
-      for(uint32_t i=0; i<3; ++i) {
-        JS_SetPropertyUint32(ctx,atr,i,JS_NewInt32(ctx,h.cond_atr[i]));
-        JS_SetPropertyUint32(ctx,val,i,JS_NewInt32(ctx,h.cond_value[i]));
-        }
-      w = JS_NewObject(ctx);
-      JS_SetPropertyStr(ctx,w,"condAtr",  atr);
-      JS_SetPropertyStr(ctx,w,"condValue",val);
-      }
-    JS_SetPropertyStr(ctx,o,"weapon",w);
+    JS_SetPropertyStr(ctx,o,"weapon",    weaponOf(ctx,attacker,weapon));
     return o;
     },
     [&](JSContext* ctx, JSValueConst o) {
@@ -296,4 +307,12 @@ int32_t game::attributeBonus(Npc& attacker, Npc& victim, int32_t damageType, int
       JS_FreeValue(ctx,v);
       });
   return bonus;
+  }
+
+int32_t game::attributeBonus(Npc& attacker, Npc& victim, int32_t damageType, int32_t bonus) {
+  return attributesOf(attacker,&victim,attacker.inventory().activeWeapon(),damageType,bonus);
+  }
+
+int32_t game::rangedAttributeBonus(Npc& attacker, int32_t damageType, int32_t bonus) {
+  return attributesOf(attacker,nullptr,attacker.currentRangedWeapon(),damageType,bonus);
   }

@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.8** (25.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.9** (25.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -227,7 +227,7 @@ Na PC część modyfikacji nie przychodzi jako DLL, tylko jako skrypty wtyczek. 
 |---|---|---|
 | **zParserExtender** | `.d` i `.src` w `System/Autorun` (folder gry lub VDF) | kompiluje je w pamięci do skryptów gry. Obsługuje `META` (`Parser`, `Engine`, `Mod`, `After`, `MergeMode`, `NativeWhile`, `Namespace`, `Using`), hooki z `NAZWA_OLD()`, `namespace`, `while`/`break`/`continue` i `extern`. Pliki `.d` z podfolderów to skrypty API: wchodzą tylko przez `After` |
 | **Ninja** | `Ninja/<ŁATKA>/` w VDF | kompiluje `Content_G1.src`, `Content_G130.src` albo `Content_G2.src` oraz `Menu`, `PFX`, `SFX`, `VFX`, `Camera` i `Fight`. Funkcje są podmieniane bez `_OLD`, jak w Ninja. Ustawia `NINJA_VERSION`, `NINJA_MODNAME` i `NINJA_ID_<ŁATKA>`, a `Ninja_<ŁATKA>_Init()` woła po `Init_Global` (w Gothicu 1 po `Init_<świat>`) |
-| **Łatki `.patch`** | `System/*.patch`, `System/Autorun/*.patch`, VDF | czyta bloki `#engine`, `#patch` i `#disable` oraz zapisy `HEX`/`INT`/`FLOAT`/`BOOL @adres = wartość`. Wpisuje je do programu gry w pamięci wtyczek DLL, zanim wtyczki ruszą. Zmienia to tylko to, co wykonują wtyczki, a nie silnik OpenGothic |
+| **Łatki `.patch`** | `System/*.patch`, `System/Autorun/*.patch`, także `System/` w VDF | czyta bloki `#engine`, `#patch` i `#disable`, zmienne łatki, `IF`/`ELSE`/`END`, opcje `@PLIK:SEKCJA:Klucz` i zapisy `HEX`/`INT`/`FLOAT`/`BOOL @adres = wartość`. Dane wpisuje do programu gry w pamięci wtyczek DLL, zanim wtyczki ruszą. Kodu starego silnika nie zmienia (patrz niżej). Zasady gry z łatek robi w JS (`lib/patchrules.js`) |
 
 - Skrypty kompilują się przy każdej nowej grze i każdym wczytaniu zapisu. Plików gry moduł nie zmienia.
 - Plik skryptu z błędem nie wchodzi wcale, także gdy należy do `.src` albo łatki Ninja, więc gra nie dostaje połowy łatki. Pozostałe pliki wchodzą normalnie.
@@ -239,13 +239,32 @@ Na PC część modyfikacji nie przychodzi jako DLL, tylko jako skrypty wtyczek. 
   Teraz potrzebują 83 MB na obecnym APK i 28 MB na nowym. Nowy APK daje też na czas kompilacji 384 MB więcej pamięci.
 - Menu wtyczek rozumie bloki `namespace NAZWA { ... }` (np. `zUnionMenu.d` Uniona) i pomija skrypty nie dla menu (`zUnionTrigger.d`, `zUnionVob.d`).
 
+**Łatki, które zmieniają kod starego silnika (od 0.9.9).** Prawie każda łatka `.patch` poprawia kod `Gothic2.exe`, a OpenGothic go nie wykonuje.
+Do 0.9.8 moduł wpisywał takie zmiany do programu gry w pamięci wtyczek. Wtyczki wykonują tam tylko te funkcje, na które odpowiada moduł, a odpowiada na
+nie od pierwszego bajtu. Łatka, która tam skakała do własnego kodu, psuła odpowiedź. Tak `Union.patch` (skok do `0x82DF6D`) psuł `UNION_ABI` z
+New Balance: w logu było `the characters of the plugin are not made`. Teraz moduł rozpoznaje kod po sekcjach programu i wpisuje tylko dane.
+Łatka z kodem jest w raporcie jako `not needed in OpenGothic`.
+
+Część łatek zmienia zasady gry. Te moduł robi sam, zdarzeniami OpenGothic (`lib/patchrules.js`). Opis znanych łatek jest w `lib/patchinfo.js`:
+
+| Łatka (New Balance, `AB_Patch.patch`) | Co robi | W OpenGothic |
+|---|---|---|
+| `DAM_DEX_OwnerGuild`, `DAM_DEX_OwnerGuild_123` | broń z `ownerGuild = 123` (86 broni: rapiery, sztylety złodziei) bije zręcznością, nie siłą | robi moduł (`combat:attributes`); na obecnym APK broń rozpoznaje po skryptach gry |
+| `RETURNING2_10/11_STR_CROSSBOW` | kusza bije siłą, nie zręcznością | robi moduł, od nowego APK (zdarzenie strzału) |
+| `RETURNING2_Disable HP/MP Regen`, `PC_HERO_No_equip_best_weapon` | bez samoczynnej regeneracji, bohater nie dostaje sam najlepszej broni | OpenGothic robi tak samo |
+| `RETURNING2_1`–`9`, `zDontDeleteMonsters` | tarcze, potwory zostają przy zmianie świata | OpenGothic ma własne |
+| `Mount1/2` | jazda z Returning 2.0 | New Balance jej nie używa |
+| `FIRST1`–`3`, `EXPANDED_SAVE_SLOTS` | ochrona według prawdziwej gildii ofiary, 100 zapisów | brak |
+| pozostałe 25 | poprawki starego silnika i renderera | niepotrzebne |
+
 **Czego jeszcze nie ma:**
 
 - Nowych funkcji silnika, które zParserExtender daje skryptom. Skrypt, który ich używa, nie wchodzi (`'NAZWA' is not known`).
 - `Ninja_<ŁATKA>_Menu`, `NINJA_SYMBOLS_START*`, jednostek mowy (`OU`) i animacji z Ninja.
 - Ikarusa i LeGo, które przynosi Ninja. Łatka, która ich chce, wchodzi tylko wtedy, gdy ma je sama modyfikacja.
 - `Parser = Menu` z zParserExtender: `MENU.DAT` wczytuje się przed startem modów. Menu wtyczek obsługuje `lib/menus.js`, jak dotąd.
-- W łatkach `.patch`: `#assembler`, zmiennych łatki, `IF` i funkcji Uniona. Taki blok jest pomijany i wymieniony w raporcie.
+- W łatkach `.patch` z zasadami gry spoza `lib/patchinfo.js`: moduł nie wie, co robi ich kod (`#assembler`, `HEX` w kodzie). Są w raporcie jako
+  `not needed in OpenGothic`, a łatki z zasadami gry trzeba dopisać do `patchinfo.js` i `patchrules.js`.
 
 ## Gdy wtyczka zawiedzie
 
@@ -314,6 +333,10 @@ Osobny silnik New Balance (`nb/`) to inny projekt. Union go nie używa i nie zmi
 | Przycięcia w grze | w trakcie, przyczynę pokaże linia `[frames]` w logu | |
 | Skrypty `System/Autorun` (`BLANK.D`, `BassMusicController`) | nie wchodziły przez brak pamięci; naprawione, czeka na telefon | 0.9.8 |
 | Czerwony napis „Plik z lokalizacją Khorinis nie pasuje do modyfikacji” | `UNION_ABI` nie znajdował dwóch punktów świata; naprawione, czeka na telefon | 0.9.8 |
+| Skrypty `System/Autorun` wchodzą (`BLANK.D` w 736 ms) | działa na telefonie | 0.9.8 |
+| 14 łatek z `System/` w `AB_Scripts.vdf` (`AB_Patch.patch` i in.) | nie były czytane; naprawione | 0.9.9 |
+| Postacie wtyczki (`the characters of the plugin are not made`) | `Union.patch` psuł `CreateNpc`; naprawione, czeka na telefon | 0.9.9 |
+| Broń złodziei na zręczność, kusze na siłę (`AB_Patch.patch`) | zrobione w module, kusze od nowego APK | 0.9.9 |
 
 ### Kroniki Myrtany
 
@@ -337,7 +360,8 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
-| 25.12.2026 | 0.9.8 | pamięć kompilatora, `SearchVobByName` dla wtyczek, `namespace` w menu wtyczek | czeka na sprawdzenie |
+| 25.12.2026 | 0.9.9 | łatki z `System/` w VDF, zmienne i `IF` w łatkach, kod starego silnika nie jest zmieniany, zasady gry z `AB_Patch.patch` | czeka na sprawdzenie |
+| 25.12.2026 | 0.9.8 | pamięć kompilatora, `SearchVobByName` dla wtyczek, `namespace` w menu wtyczek | skrypty `System/Autorun` wchodzą; `Union.patch` psuje postacie `UNION_ABI` |
 | 25.12.2026 | 0.9.7 | licencje: `THIRD_PARTY.md`, nota gothic-api w module i w APK | nie dotyczy gry |
 | 25.12.2026 | 0.9.6 | skrypty zParserExtender, łatki Ninja i `.patch` w module Union | New Balance: skrypty nie weszły (brak pamięci), 7 razy czerwony napis o Khorinis, `NAMESPACE is not known` w menu |
 | 25.12.2026 | 0.9.5 | odczyt świata Kronik Myrtany | czeka na sprawdzenie |
@@ -399,7 +423,9 @@ Czego szukać w `log.txt`:
 | `THIRD_PARTY.md` | licencje bibliotek i danych, oraz czego nie ma w repozytorium i dlaczego; APK ma je w `assets/licenses/` |
 | `mods/union/lib/compiler.js` | kompilator Daedalus: hooki `_OLD`, `namespace`, `while`, kod jak z oryginalnego kompilatora |
 | `mods/union/lib/autorun.js` | które skrypty zParserExtender i łatki Ninja wchodzą i w jakiej kolejności, raport |
-| `mods/union/lib/unionpatch.js` | łatki `.patch` Uniona |
+| `mods/union/lib/unionpatch.js` | łatki `.patch` Uniona: odczyt (zmienne, `IF`, opcje), zapis danych, rozpoznawanie kodu |
+| `mods/union/lib/patchinfo.js` | znane łatki modyfikacji: co robią i czy OpenGothic ich potrzebuje |
+| `mods/union/lib/patchrules.js` | zasady gry z łatek (broń na zręczność, kusze na siłę), w zdarzeniu `combat:attributes` |
 | `mods/union/lib/worldsearch.js` | `oCWorld::SearchVobByName` dla wtyczek: punkty świata OpenGothic jako voby |
 
 ### Jak dodać brakującą funkcję silnika
@@ -416,6 +442,7 @@ Czego szukać w `log.txt`:
 | `tests/mods/union_run.cpp` | prawdziwe DLL po kolei, w udawanym świecie |
 | `tests/mods/scripts_run.cpp` | prawdziwe skrypty modyfikacji razem z prawdziwym DLL |
 | `tests/js/union_compiler.test.js`, `union_autorun.test.js` | kompilator, wybór skryptów, Ninja i `.patch` w małej maszynie Daedalus (`node --test tests/js/*.test.js`) |
+| `tests/js/union_patches.test.js` | łatki New Balance: zmienne, `IF`, kod i dane, pliki z `System/` w VDF, zasady gry |
 
 Dwa ostatnie potrzebują własnych plików gry, sposób uruchamiania jest w [docs/UNION.md](docs/UNION.md). Budowanie pozostałych testów: [tests/mods/README.md](tests/mods/README.md).
 

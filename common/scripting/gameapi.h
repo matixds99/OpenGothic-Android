@@ -153,5 +153,7 @@ void inventoryClosed();
 
 /// combat:attributes: what the attributes of the attacker add to a hit with a weapon, the plugins of Union may change it
 int32_t attributeBonus(Npc& attacker, Npc& victim, int32_t damageType, int32_t bonus);
+/// combat:attributes of a shot (`ranged`, no victim yet): what the attributes add to an arrow or a bolt (the dexterity in Gothic 2)
+int32_t rangedAttributeBonus(Npc& attacker, int32_t damageType, int32_t bonus);
 
 }
