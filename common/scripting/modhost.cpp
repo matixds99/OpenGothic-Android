@@ -578,6 +578,27 @@ const InventoryOptions& ModHost::inventoryOptions() const {
   return vanilla;
   }
 
+const GameRules& ModHost::gameRules() const {
+  static const GameRules vanilla;
+  for(const auto& m:list) {
+    if(m->isRunning() && m->rules.active)
+      return m->rules;
+    }
+  return vanilla;
+  }
+
+std::vector<TouchButton> ModHost::touchButtons() const {
+  std::vector<TouchButton> ret;
+  for(const auto& m:list) {
+    if(!m->isRunning())
+      continue;
+    for(const auto& b:m->buttons)
+      if(ret.size()<MaxTouchButtons)
+        ret.push_back(b);
+    }
+  return ret;
+  }
+
 void ModHost::refreshVisualFilter() {
   std::vector<std::string> all;
   for(const auto& m:list) {
@@ -593,6 +614,8 @@ void ModHost::release(Mod& mod) {
   mod.combat      = CombatOptions();
   mod.hud         = HudOptions();
   mod.inventory   = InventoryOptions();
+  mod.rules       = GameRules();
+  mod.buttons.clear();
   if(!mod.hideVisuals.empty()) {
     mod.hideVisuals.clear();
     refreshVisualFilter();

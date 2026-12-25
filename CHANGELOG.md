@@ -22,6 +22,7 @@ Mod robi je sam, z ustawieniami i obrazkami wtyczek, więc nie potrzebują plik�
 - Niepotrzebne w OpenGothic, z wyjaśnieniem na liście: DMusic8, FixSoundManager, zFastSaveLoadGame, TimedOverlays, Hotbar, EngineFixes, zBugFixes, Gothic1_Fix, UnfuckedFlyingCreatures, zParserExtender, GothicRichPresence.
 - Nowe dla modów: `rules`, `focus`, `touch.buttons`, `inventory.icons` i kilka metod postaci, opis w [docs/MODS.md](docs/MODS.md).
 - Wymaga nowego APK. Skrypty sprawdzone w testach na komputerze, w samej grze na telefonie jeszcze nic z tego nie było uruchamiane.
+- Poprawka budowania: brakowało dwóch funkcji (`gameRules`, `touchButtons`), przez co APK się nie składało.
 
 ### Lista: czego wtyczki Uniona potrzebują od silnika
 
