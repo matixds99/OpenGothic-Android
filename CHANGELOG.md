@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 25.12.2026
 
+### Wybór modyfikacji na kafelku gry
+
+- Okno „Którą wersję uruchomić?” ma nowe pole **Modyfikacja**. Otwiera ono listę wszystkich modów, których pliki `.ini` są w folderze `System` gry, z tytułem i wersją z pliku.
+- W Gothic i Kronikach Myrtany okno pojawia się dopiero wtedy, gdy jest jakiś mod. Bez modów gra startuje od razu, jak dotąd.
+- Ostatni mod jest zapamiętany dla każdego kafelka, widać go na nim („Modyfikacja: ...”) i w polu okna. Wystarczy wtedy „Graj”.
+- Listę otwiera też menu „⋮” → **Wybierz modyfikację**. Gdy modów nie ma, launcher pisze, gdzie skopiować pliki (`.ini` do `System`, `.mod` do `Data/ModVDF`).
+- Gdy brakuje plików wymienionych w `.ini`, lista to pokazuje, a przed startem jest ostrzeżenie z ich nazwami.
+- Każdy mod ma osobne zapisy gry. Działa dla Gothic, Gothic II i Kronik Myrtany (New Balance i Gothic 3 mają własne silniki).
+- Pliki `.MOD` pisane wielkimi literami są już rozpoznawane jako mody; wcześniej wczytywały się także do gry bez modyfikacji.
+- Wymaga nowego APK. Sprawdzone w testach na komputerze, na telefonie jeszcze nie.
+
 ### Mod Union 0.6.0: Adv Inventory
 
 - **Union_Adv_Inventory** działa w Gothic 1 i 2, w dotykowym plecaku OpenGothic. Ikony, wygląd kratek i menu pochodzą z paczki gracza, reguły kategorii są takie jak we wtyczce.

@@ -98,6 +98,8 @@ Gothic2.zip
 
 The same structure applies to Gothic and Archolos installations. After the import or download, tap **Play**.
 
+**Mods.** Copy the `.ini` file of an installed mod to `System` and its `.mod` files to `Data/ModVDF`. The window of **Play** then has the field **Mod** with the list of every mod that has an `.ini` there; the last choice is remembered, and each mod has saves of its own.
+
 </details>
 
 <details>
