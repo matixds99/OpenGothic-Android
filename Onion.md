@@ -61,7 +61,7 @@ Dziś są to: wybór modyfikacji i osobne zapisy dla każdej z nich, archiwa w R
 
 **Wyjątek:** to, co wtyczka zmieniła w trakcie gry (np. życie, poziom, przedmioty), zostaje w zapisie gry także po jej wyłączeniu.
 
-**Jak wyłączyć Union:** *Ustawienia → Mody*, zakładka **Mods**, przy Union **Stop** i wyłączone **Auto**. Brak pliku `union.zip` nie wystarczy, bo skrypt jest wbudowany w APK.
+**Jak wyłączyć Union:** *Ustawienia → Mody*, zakładka **Mods**, przy Union **Stop** i odznaczone **Starts with the game**. Brak pliku `union.zip` nie wystarczy, bo skrypt jest wbudowany w APK.
 
 ## Instalacja na telefonie
 
