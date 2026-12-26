@@ -1,4 +1,5 @@
 #include "gamescript.h"
+#include "union/sharedmemory.h"
 
 #include <Tempest/Log>
 #include <Tempest/SoundEffect>
@@ -2493,8 +2494,11 @@ void GameScript::mdl_setvisualbody(std::shared_ptr<zenkit::INpc> npcRef, std::st
       npc->addItem(uint32_t(armor),1);
     npc->equipItem(uint32_t(armor));
     }
-  else if(armor<0) {
+  else if(armor<0 && !SharedMemory::pluginsHas(0x00401000,4)) {
     // NO_ARMOR is -1. CoM's NPC_ChangeFace passes 0 to retain the armor.
+    // The original engine changes only the body with NO_ARMOR: New Balance gives the hero another head (RX_APPLYHEROHEAD,
+    // Mdl_SetVisualBody(hero, ..., NO_ARMOR)) after every dialog and in its menu, and he keeps his armor. With its plugins of
+    // Union the game does so too
     if(auto* equipped = npc->currentArmor())
       npc->unequipItem(equipped->clsId());
     }

@@ -71,6 +71,7 @@ class Camera final {
     void moveRight(uint64_t dt);
 
     void setMode(const Mode m);
+    Mode mode() const { return camMod; }
     void setMarvinMode(MarvinMode m);
     bool isMarvin() const;
     bool isFree() const;

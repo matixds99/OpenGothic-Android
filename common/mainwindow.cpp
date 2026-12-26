@@ -1800,8 +1800,6 @@ void MainWindow::tickCamera(uint64_t dt) {
       camera.setMode(Camera::Dialog);
       dialogs.dialogCamera(camera);
       }
-    if(dialogs.isActive() && dialogCameraTold<24)
-      dialogCameraLog = 20;
     }
   const auto ws           = pl!=nullptr ? pl->weaponState() : WeaponState::NoWeapon;
   const bool meleeFocus   = (ws==WeaponState::Fist ||
@@ -1842,10 +1840,28 @@ void MainWindow::tickCamera(uint64_t dt) {
     return;
   if(camera.isToggleEnabled() && !camera.isCutscene())
     camera.setMode(solveCameraMode());
+  // with the plugins of Union a dialog always has the camera of a dialog: it looks at the two from a free side. Another mode in the
+  // middle of a dialog (the lines of the player in New Balance) flew through the room and looked away from them
+  const bool talks = dialogs.isActive() && !dialogs.isMobsiDialog() && !camera.isCutscene() && !camera.isFree() && Camera::unionRuns();
+  if(talks && camera.mode()!=Camera::Dialog) {
+    if(dialogCameraTold<40) {
+      ++dialogCameraTold;
+      Log::d("[talk] the camera was not the one of the dialog: ",camera.describe());
+      }
+    camera.setMode(Camera::Dialog);
+    dialogs.dialogCamera(camera);
+    }
   camera.tick(dt);
-  if(dialogCameraLog>0 && --dialogCameraLog==0 && dialogs.isActive()) {
-    ++dialogCameraTold;
-    Log::d("[talk] the camera: ",camera.describe(),dialogs.describeCamera());
+  // where the camera of a dialog is, every 1.5 s
+  if(dialogs.isActive()) {
+    dialogCameraLog += int(dt);
+    if(dialogCameraLog>=1500 && dialogCameraTold<40) {
+      dialogCameraLog = 0;
+      ++dialogCameraTold;
+      Log::d("[talk] the camera: ",camera.describe(),dialogs.describeCamera());
+      }
+    } else {
+    dialogCameraLog = 0;
     }
   }
 

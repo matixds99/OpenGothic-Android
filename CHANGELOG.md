@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### APK po 0.9.27: ubranie zostaje przy zmianie głowy, kamera rozmowy zawsze w swoim trybie
+
+- Log 0.9.27 pokazał, kto zdejmuje ubranie: `RX_APPLYHEROHEAD` New Balance (z `HERO_POISONED` → `B_CHECKMENUOPTION`, po każdej
+  rozmowie i w menu) daje bohaterowi głowę przez `Mdl_SetVisualBody(hero, ..., NO_ARMOR)`. OpenGothic przy `NO_ARMOR` zdejmował
+  zbroję (dla sceny CoM), a oryginalny silnik zmienia wtedy tylko ciało. Z wtyczkami Uniona zbroja zostaje; gra bez nich (CoM)
+  robi jak dawniej (`common/game/gamescript.cpp`).
+- Wideo 0.9.27: gdy mówi Xardas, kamera patrzy na oboje; gdy mówi bohater, kamera lata po pokoju i patrzy od nich w ściany. Z
+  wtyczkami Uniona rozmowa ma zawsze tryb kamery rozmowy (patrzy na dwie postacie z wolnej strony); log mówi, jaki tryb był
+  zamiast niego (`[talk] the camera was not the one of the dialog`), a co 1,5 s rozmowy gdzie jest kamera (`[talk] the camera`).
+
 ### 0.9.27: AIVAR bohatera dla haków, kamera rozmowy tylko z Unionem, zapisy w logu
 
 - Log z nowym APK (New Balance): Xardas stoi 260 cm od bohatera, a kamera dalej patrzy w ściany. Po rozmowie coś zdejmuje
