@@ -542,7 +542,7 @@ void Gothic::startSave(Tempest::Texture2d&& tex,
   implStartLoadSave("",false,f);
   }
 
-std::string Gothic::loadingBannerName(GameScript* script, std::string_view fallback) {
+std::string Gothic::loadingBannerName(GameScript* script, std::string_view fallback, std::string_view world) {
   std::string alt = script==nullptr ? std::string() : script->dmaLoadingTexture();
   for(auto& c:alt)
     c = char(std::toupper(static_cast<unsigned char>(c)));
@@ -552,6 +552,9 @@ std::string Gothic::loadingBannerName(GameScript* script, std::string_view fallb
     if(Resources::hasFile(tex) || Resources::hasFile(alt))
       return alt;
     }
+  // a plugin of Union chooses the picture of the world (UNION_ABI of New Balance: LOADING_NEWWORLD_07), the module Union tells it
+  if(auto pic = Scripting::game::loadingPictureOf(world); !pic.empty())
+    return pic;
   return std::string(fallback);
   }
 

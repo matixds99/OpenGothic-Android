@@ -1,9 +1,16 @@
 #include "scripting/gameapi.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <cstdio>
+#include <mutex>
+#include <random>
 #include <vector>
 
+#include <Tempest/Log>
+
+#include "scripting/modhost.h"
 #include "scripting/modjs.h"
 #include "scripting/modutil.h"
 #include "game/modoverlay.h"
@@ -15,6 +22,28 @@
 using namespace Scripting;
 
 namespace {
+
+/// the pictures of the loading that a mod gives (screen.loadingPicture); the game asks for them in its loading, not in a mod
+struct LoadingPictures {
+  std::mutex  sync;
+  std::string mod, pattern;
+  };
+
+LoadingPictures& loadingPictures() {
+  static auto* l = new LoadingPictures();          // never destroyed: a loading may ask while the program ends
+  return *l;
+  }
+
+/// screen.loadingPicture(pattern): the picture of the loading of a world, as a plugin chooses it. "LOADING_{WORLD}_{NN}.TGA": {WORLD}
+/// is the name of the world (NEWWORLD), {NN} is 01 to 99, one of those that are in the volumes at random (UNION_ABI of New Balance
+/// does so in oCGame::OpenLoadscreen). null: the game chooses again (LOADING.TGA, LOADING_<world>.TGA)
+JSValue loadingPicture(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto& l = loadingPictures();
+  std::lock_guard<std::mutex> g(l.sync);
+  l.mod     = js::mod(ctx).manifest.id;
+  l.pattern = argc>0 && JS_IsString(argv[0]) ? js::str(ctx,argv[0]) : std::string();
+  return JS_UNDEFINED;
+  }
 
 /// screen.print(text): a message on the screen, like the messages of the game
 JSValue print(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
@@ -175,6 +204,60 @@ void game::installScreen(JSContext* ctx) {
   js::fn(ctx,screen,"size",size,0);
   js::fn(ctx,screen,"hasImage",hasImage,1);
   js::fn(ctx,screen,"preload",preload,1);
+  js::fn(ctx,screen,"loadingPicture",loadingPicture,1);
   JS_SetPropertyStr(ctx,global,"screen",screen);
   JS_FreeValue(ctx,global);
+  }
+
+std::string game::loadingPictureOf(std::string_view world) {
+  std::string mod, pattern;
+  {
+    auto& l = loadingPictures();
+    std::lock_guard<std::mutex> g(l.sync);
+    mod     = l.mod;
+    pattern = l.pattern;
+  }
+  if(pattern.empty() || world.empty())
+    return {};
+  {
+    // a mod that has stopped gives no pictures; a mod that runs now (the lock is taken) is running
+    auto& host = ModHost::inst();
+    ModHost::Lock lock(host,std::try_to_lock);
+    if(lock) {
+      Mod* m = host.find(mod);
+      if(m==nullptr || !m->isRunning())
+        return {};
+      }
+  }
+  // the name of the world without its folder and its extension, in capitals: NEWWORLD
+  std::string w(world);
+  if(auto s = w.find_last_of("\\/"); s!=std::string::npos)
+    w = w.substr(s+1);
+  if(auto d = w.rfind('.'); d!=std::string::npos)
+    w = w.substr(0,d);
+  for(auto& c:w)
+    c = char(std::toupper(static_cast<unsigned char>(c)));
+  if(auto at = pattern.find("{WORLD}"); at!=std::string::npos)
+    pattern.replace(at,7,w);
+
+  std::vector<std::string> found;
+  const auto nn = pattern.find("{NN}");
+  if(nn==std::string::npos) {
+    if(Resources::hasTexture(pattern))
+      found.push_back(pattern);
+    } else {
+    for(int i=1; i<100; ++i) {
+      char num[8] = {};
+      std::snprintf(num,sizeof(num),"%02d",i);
+      std::string n = pattern;
+      n.replace(nn,4,num);
+      if(Resources::hasTexture(n))
+        found.push_back(std::move(n));
+      }
+    }
+  Tempest::Log::i("the pictures of the loading of ",w," from the mod ",mod," (",pattern,"): ",found.size());
+  if(found.empty())
+    return {};
+  static std::mt19937 random(std::random_device{}());
+  return found[std::uniform_int_distribution<size_t>(0,found.size()-1)(random)];
   }

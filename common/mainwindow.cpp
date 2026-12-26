@@ -28,6 +28,7 @@
 #include "game/modoverlay.h"
 #include "game/originalsave.h"
 #include "game/serialize.h"
+#include "game/savegameheader.h"
 #include "game/globaleffects.h"
 #include "game/definitions/musicdefinitions.h"
 #include "utils/gthfont.h"
@@ -1668,14 +1669,23 @@ uint64_t MainWindow::tick() {
   dialogs.tick(dt);
   inventory.tick(dt);
 
-  // fast forward: more game steps in a frame, none of them longer than 50 ms
-  uint64_t total = dt;
+  // fast forward: more game in a frame. A step of the world costs a whole tick of it (the characters of New Balance: 20-65 ms on a
+  // phone): with a step for every 50 ms of the game a frame of 3x took three ticks, the next frame was longer and took more, and the
+  // game went slower than without the fast forward. So at most two steps of at most 75 ms: the game is as fast as the phone allows.
+  uint64_t total   = dt;
+  uint64_t maxStep = 50;
 #ifdef OPENGOTHIC_TOUCH_UI
   total = fastForwardDt(dt);
+  if(total>dt) {
+    maxStep = 75;
+    total   = std::max(dt,std::min<uint64_t>(total,2*maxStep));
+    // touch.speed(): how fast the game goes in this frame
+    Scripting::ModHost::inst().speedNow = dt>0 ? float(total)/float(dt) : 1.f;
+    }
 #endif
   if(dialogs.isActive())
     ;//clearInput();
-  const uint64_t steps = std::max<uint64_t>(1,(total+49)/50);
+  const uint64_t steps = std::max<uint64_t>(1,(total+maxStep-1)/maxStep);
   for(uint64_t i=0; i<steps; ++i) {
     const uint64_t step = total/steps + (i<total%steps ? 1 : 0);
     {
@@ -1868,7 +1878,7 @@ Camera::Mode MainWindow::solveCameraMode() const {
 
 void MainWindow::startGame(std::string_view slot) {
   // before the old game is dropped: the scripts of the mod choose the picture
-  const std::string banner = Gothic::loadingBannerName(Gothic::inst().world()!=nullptr ? &Gothic::inst().world()->script() : nullptr,"LOADING.TGA");
+  const std::string banner = Gothic::loadingBannerName(Gothic::inst().world()!=nullptr ? &Gothic::inst().world()->script() : nullptr,"LOADING.TGA",slot);
   // gothic.emitGlobalSound(gothic.loadSoundFx("NEWGAME"));
 
   if(Gothic::inst().checkLoading()==Gothic::LoadState::Idle){
@@ -1896,9 +1906,26 @@ void MainWindow::startGame(std::string_view slot) {
   update();
   }
 
+/// the world of a savegame, from its header ("" when it cannot be read): the picture of the loading of a plugin is the one of the world
+static std::string savedWorld(std::string_view slot) {
+  try {
+    Tempest::RFile fin{std::string(slot)};
+    Serialize      reader(fin);
+    SaveGameHeader hdr;
+    if(!reader.setEntry("header"))
+      return {};
+    reader.read(hdr);
+    return hdr.world;
+    }
+  catch(...) {
+    return {};
+    }
+  }
+
 void MainWindow::loadGame(std::string_view slot) {
   // before the old game is dropped: the scripts of the mod choose the picture
-  const std::string banner = Gothic::loadingBannerName(Gothic::inst().world()!=nullptr ? &Gothic::inst().world()->script() : nullptr,"LOADING.TGA");
+  const std::string banner = Gothic::loadingBannerName(Gothic::inst().world()!=nullptr ? &Gothic::inst().world()->script() : nullptr,"LOADING.TGA",
+                                                       savedWorld(slot));
   if(auto* w = Gothic::inst().world(); w!=nullptr && w->script().dmaLoadDisabled()) {
     Log::i("The scripts of the mod do not allow loading now (ENABLELOADGAME)");
     return;

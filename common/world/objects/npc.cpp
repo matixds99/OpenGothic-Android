@@ -5709,8 +5709,32 @@ void Npc::startDialog(Npc& pl) {
   if(puppet)
     puppetInteract = true;
   Log::d("[talk] the hero starts the talk with ",displayName()," (",instanceSymbol(),")");
-  if(perceptionProcess(pl,nullptr,0,PERC_ASSESSTALK))
+  if(!hasPerc(PERC_ASSESSTALK)) {
+    Log::d("[talk] ",displayName()," has no function for PERC_ASSESSTALK (Npc_PercEnable): it does not answer");
+    return;
+    }
+  // What the function of the talk (B_AssessTalk) has called, when it has not given the character ZS_Talk: the log tells where it
+  // has turned back (C_RefuseTalk=1, a condition of Ikarus...). The talk is a click of the player, so it is written each time.
+  std::vector<std::string> calls;
+  talkAnswered = false;
+  owner.script().traceCalls(&calls);
+  const bool asked = perceptionProcess(pl,nullptr,0,PERC_ASSESSTALK);
+  owner.script().traceCalls(nullptr);
+  if(asked)
     setOther(&pl);
+  if(!talkAnswered) {
+    std::string line;
+    for(auto& c:calls) {
+      if(line.size()+c.size()>6000) {
+        line += " ...";
+        break;
+        }
+      if(!line.empty() && c.front()!='}')
+        line += ' ';
+      line += c;
+      }
+    Log::d("[talk] ",displayName()," has not taken ZS_Talk, ",asked ? "its scripts called: " : "the function of the talk did not run",line);
+    }
   }
 
 bool Npc::perceptionProcess(Npc &pl) {

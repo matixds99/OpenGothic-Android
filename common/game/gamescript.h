@@ -245,6 +245,8 @@ class GameScript final {
 
     void invokeState(const std::shared_ptr<zenkit::INpc>& hnpc, const std::shared_ptr<zenkit::INpc>& hother, const char* name);
     int  invokeState(Npc* npc, Npc* other, Npc *victim, ScriptFn fn);
+    /// The calls of the scripts go to out until it is nullptr again (zenkit::DaedalusVm::trace): the log of a talk that did not start.
+    void traceCalls(std::vector<std::string>* out) { vm.trace = out; }
     void invokeItem (Npc* npc, ScriptFn fn, Item* itm = nullptr);
     int  invokeMana (Npc& npc, Npc* target, int mana);
     int  invokeManaRelease (Npc& npc, Npc* target, int mana);

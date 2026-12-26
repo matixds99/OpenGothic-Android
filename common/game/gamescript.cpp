@@ -2511,7 +2511,10 @@ void GameScript::mdl_applyoverlaymds(std::shared_ptr<zenkit::INpc> npcRef, std::
   if(npc!=nullptr) {
     auto skelet = Resources::loadSkeleton(overlayname);
     npc->addOverlay(skelet,0);
-    Log::d("Mdl_ApplyOverlayMds: ", overlayname, skelet==nullptr ? " (not found)" : "");
+    // only what is missing: New Balance applies and removes the styles of the weapons of every character it puts into the world
+    // (thousands of lines, each written to the disk at once on Android)
+    if(skelet==nullptr)
+      Log::d("Mdl_ApplyOverlayMds: ", overlayname, " (not found)");
     }
   }
 
@@ -2528,7 +2531,8 @@ void GameScript::mdl_removeoverlaymds(std::shared_ptr<zenkit::INpc> npcRef, std:
   if(npc!=nullptr) {
     auto skelet = Resources::loadSkeleton(overlayname);
     npc->delOverlay(skelet);
-    Log::d("Mdl_RemoveOverlayMds: ", overlayname, skelet==nullptr ? " (not found)" : "");
+    if(skelet==nullptr)
+      Log::d("Mdl_RemoveOverlayMds: ", overlayname, " (not found)");
   }
 }
 
@@ -3502,6 +3506,7 @@ void GameScript::ai_processinfos(std::shared_ptr<zenkit::INpc> npcRef) {
   auto pl  = owner.player();
   if(pl!=nullptr && npc!=nullptr) {
     aiOutOrderId=0;
+    npc->noteTalkAnswered();
     npc->aiPush(AiQueue::aiProcessInfo(*pl));
     }
   }
@@ -3660,9 +3665,11 @@ void GameScript::ai_startstate(std::shared_ptr<zenkit::INpc> selfRef, int func, 
     // Who starts a fight with whom and why (the reason is the script variable AIV_ATTACKREASON, the AR_* constants of B_Attack): this is what
     // the log needs when a group of characters joins a fight, see B_AssessFightSound and the scripts that call B_Attack.
     if(const auto* fsym = vm.find_symbol_by_index(uint32_t(func))) {
-      if(fsym->name()=="ZS_TALK" || fsym->name()=="ZS_Talk")
+      if(fsym->name()=="ZS_TALK" || fsym->name()=="ZS_Talk") {
+        self->noteTalkAnswered();
         Log::d("[talk] ",self->displayName()," (",self->instanceSymbol(),") gets ZS_Talk from the script (AI_StartState), state ",state,
                ", other ",oth!=nullptr ? oth->displayName() : std::string_view("-"));
+        }
       if(startsWithNoCase(fsym->name(),"ZS_Flee") || startsWithNoCase(fsym->name(),"ZS_MM_Flee"))
         Log::d("[flee] ",self->displayName()," (",self->instanceSymbol(),") starts ",fsym->name()," from ",oth!=nullptr ? oth->displayName() : std::string_view("-"));
       if(startsWithNoCase(fsym->name(),"ZS_WatchFight"))

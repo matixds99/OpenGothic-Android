@@ -142,7 +142,8 @@ globalThis.drawn = [];
 globalThis.screen = {
   size: () => ({ width: 2400, height: 1080, gap: { x: 3400, y: 6500, width: 1392, height: 260 } }),
   textSize: (text, font) => ({ width: text.length * 55, height: 230 }),
-  hasImage: () => false, print: () => {}, draw: items => { drawn = items; if (globalThis.onDraw) onDraw(items); }
+  hasImage: () => false, print: () => {}, draw: items => { drawn = items; if (globalThis.onDraw) onDraw(items); },
+  loadingPicture: p => { globalThis.loadingPicture = p; }
 };
 globalThis.input = { isDown: () => false };
 globalThis.effects = { particles: () => true, add: () => 0, move: () => false, remove: () => false };
@@ -830,6 +831,11 @@ int main(int argc, char** argv) {
   restart({{"SITE.DLL",fakeDll(CallSite)}});
   CHECK(logged("SITE.DLL: works (1/1 hooks)"));
   CHECK(bonus({})==57);
+  CHECK(evaluate("String(loadingPicture)")=="null");
+
+  // UNION_ABI of New Balance chooses the picture of the loading of a world, its hook of oCGame::OpenLoadscreen does not run here
+  restart({{"UNION_ABI.DLL",fakeDll(CallSite)}});
+  CHECK(evaluate("loadingPicture")=="LOADING_{WORLD}_{NN}.TGA");
 
   // a hook at the begin of a function
   restart({{"FUNCTION.DLL",fakeDll(Function)}});

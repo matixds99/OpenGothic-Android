@@ -370,6 +370,9 @@ Osobny silnik New Balance (`nb/`) to inny projekt. Union go nie używa i nie zmi
 | Biały ekran wczytywania nowej gry | `LOADING.TGA` wczytuje się (512x512); nowy APK rysuje go z przezroczystością na czarnym tle | |
 | Czarny ekran w rozmowie z Xardasem (New Balance) | kamera `EVT_START_CAM` bez punktów celu miała kąty NaN; działa na telefonie | APK 25.12 |
 | Wywrotka przy `Wld_InsertNpc` → `B_RefreshAtInsert` → funkcja z DLL (`SIGSEGV`, adres `0x18`) | gra padała przy zapisie błędu skryptu do logu; nowy APK zapisuje błąd bez wykonywania kodu moda, a `crash.log` podaje linię `in a mod:` | |
+| Czarny ekran wczytywania | `LOADING.TGA` New Balance jest pusty (biały i cały przezroczysty): obrazek daje `UNION_ABI` w haku `oCGame::OpenLoadscreen`, losowy `LOADING_<świat>_NN`. Moduł podaje ten wzór, nowy APK go używa (także przy nowej grze i wczytaniu zapisu); log: `the pictures of the loading of NEWWORLD ...: N` | 0.9.12 |
+| Przyspieszenie (spadki do 15 kl./s) | każdy krok świata to 20–65 ms postaci; przy 3x było coraz więcej kroków na klatkę i gra szła wolniej niż bez niego. Nowy APK: najwyżej dwa kroki po 75 ms | |
+| Wilk nie atakuje, bohater nie zakłada łachmanów, okna alchemii i demonologii | `UNION_ABI` ma 240 nazwanych haków silnika (`oCNpc::GetAttitude`, `AssessEnemy_S`, `CanUse`, `EquipArmor`, `oCMobInter::*`...), OpenGothic wywołuje z nich 1 (`OnDamage`). To kolejne prace; alchemia czeka na `crash.log` | |
 | Kroniki Myrtany: `OCNPC.INVENTORY2_OCITEMCONTAINER_CONTENTS` przy starcie | Ikarus nie miał listy przedmiotów postaci; naprawione w nowym APK | |
 | Mody z Ikarusem o 53–74 tys. symboli nie startowały (`std::bad_alloc`) | blok symboli zajmował adresy programu gry; naprawione w nowym APK | |
 | Skrypty `System/Autorun` (`BLANK.D`, `BassMusicController`) | nie wchodziły przez brak pamięci; naprawione, czeka na telefon | 0.9.8 |
@@ -390,7 +393,8 @@ Osobny silnik New Balance (`nb/`) to inny projekt. Union go nie używa i nie zmi
 | `zLocalizedLogEntries` (wpisy w dzienniku) | wczytuje się, jej miejsca w silniku jeszcze nie działają | |
 | `GothicEngineImproveLoadSpeed`, `zGamepad`, `JoyShockLibrary`, `zMouseFix`, `zBinkFix`, `zUnionUtils` | niepotrzebne w OpenGothic | |
 | Start bez czerwonej ramki (`OCNPC.INVENTORY2_OCITEMCONTAINER_CONTENTS`) | działa na telefonie | APK 25.12 |
-| Rozmowy z postaciami | nie da się z nikim porozmawiać; czeka na log z próby rozmowy | |
+| Pierwsza rozmowa (Jorn na statku sam zagaduje) | działa na telefonie | APK 25.12 |
+| Rozmowy zaczęte przez gracza | `B_AssessTalk` nie daje postaci `ZS_Talk`, nikt nie odpowiada. Nowy APK zapisuje w logu jego drogę (`[talk] ... has not taken ZS_Talk, its scripts called: ...`); czeka na log | |
 
 Skrypty Kronik korzystają z Ikarusa i LeGo. Te obsługuje sam OpenGothic, bez Uniona, patrz [docs/IKARUS.md](docs/IKARUS.md).
 
@@ -403,6 +407,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 26.12.2026 | 0.9.12 | obrazek wczytywania New Balance (`LOADING_<świat>_NN`); nowy APK: droga `B_AssessTalk` w logu, przyspieszenie bez spadku klatek, mniej linii w logu | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.11 | komunikat w silniku New Balance (bez Uniona) wskazuje kafelek Gothic II; nowy APK: błąd skryptu moda nie wywraca gry | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.10 | wspólna pamięć Ikarusa i Uniona (nowy APK), obiekt postaci jest jej wskaźnikiem dla obu stron | czeka na sprawdzenie |
 | 25.12.2026 | 0.9.9 | łatki z `System/` w VDF, zmienne i `IF` w łatkach, kod starego silnika nie jest zmieniany, zasady gry z `AB_Patch.patch` | czeka na sprawdzenie |
@@ -448,6 +453,7 @@ Czego szukać w `log.txt`:
 | `the rest R (N passes waited for the GPU)` w `[frames]` | czas najdłuższej klatki poza zmierzonymi częściami i ile razy czekała na kartę |
 | `The plugins that run as DLL have stopped` | stanęły wszystkie DLL, powód jest w tej samej linii |
 | `in a mod: union: B_...` w `crash.log` | gra padła w trakcie funkcji skryptu, na którą odpowiadał mod (nowy APK) |
+| `[talk] X has not taken ZS_Talk, its scripts called: ...` | postać nie odpowiedziała: co zawołał `B_AssessTalk`, z wartościami (`C_REFUSETALK{...}=1` to odmowa) |
 | `This build of the game has no Union` | to nie jest silnik Onion, np. kafelek New Balance z silnikiem autora moda, patrz [Który kafelek](#który-kafelek) |
 
 ## Dla programistów

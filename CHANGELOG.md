@@ -5,6 +5,19 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.12: obrazek wczytywania New Balance, rozmowy w logu, przyspieszenie (nowy APK)
+
+- **Naprawione**: czarny ekran wczytywania New Balance. Jego `LOADING.TGA` jest pusty, a obrazek daje `UNION_ABI` w haku
+  `oCGame::OpenLoadscreen`: losowy `LOADING_<świat>_NN` z tych, które są w archiwach. Moduł Union podaje ten wzór przez nowe
+  `screen.loadingPicture(pattern)`, gra bierze z niego obrazek przy zmianie świata, nowej grze i wczytaniu zapisu.
+- **Naprawione**: przyspieszenie zwalniało grę (do 15 kl./s). Robiło krok świata na każde 50 ms gry, a krok kosztuje w New Balance
+  20–65 ms, więc każda klatka była dłuższa od poprzedniej. Teraz najwyżej dwa kroki po 75 ms na klatkę.
+- Rozmowa, która się nie zaczęła (Kroniki: nikt nie odpowiada): log pisze, co zawołał `B_AssessTalk` i co dostał
+  (`[talk] ... has not taken ZS_Talk, its scripts called: ...`). Maszyna skryptów ZenKit zapisuje wywołania na życzenie
+  (`DaedalusVm::trace`, łatka `patches/zenkit-opengothic.patch`), test w `tests/mods/parser_test.cpp`.
+- Log: `Mdl_ApplyOverlayMds`/`Mdl_RemoveOverlayMds` tylko dla brakującego pliku (New Balance pisał ich tysiące).
+- Test: `tests/mods/union_test.cpp` (wzór obrazka dla `UNION_ABI.DLL`).
+
 ### 0.9.11: błąd skryptu moda nie wywraca gry (nowy APK)
 
 - **Naprawione**: New Balance w OpenGothic padał (`SIGSEGV`, adres `0x18`) przy `Wld_InsertNpc` → `B_RefreshAtInsert` → funkcja z DLL. Funkcja

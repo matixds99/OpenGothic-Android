@@ -336,6 +336,7 @@ class Npc final {
     Attitude  tempAttitude() const { return tmpAttitude; }
 
     void      startDialog(Npc& other);
+    void      noteTalkAnswered() { talkAnswered = true; }
     bool      startState(ScriptFn id, std::string_view wp);
     bool      startState(ScriptFn id, std::string_view wp, gtime endTime, bool noFinalize);
     void      clearState(bool noFinalize);
@@ -832,6 +833,8 @@ class Npc final {
     bool                           remotePlayer = false;
     bool                           puppetApply = false;
     bool                           puppetInteract = false;
+    /// the scripts have given the character ZS_Talk or AI_ProcessInfos while the hero started a talk (startDialog)
+    bool                           talkAnswered = false;
     bool                           puppetFinish = false;
     bool                           puppetRemoteAnim = false;
     int32_t                        puppetDamage = 0;

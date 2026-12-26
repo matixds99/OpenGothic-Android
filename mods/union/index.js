@@ -84,6 +84,16 @@ const speedButton = () => { if (typeof touch !== "undefined") touch.fastForward(
 
 const hex = v => "0x" + v.toString(16).toUpperCase();
 
+// UNION_ABI of New Balance puts a picture of its own on the loading screen in its hook of oCGame::OpenLoadscreen, which OpenGothic does
+// not call: LOADING_<world>_NN, one of those that are there at random. Its LOADING.TGA is empty (white, all transparent), a black
+// screen without it. The game takes the picture also for a new game and a savegame, see screen.loadingPicture
+const LOADING_PICTURES = { "UNION_ABI.DLL": "LOADING_{WORLD}_{NN}.TGA" };
+function loadingPictures() {
+    if (typeof screen === "undefined" || typeof screen.loadingPicture !== "function") return;
+    const p = plugins.find(x => x.loaded && x.name.toUpperCase() in LOADING_PICTURES);
+    screen.loadingPicture(p === undefined ? null : LOADING_PICTURES[p.name.toUpperCase()]);
+}
+
 // what the plugins of Union 1.0 give to its core, the numbers are the places in the table of the core, see union.event
 const GAME_ENTRY = 0, GAME_INIT = 1, GAME_LOOP = 3, NEW_GAME_BEGIN = 6, NEW_GAME_END = 7, LOAD_GAME_BEGIN = 8, LOAD_GAME_END = 9, LEVEL_BEGIN = 10, LEVEL_END = 11, DEFINE_EXTERNALS = 16, PRE_LOOP = 17, POST_LOOP = 18, APPLY_OPTIONS = 20;
 let inWorld = "", initialised = false, optionsChanged = false;
@@ -386,6 +396,7 @@ function start() {
     message = "";
     if (typeof union === "undefined") { message = "This build of the game has no Union. The tile New Balance starts the engine of the mod, which has none: start the tile Gothic II with the folder of New Balance and the mod GothicII.ini, in the APK of the branch Onion."; return; }
     plugins = union.list().map(p => ({ ...p, state: "off", detail: "", patches: [], loaded: false, silent: new Set(), error: "" }));
+    loadingPictures();
     startWisp();
     startTools();
     startXpBar();
@@ -455,6 +466,7 @@ function start() {
     send(DEFINE_EXTERNALS);
     if (typeof scripts !== "undefined") for (const { name, types } of runtime.externals.list()) scripts.define(name, (...args) => scriptCall(name, args), types);
     for (const p of plugins) if (p.loaded) judge(p);
+    loadingPictures();
     time("their start");
     console.log(`the plugins that run as DLL have started in ${Date.now() - begin} ms: ${times.join(", ")}`);
 }
@@ -500,6 +512,7 @@ function refresh(dt) {
         for (const p of plugins) if (p.loaded) { p.loaded = false; p.state = "failed"; p.detail = e.message; }
         console.warn(message);
         runtime = null;
+        loadingPictures();
         return false;
     }
 }

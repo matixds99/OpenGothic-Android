@@ -148,6 +148,20 @@ int main(int argc, char** argv) {
   vm.register_external("PRINTI",std::function<void(int)>([&](int v) { printed += v; }));
   vm.register_as_opaque("C_NPC");
   CHECK(vm.call_function<int>("TWICE",3)==60 && printed==3);
+  {
+    // the record of the calls (DaedalusVm::trace): the log of a talk that did not start tells the way of B_AssessTalk with it
+    std::vector<std::string> calls;
+    vm.trace = &calls;
+    CHECK(vm.call_function<int>("TWICE",3)==60);
+    vm.trace = nullptr;
+    std::string t;
+    for(auto& c:calls)
+      t += (t.empty() || c.front()=='}' ? "" : " ") + c;
+    if(t!="ADD{ PRINTI ADD_OLD{}=6}=60")
+      std::fprintf(stderr,"the record of the calls: %s\n",t.c_str());
+    CHECK(t=="ADD{ PRINTI ADD_OLD{}=6}=60");
+    CHECK(vm.call_function<int>("TWICE",1)==20 && calls.size()==5);
+  }
   CHECK(vm.call_function<int>("EXT:SUM",5)==1+2+4+5);
   vm.call_function("EXT:SETG");
   CHECK(vm.find_symbol_by_name("EXT:G")->get_float()==-2.5f);
