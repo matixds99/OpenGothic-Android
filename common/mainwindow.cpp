@@ -2051,12 +2051,8 @@ void MainWindow::saveGame(std::string_view slot, std::string_view name) {
   auto  pm    = device.readPixels(textureCast<const Texture2d&>(thumb));
 
   // CGameManager::Write_Savegame(slot) of the original, and oCSavegameManager::SetAndWriteSavegame(slot, info) in it
-  // a plugin may keep the game from saving (New Balance saves only at the places of its scripts, unless "save anywhere" is on):
-  // its hook does not call the original then. The player is told, the game was silent before
-  bool saving = false;
   writeSavegamePlace(nullptr,{slotNumber(slot)},[&] {
     return setAndWritePlace(nullptr,{slotNumber(slot),std::string(name)},[&] {
-  saving = true;
   Gothic::inst().startSave(std::move(textureCast<Texture2d&>(tex)),[slot=std::string(slot),name=std::string(name),pm](std::unique_ptr<GameSession>&& game){
     if(!game)
       return std::move(game);
@@ -2074,10 +2070,6 @@ void MainWindow::saveGame(std::string_view slot, std::string_view name) {
       return 0;
       });
     });
-  if(!saving) {
-    Log::i("The game is not saved to ",slot,": a hook of a plugin did not let it (CGameManager::Write_Savegame)");
-    Gothic::inst().onPrint("A plugin does not allow saving here");
-    }
 
   update();
   }

@@ -5,24 +5,6 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
-### APK: walka potworów jak w oryginale, zapis zablokowany przez wtyczkę (z wiedzy gałęzi touch-ui)
-
-Tylko z Unionem (`Camera::unionRuns()`), bez Uniona gra zostaje bez zmian. Poprawki przeniesione z portu New Balance na gałęzi
-`touch-ui` (tam „NB fix” 22, 26, 28, 33, 54, 216, 224, 231, 249, 252, 291, 334) — to zachowanie oryginalnego silnika, nie
-kod New Balance:
-
-- `common/world/objects/npc.cpp` `implAttack`:
-  - wilk i inne potwory skaczą do tyłu tylko, gdy ciała naprawdę na siebie wchodzą (pół odległości walki), najwyżej co 2,5 s,
-    a od zamachu wroga dopiero po dwóch trafieniach — wcześniej co druga decyzja była skokiem i potwór krążył zamiast gryźć;
-  - potwór (pięści, pazury) czeka na całe ugryzienie, nie ucina go następnym; nie biegnie w miejscu obok wroga;
-  - potwór w potknięciu dalej obraca się do wroga; potwór z maczugą, który nie umie jej wyjąć, ma ją w ręce po 1 s;
-  - droga do celu za przeszkodą i na innym poziomie idzie dalej po punktach drogi.
-- Pętla `ZS_Attack` / `ZS_MM_Attack` działa w każdej klatce, jak na PC (`isAttackState`), a `AI_StartState(ZS_Attack)` w tym
-  samym stanie uruchamia go od nowa i oddaje percepcje.
-- `common/mainwindow.cpp`: gdy hak wtyczki na `CGameManager::Write_Savegame` nie pozwoli zapisać (New Balance zapisuje tylko
-  w miejscach skryptów, chyba że włączone jest „Zapisywanie w dowolnym miejscu”), log i napis „A plugin does not allow saving
-  here” zamiast ciszy.
-
 ### 0.9.34: czarne przejście nie zabiera sterowania
 
 - Log 0.9.33: na początku nowej gry wtyczka kładzie na ekran czarny obrazek (`BLACK.TGA`, przejście). Ze starszym APK mysz

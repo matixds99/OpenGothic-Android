@@ -124,9 +124,6 @@ class Npc final {
     auto       processPolicy() const -> NpcProcessPolicy { return aiPolicy; }
     /// a quiet state of an animal (ZS_MM_Rtn_Roam, ZS_MM_Rtn_Rest, ...): its loop plays the random animations
     bool       isAmbientAnimalState() const;
-    /// a state of the fight (ZS_Attack, ZS_MM_Attack): with Union its loop runs every frame, as on the PC
-    bool       isAttackState() const { return isAttackState(aiState.funcIni); }
-    bool       isAttackState(const ScriptFn& fn) const;
 
     bool       isPlayer() const;
 
