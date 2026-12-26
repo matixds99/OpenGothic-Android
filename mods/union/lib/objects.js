@@ -291,6 +291,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
 
     // --- the answers
     const names = new Set();
+    const inUse = new Set();                                 // the messages of the AI that are at work (oCNpcMessage::IsInUse)
     /// `fn(self, ...args)`, for a function without an object `fn(...args)`; `part` is a part of the arguments when there are more of the name
     function answer(name, part, fn, isFloat = false) {
         for (const [address, args, sig] of functions[name] || []) {
@@ -410,6 +411,10 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         answer("zCView::InsertBack", "zCTexture *", (self, texture) => texture === 0 ? 0 : union.call(engine.view.functions.insertBack, self, texture + N.objectName));
         answer("zCView::DefPrintwin", "", () => 0);
         answer("zSCtrlValue::~zSCtrlValue", "", () => 0);
+        // oCNpcMessage::SetInUse/IsInUse (the hooks of the attacks of New Balance): hooks.js tells for each call whether the message
+        // has been at work in the frames before
+        answer("oCNpcMessage::SetInUse", "", (self, on) => { if (on) inUse.add(self); else inUse.delete(self); return 0; });
+        answer("oCNpcMessage::IsInUse", "", self => bool(inUse.has(self)));
         // a hook of oCNpc::CreateFallDamage (New Balance) makes an oSDamageDescriptor on its stack and ends it: nothing of the engine to free
         answer("oCNpc::oSDamageDescriptor::~oSDamageDescriptor", "", () => 0);
 
@@ -717,6 +722,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
     const toFloat = v => { bits.setUint32(0, v); return bits.getFloat32(0); };
 
     return {
+        messageInUse: (p, on) => { if (on) inUse.add(p); else inUse.delete(p); },
         define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, paint, npcObject, itemObject, collectOf: collect,
         /// the whole character again, also in a frame where it was painted: what the game has just done (a place of the hooks)
         repaint: (c, deep) => { const ptr = npcObject(c); paintedAt.delete(ptr); return paint(c, deep); },

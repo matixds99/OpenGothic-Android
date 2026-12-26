@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.30: haki ataków, śmierci i wyboru w rozmowie
+
+- Log 0.9.29: część `UNION_ABI.DLL+0x1F2520` już się nie wyłącza. Klatka 18–24 ms.
+- `oCNpcMessage::IsInUse` / `SetInUse` (0x763130 / 0x763110, Gothic 1: 0x6BBEC0 / 0x6BBEA0) mają odpowiedź: haki
+  `EV_AttackForward`, `EV_AttackLeft`, `EV_AttackRight` i `EV_UseItemToState` New Balance wyłączały się na nich. Wiadomość nie jest w
+  użyciu w pierwszej klatce swojej pracy, a jest w następnych (gra pyta miejsce co klatkę) (`lib/hooks.js`, `lib/objects.js`).
+- `oCNpc::DoDie`: hak woła `zCModel::FadeOutAni` (czytał pod 0xFFFFFFFC na modelu wtyczek) — teraz to nic nie robi, jak `StopAni`;
+  animację śmierci robi OpenGothic.
+- `oCInformationManager::OnChoice`: pole `Info` (0x28) było szukane w złej tabeli pól, więc kwestia nie trafiała do menedżera rozmów
+  i hak dalej czytał pod 0x58. Jest w `lib/sites.js`.
+
 ### 0.9.29: broń bohatera dla wtyczek (część UNION_ABI+0x1F2520)
 
 - Część New Balance `UNION_ABI.DLL+0x1F2520` (co klatkę rysuje okno z tekstami i kolorami, m.in. o broni bohatera) pyta

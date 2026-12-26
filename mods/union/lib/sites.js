@@ -63,7 +63,7 @@ exports.G2 = {
         "oCDocumentManager::Show": [0x65F300, 1, "(int)", 1],
         "oCSpawnManager::SummonNpc": [0x778A20, 3, "(int,zVEC3 const &,float)"],
     },
-    fields: { oCGame_load_screen: 0x80, zFILE_FILE_dir: 0x10, zFILE_FILE_drive: 0x24, zFILE_FILE_filename: 0x38, zFILE_FILE_ext: 0x4C, zFILE_FILE_complete_path: 0x60, zFILE_FILE_complete_directory: 0x74, zFILE_FILE_error: 0x88, zFILE_FILE_file_handle: 0x8C, zFILE_FILE_file_mode: 0x90, zFILE_VDFS_vdfHandle: 0x2A0C, zFILE_FILE_size: 0x1BC, zFILE_VDFS_size: 0x2A34 },
+    fields: { oCGame_load_screen: 0x80, oCInformationManager_Info: 0x28, zFILE_FILE_dir: 0x10, zFILE_FILE_drive: 0x24, zFILE_FILE_filename: 0x38, zFILE_FILE_ext: 0x4C, zFILE_FILE_complete_path: 0x60, zFILE_FILE_complete_directory: 0x74, zFILE_FILE_error: 0x88, zFILE_FILE_file_handle: 0x8C, zFILE_FILE_file_mode: 0x90, zFILE_VDFS_vdfHandle: 0x2A0C, zFILE_FILE_size: 0x1BC, zFILE_VDFS_size: 0x2A34 },
     // class: {vtable, size, the places of the fields}
     objects: {
         zCEventMessage: { vtable: 0x82E75C, size: 0x2C, subType: 0x24 },
@@ -149,7 +149,7 @@ exports.G1 = {
         "oCDocumentManager::Show": [0x724BE0, 1, "(int)", 1],
         "oCSpawnManager::SummonNpc": [0x6D0350, 3, "(int,zVEC3 const &,float)"],
     },
-    fields: { oCGame_load_screen: 0x80, zFILE_FILE_dir: 0x10, zFILE_FILE_drive: 0x24, zFILE_FILE_filename: 0x38, zFILE_FILE_ext: 0x4C, zFILE_FILE_complete_path: 0x60, zFILE_FILE_complete_directory: 0x74, zFILE_FILE_error: 0x88, zFILE_FILE_file_handle: 0x8C, zFILE_FILE_file_mode: 0x90, zFILE_VDFS_vdfHandle: 0x2A0C, zFILE_FILE_size: 0x1BC, zFILE_VDFS_size: 0x2A34 },
+    fields: { oCGame_load_screen: 0x80, oCInformationManager_Info: 0x28, zFILE_FILE_dir: 0x10, zFILE_FILE_drive: 0x24, zFILE_FILE_filename: 0x38, zFILE_FILE_ext: 0x4C, zFILE_FILE_complete_path: 0x60, zFILE_FILE_complete_directory: 0x74, zFILE_FILE_error: 0x88, zFILE_FILE_file_handle: 0x8C, zFILE_FILE_file_mode: 0x90, zFILE_VDFS_vdfHandle: 0x2A0C, zFILE_FILE_size: 0x1BC, zFILE_VDFS_size: 0x2A34 },
     // class: {vtable, size, the places of the fields}
     objects: {
         zCEventMessage: { vtable: 0x7D0754, size: 0x2C, subType: 0x24 },

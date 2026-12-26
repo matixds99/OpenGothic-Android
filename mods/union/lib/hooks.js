@@ -169,10 +169,16 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     const floatBits = v => { const b = new DataView(new ArrayBuffer(4)); b.setFloat32(0, Number(v) || 0, true); return b.getUint32(0, true); };
     const DAMAGES = 8;
 
+    const messageCalls = new Map();                          // the key of a message -> when its place was asked last
     /// a message of the AI: {subtype, target, text, number, number} of the game
     function message(cls, key, args, ptrOf) {
         const p = object(cls, key);
         if (p === 0) return 0;
+        // oCNpcMessage::IsInUse: the first frame of the work of a message it is not in use yet, the next ones it is (the game asks the
+        // place in every frame of an attack or of drawing a weapon)
+        const now = Date.now(), last = messageCalls.get(key);
+        messageCalls.set(key, now);
+        if (objects.messageInUse) objects.messageInUse(p, last !== undefined && now - last < 250);
         const sub = at(p, "zCEventMessage", "subType");
         if (sub !== 0) union.u16(sub, (args[0] | 0) & 0xFFFF);
         const target = ptrOf(args[1]), text = String(args[2] || ""), i0 = args[3] | 0, i1 = args[4] | 0;
@@ -249,7 +255,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     /// the function: the symbol of the info, the place of the choice in its list, the count of the choices
     function infoOfChoice(key, choice, args) {
         const im = objects.engineObject ? objects.engineObject("infoManager") : 0;
-        if (im === 0 || fields.oCInformationManager === undefined || fields.oCInformationManager.Info === undefined) return;
+        if (im === 0 || fields.oCInformationManager_Info === undefined) return;
         const info = object("oCInfo", `${key} the info of the choice`);
         if (info === 0) return;
         set(info, "oCInfo", "instance", args[2] === undefined ? -1 : args[2]);
@@ -262,7 +268,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
         }
         const list = at(info, "oCInfo", "listChoices");
         if (list !== 0) { union.u32(list, 0); union.u32(list + 4, nodes); }
-        union.u32(im + fields.oCInformationManager.Info, info);
+        union.u32(im + fields.oCInformationManager_Info, info);
     }
 
     /// the object of the function: the character, an object of the engine, or one that is made of the arguments of the game
