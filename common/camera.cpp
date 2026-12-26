@@ -863,6 +863,30 @@ void Camera::tickThirdPerson(float dtF) {
   auto dir = Vec3{0,0,1};
   rotOffsetMat.project(dir);
 
+  if(camMod==Dialog && def.collision!=0) {
+    // the original engine looks for a free place for the camera of a dialog. In a small room (the tower of Xardas) the wall
+    // behind the asked side pulls the camera to the middle of the two: they stand at the edges of the screen or out of it,
+    // and the camera turns at the walls. The asked side first, then the mirrored side, then the others: the first with room
+    static const float shifts[] = {0.f, 90.f, -90.f, 180.f, 45.f, -45.f, 135.f, -135.f};
+    float bestRange = -1.f;
+    Vec3  bestDir   = dir;
+    for(float sh:shifts) {
+      Vec3 spin = state.spin;
+      spin.y += sh;
+      Vec3 d = {0,0,1};
+      mkRotMatrix(spin).project(d);
+      const auto rot = calcLookAtAngles(inter.target + d*range, inter.target, inter.rotOffset, spin);
+      const float r  = calcCameraColision(inter.target, d, rot, range);
+      if(r>bestRange+1.f) {
+        bestRange = r;
+        bestDir   = d;
+        }
+      if(r>=range*0.85f)
+        break;
+      }
+    dir = bestDir;
+    }
+
   if(true && def.collision!=0) {
     auto rotation = calcLookAtAngles(inter.target + dir*range, inter.target, inter.rotOffset, state.spin);
     // testd in marvin: collision is calculated from offseted 'target', not from npc

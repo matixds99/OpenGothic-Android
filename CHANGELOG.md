@@ -25,6 +25,10 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
   wypada w ścianach. Teraz: postać, której model nie stoi tam, gdzie ona (kości w środku świata), liczy się od miejsca, w którym
   stoi; rozmówca dalej niż 15 m (głos z daleka, postać trzymana przez moda gdzie indziej) — kamera patrzy w twarz bohatera.
   Log `[talk] the camera of the dialog: ... cm away` mówi raz na rozmówcę, jak daleko jest i gdzie jest jego model.
+- Kamera rozmowy w ciasnym pokoju (nowy APK, `common/camera.cpp`): ściana za kamerą przyciągała ją do środka między
+  postaciami, więc stały na krawędziach ekranu albo poza nim, a kamera kręciła się przy ścianach. Jak w oryginale kamera szuka
+  wolnego miejsca: najpierw strona, o którą prosi rozmowa, potem strona odbita, potem pozostałe; bierze pierwszą, gdzie jest
+  miejsce (co najmniej 85% odległości), albo tę z największym miejscem.
 
 ### 0.9.25: kamera rozmowy, rozkazy AI zawsze w grze
 
