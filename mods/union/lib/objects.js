@@ -633,6 +633,10 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         });
         answer("oCNpc_States::GetStateInfo", "", (self, at) => { const c = character(self - N.state); return give(at, c && c.state || ""); });
         answer("oCNpc::InMobInteraction", "", () => 0);
+        // is the mob free for the character: the game asks the hooks of a mob (lib/hooks.js `this: "mob"`) only when it has found a free
+        // place on it for the character, or when the character is on it already (the tables of alchemy of New Balance ask it in
+        // their oCMobInter::CanInteractWith; without it nobody could use a mob)
+        answer("oCMobInter::IsAvailable", "", () => 1);
         answer("zCWorld::TraceRayFirstHit", "", () => 0);     // nothing is in the way
         answer("zCAICamera::SetTargetList", "", () => 0);
         answer("zCVob::SetVobName", "", (self, name) => { makeText(self + N.objectName, textOf(name)); return 0; });

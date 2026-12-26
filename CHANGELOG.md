@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.40: stół alchemiczny przyjmuje bohatera (`oCMobInter::IsAvailable`)
+
+- Hak New Balance `oCMobInter::CanInteractWith` pyta silnik o `oCMobInter::IsAvailable`, czyli czy mob jest wolny. Tej
+  funkcji nie było, więc hak zawsze mówił „nie”. Nikt nie mógł użyć stołu alchemicznego, a postacie ponawiały próbę w każdej
+  klatce (4000 wywołań w 5 s, około 300 ms).
+- `lib/objects.js` odpowiada teraz „wolny”. Gra pyta haki moba dopiero wtedy, gdy sama znalazła dla postaci wolne miejsce na
+  nim albo gdy postać już go używa.
+
 ### 0.9.39 + APK: haki mobsi (stół alchemiczny i runiczny, skrzynie, zamki)
 
 - Nowe miejsca silnika w `Interactive` (most):
