@@ -5,6 +5,12 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.34: czarne przejście nie zabiera sterowania
+
+- Log 0.9.33: na początku nowej gry wtyczka kładzie na ekran czarny obrazek (`BLACK.TGA`, przejście). Ze starszym APK mysz
+  Windows jest „pokazana”, więc Onion brał to za okno do klikania i chował przyciski gry aż do rozmowy z Xardasem.
+- `lib/views.js`: czarny albo biały obrazek na cały ekran (`BLACK`, `WHITE`, `...FADE...`) nie jest oknem wtyczki.
+
 ### 0.9.33: kursor wtyczki także w jej oknach, log dużych okien
 
 - Okno craftingu i alchemii New Balance nie używa myszy Windows, tylko własnego kursora (`AS_CRAFT_CURSOR.TGA`, gdy ustawienie
