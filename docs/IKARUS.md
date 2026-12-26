@@ -22,16 +22,40 @@ OpenGothic runs the scripts of the libraries in its own virtual machine and give
 
 ### The addresses
 
-Two pretended 32-bit memories are in the game, and they do not share their addresses:
+Two pretended 32-bit memories are in the game, and since 25 December 2026 (new APK) they are one address space, as the memory of
+one process on the PC (`common/union/sharedmemory.h`). Every address has one owner, by pages of 4 KB:
 
-| Memory | Who uses it | What is where |
+| Addresses | Owner | What is there |
 |---|---|---|
-| `Mem32` (`common/game/compatibility/mem32.h`) | the scripts of Ikarus and LeGo | `0x1000..0x80001000`: `0x400000..0x1000000` is the image of `Gothic2.exe`, only the addresses of the engine are pinned there one by one (`oGame*` `0xAB0884`, `zTimer` `0x99B3D4`, the parser `0xAB40C0`, `screen` `0xAB6468`, the bytes of `.text` that CoM patches, `zinput*`, `zoptions*`, ...). Every other block (`MEM_Alloc`, the symbols and the variables of the scripts, the handles of the characters and the items, 8192 slots of 2576 bytes) is below `0x400000` or above `0x1000000`. An address that nothing has is an error of the script (`deref: address translation failure`), not of the game |
-| `GuestMem` (`common/union/guestmem.h`) | the plugins of Union (x86 DLLs) | the player's `Gothic2.exe` at `0x400000` (all its sections), the stack `0xF000000..0xF100000`, the DLLs `0x10000000..0x20000000`, their heap `0x20000000..0x30000000`, the thunks of Windows and of the engine `0x70000000`, the TEB `0x7EFD0000` |
+| `0x0..0x400000` | the plugins | the trampolines of the hooks of the plugins (`VirtualAlloc` near the code) |
+| `0x400000..0x1000000` | the image of `Gothic2.exe` | the pins of Ikarus first: the addresses of the engine one by one (`oGame*` `0xAB0884`, `zTimer` `0x99B3D4`, the parser `0xAB40C0`, `screen` `0xAB6468`, the bytes of `.text` that CoM patches, `zinput*`, `zoptions*`, ...). The rest is the player's `Gothic2.exe` in the memory of the plugins, with what the `.patch` files have written |
+| `0x1000000..0xF000000` | Ikarus (`Mem32`) | the blocks: `MEM_Alloc`, the symbols and the variables of the scripts, the handles of the characters and the items (8192 slots of 2576 bytes) |
+| `0xF000000..0x30000000` | the plugins (`GuestMem`) | the stack `0xF000000..0xF100000`, the DLLs `0x10000000..0x20000000`, their heap `0x20000000..0x30000000` |
+| `0x30000000..0x6FFF0000` | Ikarus | the big blocks that are not below |
+| `0x6FFF0000..` | the plugins | the thunks of Windows and of the engine `0x70000000`, the TEB `0x7EFD0000` |
 
-The `.patch` files of Union write the copy of `Gothic2.exe` of the plugins (`union.u8`, `union.f32`), the scripts of Ikarus
-do not see it; a pointer of Ikarus (`MEM_InstToPtr`) means nothing to a plugin, and the other way round. On the PC both are
-the memory of one process.
+A script of Ikarus reads and writes an address of the plugins (`MEM_ReadInt`, `MEM_WriteInt`, `MEM_CopyBytes`, a `zSTRING`), and
+a plugin reads and writes the blocks of Ikarus. So `MEM_ReadInt(0x8399F8)` gives what a `.patch` has written there, and an object
+that a plugin has made is a pointer for the scripts. The object of a character in the memory of the plugins
+(`mods/union/lib/objects.js`) is its pointer for both: `MEM_InstToPtr(hero)` is that address and `MEM_PtrToInst` of it is the hero
+(`npc.pointer`, `InstanceHandles` asks `SharedMemory::addressOf` first). Without Union, or with an old module, everything is as before:
+an address that nothing has is an error of the script (`deref: address translation failure`), not of the game.
+
+What is not as on the PC:
+
+- the engine runs in OpenGothic, not in `Gothic2.exe`: each side has its own singletons of the engine. A pin of Ikarus in the image
+  (`oGame*`) is seen by Ikarus, the plugins see their own global at the same address;
+- Ikarus writes into the image only where the program writes (`.data`, `.bss`): its code and its constants stay as the program and
+  the plugins have them (`Union::Vm::isExeData`);
+- the plugins do not run the code of Ikarus (`X86Cpu` fetches only from its own pages), and a function of a DLL is not called from
+  the scripts (`CALL__thiscall` into a plugin): that is the next step;
+- the memory of Ikarus is reached only on the thread of the scripts (the world loads on one thread, the frames run on another one);
+  a plugin on another thread gets a fault, as for an address that is not there;
+- the layer does not keep a pointer into the memory of the plugins (`Mem32::derefv`: `memset`, `swap`, a `zSTRING` field that is
+  set, a buffer of a file): it is logged as `deref: the memory of the plugins is not written through a pointer`. `MEM_ReadInt`,
+  `MEM_WriteInt`, `MEM_CopyBytes`, the fields of an object of LeGo (`create`, `MEM_PtrToInst`) and the texts that are read work.
+
+`tests/sharedmemory_test.cpp` checks both directions, the threads, the code of the program and the objects.
 
 Before 25 December 2026 the blocks without an address could lie in the image: the block of the symbols of a mod of 53-74 thousand
 symbols took `0x401004..0x82E000`, the next pin of `.text` threw `std::bad_alloc` and the mod did not start

@@ -11,12 +11,112 @@
 using namespace Tempest;
 
 Mem32::Mem32() {
-  /*
-   *  [0x00001000 .. 0x80000000] - (2GB) user space
-   *  [0x80000000 .. 0xc0000000] - (1GB) extra space(reserved for opengothic use; pinned memory)
-   *  [0xc0000000 .. 0xffffffff] - (1GB) kernel space
-   */
-  region.emplace(0x1000,Region(0x1000,0x80000000));
+  // the addresses of Ikarus (SharedMemory): the image of the program (only for the pins of the engine) and the blocks after it, and a
+  // second piece above the memory of the plugins. The rest is the memory of the plugins.
+  region.emplace(SharedMemory::ImageBegin,Region(SharedMemory::ImageBegin,SharedMemory::IkarusLowEnd-SharedMemory::ImageBegin));
+  region.emplace(SharedMemory::IkarusHigh,Region(SharedMemory::IkarusHigh,SharedMemory::IkarusHighEnd-SharedMemory::IkarusHigh));
+  }
+
+bool Mem32::foreignRead(ptr32_t address, void* dst, uint32_t size) {
+  if(size==0 || uint64_t(address)+size>(uint64_t(1)<<32))
+    return false;
+  // a piece within a page has one owner
+  auto* d = static_cast<uint8_t*>(dst);
+  while(size>0) {
+    const uint32_t n = std::min<uint32_t>(size,SharedMemory::PageSize-(address&(SharedMemory::PageSize-1)));
+    if(foreignAddress(address)) {
+      if(!SharedMemory::pluginsRead(address,d,n))
+        return false;
+      } else if(!readHere(address,d,n)) {
+      return false;
+      }
+    address += n; d += n; size -= n;
+    }
+  return true;
+  }
+
+bool Mem32::foreignWrite(ptr32_t address, const void* src, uint32_t size) {
+  if(size==0 || uint64_t(address)+size>(uint64_t(1)<<32))
+    return false;
+  const ptr32_t at = address;
+  auto*         s  = static_cast<const uint8_t*>(src);
+  while(size>0) {
+    const uint32_t n = std::min<uint32_t>(size,SharedMemory::PageSize-(address&(SharedMemory::PageSize-1)));
+    if(foreignAddress(address)) {
+      if(!SharedMemory::pluginsWrite(address,s,n))
+        return false;
+      } else if(!writeHere(address,s,n)) {
+      return false;
+      }
+    address += n; s += n; size -= n;
+    }
+  lastWrite = at;
+  return true;
+  }
+
+void* Mem32::foreignBuffer(uint32_t size) {
+  auto& b = foreignCopy[foreignNext++ % std::size(foreignCopy)];
+  b.assign(size+1,0);              // +1: the end of a text
+  return b.data();
+  }
+
+bool Mem32::readHere(ptr32_t address, void* dst, uint32_t size) {
+  auto* d = static_cast<uint8_t*>(dst);
+  while(size>0) {
+    auto r = translate(address);
+    if(r==nullptr || r->real==nullptr)
+      return false;
+    const Region   rgn = *r;
+    const uint32_t off = address-rgn.address;
+    const uint32_t n   = std::min<uint32_t>(size,rgn.size-off);
+    memSyncRead(rgn.type, rgn, address, n);
+    std::memcpy(d,reinterpret_cast<const uint8_t*>(rgn.real)+off,n);
+    observe(rgn, address, n, false);
+    address += n; d += n; size -= n;
+    }
+  return true;
+  }
+
+bool Mem32::writeHere(ptr32_t address, const void* src, uint32_t size) {
+  auto* s = static_cast<const uint8_t*>(src);
+  while(size>0) {
+    auto r = translate(address);
+    if(r==nullptr || r->real==nullptr)
+      return false;
+    const Region   rgn = *r;
+    const uint32_t off = address-rgn.address;
+    const uint32_t n   = std::min<uint32_t>(size,rgn.size-off);
+    memSyncRead(rgn.type, rgn, address, n);
+    std::memcpy(reinterpret_cast<uint8_t*>(rgn.real)+off,s,n);
+    lastWrite = address;
+    memSyncWrite(rgn.type, rgn, address, n);
+    observe(rgn, address, n, true);
+    address += n; s += n; size -= n;
+    }
+  return true;
+  }
+
+bool Mem32::isMapped(ptr32_t address, uint32_t size) {
+  if(uint64_t(address)+size>(uint64_t(1)<<32))
+    return false;
+  while(size>0) {
+    const uint32_t n = std::min<uint32_t>(size,SharedMemory::PageSize-(address&(SharedMemory::PageSize-1)));
+    if(!hasHere(address,n) && !(foreignAddress(address) && SharedMemory::pluginsHas(address,n)))
+      return false;
+    address += n; size -= n;
+    }
+  return true;
+  }
+
+bool Mem32::hasHere(ptr32_t address, uint32_t size) {
+  while(size>0) {
+    auto r = implTranslate(address);
+    if(r==nullptr)
+      return false;
+    const uint32_t n = std::min<uint32_t>(size,r->size-(address-r->address));
+    address += n; size -= n;
+    }
+  return true;
   }
 
 Mem32::~Mem32() {
@@ -138,6 +238,12 @@ void Mem32::free(ptr32_t address) {
 
 const void* Mem32::deref(ptr32_t address, uint32_t size) {
   auto r = translate(address);
+  if(r==nullptr && foreignAddress(address)) {
+    // the memory of the plugins: a copy
+    void* b = foreignBuffer(size);
+    if(foreignRead(address,b,size))
+      return b;
+    }
   if(r==nullptr) {
     Compatibility::GapLog::inst().note(Compatibility::GapLog::Kind::Unmapped, address, {}, {}, "deref");
     if(Compatibility::logBudget("mem32:deref")) Log::e("deref: address translation failure: ", reinterpret_cast<void*>(uint64_t(address)));
@@ -155,6 +261,12 @@ const void* Mem32::deref(ptr32_t address, uint32_t size) {
 
 void* Mem32::derefv(ptr32_t address, uint32_t size) {
   auto rgn = translate(address);
+  if(rgn==nullptr && foreignAddress(address) && SharedMemory::pluginsHas(address,size)) {
+    // a pointer that is written through: not into the memory of the plugins, use writeInt and the bytes
+    if(Compatibility::logBudget("mem32:deref-foreign"))
+      Log::e("deref: the memory of the plugins is not written through a pointer: ", reinterpret_cast<void*>(uint64_t(address)));
+    return nullptr;
+    }
   if(rgn==nullptr) {
     Compatibility::GapLog::inst().note(Compatibility::GapLog::Kind::Unmapped, address, {}, {}, "deref");
     if(Compatibility::logBudget("mem32:deref")) Log::e("deref: address translation failure: ", reinterpret_cast<void*>(uint64_t(address)));
@@ -175,6 +287,20 @@ void* Mem32::derefv(ptr32_t address, uint32_t size) {
 
 auto Mem32::deref(ptr32_t address) -> std::tuple<void*, uint32_t> {
   auto r = translate(address);
+  if(r==nullptr && foreignAddress(address)) {
+    // the memory of the plugins: a copy up to the end of its page and of the next one (the texts that are read this way)
+    const uint32_t size = 2*SharedMemory::PageSize-(address&(SharedMemory::PageSize-1));
+    auto*          b    = static_cast<uint8_t*>(foreignBuffer(size));
+    uint32_t       got  = 0;
+    while(got<size) {
+      const uint32_t n = std::min<uint32_t>(size-got,SharedMemory::PageSize-((address+got)&(SharedMemory::PageSize-1)));
+      if(!SharedMemory::pluginsRead(address+got,b+got,n))
+        break;
+      got += n;
+      }
+    if(got>0)
+      return {b,got};
+    }
   if(r==nullptr) {
     Compatibility::GapLog::inst().note(Compatibility::GapLog::Kind::Unmapped, address, {}, {}, "deref");
     if(Compatibility::logBudget("mem32:deref")) Log::e("deref: address translation failure: ", reinterpret_cast<void*>(uint64_t(address)));
@@ -214,6 +340,8 @@ void Mem32::compactage() {
 
 void Mem32::writeInt(ptr32_t address, int32_t v) {
   auto r = translate(address);
+  if(r==nullptr && foreignAddress(address) && foreignWrite(address,&v,4))
+    return;
   if(r==nullptr) {
     Compatibility::GapLog::inst().note(Compatibility::GapLog::Kind::Unmapped, address, {}, {}, "write");
     Log::e("mem_writeint: address translation failure: ", reinterpret_cast<void*>(uint64_t(address)));
@@ -243,6 +371,11 @@ void Mem32::writeInt(ptr32_t address, int32_t v) {
 
 int32_t Mem32::readInt(ptr32_t address) {
   const auto r = translate(address);
+  if(r==nullptr && foreignAddress(address)) {
+    int32_t v = 0;
+    if(foreignRead(address,&v,4))
+      return v;
+    }
   if(r==nullptr) {
     Compatibility::GapLog::inst().note(Compatibility::GapLog::Kind::Unmapped, address, {}, {}, "read");
     if(Compatibility::logBudget("mem32:mem_readint")) Log::e("mem_readint:  address translation failure: ", reinterpret_cast<void*>(uint64_t(address)));
@@ -272,8 +405,12 @@ int32_t Mem32::readInt(ptr32_t address) {
 /// One byte of the memory, 0 where nothing lives
 uint8_t Mem32::readByte(ptr32_t address) {
   const auto r = translate(address);
-  if(r==nullptr)
-    return 0;
+  if(r==nullptr) {
+    uint8_t v = 0;
+    if(foreignAddress(address))
+      foreignRead(address,&v,1);
+    return v;
+    }
   const auto    rgn   = *r;
   const ptr32_t dAddr = address-rgn.address;
   memSyncRead(rgn.type, rgn, address, 1);
@@ -283,6 +420,8 @@ uint8_t Mem32::readByte(ptr32_t address) {
 
 void Mem32::writeByte(ptr32_t address, uint8_t v) {
   auto r = translate(address);
+  if(r==nullptr && foreignAddress(address) && foreignWrite(address,&v,1))
+    return;
   if(r==nullptr) {
     if(Compatibility::logBudget("mem32:writebyte")) {
       // the block around the address: what the write went past
@@ -312,6 +451,17 @@ void Mem32::writeByte(ptr32_t address, uint8_t v) {
 void Mem32::copyBytes(ptr32_t psrc, ptr32_t pdst, uint32_t size) {
   auto s = translate(psrc);
   auto d = translate(pdst);
+  if((s==nullptr && foreignAddress(psrc)) || (d==nullptr && foreignAddress(pdst))) {
+    // one of them is in the memory of the plugins: through a copy
+    std::vector<uint8_t> tmp(size);
+    if(size==0)
+      return;
+    const bool got = s==nullptr ? foreignRead(psrc,tmp.data(),size) : readHere(psrc,tmp.data(),size);
+    const bool put = got && (d==nullptr ? foreignWrite(pdst,tmp.data(),size) : writeHere(pdst,tmp.data(),size));
+    if(!put && Compatibility::logBudget("mem32:mem_copybytes"))
+      Log::e("mem_copybytes: the memory of the plugins has not the bytes: ", reinterpret_cast<void*>(uint64_t(got ? pdst : psrc)));
+    return;
+    }
   if(s==nullptr || s->status==S_Unused) {
     if(Compatibility::logBudget("mem32:mem_copybytes")) Log::e("mem_copybytes: address translation failure: ", reinterpret_cast<void*>(uint64_t(psrc)));
     return;

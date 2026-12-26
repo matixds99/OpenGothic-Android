@@ -5,7 +5,9 @@
 #include "game/gamescript.h"
 
 #include <array>
+#include <atomic>
 #include <map>
+#include <thread>
 #include <functional>
 #include <unordered_map>
 #include <vector>
@@ -24,6 +26,9 @@ class Focus;
 class DirectMemory {
   public:
     DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm);
+    ~DirectMemory();
+    DirectMemory(const DirectMemory&) = delete;
+    DirectMemory& operator=(const DirectMemory&) = delete;
 
     static bool isRequired(zenkit::DaedalusScript& vm);
 
@@ -162,6 +167,19 @@ class DirectMemory {
     Mem32               mem32;
     Cpu32               cpu;
     InstanceHandles     handles;
+
+    /// The memory of Ikarus as the plugins of Union see it (SharedMemory). The scripts run on one thread at a time (the thread that
+    /// loads a world, then the thread of the frames): a plugin on another thread is not let in.
+    struct SharedSide final : SharedMemory::Side {
+      DirectMemory& owner;
+      explicit SharedSide(DirectMemory& o):owner(o) {}
+      bool read (uint32_t a, void* dst, uint32_t n) override;
+      bool write(uint32_t a, const void* src, uint32_t n) override;
+      bool has  (uint32_t a, uint32_t n) override;
+      };
+    SharedSide                       sharedSide{*this};
+    std::atomic<std::thread::id>     scriptThread;
+    bool                             onScriptThread() const { return scriptThread.load()==std::this_thread::get_id(); }
 
     uint32_t    versionHint     = 504628679; // G2
     //int32_t     invMaxItems     = 9;

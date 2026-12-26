@@ -149,6 +149,28 @@ adresy funkcji i zmiennych Gothica wpisane na stałe.
 
 Wtyczka widzi tylko tę pamięć. Zły adres jest błędem wtyczki, a nie wywaleniem gry.
 
+**Wspólna z Ikarusem (nowy APK).** Na komputerze Ikarus, LeGo i wtyczki Uniona działają w jednym procesie, więc widzą te same adresy. U nas obie
+pamięci tworzą teraz jedną przestrzeń adresową. Każdy adres ma jednego właściciela (`common/union/sharedmemory.h`):
+
+| Adresy | Czyje |
+|---|---|
+| `0x400000..0x1000000` | obraz `Gothic2.exe`: najpierw przypięte adresy silnika dla Ikarusa, reszta to exe gracza z łatkami `.patch` |
+| `0x1000000..0xF000000`, `0x30000000..0x6FFF0000` | bloki Ikarusa (`MEM_Alloc`, symbole, uchwyty postaci) |
+| reszta | wtyczki: stos, DLL, sterta, trampoliny, thunki |
+
+Skrypt Ikarusa czyta i zapisuje pamięć wtyczek (`MEM_ReadInt`, `MEM_WriteInt`, `MEM_CopyBytes`, teksty), a wtyczka czyta i zapisuje bloki Ikarusa.
+Obiekt postaci, który mod tworzy w pamięci wtyczek, jest jej wskaźnikiem także dla Ikarusa: `MEM_InstToPtr(hero)` daje ten adres, a `MEM_PtrToInst`
+tego adresu daje bohatera.
+
+Różnice względem komputera:
+
+- silnik działa w OpenGothic, więc każda strona ma własne globalne obiekty silnika (np. `oGame*` Ikarusa i wtyczek to dwa różne miejsca);
+- Ikarus zapisuje w exe tylko sekcje danych (`.data`, `.bss`), a nie kod i stałe;
+- wtyczki nie wykonują kodu z pamięci Ikarusa, a skrypty nie wywołują jeszcze funkcji DLL (`CALL__thiscall`);
+- do pamięci Ikarusa wtyczka ma dostęp tylko z wątku, na którym w danej chwili działają skrypty.
+
+Bez Uniona albo ze starym modułem Ikarus działa jak dotąd. Szczegóły: [docs/IKARUS.md](docs/IKARUS.md#the-addresses).
+
 ### 2. Interpreter x86
 
 Kod DLL wykonuje nasz interpreter 32-bitowego procesora x86 (liczby całkowite, x87, SSE i SSE2). Program ładujący robi to, co na komputerze robi Windows:
@@ -371,6 +393,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 26.12.2026 | 0.9.10 | wspólna pamięć Ikarusa i Uniona (nowy APK), obiekt postaci jest jej wskaźnikiem dla obu stron | czeka na sprawdzenie |
 | 25.12.2026 | 0.9.9 | łatki z `System/` w VDF, zmienne i `IF` w łatkach, kod starego silnika nie jest zmieniany, zasady gry z `AB_Patch.patch` | czeka na sprawdzenie |
 | 25.12.2026 | 0.9.8 | pamięć kompilatora, `SearchVobByName` dla wtyczek, `namespace` w menu wtyczek | skrypty `System/Autorun` wchodzą; `Union.patch` psuje postacie `UNION_ABI` |
 | 25.12.2026 | 0.9.7 | licencje: `THIRD_PARTY.md`, nota gothic-api w module i w APK | nie dotyczy gry |
@@ -456,6 +479,8 @@ Czego szukać w `log.txt`:
 | `tests/mods/scripts_run.cpp` | prawdziwe skrypty modyfikacji razem z prawdziwym DLL |
 | `tests/js/union_compiler.test.js`, `union_autorun.test.js` | kompilator, wybór skryptów, Ninja i `.patch` w małej maszynie Daedalus (`node --test tests/js/*.test.js`) |
 | `tests/js/union_patches.test.js` | łatki New Balance: zmienne, `IF`, kod i dane, pliki z `System/` w VDF, zasady gry |
+| `tests/js/union_objects.test.js` | obiekt postaci jako jej wskaźnik dla Ikarusa (`npc.pointer`) |
+| `tests/sharedmemory_test.cpp`, `tests/mem32_test.cpp` | wspólna pamięć Ikarusa i wtyczek: oba kierunki, wątki, kod exe, obiekty postaci; bloki Ikarusa poza obrazem exe |
 
 Dwa ostatnie potrzebują własnych plików gry, sposób uruchamiania jest w [docs/UNION.md](docs/UNION.md). Budowanie pozostałych testów: [tests/mods/README.md](tests/mods/README.md).
 

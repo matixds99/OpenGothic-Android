@@ -105,6 +105,19 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
     }
     const people = new Map();                                // number of the character (another world has others) -> address
     const who = new Map();                                   // address -> the character of the last call
+    // The object is the pointer of the character for Ikarus too (npc.pointer, new APK): MEM_InstToPtr gives this address and
+    // MEM_PtrToInst of it is the character, one memory as in the process of the game. address -> id of the character it is bound to
+    const bound = new Map();
+    function bind(c, ptr) {
+        if (!("pointer" in c)) return;
+        // asked every time: a new game or another process of the plugins has forgotten it on the side of the engine
+        try { if (c.pointer !== ptr) { c.pointer = ptr; bound.set(ptr, c.id); } } catch (e) { bound.delete(ptr); log(`the character is not one object with Ikarus: ${e.message}`); }
+    }
+    function unbind(ptr) {
+        if (!bound.delete(ptr)) return;
+        const c = who.get(ptr);
+        try { if (c !== undefined && c.valid !== false && "pointer" in c && c.pointer === ptr) c.pointer = 0; } catch (e) { }
+    }
     function npcObject(c) {
         const key = c.serial === undefined ? c.id : c.serial;
         let ptr = people.get(key);
@@ -120,6 +133,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
             }
         }
         who.set(ptr, c);
+        bind(c, ptr);
         return ptr;
     }
 
@@ -670,12 +684,13 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
                 const c = who.get(ptr);
                 if (c !== undefined && c.valid !== false && (c.serial === undefined ? c.id : c.serial) === key) continue;
                 people.delete(key);
+                unbind(ptr);
                 for (const m of [who, written, paintedAt, vars, shadows]) m.delete(ptr);
                 for (const at of [N.anictrl, N.human_ai]) union.free(u32(ptr + at));
             }
         },
         /// all of them are made again
-        forget() { people.clear(); who.clear(); written.clear(); paintedAt.clear(); vars.clear(); mobs.clear(); around = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear(); }
+        forget() { for (const ptr of [...bound.keys()]) unbind(ptr); people.clear(); who.clear(); written.clear(); paintedAt.clear(); vars.clear(); mobs.clear(); around = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear(); }
     };
 }
 

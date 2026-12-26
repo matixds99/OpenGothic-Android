@@ -10,7 +10,7 @@ using namespace Union;
 
 /// The header of a program of Windows. The files come from anywhere: every offset is checked.
 struct Vm::Image {
-  struct Section { uint32_t address, vsize, offset, size; bool code; };
+  struct Section { uint32_t address, vsize, offset, size; bool code; bool write = false; };
 
   explicit Image(const std::string& f):file(f) {
     if(at<uint16_t>(0)!=0x5A4D)
@@ -34,7 +34,8 @@ struct Vm::Image {
     const uint32_t table = opt+at<uint16_t>(nt+20);
     for(uint32_t i=0; i<count; ++i) {
       const uint32_t h = table+i*40;
-      Section s{at<uint32_t>(h+12),at<uint32_t>(h+8),at<uint32_t>(h+20),at<uint32_t>(h+16),(at<uint32_t>(h+36)&0x20)!=0};
+      Section s{at<uint32_t>(h+12),at<uint32_t>(h+8),at<uint32_t>(h+20),at<uint32_t>(h+16),(at<uint32_t>(h+36)&0x20)!=0,
+                (at<uint32_t>(h+36)&0x80000000u)!=0};
       s.size = s.vsize==0 ? s.size : std::min(s.size,s.vsize);
       if(s.address>size || s.size>size-s.address || s.offset>f.size() || s.size>f.size()-s.offset)
         throw Fault("a section of the image is damaged");
@@ -276,7 +277,8 @@ void Vm::loadExe(const std::string& file) {
   if(hasExe())
     throw Fault("the program of the game is loaded already");
   const Image pe(file);
-  if(pe.isDll || pe.base!=ExeBase || pe.size>0x01000000)
+  // the image ends where the memory of Ikarus begins (SharedMemory::ImageEnd)
+  if(pe.isDll || pe.base!=ExeBase || pe.size>SharedMemory::ImageEnd-ExeBase)
     throw Fault("not the program of Gothic");
   const Image::Section* text = nullptr;
   for(auto& s:pe.sections)
@@ -286,6 +288,10 @@ void Vm::loadExe(const std::string& file) {
     throw Fault("the program has no code");
   mapImage(pe,ExeBase);
   bindImports(pe,ExeBase);
+  exeData.clear();
+  for(auto& s:pe.sections)
+    if(s.write && !s.code)
+      exeData.emplace_back(ExeBase+s.address,ExeBase+s.address+std::max(s.vsize,s.size));
   textBase = ExeBase+text->address;
   // the code and the empty place after it, up to the end of the page: Union puts functions there
   textSize = (text->size+0xFFFu)&~0xFFFu;
@@ -819,6 +825,13 @@ void Vm::run(ptr32_t start, ptr32_t stop, uint32_t (&regs)[8]) {
     }
   std::memcpy(regs,cpu.s.r,sizeof(regs));
   cpu.s = saved;
+  }
+
+bool Vm::isExeData(ptr32_t address, uint32_t size) const {
+  for(auto& [b,e]:exeData)
+    if(b<=address && uint64_t(address)+size<=e)
+      return true;
+  return false;
   }
 
 bool Vm::isPatched(ptr32_t address, uint32_t size) const {

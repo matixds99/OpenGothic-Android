@@ -101,7 +101,7 @@ class X86Cpu final {
       T v;
       if(code!=nullptr && off+sizeof(T)<=GuestMem::PageSize)
         std::memcpy(&v,code+off,sizeof(T)); else
-        v = mem.read<T>(s.eip);
+        v = mem.readHere<T>(s.eip);       // the code of Ikarus in the shared memory is not run here
       s.eip += uint32_t(sizeof(T));
       return v;
       }

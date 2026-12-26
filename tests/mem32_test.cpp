@@ -1,7 +1,7 @@
 // The pretended memory of Ikarus (common/game/compatibility/mem32.h): the blocks without an address stay out of the image of
 // Gothic2.exe, where the layer pins the addresses of the engine one by one.
-//   c++ -std=c++20 -DZK_STATIC -I common -I common/game/compatibility -I lib/Tempest/Engine/include -I lib/ZenKit/include \
-//     tests/mem32_test.cpp common/game/compatibility/mem32.cpp common/game/compatibility/gaplog.cpp \
+//   c++ -std=c++20 -DZK_STATIC -I common -I common/game/compatibility -I lib/Tempest/Engine/include -I lib/ZenKit/include
+//     tests/mem32_test.cpp common/game/compatibility/mem32.cpp common/game/compatibility/gaplog.cpp common/union/sharedmemory.cpp
 //     lib/Tempest/Engine/utility/log.cpp && ./a.out
 #include "mem32.h"
 
@@ -53,22 +53,34 @@ int main() {
   {
     Mem32 m;
     static char buf[16];
-    m.pin(buf,0x2003,5,"odd");
+    m.pin(buf,0x1000003,5,"odd");
     for(int i=0; i<1000; ++i) {
       const ptr32_t a = m.alloc(uint32_t(1+i%37));
       CHECK(a!=0 && a%Mem32::memAlign==0 && outsideImage(a,1+i%37));
       }
   }
 
-  // a block below the image does not grow into it: it moves
+  // the blocks are only at the addresses of Ikarus: the rest is the memory of the plugins of Union (SharedMemory)
   {
     Mem32 m;
-    const ptr32_t a = m.alloc(Mem32::imageBegin-0x1000-64);
-    CHECK(a==0x1000);
+    for(uint32_t size:{16u,4096u,1u<<20,64u<<20,150u<<20}) {
+      const ptr32_t a = m.alloc(size,Mem32::Type::instanceHandle);   // a typed block: its memory is taken when it is read
+      CHECK(a!=0 && outsideImage(a,size));
+      CHECK(SharedMemory::ownerOf(a)==SharedMemory::Owner::Ikarus && SharedMemory::ownerOf(a+size-1)==SharedMemory::Owner::Ikarus);
+      }
+    // 224 MB below the memory of the plugins are taken: the next big block is above it
+    const ptr32_t big = m.alloc(512u<<20,Mem32::Type::instanceHandle);
+    CHECK(big>=SharedMemory::IkarusHigh && big+(512u<<20)<=SharedMemory::IkarusHighEnd);
+  }
+
+  // a block that grows moves when the next one is taken
+  {
+    Mem32 m;
+    const ptr32_t a = m.alloc(64);
+    const ptr32_t b = m.alloc(64);
     m.writeInt(a,42);
-    const ptr32_t b = m.realloc(a,Mem32::imageBegin);
-    CHECK(b!=0 && b!=a && outsideImage(b,Mem32::imageBegin));
-    CHECK(m.readInt(b)==42);
+    const ptr32_t c = m.realloc(a,4096);
+    CHECK(c!=0 && c!=a && c!=b && m.readInt(c)==42);
   }
 
   std::puts("mem32_test: ok");

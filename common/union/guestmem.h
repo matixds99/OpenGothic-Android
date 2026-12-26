@@ -10,6 +10,8 @@
 #include <unordered_map>
 #include <utility>
 #include <memory>
+
+#include "sharedmemory.h"
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -37,6 +39,10 @@ class GuestMem final {
 
     GuestMem():dir(1024) {}
 
+    /// The memory of the game's process: an address of Ikarus that is not here goes to the memory of Ikarus (SharedMemory). Only
+    /// the process that union.open() has made, the others (the tests, the tools) have their memory alone.
+    bool shared = false;
+
     /// zeroed pages for the range
     void map(ptr32_t address, uint32_t size) {
       if(size==0)
@@ -52,12 +58,25 @@ class GuestMem final {
         }
       }
 
-    bool isMapped(ptr32_t address) const { return find(address)!=nullptr; }
+    bool isMapped(ptr32_t address) const { return find(address)!=nullptr || (shared && ownedByIkarus(address) && SharedMemory::ikarusHas(address,1)); }
+    bool isMappedHere(ptr32_t address) const { return find(address)!=nullptr; }
 
     /// the page of an address or nullptr, it stays there as long as the memory
     const uint8_t* page(ptr32_t address) const { return find(address); }
 
     bool isMapped(ptr32_t address, uint32_t size) const {
+      if(size==0)
+        return true;
+      if(uint64_t(address)+size>(uint64_t(1)<<32))
+        return false;
+      for(uint32_t p=address>>PageBits; p<=(address+size-1)>>PageBits; ++p)
+        if(find(p<<PageBits)==nullptr && !(shared && ownedByIkarus(p<<PageBits) && SharedMemory::ikarusHas(p<<PageBits,1)))
+          return false;
+      return true;
+      }
+
+    /// only what is here, without the memory of Ikarus
+    bool isMappedHere(ptr32_t address, uint32_t size) const {
       if(size==0)
         return true;
       if(uint64_t(address)+size>(uint64_t(1)<<32))
@@ -74,12 +93,23 @@ class GuestMem final {
       const uint32_t off = a&(PageSize-1);
       if(off+sizeof(T)<=PageSize) {
         const uint8_t* p = find(a);
-        if(p==nullptr)
-          fail("read",a);
+        if(p==nullptr) {
+          if(!(shared && ownedByIkarus(a) && SharedMemory::ikarusRead(a,&v,sizeof(T))))
+            fail("read",a);
+          return v;
+          }
         std::memcpy(&v,p+off,sizeof(T));
         return v;
         }
       copyOut(&v,a,sizeof(T));
+      return v;
+      }
+
+    /// only what is here: the code of the plugins (the code of Ikarus is not run by the plugins)
+    template<class T>
+    T readHere(ptr32_t a) const {
+      T v;
+      copyOutHere(&v,a,sizeof(T));
       return v;
       }
 
@@ -88,8 +118,11 @@ class GuestMem final {
       const uint32_t off = a&(PageSize-1);
       if(off+sizeof(T)<=PageSize) {
         uint8_t* p = find(a);
-        if(p==nullptr)
-          fail("write",a);
+        if(p==nullptr) {
+          if(!(shared && ownedByIkarus(a) && SharedMemory::ikarusWrite(a,&v,sizeof(T))))
+            fail("write",a);
+          return;
+          }
         std::memcpy(p+off,&v,sizeof(T));
         return;
         }
@@ -97,6 +130,20 @@ class GuestMem final {
       }
 
     void copyOut(void* dst, ptr32_t a, uint32_t size) const {
+      auto* d = static_cast<uint8_t*>(dst);
+      while(size>0) {
+        const uint32_t off = a&(PageSize-1);
+        const uint32_t n   = size<PageSize-off ? size : PageSize-off;
+        const uint8_t* p   = find(a);
+        if(p!=nullptr)
+          std::memcpy(d,p+off,n);
+        else if(!(shared && ownedByIkarus(a) && SharedMemory::ikarusRead(a,d,n)))
+          fail("read",a);
+        d += n; a += n; size -= n;
+        }
+      }
+
+    void copyOutHere(void* dst, ptr32_t a, uint32_t size) const {
       auto* d = static_cast<uint8_t*>(dst);
       while(size>0) {
         const uint32_t off = a&(PageSize-1);
@@ -110,6 +157,20 @@ class GuestMem final {
       }
 
     void copyIn(ptr32_t a, const void* src, uint32_t size) {
+      auto* s = static_cast<const uint8_t*>(src);
+      while(size>0) {
+        const uint32_t off = a&(PageSize-1);
+        const uint32_t n   = size<PageSize-off ? size : PageSize-off;
+        uint8_t*       p   = find(a);
+        if(p!=nullptr)
+          std::memcpy(p+off,s,n);
+        else if(!(shared && ownedByIkarus(a) && SharedMemory::ikarusWrite(a,s,n)))
+          fail("write",a);
+        s += n; a += n; size -= n;
+        }
+      }
+
+    void copyInHere(ptr32_t a, const void* src, uint32_t size) {
       auto* s = static_cast<const uint8_t*>(src);
       while(size>0) {
         const uint32_t off = a&(PageSize-1);
@@ -134,6 +195,8 @@ class GuestMem final {
       }
 
   private:
+    static bool ownedByIkarus(ptr32_t a) { return SharedMemory::ownerOf(a)==SharedMemory::Owner::Ikarus; }
+
     struct Table { std::unique_ptr<uint8_t[]> page[1024]; };
 
     uint8_t* find(ptr32_t a) const {

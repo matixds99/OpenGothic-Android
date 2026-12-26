@@ -3,6 +3,21 @@
 Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu JavaScript, na Androidzie.
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
+## 26.12.2026
+
+### 0.9.10: wspólna pamięć Ikarusa i Uniona (nowy APK)
+
+- Pamięć skryptów Ikarusa i LeGo oraz pamięć wtyczek Uniona to teraz jedna przestrzeń adresowa, jak jeden proces na komputerze. Ikarus czyta
+  exe gracza razem z łatkami `.patch` i obiekty wtyczek, a wtyczka czyta i zapisuje bloki Ikarusa. Mapa adresów:
+  [docs/IKARUS.md](docs/IKARUS.md#the-addresses).
+- Obiekt postaci w pamięci wtyczek (`lib/objects.js`) jest też jej wskaźnikiem dla Ikarusa: `MEM_InstToPtr` i `MEM_PtrToInst` wskazują ten
+  sam obiekt (`npc.pointer`).
+- Bloki Ikarusa leżą tylko w `0x1000000..0xF000000` i `0x30000000..0x6FFF0000`. Ikarus zapisuje w exe tylko sekcje danych. Wtyczka sięga do
+  pamięci Ikarusa tylko z wątku skryptów.
+- Nie ma jeszcze wywołań funkcji DLL ze skryptów (`CALL__thiscall` do wtyczki) ani wspólnych globalnych obiektów silnika.
+- Zip 0.9.10 bez nowego APK działa jak 0.9.9: postać nie ma wtedy `pointer`, więc Ikarus ma własne uchwyty postaci.
+- Testy: `tests/sharedmemory_test.cpp`, `tests/js/union_objects.test.js`, nowe przypadki w `tests/mem32_test.cpp`.
+
 ## 25.12.2026
 
 ### Czarny ekran, Kroniki Myrtany, adresy Ikarusa (nowy APK)

@@ -75,6 +75,9 @@ class Vm final {
     /// The image of the program of the game. Throws a Fault if it is not a program of 32 bits at 0x400000.
     void          loadExe(const std::string& file);
     bool          hasExe() const { return textSize!=0; }
+    /// the piece is in a section of the program that the program itself writes (.data, .bss): Ikarus may write there too, the
+    /// code and the constants stay as the program and the plugins have them
+    bool          isExeData(ptr32_t address, uint32_t size) const;
 
     /// Loads a DLL and calls its DllMain. Throws a Fault, the image of the exe is then as it was before.
     const Plugin& load(const std::string& name, const std::string& file);
@@ -175,6 +178,7 @@ class Vm final {
     uint32_t                                tlsSlots = 0;
     ptr32_t                                 textBase = 0;
     uint32_t                                textSize = 0;
+    std::vector<std::pair<ptr32_t,ptr32_t>> exeData;       // [begin, end) of the sections that the program writes
     uint32_t                                watchSize = 0; // the code and the constants: where the changes are looked for
     std::vector<uint8_t>                    original;    // the code of the exe with the answers of the host in it
   };

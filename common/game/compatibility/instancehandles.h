@@ -28,7 +28,8 @@ class InstanceHandles {
     using Sync = std::function<void(uint8_t* raw, zenkit::DaedalusInstance& inst, bool write)>;
     void     setSync(Sync f) { sync = std::move(f); }
 
-    /// 0 for an instance that is not a character and not an item
+    /// 0 for an instance that is not a character and not an item. The object of the plugins of Union, when they have one for it
+    /// (SharedMemory::bind): one pointer for both, as in the process of the game
     auto     pointerTo(const std::shared_ptr<zenkit::DaedalusInstance>& inst) -> ptr32_t;
     /// null if the address is not a handle
     auto     instanceAt(ptr32_t address) const -> std::shared_ptr<zenkit::DaedalusInstance>;
@@ -50,6 +51,7 @@ class InstanceHandles {
       };
 
     void     fill(Slot& s, uint32_t index);
+    static auto sharedAt(ptr32_t address) -> std::shared_ptr<zenkit::DaedalusInstance>;
     auto     takeSlot() -> uint32_t;
 
     Mem32&   mem;

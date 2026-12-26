@@ -12,6 +12,7 @@
 #include <Tempest/Log>
 
 #include "game/compatibility/mem32instances.h"
+#include "union/sharedmemory.h"
 
 class Mem32 {
   private:
@@ -37,8 +38,11 @@ class Mem32 {
     /// pinned there one by one, also later in the game. A block without an address (MEM_Alloc, the symbols, the handles) never
     /// takes them: the block of the symbols of a mod of 53-74 thousand symbols lay over 0x401000..0x82E000, and the next pin of
     /// .text (0x69D415, 0x7096E9, ...) threw std::bad_alloc, the game did not start. The heap of the original is above it too.
-    static constexpr uint32_t imageBegin = 0x00400000;
-    static constexpr uint32_t imageEnd   = 0x01000000;
+    static constexpr uint32_t imageBegin = SharedMemory::ImageBegin;
+    static constexpr uint32_t imageEnd   = SharedMemory::ImageEnd;
+    /// The blocks are only at the addresses of Ikarus (SharedMemory): the rest of the address space is the memory of the plugins of
+    /// Union, and an address there is read and written in it, as in the process of the original game. The image of the program
+    /// too, where nothing is pinned: the program of the player, with what the .patch files have changed.
 
     template<class T>
     void    setCallbackR(Type t, const T& fn) { setCallbackR(t, std::function{fn}); }
@@ -99,6 +103,12 @@ class Mem32 {
 
     void    writeInt (ptr32_t address, int32_t v);
     int32_t readInt  (ptr32_t address);
+    /// the bytes of the memory of Ikarus only (the memory of the plugins asks with these): false where something is not there
+    bool    readHere (ptr32_t address, void* dst, uint32_t size);
+    bool    writeHere(ptr32_t address, const void* src, uint32_t size);
+    bool    hasHere  (ptr32_t address, uint32_t size);
+    /// the bytes are there, in the memory of Ikarus or of the plugins
+    bool    isMapped (ptr32_t address, uint32_t size);
     void    copyBytes(ptr32_t src, ptr32_t dst, uint32_t size);
     uint8_t readByte (ptr32_t address);
     void    writeByte(ptr32_t address, uint8_t v);
@@ -168,6 +178,15 @@ class Mem32 {
     void     memSyncWrite(Callback& cb, const Region& rgn, ptr32_t address, uint32_t size);
 
     ptr32_t             lastWrite = 0;
+
+    /// the memory of the plugins at an address that is not of Ikarus (SharedMemory); false: nobody has it
+    static bool foreignAddress(ptr32_t a) { return SharedMemory::ownerOf(a)!=SharedMemory::Owner::Ikarus; }
+    bool     foreignRead (ptr32_t address, void* dst, uint32_t size);
+    bool     foreignWrite(ptr32_t address, const void* src, uint32_t size);
+    /// a copy of the memory of the plugins for deref: a few of them, a caller may keep two pointers at once
+    std::vector<uint8_t> foreignCopy[8];
+    uint32_t             foreignNext = 0;
+    void*    foreignBuffer(uint32_t size);
     /// the regions cover the address space one after the other, by the address. A map: the blocks of LeGo come and go by
     /// thousands, and the inserts and erases in the middle of a vector moved half of it every time (~45% of the time of dlgall)
     RegionMap           region;

@@ -42,6 +42,10 @@ auto InstanceHandles::pointerTo(const std::shared_ptr<zenkit::DaedalusInstance>&
   if(inst==nullptr || base==0)
     return 0;
 
+  // the plugins of Union have an object for it: that is its pointer for both (SharedMemory)
+  if(const ptr32_t shared = SharedMemory::addressOf(inst.get()))
+    return shared;
+
   auto it = index.find(inst.get());
   if(it!=index.end())
     return base + it->second*SlotSize;
@@ -84,7 +88,7 @@ auto InstanceHandles::takeSlot() -> uint32_t {
   }
 
 void InstanceHandles::release(ptr32_t address) {
-  if(!contains(address) || (address-base)%SlotSize!=0)
+  if(base==0 || address<base || address>=base+SlotCount*SlotSize || (address-base)%SlotSize!=0)
     return;
   const uint32_t i = (address-base)/SlotSize;
   if(i>=entries.size() || entries[i].inst==nullptr)
@@ -95,11 +99,20 @@ void InstanceHandles::release(ptr32_t address) {
   }
 
 bool InstanceHandles::contains(ptr32_t address) const {
-  return base!=0 && base<=address && address<base+SlotCount*SlotSize;
+  return (base!=0 && base<=address && address<base+SlotCount*SlotSize) || sharedAt(address)!=nullptr;
+  }
+
+/// the instance of an object of the plugins of Union (SharedMemory::bind holds the zenkit::DaedalusInstance of it)
+auto InstanceHandles::sharedAt(ptr32_t address) -> std::shared_ptr<zenkit::DaedalusInstance> {
+  if(SharedMemory::ownerOf(address)==SharedMemory::Owner::Ikarus)
+    return nullptr;
+  return std::static_pointer_cast<zenkit::DaedalusInstance>(SharedMemory::instanceAt(address));
   }
 
 auto InstanceHandles::instanceAt(ptr32_t address) const -> std::shared_ptr<zenkit::DaedalusInstance> {
-  if(!contains(address))
+  if(auto shared = sharedAt(address))
+    return shared;
+  if(!(base!=0 && base<=address && address<base+SlotCount*SlotSize))
     return nullptr;
   const uint32_t i = (address-base)/SlotSize;
   return entries[i].inst;

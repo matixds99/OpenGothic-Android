@@ -151,6 +151,7 @@ const std::string& DirectMemory::memory_instance::get_string(const zenkit::Daeda
 
 
 DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScript(owner), vm(vm), cpu(*this, mem32), handles(mem32) {
+  scriptThread = std::this_thread::get_id();
   if(auto v = vm.find_symbol_by_name("Ikarus_Version")) {
     const int version = v->type()==zenkit::DaedalusDataType::INT ? v->get_int() : 0;
     Log::i("DMA mod detected: Ikarus v", version);
@@ -280,6 +281,9 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
   setupQuiverFunctions();
   setupTelekinesisFunctions();
   setupTrialogFunctions();
+
+  // one memory with the plugins of Union, as in the process of the game (SharedMemory)
+  SharedMemory::setIkarus(&sharedSide);
   }
 
 bool DirectMemory::isRequired(zenkit::DaedalusScript& vm) {
@@ -292,7 +296,25 @@ bool DirectMemory::isRequired(zenkit::DaedalusScript& vm) {
       vm.find_symbol_by_name("_^") != nullptr;
   }
 
+DirectMemory::~DirectMemory() {
+  SharedMemory::dropIkarus(&sharedSide);
+  }
+
+bool DirectMemory::SharedSide::read(uint32_t a, void* dst, uint32_t n) {
+  return owner.onScriptThread() && owner.mem32.readHere(a,dst,n);
+  }
+
+bool DirectMemory::SharedSide::write(uint32_t a, const void* src, uint32_t n) {
+  return owner.onScriptThread() && owner.mem32.writeHere(a,src,n);
+  }
+
+bool DirectMemory::SharedSide::has(uint32_t a, uint32_t n) {
+  return owner.onScriptThread() && owner.mem32.hasHere(a,n);
+  }
+
 void DirectMemory::tick(uint64_t dt) {
+  // the world runs on the thread of the frames now
+  scriptThread = std::this_thread::get_id();
   // LeGo FrameFunctions must see this frame's timer, not the previous frame.
   tickTimers(dt);
   tickTelekinesis();
@@ -2640,8 +2662,9 @@ void DirectMemory::setupzCParserFunctions() {
       cls = vm.find_symbol_by_index(cls->parent());
       }
 
+    // the object may be in the memory of the plugins of Union: its fields are read and written one by one (memory_instance)
     if(cls==nullptr || cls->type()!=zenkit::DaedalusDataType::CLASS || ptr==0 ||
-       mem32.derefv(ptr,uint32_t(cls->class_size()))==nullptr) {
+       !mem32.isMapped(ptr,uint32_t(cls->class_size()))) {
       Log::e("LeGo::createInstance invalid class or memory (", instId, ")");
       return 0;
       }

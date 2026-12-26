@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 
+#include "union/sharedmemory.h"
 #include "union/unionvm.h"
 
 using namespace Scripting;
@@ -18,7 +19,63 @@ namespace {
 
 using Cpu = Union::X86Cpu;
 
+/// The memory of the plugins as the scripts of Ikarus see it (SharedMemory): the process that union.open() has made last. The
+/// plugins run under the lock of the mods, so Ikarus takes it too. Ikarus writes into the program only where the program writes
+/// itself (.data, .bss): the code and the constants stay as the program and the plugins have them.
+struct PluginsMemory final : SharedMemory::Side {
+  Union::Vm* vm = nullptr;
+
+  static PluginsMemory& inst() {
+    static PluginsMemory* m = new PluginsMemory();    // never destroyed: the mods are stopped at the end of the program
+    return *m;
+    }
+
+  void open(Union::Vm* v) {
+    ModHost::Lock lock(ModHost::inst());
+    if(vm!=nullptr)
+      vm->mem.shared = false;
+    SharedMemory::unbindAll();         // the objects of the old process are gone
+    vm = v;
+    if(vm!=nullptr) {
+      vm->mem.shared = true;
+      SharedMemory::setPlugins(this);
+      } else {
+      SharedMemory::dropPlugins(this);
+      }
+    }
+
+  void close(Union::Vm* v) {
+    if(vm==v && v!=nullptr)
+      open(nullptr);
+    }
+
+  bool read(uint32_t a, void* dst, uint32_t n) override {
+    ModHost::Lock lock(ModHost::inst());
+    if(vm==nullptr || !vm->mem.isMappedHere(a,n))
+      return false;
+    vm->mem.copyOutHere(dst,a,n);
+    return true;
+    }
+
+  bool write(uint32_t a, const void* src, uint32_t n) override {
+    ModHost::Lock lock(ModHost::inst());
+    if(vm==nullptr || !vm->mem.isMappedHere(a,n))
+      return false;
+    if(SharedMemory::ownerOf(a)==SharedMemory::Owner::Image && !vm->isExeData(a,n))
+      return false;
+    vm->mem.copyInHere(a,src,n);
+    return true;
+    }
+
+  bool has(uint32_t a, uint32_t n) override {
+    ModHost::Lock lock(ModHost::inst());
+    return vm!=nullptr && vm->mem.isMappedHere(a,n);
+    }
+  };
+
 struct State {
+  ~State() { PluginsMemory::inst().close(vm.get()); }
+
   std::unique_ptr<Union::Vm> vm;
   std::vector<JSValue>       answers;          // the functions of union.define
   int                        depth = 0;
@@ -115,7 +172,10 @@ JSValue open(JSContext* ctx, JSValueConst, int, JSValueConst*) {
       JS_FreeValue(ctx,f);
     s.answers.clear();
     s.watches.clear();
+    PluginsMemory::inst().close(s.vm.get());
     s.vm = std::move(vm);
+    // one memory with the scripts of Ikarus, as in the process of the game
+    PluginsMemory::inst().open(s.vm.get());
     return JS_TRUE;
     });
   }

@@ -7,6 +7,7 @@
 #include "game/globaleffects.h"
 #include "gothic.h"
 #include "resources.h"
+#include "union/sharedmemory.h"
 #include "world/objects/item.h"
 #include "world/objects/npc.h"
 #include "world/world.h"
@@ -642,6 +643,30 @@ JSValue hasItem(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) 
   return JS_NewBool(ctx,c>0);
   }
 
+/// npc.pointer: the address of the object of the character in the memory of the plugins of Union, which Ikarus uses too
+/// (SharedMemory): MEM_InstToPtr of the character is this address, and MEM_PtrToInst of it is the character. 0: none
+JSValue getPointer(JSContext* ctx, JSValueConst obj) {
+  Npc* npc = self(ctx,obj);
+  if(npc==nullptr || npc->handlePtr()==nullptr)
+    return JS_NewUint32(ctx,0);
+  const std::shared_ptr<zenkit::DaedalusInstance> inst = npc->handlePtr();
+  return JS_NewUint32(ctx,SharedMemory::addressOf(inst.get()));
+  }
+
+JSValue setPointer(JSContext* ctx, JSValueConst obj, JSValueConst value) {
+  Npc* npc = self(ctx,obj);
+  if(npc==nullptr || npc->handlePtr()==nullptr)
+    return JS_UNDEFINED;
+  uint32_t a = 0;
+  if(JS_ToUint32(ctx,&a,value)!=0)
+    return JS_EXCEPTION;
+  if(a!=0 && SharedMemory::ownerOf(a)!=SharedMemory::Owner::Plugins)
+    return JS_ThrowRangeError(ctx,"npc.pointer: 0x%X is not in the memory of the plugins",a);
+  const std::shared_ptr<zenkit::DaedalusInstance> inst = npc->handlePtr();
+  SharedMemory::bind(inst.get(),std::weak_ptr<void>(inst),a);
+  return JS_UNDEFINED;
+  }
+
 void getter(JSContext* ctx, JSValueConst proto, const char* name, Prop prop) {
   JSAtom a = JS_NewAtom(ctx,name);
   JSValue g = JS_NewCFunction2(ctx,reinterpret_cast<JSCFunction*>(&get),name,0,JS_CFUNC_getter_magic,prop);
@@ -721,6 +746,13 @@ void game::installNpc(JSContext* ctx) {
   getter(ctx,proto,"id",        Id);
   getter(ctx,proto,"name",      Name);
   getter(ctx,proto,"serial",    Serial);
+  {
+    JSAtom  a = JS_NewAtom(ctx,"pointer");
+    JSValue g = JS_NewCFunction2(ctx,reinterpret_cast<JSCFunction*>(&getPointer),"pointer",0,JS_CFUNC_getter,0);
+    JSValue s = JS_NewCFunction2(ctx,reinterpret_cast<JSCFunction*>(&setPointer),"pointer",1,JS_CFUNC_setter,0);
+    JS_DefinePropertyGetSet(ctx,proto,a,g,s,JS_PROP_CONFIGURABLE|JS_PROP_ENUMERABLE);
+    JS_FreeAtom(ctx,a);
+  }
   getter(ctx,proto,"instance",  Instance);
   getter(ctx,proto,"level",     Level);
   getter(ctx,proto,"health",    Health);

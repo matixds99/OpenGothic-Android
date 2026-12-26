@@ -16,7 +16,8 @@ They are only read, and they are never a part of this repository.
 
 | Part | What it does |
 |---|---|
-| `common/union/guestmem.h` | an address space for the plugins. They cannot reach the memory of the game |
+| `common/union/guestmem.h` | an address space for the plugins. They cannot reach the memory of the game, only the blocks of the scripts of Ikarus (`shared`, `sharedmemory.h`) |
+| `common/union/sharedmemory.h` | one address space with the scripts of Ikarus, as one process on the PC: who owns which address, and the objects of the characters that both see (docs/IKARUS.md, "The addresses") |
 | `common/union/x86cpu.*` | an interpreter of 32-bit x86: integers, x87, SSE and SSE2 |
 | `common/union/unionvm.*` | loads the exe and the DLL (relocations, imports, thread_local), answers for a small part of Windows and of the C library |
 | `common/union/winapi.cpp` | more of Windows and of the C++ library, for `Shw32.dll` and the plugins of Union 1.0. Texts of the folder of the game can be read (`*.ini`, `*.txt`), nothing is written |
@@ -86,6 +87,11 @@ this function or of this range may run), `event(name, number)` → the new patch
 `watch(symbol, address, count)` puts the numbers of a variable of the scripts to an address, `pull()` and `push()` carry what has changed to the
 memory and back, `restore()` forgets what a plugin has written before it failed, `ints(address, count)` reads many numbers at once. `version` is 4.
 What a plugin does wrong is an `Error`.
+
+The process of the last `open()` and the scripts of Ikarus have one memory, as on the PC (new APK, docs/IKARUS.md, "The addresses"): `u32`,
+`str`, a plugin and its code read and write the blocks of Ikarus (`0x1000000..0xF000000`, `0x30000000..0x6FFF0000`), and a script of Ikarus
+reads the program and the objects of the plugins. A character has a writable `pointer` (`npc.pointer`): the address of its object in the
+memory of the plugins, which `lib/objects.js` gives to it, so `MEM_InstToPtr` and `MEM_PtrToInst` of Ikarus work with the same object.
 
 ## The scripts of the game and the plugins
 
