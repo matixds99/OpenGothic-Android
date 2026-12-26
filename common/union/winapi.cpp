@@ -461,7 +461,7 @@ void Vm::setupWindows2() {
   // --- the registry, windows and drawing: there are none
   many(2,{{"RegOpenKeyExA",20},{"RegQueryValueExA",24},{"RegCreateKeyExA",36},{"RegSetValueExA",24}});
   many(0,{{"RegCloseKey",4},{"AllocateAndInitializeSid",44},{"CheckTokenMembership",12},{"FreeSid",4},
-          {"FindWindowA",8},{"GetForegroundWindow",0},{"CreateWindowExA",48},{"IsWindow",4},{"SendMessageA",16},{"UpdateWindow",4},{"InvalidateRect",12},
+          {"FindWindowA",8},{"CreateWindowExA",48},{"IsWindow",4},{"SendMessageA",16},{"UpdateWindow",4},{"InvalidateRect",12},
           {"RegisterClassA",4},{"SetWindowLongA",12},{"SetWindowPos",28},{"BeginPaint",8},{"EndPaint",8},{"DefWindowProcA",16},{"GetDC",4},{"ReleaseDC",8},
           {"DrawTextW",20},{"DestroyWindow",4},{"SetLayeredWindowAttributes",16},{"GetMessageA",16},{"TranslateMessage",4},{"DispatchMessageA",4},
           {"LoadImageA",24},{"LoadBitmapA",8},{"LoadCursorA",8},{"SystemParametersInfoA",16},{"EnumDisplayDevicesA",16},{"GetWindowInfo",8},

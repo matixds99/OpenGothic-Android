@@ -378,7 +378,17 @@ void Vm::setupWindows3() {
     writeWide(c.arg(2),exe);
     return uint32_t(exe.size());
     });
-  bind("GetWindowTextA",12,[this](C& c) -> uint32_t { if(int32_t(c.arg(2))>0) mem.write<uint8_t>(c.arg(1),0); return 0; });
+  // the title of the window of the game, as the one of the program of the player (New Balance looks for it in the window in the front)
+  bind("GetWindowTextA",12,[this](C& c) -> uint32_t {
+    const int32_t max = int32_t(c.arg(2));
+    if(max<=0)
+      return 0;
+    std::string title = c.arg(0)==GameWindow ? (engine>=3 ? "Gothic II - 2.6 (fix)" : "Gothic - 1.08k_mod") : "";
+    if(int32_t(title.size())>=max)
+      title.resize(size_t(max-1));
+    mem.copyIn(c.arg(1),title.c_str(),uint32_t(title.size()+1));
+    return uint32_t(title.size());
+    });
   bind("ReadConsoleW",20,constant(0));
   bind("_beginthreadex",0,[this](C&) { return nextHandle += 4; }); // a thread is never run
   bind("_invalid_parameter_noinfo",0,constant(0));

@@ -14,7 +14,9 @@ function createPointer({ union, display, views }) {
 
     /// a mouse is shown: a window with the picture of a cursor, or the mouse of Windows (ShowCursor: the windows of New Balance,
     /// crafting, alchemy, the runes, the statistics). An APK without union.cursorShown knows only the first
-    const shown = () => views.hasCursor() || (typeof union.cursorShown === "function" && union.cursorShown());
+    /// only with a window of the plugin on the screen: a plugin shows the mouse of Windows for other things too (the window of the game is
+    /// not in the front), and the controls of the game must not be gone then
+    const shown = () => views.hasCursor() || (typeof union.cursorShown === "function" && union.cursorShown() && views.hasWindow());
 
     function moveTo(x, y) {
         const s = display.size();

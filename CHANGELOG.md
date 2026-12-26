@@ -5,6 +5,15 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.32 + APK: sterowanie zostaje (okno gry jest na wierzchu)
+
+- Po 0.9.31 zniknęło sterowanie: New Balance pokazuje mysz Windows, gdy okno gry nie jest na wierzchu — `GetForegroundWindow` dawał 0,
+  a tytuł okna nie był „Gothic II - 2.6 (fix)”. Wtedy Onion oddawał dotyk oknu wtyczki, którego nie było.
+- APK: `GetForegroundWindow` daje okno gry, `GetWindowTextA` jego tytuł z programu gracza (`common/union/unionvm.cpp`,
+  `common/union/winapi2.cpp`).
+- `lib/pointer.js`: mysz Windows przejmuje dotyk tylko wtedy, gdy na ekranie jest okno wtyczki z obrazkiem, większe niż 1/16 ekranu
+  (`views.hasWindow()`), więc sterowanie zostaje także ze starszym APK.
+
 ### 0.9.31 + APK: dotyk dla okien wtyczek, które pokazują mysz Windows
 
 - Okna New Balance (alchemia, crafting, stół runiczny, statystyki, menu pomocy) nie rysują kursora jako okna gry: pokazują mysz

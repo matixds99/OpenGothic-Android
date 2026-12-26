@@ -997,6 +997,9 @@ void Vm::setupWindows() {
     cursorCount = std::clamp(cursorCount + (c.arg(0)!=0 ? 1 : -1),-64,64);
     return uint32_t(cursorCount);
     });
+  // the window of the game is in the front: New Balance shows the mouse of Windows when another window is (GetForegroundWindow 0, or a
+  // title that is not the one of the game), the controls of the game were gone then
+  bind("GetForegroundWindow",0,constant(GameWindow));
   bind("GetCursorInfo",4,[this](C& c) -> uint32_t {
     const uint32_t info[5] = {20u, cursorCount>=0 ? 1u : 0u, cursorCount>=0 ? 0x10003u : 0u, cursorX, cursorY};   // CURSOR_SHOWING, IDC_ARROW
     mem.copyIn(c.arg(0),info,sizeof(info));

@@ -288,6 +288,8 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         /// the plugin that runs now, the windows that it makes are its own
         by(name) { maker = name; },
         hasCursor,
+        /// a window of a plugin with a picture covers a part of the screen (a menu of New Balance: alchemy, crafting, the runes)
+        hasWindow: () => state(screenPtr).children.some(c => { if (gone.has(c) || hidden.has(state(c).maker) || get(c, "texture") === 0) return false; const p = place(c); return p.width * p.height > VIRTUAL * VIRTUAL / 16; }),
         /// the player wants the window with the mouse gone and the plugin does not close it: what covers the screen is not shown until it is opened anew
         close() {
             for (const c of state(screenPtr).children) { const p = place(c); if (blitName(c).back.includes("CURSOR") || p.width * p.height > VIRTUAL * VIRTUAL / 16) gone.add(c); }
