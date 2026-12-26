@@ -1,6 +1,7 @@
 // Host-side test of the JavaScript mods. It does not need the game:
 //   see tests/mods/README.md for the command
 #include "scripting/modhost.h"
+#include "scripting/modjs.h"
 
 #include <miniz.h>
 
@@ -108,6 +109,8 @@ int main() {
     ++bound;
     JSValue g = JS_GetGlobalObject(ctx);
     JS_SetPropertyStr(ctx,g,"answer",JS_NewInt32(ctx,42));
+    // a function of the game that throws an exception of C++
+    js::fn(ctx,g,"gameThrows",[](JSContext*, JSValueConst, int, JSValueConst*) -> JSValue { throw std::runtime_error("no such thing"); },0);
     JS_FreeValue(ctx,g);
     };
   host.scan();
@@ -213,6 +216,34 @@ int main() {
   std::thread endless([&] { host.evaluate(*host.find("alpha"),"const f = () => f() + 1; f()",ok); });
   endless.join();
   CHECK(!ok);
+  CHECK(host.evaluate(*host.find("alpha"),"deep(40)",ok)=="40" && ok);
+  }
+
+  // an error is read without running code of the mod: getters, proxies and toString may fail themselves
+  {
+  host.clearLog();
+  bool ok = false;
+  host.evaluate(*host.find("alpha"),R"js(
+    events.on('bad', kind => {
+      if (kind.value === 1) throw { get message() { throw new Error('again'); } };
+      if (kind.value === 2) throw new Proxy({}, { get() { for (;;) {} } });
+      if (kind.value === 3) { const e = new Error('looping'); e.toString = () => { for (;;) {} }; throw e; }
+      if (kind.value === 4) for (;;) {}
+      if (kind.value === 5) { try { gameThrows(); } catch (e) { console.log('caught ' + e.message); } throw new Error('after the game'); }
+    }); 0)js",ok);
+  CHECK(ok);
+  for(int kind=1; kind<=5; ++kind)
+    host.emit("bad",[kind](JSContext* ctx) {
+      JSValue o = JS_NewObject(ctx);
+      JS_SetPropertyStr(ctx,o,"value",JS_NewInt32(ctx,kind));
+      return o;
+      });
+  CHECK(logged(host,"an object that is not an Error"));
+  CHECK(logged(host,"Error: looping"));
+  CHECK(logged(host,"interrupted (the script took too long)"));
+  CHECK(logged(host,"caught an error of the game: no such thing"));
+  CHECK(logged(host,"Error: after the game"));
+  CHECK(host.find("alpha")->isRunning());
   CHECK(host.evaluate(*host.find("alpha"),"deep(40)",ok)=="40" && ok);
   }
 

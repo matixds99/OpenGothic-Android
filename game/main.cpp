@@ -31,6 +31,7 @@
 #include "gothic.h"
 #include "build.h"
 #include "commandline.h"
+#include "scripting/modhost.h"
 
 #include <dmusic.h>
 
@@ -145,6 +146,8 @@ int main(int argc,const char** argv) {
     Tempest::Log::e("unable to setup logfile - fallback to console log");
     }
   CrashLog::setup();
+  // the mod and the function of the scripts that runs, when the process dies in a mod
+  CrashLog::setNote(&Scripting::ModHost::currentCall);
 
   zenkit::Logger::set(zenkit::LogLevel::INFO, [] (zenkit::LogLevel lvl, const char* cat, const char* message) {
     (void)cat;

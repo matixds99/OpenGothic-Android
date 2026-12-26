@@ -230,9 +230,20 @@ void CrashLog::setGpu(std::string_view name) {
   }
 
 static void (*logFlush)() = nullptr;
+static const char* (*noteOf)() = nullptr;
 
 void CrashLog::setLogFlush(void (*fn)()) {
   logFlush = fn;
+  }
+
+void CrashLog::setNote(const char* (*fn)()) {
+  noteOf = fn;
+  }
+
+static void writeNote(std::ostream& out) {
+  const char* note = noteOf==nullptr ? nullptr : noteOf();
+  if(note!=nullptr && note[0]!='\0')
+    out << "in a mod: " << note << std::endl;
   }
 
 void CrashLog::dumpStack(const char *sig, const char *extGpuLog) {
@@ -247,6 +258,7 @@ void CrashLog::dumpStack(const char *sig, const char *extGpuLog) {
 
   std::cout.setf(std::ios::unitbuf);
   std::cout << std::endl << "---crashlog(" <<  sig   << ")---" << std::endl;
+  writeNote(std::cout);
   writeSysInfo(std::cout);
   tracebackGpu(std::cout, extGpuLog);
 #if defined(__cpp_lib_stacktrace)
@@ -267,6 +279,7 @@ void CrashLog::dumpStack(const char *sig, const char *extGpuLog) {
 #if defined(__ANDROID__)
   writeFault(fout);
 #endif
+  writeNote(fout);
   writeSysInfo(fout);
   tracebackGpu(fout, extGpuLog);
 #if defined(__cpp_lib_stacktrace)

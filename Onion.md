@@ -84,6 +84,13 @@ Dziś są to: wybór modyfikacji i osobne zapisy dla każdej z nich, archiwa w R
 
 Pliki exe i DLL pochodzą z gry i z Uniona gracza. **Nie ma ich w repozytorium ani w APK**, a gra tylko je czyta.
 
+### Który kafelek
+
+Union działa tylko w silniku OpenGothic z gałęzi `Onion`. Kafelek **New Balance** uruchamia osobny silnik autora moda (`nb/`, gałąź `touch-ui`),
+który Uniona nie ma: log pisze wtedy `This build of the game has no Union` i `NB summary`. New Balance z Unionem uruchamia się kafelkiem
+**Gothic II** z folderem New Balance, wybierając w oknie startu mod `GothicII.ini`. Log pisze wtedy `mod of the installation: GothicII.ini`
+i `started Union`.
+
 ### Budowanie APK w Termux
 
 ```bash
@@ -361,7 +368,8 @@ Osobny silnik New Balance (`nb/`) to inny projekt. Union go nie używa i nie zmi
 | Klawisze New Balance w trakcie gry (przyciski na ekranie) | do zrobienia | |
 | Przycięcia w grze (20–45 kl./s) | według logu 0.9.8 zwalnia ruch świata (50–78 ms), nie wtyczki; nowy APK rozbije go na części w linii `[frames]` | |
 | Biały ekran wczytywania nowej gry | `LOADING.TGA` wczytuje się (512x512); nowy APK rysuje go z przezroczystością na czarnym tle | |
-| Czarny ekran w rozmowie z Xardasem (New Balance) | kamera `EVT_START_CAM` bez punktów celu miała kąty NaN; naprawione w nowym APK | |
+| Czarny ekran w rozmowie z Xardasem (New Balance) | kamera `EVT_START_CAM` bez punktów celu miała kąty NaN; działa na telefonie | APK 25.12 |
+| Wywrotka przy `Wld_InsertNpc` → `B_RefreshAtInsert` → funkcja z DLL (`SIGSEGV`, adres `0x18`) | gra padała przy zapisie błędu skryptu do logu; nowy APK zapisuje błąd bez wykonywania kodu moda, a `crash.log` podaje linię `in a mod:` | |
 | Kroniki Myrtany: `OCNPC.INVENTORY2_OCITEMCONTAINER_CONTENTS` przy starcie | Ikarus nie miał listy przedmiotów postaci; naprawione w nowym APK | |
 | Mody z Ikarusem o 53–74 tys. symboli nie startowały (`std::bad_alloc`) | blok symboli zajmował adresy programu gry; naprawione w nowym APK | |
 | Skrypty `System/Autorun` (`BLANK.D`, `BassMusicController`) | nie wchodziły przez brak pamięci; naprawione, czeka na telefon | 0.9.8 |
@@ -381,6 +389,8 @@ Osobny silnik New Balance (`nb/`) to inny projekt. Union go nie używa i nie zmi
 | `zVideoSubtitles` (napisy w filmach) | wczytuje się, jej miejsca w silniku jeszcze nie działają | |
 | `zLocalizedLogEntries` (wpisy w dzienniku) | wczytuje się, jej miejsca w silniku jeszcze nie działają | |
 | `GothicEngineImproveLoadSpeed`, `zGamepad`, `JoyShockLibrary`, `zMouseFix`, `zBinkFix`, `zUnionUtils` | niepotrzebne w OpenGothic | |
+| Start bez czerwonej ramki (`OCNPC.INVENTORY2_OCITEMCONTAINER_CONTENTS`) | działa na telefonie | APK 25.12 |
+| Rozmowy z postaciami | nie da się z nikim porozmawiać; czeka na log z próby rozmowy | |
 
 Skrypty Kronik korzystają z Ikarusa i LeGo. Te obsługuje sam OpenGothic, bez Uniona, patrz [docs/IKARUS.md](docs/IKARUS.md).
 
@@ -393,6 +403,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 26.12.2026 | 0.9.11 | komunikat w silniku New Balance (bez Uniona) wskazuje kafelek Gothic II; nowy APK: błąd skryptu moda nie wywraca gry | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.10 | wspólna pamięć Ikarusa i Uniona (nowy APK), obiekt postaci jest jej wskaźnikiem dla obu stron | czeka na sprawdzenie |
 | 25.12.2026 | 0.9.9 | łatki z `System/` w VDF, zmienne i `IF` w łatkach, kod starego silnika nie jest zmieniany, zasady gry z `AB_Patch.patch` | czeka na sprawdzenie |
 | 25.12.2026 | 0.9.8 | pamięć kompilatora, `SearchVobByName` dla wtyczek, `namespace` w menu wtyczek | skrypty `System/Autorun` wchodzą; `Union.patch` psuje postacie `UNION_ABI` |
@@ -436,6 +447,8 @@ Czego szukać w `log.txt`:
 | `the picture of the loading ...` | obrazek ekranu wczytywania: jego rozmiar i format albo powód, dla którego go nie ma |
 | `the rest R (N passes waited for the GPU)` w `[frames]` | czas najdłuższej klatki poza zmierzonymi częściami i ile razy czekała na kartę |
 | `The plugins that run as DLL have stopped` | stanęły wszystkie DLL, powód jest w tej samej linii |
+| `in a mod: union: B_...` w `crash.log` | gra padła w trakcie funkcji skryptu, na którą odpowiadał mod (nowy APK) |
+| `This build of the game has no Union` | to nie jest silnik Onion, np. kafelek New Balance z silnikiem autora moda, patrz [Który kafelek](#który-kafelek) |
 
 ## Dla programistów
 

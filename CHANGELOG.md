@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.11: błąd skryptu moda nie wywraca gry (nowy APK)
+
+- **Naprawione**: New Balance w OpenGothic padał (`SIGSEGV`, adres `0x18`) przy `Wld_InsertNpc` → `B_RefreshAtInsert` → funkcja z DLL. Funkcja
+  zgłosiła błąd, a gra wywracała się przy jego zapisie do logu. Opis błędu powstaje teraz bez wykonywania kodu moda (bez `toString`,
+  getterów i Proxy), a wyjątek C++ z funkcji gry dla skryptów staje się błędem skryptu, zamiast przejść przez QuickJS.
+- `crash.log` ma linię `in a mod: <mod>: <funkcja skryptu>`, gdy gra padła w trakcie funkcji, na którą odpowiadał mod.
+- Log silnika New Balance (kafelek **New Balance**) nie ma Uniona. Moduł pisze teraz, że Union działa z kafelka **Gothic II** z modem
+  `GothicII.ini` ([Onion.md](Onion.md#który-kafelek)).
+- Test: `tests/mods/modhost_test.cpp` (błędy z getterem, Proxy, pętlą w `toString`, przerwaniem i wyjątkiem C++).
+
 ### 0.9.10: wspólna pamięć Ikarusa i Uniona (nowy APK)
 
 - Pamięć skryptów Ikarusa i LeGo oraz pamięć wtyczek Uniona to teraz jedna przestrzeń adresowa, jak jeden proces na komputerze. Ikarus czyta

@@ -251,28 +251,35 @@ bool game::scriptCall(zenkit::DaedalusVm& vm, zenkit::DaedalusSymbol& sym) {
       else if(auto* s = std::get_if<std::string>(&v)) a.push_back(JS_NewString(ctx,gameToUtf8(*s).c_str()));
       else                                            a.push_back(wrapInstance(ctx,std::get<3>(v).get()));
       }
-    JSValue fn = JS_DupValue(ctx,mod->externals[lowerCase(sym.name())]);
-    JSValue r  = host.invoke(*mod,fn,JS_UNDEFINED,int(a.size()),a.data(),sym.name());
+    auto    found = mod->externals.find(lowerCase(sym.name()));
+    JSValue fn    = found==mod->externals.end() ? JS_UNDEFINED : JS_DupValue(ctx,found->second);
+    JSValue r     = host.invoke(*mod,fn,JS_UNDEFINED,int(a.size()),a.data(),sym.name());
     calling = last;
-    if(JS_IsNumber(r) || JS_IsBool(r))
-      JS_ToFloat64(ctx,&number,r);
-    else if(JS_IsString(r))
-      text = utf8ToGame(js::str(ctx,r));
-    else if(JS_IsObject(r))
-      who = resolveNpc(ctx,r);
-    answered = !JS_IsUndefined(r) && !JS_IsException(r);       // undefined: the mod cannot answer it now
-    // an error of the script comes again at every call, some are called thousands of times: a few are enough to know it
-    if(JS_IsException(r) && ++mod->externalErrors[sym.name()]>=3) {
-      if(auto it=mod->externals.find(lowerCase(sym.name())); it!=mod->externals.end()) {
-        JS_FreeValue(ctx,it->second);
-        mod->externals.erase(it);
-        }
-      host.log(ModHost::LogLine::Warn,mod->manifest.id,"the function "+sym.name()+" is not asked any more, it has failed three times");
+    if(mod->ctx!=ctx) {
+      // the mod has stopped in its call: its values are gone with it, the scripts get 0
+      host.log(ModHost::LogLine::Warn,mod->manifest.id,"the mod has stopped while the scripts called "+sym.name());
       }
-    JS_FreeValue(ctx,r);
-    JS_FreeValue(ctx,fn);
-    for(auto& v:a)
-      JS_FreeValue(ctx,v);
+    else {
+      if(JS_IsNumber(r) || JS_IsBool(r))
+        JS_ToFloat64(ctx,&number,r);
+      else if(JS_IsString(r))
+        text = utf8ToGame(js::str(ctx,r));
+      else if(JS_IsObject(r))
+        who = resolveNpc(ctx,r);
+      answered = !JS_IsUndefined(r) && !JS_IsException(r);       // undefined: the mod cannot answer it now
+      // an error of the script comes again at every call, some are called thousands of times: a few are enough to know it
+      if(JS_IsException(r) && ++mod->externalErrors[sym.name()]>=3) {
+        if(auto it=mod->externals.find(lowerCase(sym.name())); it!=mod->externals.end()) {
+          JS_FreeValue(ctx,it->second);
+          mod->externals.erase(it);
+          }
+        host.log(ModHost::LogLine::Warn,mod->manifest.id,"the function "+sym.name()+" is not asked any more, it has failed three times");
+        }
+      JS_FreeValue(ctx,r);
+      JS_FreeValue(ctx,fn);
+      for(auto& v:a)
+        JS_FreeValue(ctx,v);
+      }
     }
 
   if(!std::isfinite(number))

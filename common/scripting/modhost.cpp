@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 
 #if defined(__ANDROID__) || defined(__linux__)
@@ -369,6 +370,8 @@ void ModHost::stopAll() {
 
 void ModHost::report(Mod& mod, std::string_view what) {
   ++mod.errors;
+  if(mod.ctx==nullptr)
+    return;
   std::string msg = js::exception(mod.ctx);
   if(!what.empty())
     msg = std::string(what)+": "+msg;
@@ -390,15 +393,41 @@ void ModHost::pumpJobs() {
     }
   }
 
+namespace {
+
+/// What a mod does now, for the report of a crash (crash.log): "union: B_REFRESHATINSERT -> ABI_...". One text for all threads, only
+/// one of them runs the mods at a time (the lock of the mods)
+char lastCall[160] = {};
+
+struct CallNote {
+  char before[sizeof(lastCall)];
+  CallNote(const std::string& mod, std::string_view what) {
+    std::memcpy(before,lastCall,sizeof(lastCall));
+    std::snprintf(lastCall,sizeof(lastCall),"%s: %.*s",mod.c_str(),int(std::min<size_t>(what.size(),120)),what.data());
+    }
+  ~CallNote() { std::memcpy(lastCall,before,sizeof(lastCall)); }
+  };
+
+}
+
+const char* ModHost::currentCall() {
+  return lastCall;
+  }
+
 JSValue ModHost::invoke(Mod& mod, JSValueConst fn, JSValueConst self, int argc, JSValueConst* argv, std::string_view what) {
   Lock lock(*this);
+  if(mod.ctx==nullptr)                                      // the mod has stopped
+    return JS_UNDEFINED;
+  CallNote       note(mod.manifest.id,what);
   Mod*           prev = running;
   const uint64_t end  = prev!=nullptr ? deadline : 0;      // a script of the game that a mod has started may call a mod
   running   = &mod;
   deadline  = steadyMs()+callLimitMs;
   JSValue r = JS_Call(mod.ctx,fn,self,argc,argv);
-  if(JS_IsException(r))
+  if(JS_IsException(r)) {
+    deadline = 0;                                           // the report is not a part of the time of the script
     report(mod,what);
+    }
   deadline  = end;
   running   = prev;
   pumpJobs();

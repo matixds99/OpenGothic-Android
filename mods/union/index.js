@@ -384,7 +384,7 @@ const scriptsOf = () => typeof scripts === "undefined" ? { symbol: () => null, t
 function start() {
     runtime = null;
     message = "";
-    if (typeof union === "undefined") { message = "This build of the game has no Union: build the APK from the branch Onion. New Balance has an engine of its own, without Union."; return; }
+    if (typeof union === "undefined") { message = "This build of the game has no Union. The tile New Balance starts the engine of the mod, which has none: start the tile Gothic II with the folder of New Balance and the mod GothicII.ini, in the APK of the branch Onion."; return; }
     plugins = union.list().map(p => ({ ...p, state: "off", detail: "", patches: [], loaded: false, silent: new Set(), error: "" }));
     startWisp();
     startTools();

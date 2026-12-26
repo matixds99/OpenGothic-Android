@@ -13,6 +13,9 @@ class CrashLog final {
     /// writes what the file of the log keeps in its buffer: called first when the process dies (the errors are not written
     /// to the disk one by one, see game/main.cpp)
     static void setLogFlush(void (*fn)());
+    /// what runs now, in words (the mod and the function of the scripts that it answers): written to crash.log. The text must stay
+    /// where it is, it is read in the handler of the signal
+    static void setNote(const char* (*fn)());
 
     /// The memory of the process and of the system (Linux, Android): where a std::bad_alloc comes from, the process, the system or the limit of the mappings
     static std::string memoryInfo();

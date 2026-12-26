@@ -315,6 +315,8 @@ class ModHost final {
     static constexpr size_t MemoryLimit = size_t(192)*1024*1024;
     void     memoryLimit(size_t bytes);
     JSValue invoke(Mod& mod, JSValueConst fn, JSValueConst self, int argc, JSValueConst* argv, std::string_view what);
+    /// the mod and the function of the scripts that runs now ("union: B_REFRESHATINSERT"), empty: none. For crash.log
+    static const char* currentCall();
     void    report(Mod& mod, std::string_view what);
 
     void saveStorage(Mod& mod);
