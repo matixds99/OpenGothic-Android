@@ -109,6 +109,14 @@ const CALLS = [
     { name: "oCMobInter::HasUseWithItem", place: "oCMobInter::HasUseWithItem", this: "mob", args: ["self"], result: "bool" },
     { name: "oCMobLockable::PickLock", place: "oCMobLockable::PickLock", this: "mob", args: ["self", "int:12"], result: "int" },
     { name: "oCMobContainer::Open", place: "oCMobContainer::Open", this: "mob", args: ["self"], result: "void", must: true },
+    // 0.9.41: the items in the hands in the animations (the flask at the table of alchemy, the food), the armor of AI_EquipArmor, a
+    // character taken off a mob at once, a character that goes away from the world
+    { name: "oCNpc::EV_InsertInteractItem", place: "oCNpc::EV_InsertInteractItem", args: ["msg:oCMsgManipulate"], result: "int" },
+    { name: "oCNpc::EV_ExchangeInteractItem", place: "oCNpc::EV_ExchangeInteractItem", args: ["msg:oCMsgManipulate"], result: "int" },
+    { name: "oCNpc::EV_DestroyInteractItem", place: "oCNpc::EV_DestroyInteractItem", args: ["msg:oCMsgManipulate"], result: "int" },
+    { name: "oCNpc::EV_EquipItem", place: "oCNpc::EV_EquipItem", args: ["msg:oCMsgManipulate"], result: "int" },
+    { name: "oCMobInter::InterruptInteraction", place: "oCMobInter::InterruptInteraction", this: "mob", args: ["self"], result: "void", must: true },
+    { name: "oCSpawnManager::DeleteNpc", place: "oCSpawnManager::DeleteNpc", this: "spawnManager", args: ["npc:0"], result: "void", must: true },
 ];
 
 /// `answers`: what the module answers for a function of the engine (address -> {how, fn}), the original of a hook when the game has
@@ -229,7 +237,8 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
         if (cls === "oCMsgMagic") { set(p, cls, "level", i0); set(p, cls, "manaInvested", i1); set(p, cls, "target", target); }
         if (cls === "oCMsgConversation") { setText2(p, cls, "name", text); set(p, cls, "target", target); set(p, cls, "ani", -1); }
         if (cls === "oCMsgMovement") { set(p, cls, "targetVob", target); setText2(p, cls, "targetName", text); }
-        if (cls === "oCMsgManipulate") { setText2(p, cls, "name", text); set(p, cls, "flag", i1); set(p, cls, "targetVob", 0); }
+        // the item by its name, the slot of the hands (ZS_LEFTHAND...) for the items of the animations
+        if (cls === "oCMsgManipulate") { setText2(p, cls, "name", text); setText2(p, cls, "slot", String(args[5] || "")); set(p, cls, "flag", i1); set(p, cls, "targetVob", 0); }
         return p;
     }
 

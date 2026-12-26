@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.41 + APK: przedmioty w ręce, zakładanie przez AI, przerwanie moba, usuwanie postaci
+
+- Nowe miejsca silnika (most):
+  - `oCNpc::EV_InsertInteractItem`, `EV_ExchangeInteractItem`, `EV_DestroyInteractItem`: zdarzenia animacji, w których
+    przedmiot trafia do ręki, zmienia się na inny albo znika, np. menzurka przy stole alchemicznym. Gra robi to, gdy hak wywoła
+    oryginał;
+  - `oCNpc::EV_EquipItem`: `AI_EquipArmor`, z nazwą zbroi jak w oryginale;
+  - `oCMobInter::InterruptInteraction`: postać zdjęta z moba od razu (cios, teleport, scenka). Gra robi to i tak;
+  - `oCSpawnManager::DeleteNpc`: postać znika ze świata. Gra robi to i tak.
+- `lib/hooks.js`: wiadomość `oCMsgManipulate` ma też slot ręki; nowy obiekt `spawnManager` dla haków.
+- Razem działa 75 z 308 haków `UNION_ABI`.
+
 ### 0.9.40: stół alchemiczny przyjmuje bohatera (`oCMobInter::IsAvailable`)
 
 - Hak New Balance `oCMobInter::CanInteractWith` pyta silnik o `oCMobInter::IsAvailable`, czyli czy mob jest wolny. Tej

@@ -1,4 +1,6 @@
 #include "world.h"
+
+#include "scripting/engineplace.h"
 #include "world/objects/vob.h"
 
 #include <functional>
@@ -785,6 +787,10 @@ Npc* World::addNpc(size_t npcInstance, const Tempest::Vec3& at) {
   }
 
 void World::removeNpc(Npc& npc) {
+  // the hooks of the plugins see the character go (oCSpawnManager::DeleteNpc); the game takes it away after them
+  static Scripting::Place deleteNpcPlace("oCSpawnManager::DeleteNpc","npc");
+  if(deleteNpcPlace.isWrapped())
+    deleteNpcPlace(nullptr,{&npc},[] { return int32_t(0); });
   return wobj.removeNpc(npc);
   }
 

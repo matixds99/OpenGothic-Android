@@ -104,7 +104,9 @@ wiedza o tym, co robi New Balance.
 `UNION_ABI` (New Balance) ma 308 haków na funkcje silnika. Hak działa, gdy gra ma w tym miejscu `Scripting::Place` (most w C++), a
 `lib/hooks.js` ma go w `CALLS`, z adresem w `lib/sites.js`. Stan od 0.9.38:
 
-- **Działa: 69** — wiersze `CALLS` w `lib/hooks.js` i tabela w docs/UNION.md. W 0.9.39 doszło 8 haków mobsi (stół
+- **Działa: 75** — wiersze `CALLS` w `lib/hooks.js` i tabela w docs/UNION.md. W 0.9.41 doszło 6: przedmioty w ręce w
+  animacjach (`oCNpc::EV_InsertInteractItem`, `EV_ExchangeInteractItem`, `EV_DestroyInteractItem`), `oCNpc::EV_EquipItem`,
+  `oCMobInter::InterruptInteraction`, `oCSpawnManager::DeleteNpc`. W 0.9.39 doszło 8 haków mobsi (stół
   alchemiczny i runiczny, skrzynie, zamki): `oCMobInter::CanInteractWith`, `StartInteraction`, `StopInteraction`, `CallOnStateFunc`,
   `CanChangeState`, `HasUseWithItem`, `oCMobLockable::PickLock`, `oCMobContainer::Open`. W 0.9.38 doszło 10 małych i widocznych:
   - `CanBeTalkedTo` (rozmowa), `OpenDeadNpc` (łupienie ciała), `DoDropVob` (upuszczanie);
@@ -531,6 +533,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 | 26.12.2026 | 0.9.38 + APK | lista wszystkich haków `UNION_ABI` (działa / małe / średnie / wnętrze silnika); 10 nowych: `CanBeTalkedTo`, `OpenDeadNpc`, `DoDropVob`, `BeamTo`, `EquipBestWeapon`, `RemoveOverlay`, `IsHuman`, `oCGame::Pause`, `Unpause`, `CloseLoadscreen` (61 z 308) | czeka na test |
 | 26.12.2026 | 0.9.39 + APK | haki mobsi: `oCMobInter::CanInteractWith`, `StartInteraction`, `StopInteraction`, `CallOnStateFunc`, `CanChangeState`, `HasUseWithItem`, `oCMobLockable::PickLock`, `oCMobContainer::Open`; mob dla wtyczek jako `oCMobInter` swojej klasy (schemat, stan, funkcje); log haków mobsi bohatera (69 z 308) | hak `CanInteractWith` NB działa, ale mówił „nie”: brakowało `oCMobInter::IsAvailable` |
 | 26.12.2026 | 0.9.40 | `oCMobInter::IsAvailable` dla haków mobsi: stół alchemiczny przyjmuje bohatera, postacie nie ponawiają prób w każdej klatce | czeka na test |
+| 26.12.2026 | 0.9.41 + APK | haki: przedmioty w ręce w animacjach (wkładanie, wymiana, niszczenie), `EV_EquipItem` (`AI_EquipArmor`), `oCMobInter::InterruptInteraction`, `oCSpawnManager::DeleteNpc` (75 z 308) | czeka na test |
 | 26.12.2026 | 0.9.17 | nowy APK: siedem kolejnych miejsc haków (`IsHostile`, `CanSense`, `FreeLineOfSight`, `IsMonster`, `CanDrawWeapon`, `DoDie`, `DoTakeVob`), wszystkie zahaczone przez `UNION_ABI`; pytania gry raz na klatkę | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.16 | nowy APK: miejsca zakładania i zdejmowania przedmiotów i `ChangeAttribute` dla haków wtyczek, liczby od haka idą do oryginału, zagnieżdżone miejsca, `union.define` z `fastcall` (`zCView::GetViewport`), zmiany atrybutów i ochrony z pamięci wtyczki trafiają do gry; wiersz „Scripts” nie jest „failed”, gdy łatki działają w części | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.15 | pełna lista haków bez miejsca w logu; nowy APK: `oCInformationManager::Update` dla Ikarusa (Kroniki), zapis przypisań zmiennych i końca `ZS_Talk` w logu `[talk]` | Kroniki: rozmowy działają z każdym. New Balance: lista 308 haków `UNION_ABI`, `HEDIN_AUTOQUICKLOOT` bez `zCView::GetViewport` |

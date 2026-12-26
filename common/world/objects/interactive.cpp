@@ -18,6 +18,8 @@
 static const std::string mobArgs = Interactive::MOB_ARGS;
 static Scripting::Place canInteractWithPlace ("oCMobInter::CanInteractWith", mobArgs);
 static Scripting::Place startInteractionPlace("oCMobInter::StartInteraction",mobArgs);
+// a character is taken off the mob at once (a hit, a teleport, a cutscene): the game does it after the hooks
+static Scripting::Place interruptInteractionPlace("oCMobInter::InterruptInteraction",mobArgs);
 static Scripting::Place stopInteractionPlace ("oCMobInter::StopInteraction", mobArgs);
 static Scripting::Place callOnStateFuncPlace ("oCMobInter::CallOnStateFunc", mobArgs+",int");
 static Scripting::Place canChangeStatePlace  ("oCMobInter::CanChangeState",  mobArgs+",int,int");
@@ -946,6 +948,8 @@ bool Interactive::detach(Npc &npc, bool quick) {
   for(auto& i:attPos) {
     if(i.user==&npc && (i.attachMode || quick)) {
       if(quick || canQuitAtState(*i.user,state)) {
+        if(quick && interruptInteractionPlace.isWrapped())
+          interruptInteractionPlace(npc,placeArgs(),[] { return int32_t(0); });
         if(!quick) {
           auto sq = npc.setAnimAngGet(Npc::Anim::InteractToStand);
           if(sq==nullptr)

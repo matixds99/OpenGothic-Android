@@ -34,6 +34,8 @@ SITES = {
     "oCMobInter::CanInteractWith": "", "oCMobInter::StartInteraction": "", "oCMobInter::StopInteraction": "",
     "oCMobInter::CallOnStateFunc": "", "oCMobInter::CanChangeState": "", "oCMobInter::HasUseWithItem": "",
     "oCMobLockable::PickLock": "", "oCMobContainer::Open": "",
+    "oCNpc::EV_InsertInteractItem": "", "oCNpc::EV_ExchangeInteractItem": "", "oCNpc::EV_DestroyInteractItem": "",
+    "oCNpc::EV_EquipItem": "", "oCMobInter::InterruptInteraction": "", "oCSpawnManager::DeleteNpc": "",
 }
 # the objects that are made for the hooks (lib/hooks.js): the fields of the class itself, its size and its table of virtual functions.
 # The fields of the base zCEventMessage (subType) are in its own row

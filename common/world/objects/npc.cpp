@@ -56,6 +56,12 @@ static Scripting::Place evPlayAniPlace      ("oCNpc::EV_PlayAni",       "int,npc
 static Scripting::Place evStandUpPlace      ("oCNpc::EV_StandUp",       "int,npc,text,int,int");
 static Scripting::Place evGotoVobPlace      ("oCNpc::EV_GotoVob",       "int,npc,text,int,int");
 static Scripting::Place evUseItemToStatePlace("oCNpc::EV_UseItemToState","int,npc,text,int,int");
+static Scripting::Place evEquipItemPlace     ("oCNpc::EV_EquipItem",     "int,npc,text,int,int");
+// the items in the hands of a character in the animations (the flask at the table of alchemy): {the subtype, none, the item, 0, 0,
+// the slot}; done by the game when the hooks call the original
+static Scripting::Place evInsertInteractItemPlace  ("oCNpc::EV_InsertInteractItem",  "int,npc,text,int,int,text");
+static Scripting::Place evExchangeInteractItemPlace("oCNpc::EV_ExchangeInteractItem","int,npc,text,int,int,text");
+static Scripting::Place evDestroyInteractItemPlace ("oCNpc::EV_DestroyInteractItem", "int,npc,text,int,int,text");
 // the parts of oCNpc::OnDamage: {the attacker, the 8 damages, the spell, do not kill, the kinds of the damage}
 static Scripting::Place onDamageScriptPlace ("oCNpc::OnDamage_Script",  "npc,int,int,int,int,int,int,int,int,int,int,int");
 static Scripting::Place onDamageHitPlace    ("oCNpc::OnDamage_Hit",     "npc,int,int,int,int,int,int,int,int,int,int,int");
@@ -76,7 +82,8 @@ static Scripting::Place equipBestWeaponPlace ("oCNpc::EquipBestWeapon", "int");
 
 // the subtypes of the messages of the original (oNpcMessages.h)
 enum : int32_t { EV_DRAWWEAPON=0, EV_REMOVEWEAPON=3, EV_ATTACKFORWARD=0, EV_ATTACKLEFT=1, EV_ATTACKRIGHT=2, EV_ATTACKRUN=3, EV_PARADE=5,
-                 EV_SHOOTAT=7, EV_CAST=4, EV_PLAYANI=1, EV_STANDUP=11, EV_GOTOVOB=2, EV_USEITEMTOSTATE=15 };
+                 EV_SHOOTAT=7, EV_CAST=4, EV_PLAYANI=1, EV_STANDUP=11, EV_GOTOVOB=2, EV_USEITEMTOSTATE=15, EV_EQUIPITEM=14,
+                 EV_INSERTINTERACTITEM=6, EV_DESTROYINTERACTITEM=9, EV_EXCHANGEINTERACTITEM=11 };
 
 /// a message of the AI at its place: `work` does it (true: done)
 template<class F>
@@ -3053,6 +3060,18 @@ void Npc::tickTimedEvt(Animation::EvCount& ev) {
     return a.time<b.time;
     });
 
+  // an item in the hands: the hooks of the plugins first, the game does it when they call the original
+  auto interactItem = [this](Scripting::Place& place, int32_t subtype, const Animation::EvTimed& e, auto&& work) {
+    if(!place.isWrapped()) {
+      work();
+      return;
+      }
+    place(*this,{subtype,static_cast<Npc*>(nullptr),std::string(e.item),int32_t(0),int32_t(0),std::string(e.slot[0])},[&] {
+      work();
+      return int32_t(1);
+      });
+    };
+
   // https://auronen.cokoliv.eu/gmc/zengin/anims/events/
   for(auto& i:ev.timed) {
     switch(i.def) {
@@ -3063,12 +3082,15 @@ void Npc::tickTimedEvt(Animation::EvCount& ev) {
         break;
         }
       case zenkit::MdsEventType::ITEM_INSERT: {
-        invent.putCurrentToSlot(*this,i.slot[0]);
+        interactItem(evInsertInteractItemPlace,EV_INSERTINTERACTITEM,i,[&] { invent.putCurrentToSlot(*this,i.slot[0]); });
         break;
         }
-      case zenkit::MdsEventType::ITEM_REMOVE:
+      case zenkit::MdsEventType::ITEM_REMOVE: {
+        invent.clearSlot(*this, "", false);
+        break;
+        }
       case zenkit::MdsEventType::ITEM_DESTROY: {
-        invent.clearSlot(*this, "", i.def != zenkit::MdsEventType::ITEM_REMOVE);
+        interactItem(evDestroyInteractItemPlace,EV_DESTROYINTERACTITEM,i,[&] { invent.clearSlot(*this, "", true); });
         break;
         }
       case zenkit::MdsEventType::ITEM_PLACE: {
@@ -3077,14 +3099,16 @@ void Npc::tickTimedEvt(Animation::EvCount& ev) {
         break;
         }
       case zenkit::MdsEventType::ITEM_EXCHANGE: {
-        if(!invent.clearSlot(*this,i.slot[0],true)) {
-          // fallback for cooking animations
-          invent.putCurrentToSlot(*this,i.slot[0]);
-          invent.clearSlot(*this,"",true);
-          }
-        if(auto it = invent.addItem(i.item,1,world())) {
-          invent.putToSlot(*this,it->clsId(),i.slot[0]);
-          }
+        interactItem(evExchangeInteractItemPlace,EV_EXCHANGEINTERACTITEM,i,[&] {
+          if(!invent.clearSlot(*this,i.slot[0],true)) {
+            // fallback for cooking animations
+            invent.putCurrentToSlot(*this,i.slot[0]);
+            invent.clearSlot(*this,"",true);
+            }
+          if(auto it = invent.addItem(i.item,1,world())) {
+            invent.putToSlot(*this,it->clsId(),i.slot[0]);
+            }
+          });
         break;
         }
       case zenkit::MdsEventType::SET_FIGHT_MODE:
@@ -3580,6 +3604,7 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
     case AI_StandUpQuick:   place = &evStandUpPlace;        subtype = EV_STANDUP;        break;
     case AI_GoToNpc:        place = &evGotoVobPlace;        subtype = EV_GOTOVOB;        break;
     case AI_UseItemToState: place = &evUseItemToStatePlace; subtype = EV_USEITEMTOSTATE; break;
+    case AI_EquipArmor:     place = &evEquipItemPlace;      subtype = EV_EQUIPITEM;      break;
     default: break;
     }
   if(place==nullptr || !place->isWrapped()) {
@@ -3588,7 +3613,12 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
     }
   const size_t before = queue.size();
   bool         ran    = false;
-  const int32_t r = (*place)(*this,{subtype,act.target,act.s0,act.i0,act.i1},[&] {
+  // the item of AI_EquipArmor by its name, as in the message of the original
+  std::string text = act.s0;
+  if(act.act==AI_EquipArmor && act.i0>0)
+    if(auto* sym = owner.script().findSymbol(size_t(act.i0)))
+      text = sym->name();
+  const int32_t r = (*place)(*this,{subtype,act.target,text,act.i0,act.i1},[&] {
     ran = true;
     implAiAction(queue,std::move(act),dt);
     return int32_t(queue.size()<=before);

@@ -150,7 +150,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         return ptr;
     }
 
-    let gameMan = 0, docs = 0;
+    let gameMan = 0, docs = 0, spawns = 0;
     const settingsOf = { find: () => undefined };             // options.js
     const attributesOf = c => [c.health, c.maxHealth, c.mana, c.maxMana, c.strength, c.dexterity];
     const paintedAt = new Map(), vars = new Map();           // address -> the frame; the AIVAR that are in the memory
@@ -746,6 +746,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
             if (name === "infoManager") return infoPtr;
             if (name === "dialogChoice") return infoPtr === 0 ? 0 : u32(infoPtr + fields.oCInformationManager.DlgChoice);
             if (name === "documentManager") { if (docs === 0) docs = union.alloc(0x40); return docs; }
+            if (name === "spawnManager") { if (spawns === 0) spawns = union.alloc(0x40); return spawns; }
             return 0;
         },
         /// While a world is loaded there are no frames, and a character changes from one call to the next
