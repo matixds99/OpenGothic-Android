@@ -28,6 +28,8 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/pointer.js` | a finger as the mouse of the plugins, while one of them shows a cursor |
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
+| `mods/union/lib/gamesettings.js` | the settings that a plugin draws itself over an empty page of the options (New Balance: *Ustawienia gry*), as a page of the mod |
+| `mods/union/lib/itemdata.js` | the fields of an item from the scripts, for the items that a plugin makes from the number of an instance |
 | `mods/union/lib/tab.js` | the tab *Union* in the window of the mods: a tab for every plugin with its state and its settings |
 | `mods/union/lib/menus.js`, `daedalus.js` | the menus that the plugins bring (`.D` with `Parser = Menu`), and the part of Daedalus that they need |
 | `mods/union/lib/xpbar.js` | the bar of `Union_XP_Bar`, with its place on the screen of a phone |

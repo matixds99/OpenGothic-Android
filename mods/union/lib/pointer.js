@@ -27,7 +27,7 @@ const dikOf = name => { const c = DIK.get(name); return c === undefined ? 0 : c[
 
 function createPointer({ union, display, views, busy = () => false }) {
     let down = new Set(), waiting = [];                 // keys of this frame, and the ones of the next frames
-    let from = null, wheelAt = 0, moved = false, closing = 0, on = false;
+    let from = null, wheelAt = 0, moved = false, closing = 0, on = false, wasBusy = false;
     let moveX = 0, moveY = 0, last = null;             // how far the finger has moved since the plugins asked (zCInput::GetMousePos)
     let fresh = new Set(), toggled = new Set();         // the keys of the keyboard pressed since the last frame of the plugins, in it
     const keyboard = typeof input !== "undefined" && input && typeof input.isDown === "function" ? input : null;
@@ -86,6 +86,9 @@ function createPointer({ union, display, views, busy = () => false }) {
         },
         /// after a frame of the plugins. A key is down for one of their frames, then up for one
         next() {
+            const isBusy = busy();
+            if (isBusy && !wasBusy && views.reopen) views.reopen();
+            wasBusy = isBusy;
             on = shown();
             if (!on) { waiting = []; from = null; closing = 0; }
             if (closing > 0 && --closing === 0) { views.close(); on = shown(); }

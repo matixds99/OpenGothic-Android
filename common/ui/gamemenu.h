@@ -11,6 +11,7 @@
 #include <array>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "game/savegameheader.h"
@@ -146,6 +147,7 @@ class GameMenu : public Tempest::Widget {
       int                   active  = -1;
       GameMenu*             pane    = nullptr;
       std::vector<Scripting::MenuPageRef> pages; // the pages of the mods, under the categories
+      std::unordered_map<size_t,Scripting::MenuPageRef> instead; // category -> the page of a mod in place of its menu
       ScriptPage*           page    = nullptr;   // the page of a mod is open, then there is no pane
       };
     OptionsView                           optView;

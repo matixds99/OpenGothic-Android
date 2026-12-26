@@ -326,6 +326,8 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         close() {
             for (const c of state(screenPtr).children) { const p = place(c); if (blitName(c).back.includes("CURSOR") || p.width * p.height > VIRTUAL * VIRTUAL / 16) gone.add(c); }
         },
+        /// the hero uses a mob anew: the windows that the player has closed may be shown again, the plugin keeps some of them (its cursor)
+        reopen() { gone.clear(); },
         hide(name) { hidden.add(name); },
         partOff(name) { broken.add(name); },
         /// how much is drawn so far, and the windows that stay on the screen

@@ -1,6 +1,7 @@
 #include "gamemenu.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 
 #include "ui/menuroot.h"
@@ -68,6 +69,21 @@ int GameMenu::optionsCount() const {
   return int(optView.cats.size()+optView.pages.size());
   }
 
+/// The menu that a button of a category opens
+static std::string targetOf(const zenkit::IMenuItem& h) {
+  std::string target;
+  for(size_t a=0; a<zenkit::IMenuItem::select_action_count; ++a)
+    if(h.on_sel_action[a]==int(zenkit::MenuItemSelectAction::START_MENU))
+      target = h.on_sel_action_s[a];
+  return target;
+  }
+
+static bool sameMenu(std::string_view a, std::string_view b) {
+  return !a.empty() && std::equal(a.begin(),a.end(),b.begin(),b.end(),[](char x, char y) {
+    return std::toupper(uint8_t(x))==std::toupper(uint8_t(y));
+    });
+  }
+
 /// The categories are the buttons of the menu that open another menu. The menu of the chosen one is made as a part of this screen.
 void GameMenu::optionsUpdate() {
   if(!optView.built && vm!=nullptr) {
@@ -83,7 +99,17 @@ void GameMenu::optionsUpdate() {
         }
       }
     // the pages of the mods stand under the categories of the game
-    optView.pages = Scripting::ModHost::inst().menuPages();
+    optView.pages.clear();
+    optView.instead.clear();
+    for(auto& page:Scripting::ModHost::inst().menuPages()) {
+      // a page that comes in place of a menu of the game has the category of that menu
+      const auto cat = std::find_if(optView.cats.begin(),optView.cats.end(),[&](uint32_t i) {
+        return sameMenu(page.replaces,targetOf(*hItems[i].handle));
+        });
+      if(cat==optView.cats.end())
+        optView.pages.push_back(page); else
+        optView.instead[size_t(cat-optView.cats.begin())] = page;
+      }
     if(optionsCount()>0)
       optionsSelect(0);
     }
@@ -107,13 +133,14 @@ void GameMenu::optionsSelect(int category) {
   if(category==optView.active && (optView.pane!=nullptr || optView.page!=nullptr))
     return;
 
-  if(size_t(category)>=optView.cats.size()) {
+  const auto instead = optView.instead.find(size_t(category));
+  if(size_t(category)>=optView.cats.size() || instead!=optView.instead.end()) {
     removeAllWidgets();
     optView.pane   = nullptr;
     optView.active = category;
     static const char* names[] = {"en","de","pl","ru","fr","es","it","cs"};
     const int  lang = Gothic::settingsGetI("GAME","language");
-    optView.page = new ScriptPage(optView.pages[size_t(category)-optView.cats.size()],
+    optView.page = new ScriptPage(instead!=optView.instead.end() ? instead->second : optView.pages[size_t(category)-optView.cats.size()],
                                   scanPolish() ? "pl" : lang>=0 && lang<8 ? names[lang] : "en");
     addWidget(optView.page);
     const auto r = optionsPaneRect();
@@ -123,11 +150,8 @@ void GameMenu::optionsSelect(int category) {
     return;
     }
 
-  const auto& h = hItems[optView.cats[size_t(category)]].handle;
-  std::string target;
-  for(size_t a=0; a<zenkit::IMenuItem::select_action_count; ++a)
-    if(h->on_sel_action[a]==int(zenkit::MenuItemSelectAction::START_MENU))
-      target = h->on_sel_action_s[a];
+  const auto& h      = hItems[optView.cats[size_t(category)]].handle;
+  const auto  target = targetOf(*h);
   if(target.empty())
     return;
 
@@ -291,6 +315,10 @@ void GameMenu::paintPanel(Painter& p) {
     if(type==zenkit::MenuItemType::INPUT && control.handle->on_chg_set_option_section=="KEYS") {
       const std::string keys{std::string_view(KeyCodec::keysStr(Gothic::settingsGetS(control.handle->on_chg_set_option_section,control.handle->on_chg_set_option)))};
       fValue.drawText(p,g.trackX0,yc+fValue.pixelSize()/2,fit(fValue,keys,g.valueR-g.trackX0));
+      } else
+    if(type==zenkit::MenuItemType::INPUT && !control.handle->text[0].empty()) {
+      // a key that is only a text of the menu (the additional keys of New Balance), as the original menu shows it
+      fValue.drawText(p,g.trackX0,yc+fValue.pixelSize()/2,fit(fValue,control.handle->text[0],g.valueR-g.trackX0));
       } else {
       // a button that opens a menu
       panelButton(p,g,H,yc);

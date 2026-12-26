@@ -18,7 +18,7 @@ const NEAR = 3000, SOME = 4, EVERY = 500;                    // cm around the he
 
 /// `game` has the objects of the game: {player, npcs, focus}. `makeText(ptr, text)` makes a zSTRING, `textOf(ptr)` reads one,
 /// `symbol(name)` looks into the scripts, `weaponMode(who)` is oCNpc::fmode
-function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log, sound, nameOf }) {
+function createObjects({ itemData = null, setText = null, union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log, sound, nameOf }) {
     const { fields, vtables, classes, functions, own, variables, silent, empty, animations } = tables[gothic];
     const N = fields.oCNpc, I = fields.oCItem, G = fields.oCGame, W = fields.oCWorld, V = fields.oCNpcInventory, M = fields.oCMobInter;
     const u32 = union.u32, f32 = union.f32;
@@ -105,6 +105,34 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         putText(ptr, s, I.objectName, i.instance);
         putText(ptr, s, I.name, i.name);
         putText(ptr, s, I.description, i.description || i.name);
+        return ptr;
+    }
+
+    // --- the items that a plugin makes from the number of an instance (lib/itemdata.js)
+    const KEPT = 64;                                         // of one instance: a plugin may make them again and again and never let one go
+    const madeItems = new Map();                             // index -> {all: [address], next}
+    const freeItems = new Set();                             // the ones that the plugins have let go (zCObject::Release): the next ones
+    /// the fields of the scripts go into the object, as oCItem::InitByScript does
+    function fillItem(ptr, index, count) {
+        const data = itemData === null ? null : itemData.of(index), instance = data !== null ? data.instance : nameOf(index).toUpperCase();
+        for (const f of data === null ? [] : data.fields) if (f.text === null) u32(ptr + I.idx + f.at, f.number); else setText(ptr + I.idx + f.at, f.text);
+        if (data === null) setText(ptr + I.description, instance);
+        // the category is among the flags too
+        u32(ptr + I.flags, u32(ptr + I.flags) | u32(ptr + I.mainflag));
+        u32(ptr + I.instanz, index);
+        u32(ptr + I.amount, Math.max(1, count));
+        setText(ptr + I.objectName, instance);
+        items.set(ptr, { instance, owner: "", count: Math.max(1, count), made: true });
+    }
+    function newItem(index) {
+        if (index < 0 || nameOf(index) === "") return 0;
+        let made = madeItems.get(index);
+        if (made === undefined) madeItems.set(index, made = { all: [], next: 0 });
+        let ptr = made.all.find(p => freeItems.delete(p));
+        if (ptr === undefined && made.all.length >= KEPT) ptr = made.all[made.next++ % KEPT];
+        if (ptr === undefined) { made.all.push(ptr = make("oCItem")); u32(ptr + I.type, VOB.item); }
+        u32(ptr + 4, 1);
+        fillItem(ptr, index, 1);
         return ptr;
     }
 
@@ -398,14 +426,12 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         tickTimer(0);
         gameMan = globals.gameMan;
         u32(gameMan + fields.CGameManager.savegameManager, union.alloc(0x100));
-        answer("oCObjectFactory::CreateItem", "", (self, index) => {
-            const ptr = make("oCItem");
-            u32(ptr + I.type, VOB.item);
-            u32(ptr + I.instanz, index);
-            u32(ptr + I.amount, 1);
-            for (const at of [I.name, I.nameID, I.description, I.objectName]) makeText(ptr + at, "");
-            return ptr;
-        });
+        answer("oCObjectFactory::CreateItem", "", (self, index) => newItem(index | 0));
+        answer("oCItem::InitByScript", "", (self, index, count) => { fillItem(self, index | 0, count | 0); return 0; });
+        // the kind of the thing and its instance, by the number or by the name: a plugin makes an item to read what it is
+        // (what a recipe gives, what a mob wants)
+        answer("oCWorld::CreateVob", "(zTVobType,int)", (self, kind, index) => kind === VOB.item ? newItem(index | 0) : 0);
+        answer("oCWorld::CreateVob", "zSTRING", (self, kind, name) => { const s = kind === VOB.item ? symbol(textOf(name)) : null; return s === null ? 0 : newItem(s.index); });
         answer("oCObjectFactory::CreateNpc", "", () => make("oCNpc", engine.npc.size));
         const asNpc = self => { u32(self, vtables.oCNpc); u32(self + 4, 1); u32(self + N.type, VOB.npc); return self; };
         answer("oCNpc::oCNpc", "", asNpc);
@@ -439,7 +465,11 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         answer("zCClassDef::ObjectCreated", "", () => 0);
         answer("zCClassDef::ObjectDeleted", "", () => 0);
         // the pictures of the game are never taken away
-        answer("zCObject::Release", "", self => { const n = u32(self + 4); if (n > 1) u32(self + 4, n - 1); return Math.max(1, n - 1); });
+        answer("zCObject::Release", "", self => {
+            const own = items.get(self);
+            if (own !== undefined && own.made === true && u32(self + 4) <= 1) { freeItems.add(self); return 0; }
+            const n = u32(self + 4); if (n > 1) u32(self + 4, n - 1); return Math.max(1, n - 1);
+        });
         answer("zCObject::SetObjectName", "", (self, name) => { makeText(self + N.objectName, textOf(name)); return 1; });
 
         // --- a character

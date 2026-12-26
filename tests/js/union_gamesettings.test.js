@@ -1,0 +1,62 @@
+// The settings that a plugin draws itself over an empty page of the options (mods/union/lib/gamesettings.js)
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert");
+const { createGameSettings } = require("../../mods/union/lib/gamesettings.js");
+
+function make(scripts, kept = {}) {
+    const values = new Map(), state = { kept, restarted: 0, values };
+    state.page = createGameSettings({
+        plugin: "UNION_ABI.DLL", text: name => scripts[name] || null, value: (s, k) => values.has(`${s}.${k}`) ? values.get(`${s}.${k}`) : null,
+        set: (s, k, v) => values.set(`${s}.${k}`, v), restart: () => ++state.restarted, keep: { get: () => state.kept, set: t => { state.kept = t; } }
+    });
+    return state;
+}
+
+const SCRIPTS = {
+    RX_MENU_SETTINGS_TITLE: "Ustawienia", RX_MENU_TOGGLE_ON: "wł.", RX_MENU_TOGGLE_OFF: "wył.", RX_MENU_CAT_0: "Interfejs", RX_MENU_CAT_4: "Gniew Beliara",
+    RX_MENU_TITLE_STR_SHOW_BUFFS: "Lista efektów", RX_MENU_DESC_STR_SHOW_BUFFS: "Lista działających efektów", RX_MENU_TITLE_STR_SHOW_SKIP_LOGO: "Pomiń logo",
+    RX_MENU_TITLE_STR_BR_VISUAL_SHOW: "Pasek", RX_MENU_STR_DETAILS_BR_POS: "nie|z lewej|z prawej"
+};
+
+test("game settings: the names come from the scripts, the values are the ones of the plugin", () => {
+    const s = make(SCRIPTS), top = s.page.view("pl");
+    assert.equal(s.page.page, "MENU_OPT_CONTROLS_NEWOPTIONS");
+    assert.equal(top.title, "Ustawienia");
+    assert.deepEqual(top.rows.map(r => [r.id, r.type, r.label]), [["open 0", "button", "Interfejs"], ["open 4", "button", "Gniew Beliara"]], "only what this version of the scripts has");
+
+    s.page.change("open 0");
+    let page = s.page.view("pl");
+    assert.equal(page.back, true);
+    assert.deepEqual(page.rows.map(r => [r.label, r.value]), [["Lista efektów", true], ["Pomiń logo", false]], "what the plugin takes when nothing is set");
+    assert.deepEqual(page.rows[0].items, ["wył.", "wł."]);
+
+    s.values.set("AST.bSkipLogo", "1");             // a text of Gothic.ini
+    assert.equal(s.page.view("pl").rows[1].value, true);
+    s.page.change("set AST.bShowBuffInfo", false);
+    assert.equal(s.values.get("AST.bShowBuffInfo"), 0);
+    page = s.page.view("pl");
+    assert.equal(page.rows[0].id, "restart");
+    s.page.change("restart");
+    assert.equal(s.restarted, 1);
+
+    s.page.change("back");
+    s.page.change("open 4");
+    const choice = s.page.view("pl").rows[0];
+    assert.deepEqual([choice.type, choice.value, choice.items], ["choice", 1, ["nie", "z lewej", "z prawej"]]);
+});
+
+test("game settings: before a game is loaded there are the names of the last time, or the ones of the plugin", () => {
+    const first = make({}), rows = first.page.view("pl").rows;
+    assert.equal(rows[0].type, "text");
+    first.page.change("open 0");
+    assert.ok(first.page.view("pl").rows.some(r => r.label === "Show buffs" && r.value === true));
+
+    const seen = make(SCRIPTS);
+    seen.page.learn();
+    assert.equal(make({}, seen.kept).page.view("pl").rows[0].label, "Interfejs");
+});
+
+test("game settings: a plugin without an own window has no page", () => {
+    assert.equal(createGameSettings({ plugin: "OTHER.DLL", text: () => null, value: () => null, set() { }, restart() { }, keep: { get: () => ({}), set() { } } }), null);
+});

@@ -9,7 +9,8 @@ using namespace Scripting;
 ///
 ///   menu.page("plugins", "Plugins", {
 ///     view:   language => ({ title: "Plugins", back: false, rows: [{ id: "a", type: "switch", label: "A", value: true }] }),
-///     change: (id, value) => { ... }
+///     change: (id, value) => { ... },
+///     replaces: "MENU_OPT_X"   // optional: the page comes in place of this menu of the game, not as a new category
 ///   });
 ///
 /// `view` is asked when the page is opened and after every change, so the mod keeps the state itself.
@@ -74,6 +75,7 @@ JSValue page(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   JS_FreeValue(ctx,it->change);
   it->id     = id;
   it->label  = js::str(ctx,argv[1]);
+  it->replaces = text(ctx,argv[2],"replaces");
   it->view   = view;
   it->change = change;
   ModHost::inst().refreshMenu();
@@ -128,7 +130,7 @@ std::vector<MenuPageRef> ModHost::menuPages() const {
   for(auto& m:list)
     if(m->isRunning())
       for(auto& p:m->pages)
-        ret.push_back({m->manifest.id,p.id,p.label});
+        ret.push_back({m->manifest.id,p.id,p.label,p.replaces});
   return ret;
   }
 

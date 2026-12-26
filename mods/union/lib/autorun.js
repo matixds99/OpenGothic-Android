@@ -44,8 +44,8 @@ const yes = (v, normal) => {
 };
 
 /// `union`: scripts(), ninja(), text(path), setting(section, key); `log(text)`; `onScript(event, sc)`: the scripts of a parser are
-/// there, after the plugins have compiled theirs (lib/patchrules.js reads them)
-function createAutorun({ union, log = () => { }, onScript = null }) {
+/// there, after the plugins have compiled theirs (lib/patchrules.js reads them); `own(event, sc)`: a script of this module itself, "" for none
+function createAutorun({ union, log = () => { }, onScript = null, own = null }) {
     const results = new Map();          // what happened to every script in the last DAT of its parser
     let last = "";
 
@@ -256,6 +256,11 @@ function createAutorun({ union, log = () => { }, onScript = null }) {
         const compiler = createCompiler(sc);
         extender(event, compiler);
         ninja(event, sc, compiler);
+        const text = own === null ? "" : own(event, sc);
+        if (text !== "") {
+            const r = compiler.compile([{ name: "UNION.D", text }], { merge: "error" });
+            if (!r.ok) log(`the script of the module Union is not compiled: ${r.error}`);
+        }
         if (onScript !== null) {
             try { onScript(event, sc); }
             catch (e) { log(`the scripts of ${event.name} cannot be read: ${e === null ? "the memory of the mods is full" : e.message || e}`); }

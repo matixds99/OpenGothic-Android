@@ -10,10 +10,12 @@ const { createPages } = require("./lib/pages.js");
 const { createTab } = require("./lib/tab.js");
 const { createWisp, FILE: WISP, SECTION: WISP_SECTION } = require("./lib/wisp.js");
 const { createXpBar, FILE: XP_BAR } = require("./lib/xpbar.js");
+const { createGameSettings } = require("./lib/gamesettings.js");
 const { createInventory, translate: translateInventory, FILE: INVENTORY } = require("./lib/inventory.js");
 const { createTools, translate, FILE: TOOLS, SECTION: TOOLS_SECTION } = require("./lib/tools.js");
 const { createSettings, rowsOf, valueOf } = require("./lib/addons/common.js");
 const { createAutorun } = require("./lib/autorun.js");
+const { itemScript } = require("./lib/itemdata.js");
 const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
 const { createCamera } = require("./lib/camera.js");
@@ -237,7 +239,7 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc) });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => e.name === "GAME" ? itemScript(sc) : "" });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) { autorun = null; return; }
     plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
@@ -730,6 +732,23 @@ if (typeof menu !== "undefined") {
         log: t => console.warn(t)
     });
     menu.page("plugins", "Pluginy", { view: l => { if (l !== language) { language = l; if (bags !== null) bags.apply(); } return pages.view(l); }, change: pages.change });
+
+    // the settings that a plugin draws itself over an empty page of the options (New Balance: "Ustawienia gry")
+    const drawer = plugins.map(p => isOff(p.name) || p.state === "unneeded" ? null : createGameSettings({
+        plugin: p.name,
+        text: name => typeof scripts === "undefined" ? null : scripts.text(name),
+        value: (section, key) => {
+            const id = sameId(settings(), `${section}.${key}`);
+            return id !== undefined ? settings()[id] : union.setting ? union.setting(section, key) : null;
+        },
+        set: (section, key, value) => setSetting(`${section}.${key}`, value),
+        restart: () => GothicJS.restart(),
+        keep: { get: () => storage.get("game settings texts", {}), set: texts => { storage.set("game settings texts", texts); storage.save(); } }
+    })).find(s => s !== null);
+    if (drawer !== undefined) {
+        menu.page("game settings", "Ustawienia moda", { view: drawer.view, change: drawer.change, replaces: drawer.page });
+        events.on("world:change", drawer.learn);
+    }
 }
 
 if (typeof ui !== "undefined") {

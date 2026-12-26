@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.49: panel rzemiosła i strona ustawień New Balance
+
+- Rzemiosło: po kliknięciu wtyczka tworzy przedmiot z receptury (`oCWorld::CreateVob`), żeby pokazać jego opis. Dostawała 0, czytała
+  z pustego adresu i cały jej panel był wyłączany. Teraz dostaje przedmiot z danymi ze skryptów (`lib/itemdata.js`), tak samo
+  `oCItem::InitByScript` i `oCObjectFactory::CreateItem`.
+- Ustawienia: strona „Ustawienia gry” jest w MENU.DAT pusta, bo na komputerze wtyczka rysuje na niej własne okno. Teraz ustawienia
+  pokazuje strona moda (`lib/gamesettings.js`): te same grupy i klucze, nazwy i opisy ze skryptów gry.
+- Nowe APK: `menu.page` z polem `replaces` otwiera stronę moda zamiast pustego menu, a „Sterowanie dodatkowe” pokazuje klawisze
+  zamiast strzałki. W starszym APK strona jest osobną pozycją „Ustawienia moda”.
+
 ### 0.9.48: zbroja bohatera i dotyk w oknach rzemiosła
 
 - Zbroja: wtyczka New Balance zakłada `ITAR_HER_M` i od razu woła `RX_ApplyHeroHead` (nowa głowa), a ta `Mdl_SetVisualBody(..., NO_ARMOR)`.

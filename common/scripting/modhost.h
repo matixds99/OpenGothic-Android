@@ -80,6 +80,7 @@ struct MenuPage {
 
 struct MenuPageRef {
   std::string              mod, id, label;
+  std::string              replaces;       // the page comes instead of this menu of the game (its name in MENU.DAT)
   };
 
 class Mod final {
@@ -127,7 +128,7 @@ class Mod final {
 
     /// A page in the options of the game: see menu.page and ModHost::viewMenu
     struct Page {
-      std::string id, label;
+      std::string id, label, replaces;
       JSValue     view   = JS_UNDEFINED;
       JSValue     change = JS_UNDEFINED;
       };
