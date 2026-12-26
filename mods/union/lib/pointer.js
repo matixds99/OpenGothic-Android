@@ -45,6 +45,11 @@ function createPointer({ union, display, views }) {
         isDown: key => down.has(key),
         isToggled: key => down.has(key),
         isOn: () => on,
+        /// for the log: a window of a plugin covers the screen, and what has the mouse
+        state() {
+            const big = views.hasWindow();
+            return { big, text: big ? `${views.describe()}; the cursor of the plugin: ${views.hasCursor() ? "yes" : "no"}, the mouse of Windows: ${typeof union.cursorShown === "function" ? (union.cursorShown() ? "shown" : "hidden") : "unknown"}` : "" };
+        },
         /// after a frame of the plugins. A key is down for one of their frames, then up for one
         next() {
             on = shown();

@@ -5,6 +5,13 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.33: kursor wtyczki także w jej oknach, log dużych okien
+
+- Okno craftingu i alchemii New Balance nie używa myszy Windows, tylko własnego kursora (`AS_CRAFT_CURSOR.TGA`, gdy ustawienie
+  `AST.bToggleCraftMouse` jest włączone). `lib/views.js` szuka teraz kursora także w oknach w środku okien wtyczki.
+- Log: gdy otwiera się duże okno wtyczki, Onion zapisuje jego obrazki i rozmiary oraz to, czy jest kursor wtyczki i mysz Windows
+  („a big window of a plugin is open: ...”). Po tym widać, czemu palec nie klika w menu.
+
 ### 0.9.32 + APK: sterowanie zostaje (okno gry jest na wierzchu)
 
 - Po 0.9.31 zniknęło sterowanie: New Balance pokazuje mysz Windows, gdy okno gry nie jest na wierzchu — `GetForegroundWindow` dawał 0,

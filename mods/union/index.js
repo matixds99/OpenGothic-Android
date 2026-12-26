@@ -490,7 +490,7 @@ function report() {
 start();
 report();
 
-let drawn = false, frames = 0, pointing = false;
+let drawn = false, frames = 0, pointing = false, bigWindow = false;
 
 /// The plugins ask for the scripts of the game in Game_Init, so it waits for them. In the original program it comes before the world
 function begin() {
@@ -588,6 +588,8 @@ events.on("tick", e => {
     if (typeof touch !== "undefined" && touch.pointer) { const on = runtime !== null && inWorld !== "" && runtime.pointer.isOn(); if (on !== pointing) { pointing = on; touch.pointer(on); console.log(on ? "a window of a plugin wants the mouse: a finger moves it, a tap is a click" : "the window of a plugin has no mouse any more"); } }
     showButtons();
     // a window of a plugin is open: nothing else is drawn over it
+    // what a big window of a plugin shows, once when it opens: a menu without a mouse for the finger (crafting, alchemy) is found by this
+    if (runtime !== null && runtime.pointer.state) { const st = runtime.pointer.state(); if (st.big !== bigWindow) { bigWindow = st.big; console.log(st.big ? `a big window of a plugin is open: ${st.text}` : "the big window of a plugin is closed"); } }
     if (typeof screen !== "undefined" && (picture.length > 0 || drawn)) screen.draw(pointing ? windows : picture);
     drawn = picture.length > 0;
 });

@@ -82,8 +82,16 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
     }
 
     /// a plugin shows a mouse: a window with the picture of a cursor
-    function hasCursor() {
-        return state(screenPtr).children.some(c => !gone.has(c) && !hidden.has(state(c).maker) && get(c, "texture") !== 0 && (blitName(c), state(c).back.includes("CURSOR")));
+    /// also in a window of the plugin: a menu may keep its cursor among its own windows
+    function hasCursor(ptr = screenPtr, depth = 0) {
+        return depth < 4 && state(ptr).children.some(c => !gone.has(c) && !hidden.has(state(c).maker) &&
+            ((get(c, "texture") !== 0 && blitName(c).back.includes("CURSOR")) || (views.has(c) && hasCursor(c, depth + 1))));
+    }
+    /// for the log: the windows on the screen with a picture, the big ones first
+    function describe() {
+        const list = state(screenPtr).children.filter(c => !gone.has(c) && get(c, "texture") !== 0).map(c => { const p = place(c); return { c, p, area: p.width * p.height }; });
+        list.sort((a, b) => b.area - a.area);
+        return list.slice(0, 8).map(({ c, p }) => `${blitName(c).back || "?"} ${Math.round(p.width * 100 / VIRTUAL)}x${Math.round(p.height * 100 / VIRTUAL)}%`).join(", ") + (list.length > 8 ? ` and ${list.length - 8} more` : "");
     }
 
     function detach(ptr) {
@@ -287,7 +295,8 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         },
         /// the plugin that runs now, the windows that it makes are its own
         by(name) { maker = name; },
-        hasCursor,
+        hasCursor: () => hasCursor(),
+        describe,
         /// a window of a plugin with a picture covers a part of the screen (a menu of New Balance: alchemy, crafting, the runes)
         hasWindow: () => state(screenPtr).children.some(c => { if (gone.has(c) || hidden.has(state(c).maker) || get(c, "texture") === 0) return false; const p = place(c); return p.width * p.height > VIRTUAL * VIRTUAL / 16; }),
         /// the player wants the window with the mouse gone and the plugin does not close it: what covers the screen is not shown until it is opened anew
