@@ -29,6 +29,8 @@
 
 // the place of the original engine where a character notices its enemy, see perceptionProcess
 static Scripting::Place assessEnemyPlace("oCNpc::AssessEnemy_S","npc");
+// oCNpc::ChangeAttribute(attribute, value) of the original: a hook may change the value or not let it be done
+static Scripting::Place changeAttributePlace("oCNpc::ChangeAttribute","int,int");
 
 /// the calls of a trace in one line of the log (see DaedalusVm::trace)
 static std::string traceLine(const std::vector<std::string>& calls) {
@@ -1725,6 +1727,34 @@ bool Npc::isScriptedSparringHit(const Npc& attacker) const {
 void Npc::changeAttribute(Attribute a, int32_t val, bool allowUnconscious, const Npc* attacker) {
   if(a>=ATR_MAX || val==0)
     return;
+  changeAttributePlace(*this,{int32_t(a),val},[&](const std::vector<Scripting::Place::Arg>& args) {
+    const int32_t at = Scripting::Place::intOf(args,0,int32_t(a));
+    if(at>=0 && at<int32_t(ATR_MAX))
+      implChangeAttribute(Attribute(at),Scripting::Place::intOf(args,1,val),allowUnconscious,attacker);
+    return 0;
+    });
+  }
+
+void Npc::setAttributeOwn(Attribute a, int32_t val) {
+  if(a>=ATR_MAX)
+    return;
+  if(a==ATR_HITPOINTS || a==ATR_MANA) {
+    changeAttributeOwn(a,val-hnpc->attribute[a],true);
+    return;
+    }
+  const int32_t was = hnpc->attribute[a];
+  hnpc->attribute[a] = std::max<int32_t>(0,val);
+  if(a==ATR_HITPOINTSMAX && hnpc->attribute[ATR_HITPOINTS]>hnpc->attribute[a])
+    hnpc->attribute[ATR_HITPOINTS] = hnpc->attribute[a];
+  if(a==ATR_MANAMAX && hnpc->attribute[ATR_MANA]>hnpc->attribute[a])
+    hnpc->attribute[ATR_MANA] = hnpc->attribute[a];
+  if(hnpc->attribute[a]<was)
+    invent.invalidateCond(*this);
+  }
+
+void Npc::implChangeAttribute(Attribute a, int32_t val, bool allowUnconscious, const Npc* attacker) {
+  if(val==0)
+    return;
 
   // Ikarus and LeGo mods hook oCNpc::ChangeAttribute and may change the value
   const bool hit = attacker!=nullptr && a==ATR_HITPOINTS && val<0;
@@ -3170,7 +3200,7 @@ void Npc::puppetSetHealth(int32_t hp) {
   const bool prev = puppetApply;
   puppetApply = true;
   // a character that is unconscious dies only if the unconscious are not spared
-  changeAttribute(ATR_HITPOINTS,hp-cur,hp>0);
+  changeAttributeOwn(ATR_HITPOINTS,hp-cur,hp>0);
   puppetApply = prev;
   }
 

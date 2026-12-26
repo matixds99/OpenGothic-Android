@@ -32,6 +32,7 @@ std::vector<const Place*>& listOf() {
 /// The call of one mod: `original` of it goes on to the next mod, after the last one to the game
 struct Frame {
   std::function<int32_t()> next;
+  std::vector<Place::Arg>* args = nullptr;   // the arguments that go on: a mod may give other numbers to `original`
   bool                     called = false;
   int32_t                  result = 0;
   std::exception_ptr       error;
@@ -55,12 +56,24 @@ int32_t runNext(Frame& f) {
   return f.result;
   }
 
-JSValue callOriginal(JSContext* ctx, JSValueConst, int, JSValueConst*, int, JSValueConst* data) {
+JSValue callOriginal(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, int, JSValueConst* data) {
   int64_t at = 0;
   JS_ToInt64(ctx,&at,data[0]);
   auto* f = reinterpret_cast<Frame*>(static_cast<uintptr_t>(at));
   if(running().find(f)==running().end())
     return JS_UNDEFINED;
+  // original([numbers]): the numbers among the arguments change for the next mods and the game, the characters and the items stay
+  if(argc>0 && JS_IsArray(argv[0]) && f->args!=nullptr && !f->called) {
+    for(uint32_t i=0; i<f->args->size(); ++i) {
+      if(!std::holds_alternative<int32_t>((*f->args)[i]))
+        continue;
+      JSValue v = JS_GetPropertyUint32(ctx,argv[0],i);
+      double  d = 0;
+      if(JS_IsNumber(v) && JS_ToFloat64(ctx,&d,v)==0)
+        (*f->args)[i] = whole(d);
+      JS_FreeValue(ctx,v);
+      }
+    }
   try {
     return JS_NewInt32(ctx,runNext(*f));
     }
@@ -150,19 +163,19 @@ const std::vector<const Place*>& Place::all() {
   return listOf();
   }
 
-int32_t Place::ask(Npc& self, std::vector<Arg> args, std::function<int32_t()> original) {
+int32_t Place::ask(Npc& self, std::vector<Arg> args, std::function<int32_t(const std::vector<Arg>&)> original) {
   auto&         host = ModHost::inst();
   ModHost::Lock lock(host);           // a world is loaded in a thread of its own
   const auto    mods = host.watchersOf(title);
   if(mods.empty())
-    return original();
+    return original(args);
   const auto     key = lowerCase(title);
   game::NpcScope scope;               // the characters given to the mods (wrapNpc) are found again in the calls
 
   // the mods one after the other, each one around the next, the last one around the game
   std::function<int32_t(size_t)> from = [&](size_t i) -> int32_t {
     if(i>=mods.size())
-      return original();
+      return original(args);
     Mod* mod   = mods[i];
     auto found = mod->watches.find(key);
     if(!mod->isRunning() || found==mod->watches.end())
@@ -170,6 +183,7 @@ int32_t Place::ask(Npc& self, std::vector<Arg> args, std::function<int32_t()> or
 
     Frame f;
     f.next = [&from,i] { return from(i+1); };
+    f.args = &args;
     JSContext* ctx = mod->ctx;
     JSValue    arr = JS_NewArray(ctx);
     for(size_t k=0; k<args.size(); ++k)

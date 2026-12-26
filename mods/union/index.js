@@ -86,8 +86,15 @@ const hex = v => "0x" + v.toString(16).toUpperCase();
 
 /// scripts.watch of the game (lib/hooks.js); false in an older APK
 const watchScripts = (name, fn) => typeof scripts !== "undefined" && typeof scripts.watch === "function" ? (scripts.watch(name, fn), true) : false;
-/// places.wrap(name, fn): the game asks around a place of the original engine (an older APK has none: false)
-const wrapPlace = (name, fn) => typeof places !== "undefined" && typeof places.wrap === "function" ? (places.wrap(name, fn), true) : false;
+/// places.wrap(name, fn): the game asks around a place of the original engine (an older APK has none, or not this one: false)
+let placeNames = null;
+function wrapPlace(name, fn) {
+    if (typeof places === "undefined" || typeof places.wrap !== "function") return false;
+    if (placeNames === null) placeNames = new Set(typeof places.list === "function" ? places.list().map(p => String(p.name).toLowerCase()) : []);
+    if (!placeNames.has(name.toLowerCase())) return false;
+    places.wrap(name, fn);
+    return true;
+}
 /// the name of a function of the engine at the address, for the log
 const placeName = address => (runtime !== null && runtime.nameOf(address)) || hex(address);
 
@@ -247,9 +254,10 @@ function scriptsState() {
     const row = plugins.find(p => p.name === SCRIPTS);
     if (row === undefined || autorun === null) return;
     const all = autorun.results(), count = s => all.filter(r => r.state === s).length + patched.filter(r => r.state === s).length;
-    const compiled = count("compiled") + count("applied"), failed = count("failed") + count("part");
+    // a patch in part has done something: the row is "failed" only when nothing has
+    const compiled = count("compiled") + count("applied"), part = count("part"), failed = count("failed");
     if (all.length === 0 && patched.every(r => r.state === "waiting" || r.state === "skipped")) return;
-    row.state = failed === 0 && compiled > 0 ? "works" : compiled > 0 ? "part" : failed > 0 ? "failed" : "idle";
+    row.state = failed + part === 0 && compiled > 0 ? "works" : compiled + part > 0 ? "part" : failed > 0 ? "failed" : "idle";
     row.detail = [autorun.summary(), ...all.map(r => `${r.kind} ${r.name} (${r.parser}): ${r.state}${r.detail ? ", " + r.detail : ""}`),
         ...patched.map(r => `patch ${r.name}: ${r.state}${r.detail ? ", " + r.detail : ""}`)].filter(x => x).join("\n");
 }

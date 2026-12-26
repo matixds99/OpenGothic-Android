@@ -11,7 +11,8 @@ const SITES = require("./sites.js");
 ///  external  the function of the scripts (scripts.watch); `self` is the place of the object among its arguments, `args` the arguments
 ///            of the engine in their order: "npc:N" the character at the place N, "int:N" the number there, "=V" the number V
 ///  place     the place in the game that does what the function does (places.wrap, common/scripting/engineplace.h): the game does its
-///            work only when the hooks call the original; `args` as above, "item:N" an item
+///            work only when the hooks call the original; `args` as above, "item:N" an item. The numbers that the hooks give to the
+///            original go to the game (a hook of ChangeAttribute changes the value)
 ///  event     an event of the game (see `events` below)
 /// `result`: what it gives back, "int", "bool" or "void"
 const CALLS = [
@@ -24,6 +25,14 @@ const CALLS = [
     { name: "oCNpc::EquipItem", place: "oCNpc::EquipItem", args: ["item:0"], result: "void" },
     { name: "oCNpc::CanUse", place: "oCNpc::CanUse", args: ["item:0"], result: "bool" },
     { name: "oCNpc::AssessEnemy_S", place: "oCNpc::AssessEnemy_S", args: ["npc:0"], result: "bool" },
+    { name: "oCNpc::Equip", place: "oCNpc::Equip", args: ["item:0"], result: "void" },
+    { name: "oCNpc::EquipArmor", place: "oCNpc::EquipArmor", args: ["item:0"], result: "void" },
+    { name: "oCNpc::EquipWeapon", place: "oCNpc::EquipWeapon", args: ["item:0"], result: "void" },
+    { name: "oCNpc::EquipFarWeapon", place: "oCNpc::EquipFarWeapon", args: ["item:0"], result: "void" },
+    { name: "oCNpc::UnequipItem", place: "oCNpc::UnequipItem", args: ["item:0"], result: "void" },
+    { name: "oCNpc::AddItemEffects", place: "oCNpc::AddItemEffects", args: ["item:0"], result: "void" },
+    { name: "oCNpc::RemoveItemEffects", place: "oCNpc::RemoveItemEffects", args: ["item:0"], result: "void" },
+    { name: "oCNpc::ChangeAttribute", place: "oCNpc::ChangeAttribute", args: ["int:0", "int:1"], result: "void" },
     { name: "oCGame::OpenLoadscreen", event: "game:loading" },
 ];
 
@@ -36,10 +45,12 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
         .map(c => ({ ...c, address: functions[c.name][0], places: functions[c.name][1], on: false, used: 0 }));
     const byName = new Map(sites.map(s => [s.name, s]));
     // the call of the game that runs now in the process of the plugins: the original gives its result for the same arguments, `result`
-    // when the game has done it already, `run()` when the game does it now (a place)
+    // when the game has done it already, `run(numbers)` when the game does it now (a place: the numbers may be others)
     let pending = null;
-    // the game does the work of a place now: what it calls there is not given to the plugins again (no call into their process from it)
-    let busy = 0;
+    // The places whose work the game does now. What the game calls there goes to the hooks too, as in the original (EquipItem calls
+    // EquipArmor and AddItemEffects), but not the same place again
+    const running = new Set();
+    const DEEPEST = 8;
     let picture = "";                                        // of the loading that runs now
 
     /// before the plugins: their hooks call these answers as the original
@@ -48,8 +59,8 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
             const before = answers.get(s.address);
             const own = s.name === "oCGame::OpenLoadscreen" ? openLoadscreen : null;
             union.define(s.address, before ? before.how : { args: s.places }, (...a) => {
-                if (pending !== null && pending.address === s.address && pending.values.length === a.length && pending.values.every((v, i) => v === (a[i] >>> 0))) {
-                    if (pending.run !== undefined && !pending.ran) { pending.ran = true; pending.result = pending.run() >>> 0; }
+                if (pending !== null && pending.address === s.address && pending.values.length === a.length && pending.matches(a)) {
+                    if (pending.run !== undefined && !pending.ran) { pending.ran = true; pending.result = pending.run(a) >>> 0; }
                     return pending.result;
                 }
                 if (own !== null) return own(...a);
@@ -79,9 +90,12 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
 
     const isCharacter = c => c !== null && typeof c === "object" && c.valid !== false;
 
+    /// the original of a call: the same arguments
+    const same = values => a => values.every((v, i) => v === (a[i] >>> 0));
+
     /// a function of the scripts has run: the same function of the engine with the hooks of the plugins
     function fromScripts(s, args, result) {
-        if (!s.on || busy > 0 || !isCharacter(args[s.self])) return undefined;
+        if (!s.on || running.has(s) || running.size >= DEEPEST || !isCharacter(args[s.self])) return undefined;
         return guarded(s.name, undefined, () => {
             const painted = [];
             const paint = c => { const p = objects.paint(c, false); painted.push(p); return p; };
@@ -92,8 +106,8 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
                 return kind === "npc" ? (isCharacter(v) ? paint(v) : 0) : (v | 0) >>> 0;
             });
             const native = s.result === "bool" ? (result ? 1 : 0) : result | 0;
-            const before = pending;
-            pending = { address: s.address, values: [self, ...values], result: native >>> 0 };
+            const before = pending, all = [self, ...values];
+            pending = { address: s.address, values: all, matches: same(all), result: native >>> 0 };
             let r;
             try {
                 r = union.call(s.address, self, ...values);
@@ -111,18 +125,35 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
     /// the game is at a place: the same function of the engine with the hooks of the plugins. The game does its work when they call the
     /// original (`original()` of the place); a hook that does not call it keeps the game from doing it, and its result is given
     function fromPlace(s, self, args, original) {
-        if (!s.on || busy > 0 || !isCharacter(self)) return undefined;
+        if (!s.on || running.has(s) || running.size >= DEEPEST || !isCharacter(self)) return undefined;
         return guarded(s.name, undefined, () => {
-            const painted = [];
-            const paint = c => { const p = objects.paint(c, false); painted.push(p); return p; };
+            const painted = [], characters = [];
+            const paint = c => { const p = objects.paint(c, false); painted.push(p); characters.push(c); return p; };
             const selfPtr = paint(self);
-            const values = s.args.map(a => {
-                const [kind, at] = a.split(":"), v = args[Number(at)];
+            const kinds = s.args.map(a => a.split(":"));
+            const values = kinds.map(([kind, at]) => {
+                const v = args[Number(at)];
                 if (kind === "npc") return isCharacter(v) ? paint(v) : 0;
                 if (kind === "item") return v !== null && typeof v === "object" ? objects.itemObject(v, `npc ${self.id}`) : 0;
                 return (v | 0) >>> 0;
             });
-            const call = { address: s.address, values: [selfPtr, ...values], ran: false, result: 0, run: () => { ++busy; try { return original() | 0; } finally { --busy; } } };
+            const all = [selfPtr, ...values];
+            // the original of the place: the same character and objects, the numbers may be others
+            const matches = a => a[0] >>> 0 === selfPtr && kinds.every(([kind], i) => kind === "int" || all[i + 1] === (a[i + 1] >>> 0));
+            const run = a => {
+                // what the hooks have done before goes to the game, and what the game has done comes back for the rest of them
+                for (const p of painted) objects.collectOf(p);
+                const given = Array.from(args);
+                kinds.forEach(([kind, at], i) => { if (kind === "int") given[Number(at)] = a[i + 1] | 0; });
+                running.add(s);
+                try {
+                    return original(given) | 0;
+                } finally {
+                    running.delete(s);
+                    for (const c of characters) if (isCharacter(c)) (objects.repaint || objects.paint)(c, false);
+                }
+            };
+            const call = { address: s.address, values: all, matches, ran: false, result: 0, run };
             const before = pending;
             pending = call;
             let r;

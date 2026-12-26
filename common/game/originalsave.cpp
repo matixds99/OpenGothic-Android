@@ -226,7 +226,7 @@ void applyNpc(World& world, Npc& npc, const zenkit::VNpc& s) {
 
   if(s.attributes[ATR_HITPOINTS]<=0 && !npc.isDead()) {
     h.attribute[ATR_HITPOINTS] = 1;
-    npc.changeAttribute(ATR_HITPOINTS,-1,false);
+    npc.changeAttributeOwn(ATR_HITPOINTS,-1,false);
     }
   }
 

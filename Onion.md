@@ -205,12 +205,19 @@ oryginał, który hak woła na końcu, oddaje to, co policzyła gra.
 | `oCNpc::GetAttitude`, `GetPermAttitude`, `IsDead`, `CanSee`, `GetTalentSkill`, `GetTrueGuild` | skrypt woła `Npc_GetAttitude`, `Npc_GetPermAttitude`, `Npc_IsDead`, `Npc_CanSeeNpc`, `Npc_GetTalentSkill`, `Npc_GetTrueGuild` (w oryginale te externale wołają właśnie tę funkcję) |
 | `oCNpc::EquipItem` | postać zakłada przedmiot (broń, zbroję, runę, pierścień...): gra zakłada go tylko wtedy, gdy haki zawołają oryginał |
 | `oCNpc::CanUse` | warunki przedmiotu przy zakładaniu (siła, zręczność, krąg runy): hak może powiedzieć tak albo nie |
+| `oCNpc::Equip` | gracz zakłada albo zdejmuje przedmiot w ekwipunku |
+| `oCNpc::EquipArmor`, `EquipWeapon`, `EquipFarWeapon` | zakładanie zbroi, broni białej, łuku lub kuszy (wewnątrz `EquipItem`) |
+| `oCNpc::UnequipItem` | zdejmowanie przedmiotu, także gdy inny zajmuje jego miejsce: hak, który nie woła oryginału, zostawia go na postaci |
+| `oCNpc::AddItemEffects`, `RemoveItemEffects` | to, co przedmiot daje i zabiera: ochrona, obrażenia broni w ręku, `on_equip` i `on_unequip` skryptów |
+| `oCNpc::ChangeAttribute` | zmiana atrybutu (cios, `Npc_ChangeAttribute`, pułapka): hak może dać oryginałowi inną wartość. Zmiany samych modów (`setHealth`, sieć) do niego nie idą |
 | `oCNpc::AssessEnemy_S` | postać zauważa wroga (percepcja `PERC_ASSESSENEMY`) |
 | `oCGame::OpenLoadscreen` | otwiera się ekran wczytywania (`gameStart` = 0 jak w oryginale przy każdym wczytaniu w grze); obrazek, który hak włoży do okna, jest pokazany |
 | `oCNpc::OnDamage`, atrybuty w `OnDamage_Hit` | cios (`combat:hit`, `combat:attributes`) |
 
-Haki bez miejsca w grze stan wtyczki wymienia z nazwami funkcji (`missing: oCNpc::EquipArmor, ...`). Kolejne miejsce to jeden wiersz w `lib/hooks.js`.
-Miejsca gry, w których praca gry zależy od haka (`EquipItem`, `CanUse`, `AssessEnemy_S`), wskazuje gra przez `places.wrap` (`common/scripting/engineplace.h`).
+Haki bez miejsca w grze stan wtyczki wymienia z nazwami funkcji (`missing: oCNpc::EV_DrawWeapon, ...`), a log raz wszystkie. Kolejne miejsce to jeden wiersz w `lib/hooks.js`.
+Miejsca gry, w których praca gry zależy od haka (`EquipItem`, `CanUse`, `AssessEnemy_S`, zakładanie i zdejmowanie, `ChangeAttribute`), wskazuje gra przez `places.wrap` (`common/scripting/engineplace.h`).
+Liczby, które hak daje oryginałowi, idą do gry. Gdy gra wykonuje pracę miejsca, to, co przy tym woła, też idzie do haków (jak w oryginale `EquipItem` woła `EquipArmor`),
+ale nie to samo miejsce jeszcze raz. Zmiany, które hak zrobił w postaci (zdrowie, mana, maksima, siła, zręczność, ochrona, AIVAR), trafiają do gry.
 
 **Pliki silnika** (`lib/files.js`). Wtyczka tworzy plik silnika (`zfactory->CreateZFile`, `zFILE_VDFS`, `zFILE_FILE`) i pyta, czy istnieje, albo rozbiera
 nazwę świata. Moduł odpowiada na funkcje obu klas według tablic z `sites.js`; plik istnieje, gdy gra ma plik tej nazwy w archiwach. Zawartość nie jest czytana.
@@ -394,8 +401,10 @@ Osobny silnik New Balance (`nb/`) to inny projekt. Union go nie używa i nie zmi
 | Wywrotka przy `Wld_InsertNpc` → `B_RefreshAtInsert` → funkcja z DLL (`SIGSEGV`, adres `0x18`) | gra padała przy zapisie błędu skryptu do logu; nowy APK zapisuje błąd bez wykonywania kodu moda, a `crash.log` podaje linię `in a mod:` | |
 | Czarny ekran wczytywania | `LOADING.TGA` New Balance jest pusty (biały i cały przezroczysty): obrazek daje `UNION_ABI` w haku `oCGame::OpenLoadscreen`. W 0.9.13 hak dostawał `gameStart` = 1 i od razu kończył (wtyczka wybiera obrazek tylko przy 0, w oryginale 1 jest tylko przy starcie programu). 0.9.14 podaje 0, a hak liczy obrazki `LOADING_<świat>_NN-C.TEX` przez pliki silnika (`lib/files.js`). Log: `the picture of the loading of ... from the hooks of oCGame::OpenLoadscreen` | 0.9.14 |
 | Przyspieszenie (spadki do 15 kl./s) | każdy krok świata to 20–65 ms postaci; przy 3x było coraz więcej kroków na klatkę i gra szła wolniej niż bez niego. Nowy APK: najwyżej dwa kroki po 75 ms | |
-| Wilk nie atakuje, bohater nie zakłada łachmanów, okna alchemii i demonologii | `UNION_ABI` ma 309 haków; log 0.9.14: działają 4 (`GetAttitude`, `CanUse`, `OpenLoadscreen` i cios). `EquipItem`, `AssessEnemy_S` i `EquipArmor` wtyczka tylko woła (opakowania gothic-api), nie zahacza ich. 0.9.15 wypisuje w logu wszystkie haki, do których gra nie dochodzi: według nich kolejne miejsca. Alchemia czeka na `crash.log` | |
-| Kroniki Myrtany: nikt nie rozmawia | log 0.9.14: `ISHEROINVISIBLE{ PC_HERO.AIVAR[4]=1 ...}=1`. `AIVAR[4]` (`AIV_INVINCIBLE`) bohatera ustawia rozmowa; po pierwszej rozmowie zostaje 1 i każda następna się nie zaczyna. W tym samym logu 68 haków Ikarusa bez odpowiedzi, sześć z nich na `oCInformationManager::Update` (sterowanie dialogiem, w oryginale co klatkę). Nowy APK woła je co klatkę z obiektem dialogu i zapisuje, co pętla i koniec `ZS_Talk` czytają i ustawiają (`PC_HERO.AIVAR[4]:=0`) | |
+| Wilk nie atakuje, bohater nie zakłada łachmanów, okna alchemii i demonologii | `UNION_ABI` ma 309 haków; log 0.9.15: działają 4 (`GetAttitude`, `CanUse`, `OpenLoadscreen` i cios), pełna lista 308 brakujących: 141 na początku funkcji, 87 z nazwą, 53 wewnątrz funkcji (wywołania), 27 w tablicach klas. `EquipItem` i `AssessEnemy_S` wtyczka tylko woła. Nowy APK (0.9.16) daje miejsca zakładania i zdejmowania (`Equip`, `EquipArmor`, `EquipWeapon`, `EquipFarWeapon`, `UnequipItem`, `AddItemEffects`, `RemoveItemEffects`) i `ChangeAttribute`, wszystkie zahaczone przez `UNION_ABI`. Alchemia czeka na `crash.log` | |
+| Kroniki Myrtany: nikt nie rozmawia | log 0.9.14: `ISHEROINVISIBLE{ PC_HERO.AIVAR[4]=1 ...}=1`. `AIVAR[4]` (`AIV_INVINCIBLE`) bohatera ustawia rozmowa; po pierwszej rozmowie zostawało 1. Kroniki zerują je w pętli `ZS_Talk`, gdy `INFOMANAGER_HASFINISHED` = 1, a to daje hak Ikarusa na `oCInformationManager::Update`, którego gra nie wołała. Log 0.9.15: rozmowy z Ezekielem, Maiwen, Vrazką i Jornem po kolei, `PC_HERO.AIVAR[4]:=0` po każdej | APK 26.12 |
+| Kroniki Myrtany: wtyczki `ZCREDITS`, `ZLOCALIZEDLOGENTRIES`, `ZVIDEOSUBTITLES` (0 haków) | wszystkie ich haki są wewnątrz funkcji silnika (wywołanie w `oCLogManager::Archive`, `LoadParserFile`) albo w tablicach klas odtwarzacza filmów, których OpenGothic nie wykonuje. Napisy filmów i dziennik w innym języku potrzebują własnego miejsca w grze | |
+| HEDIN_AUTOQUICKLOOT: „a part of it is off” | wtyczka woła `zCView::GetViewport` (`__fastcall`), bez odpowiedzi; 0.9.16 (nowy APK) odpowiada | |
 | Kroniki Myrtany: `OCNPC.INVENTORY2_OCITEMCONTAINER_CONTENTS` przy starcie | Ikarus nie miał listy przedmiotów postaci; naprawione w nowym APK | |
 | Mody z Ikarusem o 53–74 tys. symboli nie startowały (`std::bad_alloc`) | blok symboli zajmował adresy programu gry; naprawione w nowym APK | |
 | Skrypty `System/Autorun` (`BLANK.D`, `BassMusicController`) | nie wchodziły przez brak pamięci; naprawione, czeka na telefon | 0.9.8 |
@@ -430,7 +439,8 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
-| 26.12.2026 | 0.9.15 | pełna lista haków bez miejsca w logu; nowy APK: `oCInformationManager::Update` dla Ikarusa (Kroniki), zapis przypisań zmiennych i końca `ZS_Talk` w logu `[talk]` | czeka na sprawdzenie |
+| 26.12.2026 | 0.9.16 | nowy APK: miejsca zakładania i zdejmowania przedmiotów i `ChangeAttribute` dla haków wtyczek, liczby od haka idą do oryginału, zagnieżdżone miejsca, `union.define` z `fastcall` (`zCView::GetViewport`), zmiany atrybutów i ochrony z pamięci wtyczki trafiają do gry; wiersz „Scripts” nie jest „failed”, gdy łatki działają w części | czeka na sprawdzenie |
+| 26.12.2026 | 0.9.15 | pełna lista haków bez miejsca w logu; nowy APK: `oCInformationManager::Update` dla Ikarusa (Kroniki), zapis przypisań zmiennych i końca `ZS_Talk` w logu `[talk]` | Kroniki: rozmowy działają z każdym. New Balance: lista 308 haków `UNION_ABI`, `HEDIN_AUTOQUICKLOOT` bez `zCView::GetViewport` |
 | 26.12.2026 | 0.9.14 | ekran wczytywania: `gameStart` = 0 jak w oryginale, pliki silnika dla wtyczek (`lib/files.js`); nowe miejsca haków `EquipItem`, `CanUse`, `AssessEnemy_S`; nowy APK: `places.wrap`, odczytane zmienne w logu `[talk]` | New Balance: hak wybiera `LOADING_NEWWORLD_12.TGA` i gra go wczytuje; działa hak `CanUse`. Kroniki: bohater zostaje z `AIVAR[4]=1` po pierwszej rozmowie |
 | 26.12.2026 | 0.9.13 | haki niezależne od gry (`lib/hooks.js`): `GetAttitude`, `GetPermAttitude`, `IsDead`, `CanSee`, `GetTalentSkill`, `GetTrueGuild`, `OpenLoadscreen`; brakujące haki z nazwami; nowy APK: `scripts.watch`, `game:loading`; usunięty wzór obrazka pod `UNION_ABI` | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.12 | obrazek wczytywania New Balance (`LOADING_<świat>_NN`); nowy APK: droga `B_AssessTalk` w logu, przyspieszenie bez spadku klatek, mniej linii w logu | czeka na sprawdzenie |

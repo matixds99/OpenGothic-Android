@@ -183,9 +183,20 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
     function collect(ptr) {
         const c = who.get(ptr), before = written.get(ptr);
         if (c === undefined || before === undefined || c.valid === false) return;
+        // the maximum first: a hook that gives more health with more of its maximum (an amulet)
+        if (c.setAttribute) for (const i of [1, 3, 4, 5]) {
+            const v = union.i32(ptr + N.attribute + i * 4);
+            if (v !== before[i]) { before[i] = v; ++acts; c.setAttribute(i, v); }
+        }
         const health = union.i32(ptr + N.attribute), mana = union.i32(ptr + N.attribute + 8);
         if (health !== before[0]) { before[0] = health; ++acts; c.setHealth(health); }
         if (mana !== before[2]) { before[2] = mana; ++acts; c.setMana(mana); }
+        // the protection that a hook has changed (the effects of an item)
+        const s = shadows.get(ptr);
+        if (c.setProtection && s !== undefined && N.protection !== undefined) for (let i = 0; i < 8; ++i) {
+            const at = N.protection + i * 4, v = u32(ptr + at) >>> 0;
+            if (s.has(at) && s.get(at) !== v) { s.set(at, v); ++acts; c.setProtection(i, v | 0); }
+        }
         // only for the ones that are painted whole
         const old = vars.get(ptr);
         if (old !== undefined && c.setAiVar) {
@@ -670,6 +681,8 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
 
     return {
         define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, paint, npcObject, itemObject, collectOf: collect,
+        /// the whole character again, also in a frame where it was painted: what the game has just done (a place of the hooks)
+        repaint: (c, deep) => { const ptr = npcObject(c); paintedAt.delete(ptr); return paint(c, deep); },
         /// before and after a function of the scripts that a plugin calls: the game is right in both directions
         collectAll: () => { for (const p of collectLater) collect(p); },
         again: () => { bagAt = -1; for (const p of collectLater) { const c = who.get(p); if (c !== undefined && c.valid !== false) paint(c, true); } },

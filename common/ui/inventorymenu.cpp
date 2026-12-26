@@ -14,10 +14,13 @@
 #include "utils/keycodec.h"
 #include "gothic.h"
 #include "resources.h"
+#include "scripting/engineplace.h"
 #include "scripting/gameapi.h"
 #include "scripting/modutil.h"
 
 using namespace Tempest;
+
+static Scripting::Place equipPlace("oCNpc::Equip","item");   // the player puts an item on or takes it off in the inventory
 
 // CoM's TXT_INV_CAT/INV_CAT_GROUPS order differs from the UI enum at magic/artifacts.
 static const InventoryMenu::Category CategoryOrder[InventoryMenu::CatCount] = {
@@ -666,14 +669,18 @@ void InventoryMenu::onItemAction(uint8_t slotHint) {
 
   if(state==State::Equip) {
     const size_t clsId = it->clsId();
-    if(it.isEquipped() && slotHint==Item::NSLOT) {
-      player->unequipItem(clsId);
-      } else {
-      player->useItem(clsId,slotHint,false);
-      auto it2 = page.get(sel.sel);
-      if((!it2.isValid() || it2->clsId()!=clsId) && sel.sel>0)
-        --sel.sel;
-      }
+    // oCNpc::Equip of the original: the player puts an item on or takes it off
+    equipPlace(*player,{const_cast<Item*>(&*it)},[&] {
+      if(it.isEquipped() && slotHint==Item::NSLOT) {
+        player->unequipItem(clsId);
+        } else {
+        player->useItem(clsId,slotHint,false);
+        auto it2 = page.get(sel.sel);
+        if((!it2.isValid() || it2->clsId()!=clsId) && sel.sel>0)
+          --sel.sel;
+        }
+      return 0;
+      });
     }
   else if(state==State::Chest || state==State::Trade || state==State::Ransack) {
     lootMode = LootMode::Normal;

@@ -16,6 +16,8 @@ SITES = {
     "oCGame::OpenLoadscreen": "",
     "oCNpc::GetAttitude": "", "oCNpc::GetPermAttitude": "", "oCNpc::IsDead": "", "oCNpc::CanSee": "", "oCNpc::GetTalentSkill": "",
     "oCNpc::GetTrueGuild": "", "oCNpc::EquipItem": "", "oCNpc::CanUse": "", "oCNpc::AssessEnemy_S": "",
+    "oCNpc::Equip": "", "oCNpc::EquipArmor": "", "oCNpc::EquipWeapon": "", "oCNpc::EquipFarWeapon": "", "oCNpc::UnequipItem": "",
+    "oCNpc::AddItemEffects": "", "oCNpc::RemoveItemEffects": "", "oCNpc::ChangeAttribute": "",
 }
 FIELDS = {"oCGame": "load_screen", "zFILE_FILE": "dir drive filename ext complete_path complete_directory error file_handle file_mode",
           "zFILE_VDFS": "vdfHandle"}

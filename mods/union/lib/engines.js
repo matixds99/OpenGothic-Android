@@ -47,7 +47,7 @@ exports.G2 = {
             setBlend: 0x7A6070, setColor: 0x7A6080, getColor: 0x7A6090, setFlags: 0x7A60A0, clearFlags: 0x7A60B0,
             hasFlag: 0x7A60D0, insertBack: 0x7A6130, blitText: 0x7A62A0, blit: 0x7A63C0, drawItems: 0x7A6750, top: 0x7A6790,
             setPos: 0x7A75B0, getPos: 0x7A7660, getPixelPos: 0x7A76C0, move: 0x7A76E0, setSize: 0x7A77A0,
-            getSize: 0x7A7810, getPixelSize: 0x7A7830, printTimed: 0x7A7D20, printTimedCX: 0x7A7DB0,
+            getSize: 0x7A7810, getPixelSize: 0x7A7830, getViewport: 0x43D4F0, printTimed: 0x7A7D20, printTimedCX: 0x7A7DB0,
             printTimedCY: 0x7A7F00, printTimedCXY: 0x7A7FC0, setFontColor: 0x7A9910, setFont: 0x7A9920,
             getFontName: 0x7A9960, fontY: 0x7A99F0, fontSize: 0x7A9A10, print: 0x7A9A40, printCX: 0x7A9E50,
             printCY: 0x7A9F40, printCXY: 0x7AA030, clear: 0x7AA140, insertItem: 0x7ABAD0, removeItem: 0x7ABD10
@@ -110,7 +110,7 @@ exports.G1 = {
             setBlend: 0x6FC580, setColor: 0x6FC590, getColor: 0x6FC5A0, setFlags: 0x6FC5B0, clearFlags: 0x6FC5C0,
             hasFlag: 0x6FC5E0, insertBack: 0x6FC640, blitText: 0x6FC7B0, blit: 0x6FC8C0, drawItems: 0x6FCBD0, top: 0x6FCC10,
             setPos: 0x6FDA10, getPos: 0x6FDAC0, getPixelPos: 0x6FDB20, move: 0x6FDB40, setSize: 0x6FDC00,
-            getSize: 0x6FDC70, getPixelSize: 0x6FDC90, printTimed: 0x6FE1A0, printTimedCX: 0x6FE230,
+            getSize: 0x6FDC70, getPixelSize: 0x6FDC90, getViewport: 0x439A70, printTimed: 0x6FE1A0, printTimedCX: 0x6FE230,
             printTimedCY: 0x6FE380, printTimedCXY: 0x6FE440, setFontColor: 0x6FFD80, setFont: 0x6FFD90,
             getFontName: 0x6FFDD0, fontY: 0x6FFE60, fontSize: 0x6FFE80, print: 0x6FFEB0, printCX: 0x700280,
             printCY: 0x700370, printCXY: 0x700460, clear: 0x700570, insertItem: 0x701EA0, removeItem: 0x7020E0

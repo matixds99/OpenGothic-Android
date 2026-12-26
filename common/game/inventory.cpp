@@ -38,6 +38,14 @@ static bool isEquippable(const Item& it) {
 // the plugins of these functions there
 static Scripting::Place equipItemPlace("oCNpc::EquipItem","item");   // an item is put on: the character, the item
 static Scripting::Place canUsePlace   ("oCNpc::CanUse",   "item");   // the conditions of an item (attributes, the circle of a rune)
+// the parts of it in the original: the armor, a weapon, a bow or a crossbow; what an item takes off and what it gives and takes away
+// (the protection, the damage of a weapon in the hand, the functions on_equip and on_unequip of the scripts)
+static Scripting::Place equipArmorPlace      ("oCNpc::EquipArmor",       "item");
+static Scripting::Place equipWeaponPlace     ("oCNpc::EquipWeapon",      "item");
+static Scripting::Place equipFarWeaponPlace  ("oCNpc::EquipFarWeapon",   "item");
+static Scripting::Place unequipItemPlace     ("oCNpc::UnequipItem",      "item");
+static Scripting::Place addItemEffectsPlace  ("oCNpc::AddItemEffects",   "item");
+static Scripting::Place removeItemEffectsPlace("oCNpc::RemoveItemEffects","item");
 
 const Item& Inventory::Iterator::operator*() const {
   return *owner->items[at];
@@ -442,32 +450,44 @@ bool Inventory::setSlot(Item *&slot, Item* next, Npc& owner, bool force) {
     }
 
   if(slot!=nullptr) {
-    auto& itData   = slot->handle();
-    auto  mainFlag = ItmFlags(itData.main_flag);
-    auto  flag     = ItmFlags(itData.flags);
-    Item* old      = slot;
+    // oCNpc::UnequipItem of the original: a hook that does not let it be done keeps the item on, then nothing else goes there
+    Item* old = slot;
+    unequipItemPlace(owner,{old},[&] {
+      if(slot!=old)
+        return 0;
+      auto& itData   = old->handle();
+      auto  mainFlag = ItmFlags(itData.main_flag);
+      auto  flag     = ItmFlags(itData.flags);
+      const bool inHand = (&slot==active);
 
-    applyArmor(*slot,owner,-1);
-    if(slot->isEquipped())
-      slot->setAsEquipped(false);
-    if(&slot==active)
-      applyWeaponStats(owner,*slot,-1);
-    slot=nullptr;
+      if(old->isEquipped())
+        old->setAsEquipped(false);
+      slot=nullptr;
 
-    if(flag & ITM_SHIELD){
-      owner.setShield(MeshObjects::Mesh());
-      }
-    else if(mainFlag & ITM_CAT_ARMOR){
-      owner.updateArmor();
-      }
-    else if(mainFlag & ITM_CAT_NF){
-      owner.setSword(MeshObjects::Mesh());
-      }
-    else if(mainFlag & ITM_CAT_FF){
-      owner.setRangedWeapon(MeshObjects::Mesh());
-      vm.dmaEquipItem(owner,*old,false);
-      }
-    vm.invokeItem(&owner,uint32_t(itData.on_unequip),old);
+      if(flag & ITM_SHIELD){
+        owner.setShield(MeshObjects::Mesh());
+        }
+      else if(mainFlag & ITM_CAT_ARMOR){
+        owner.updateArmor();
+        }
+      else if(mainFlag & ITM_CAT_NF){
+        owner.setSword(MeshObjects::Mesh());
+        }
+      else if(mainFlag & ITM_CAT_FF){
+        owner.setRangedWeapon(MeshObjects::Mesh());
+        vm.dmaEquipItem(owner,*old,false);
+        }
+      removeItemEffectsPlace(owner,{old},[&] {
+        applyArmor(*old,owner,-1);
+        if(inHand)
+          applyWeaponStats(owner,*old,-1);
+        vm.invokeItem(&owner,uint32_t(itData.on_unequip),old);
+        return 0;
+        });
+      return 0;
+      });
+    if(slot!=nullptr)
+      return false;
     }
 
   if(next==nullptr)
@@ -477,17 +497,21 @@ bool Inventory::setSlot(Item *&slot, Item* next, Npc& owner, bool force) {
   slot=next;
   slot->setAsEquipped(true);
   slot->setSlot(slotId(slot));
-  applyArmor(*slot,owner,1);
 
   updateArmorView (owner);
   updateSwordView (owner);
   updateBowView   (owner);
   updateShieldView(owner);
-  if(&slot==active) {
-    updateRuneView  (owner);
-    applyWeaponStats(owner,*slot,1);
-    }
-  vm.invokeItem(&owner,uint32_t(itData.on_equip),next);
+  const bool inHand = (&slot==active);
+  if(inHand)
+    updateRuneView(owner);
+  addItemEffectsPlace(owner,{next},[&] {
+    applyArmor(*next,owner,1);
+    if(inHand)
+      applyWeaponStats(owner,*next,1);
+    vm.invokeItem(&owner,uint32_t(itData.on_equip),next);
+    return 0;
+    });
   if(ItmFlags(itData.main_flag) & ITM_CAT_FF)
     vm.dmaEquipItem(owner,*next,true);
   return true;
@@ -943,11 +967,12 @@ bool Inventory::implUse(Item* it, Npc &owner, uint8_t slotHint, bool force) {
   if(flag & ITM_SHIELD)
     return setSlot(shield,it,owner,force);
 
+  // oCNpc::EquipWeapon and EquipFarWeapon of the original
   if(mainflag & ITM_CAT_NF)
-    return setSlot(melee,it,owner,force);
+    return equipWeaponPlace(owner,{it},[&] { return int32_t(setSlot(melee,it,owner,force)); })!=0;
 
   if(mainflag & ITM_CAT_FF)
-    return setSlot(range,it,owner,force);
+    return equipFarWeaponPlace(owner,{it},[&] { return int32_t(setSlot(range,it,owner,force)); })!=0;
 
   if(mainflag & ITM_CAT_RUNE) {
     if(it->isEquipped() && slotHint==it->slot())
@@ -957,8 +982,9 @@ bool Inventory::implUse(Item* it, Npc &owner, uint8_t slotHint, bool force) {
     return equipNumSlot(it,slotHint,owner,force);
     }
 
+  // oCNpc::EquipArmor of the original
   if(mainflag & ITM_CAT_ARMOR)
-    return setSlot(armor,it,owner,force);
+    return equipArmorPlace(owner,{it},[&] { return int32_t(setSlot(armor,it,owner,force)); })!=0;
 
   if(flag & ITM_BELT)
     return setSlot(belt,it,owner,force);

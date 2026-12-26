@@ -275,17 +275,19 @@ JSValue load(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     });
   }
 
-/// union.define(address, {args, cdecl, float}, fn): fn answers for a function of the engine. A thiscall (default) gives
-/// (this, ...args), cdecl only the arguments. `float`: the result is a number of the floating point.
+/// union.define(address, {args, cdecl, fastcall, float}, fn): fn answers for a function of the engine. A thiscall (default) gives
+/// (this, ...args), cdecl only the arguments, fastcall (this, EDX, ...args): `args` are the ones on the stack then.
+/// `float`: the result is a number of the floating point.
 JSValue define(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   if(argc<3 || !JS_IsFunction(ctx,argv[2]))
     return JS_ThrowTypeError(ctx,"union.define(address, options, function)");
   const uint32_t address = number(ctx,argv[0]);
   int  args = 0;
-  bool cdeclCall = false, isFloat = false;
+  bool cdeclCall = false, fastCall = false, isFloat = false;
   if(JS_IsObject(argv[1])) {
     js::getInt (ctx,argv[1],"args", args);
     js::getBool(ctx,argv[1],"cdecl",cdeclCall);
+    js::getBool(ctx,argv[1],"fastcall",fastCall);
     js::getBool(ctx,argv[1],"float",isFloat);
     }
   if(args<0 || args>16)
@@ -295,10 +297,12 @@ JSValue define(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     auto& vm = process(ctx);
     auto& s  = state(ctx);
     const size_t index = s.answers.size();
-    vm.define(address,cdeclCall ? 0 : uint32_t(args)*4,[ctx,st = &s,index,args,cdeclCall,isFloat](Cpu& cpu) -> uint32_t {
+    vm.define(address,cdeclCall ? 0 : uint32_t(args)*4,[ctx,st = &s,index,args,cdeclCall,fastCall,isFloat](Cpu& cpu) -> uint32_t {
       std::vector<JSValue> a;
       if(!cdeclCall)
         a.push_back(JS_NewUint32(ctx,cpu.s.r[Cpu::ECX]));
+      if(fastCall && !cdeclCall)
+        a.push_back(JS_NewUint32(ctx,cpu.s.r[Cpu::EDX]));
       for(int i=0; i<args; ++i)
         a.push_back(JS_NewUint32(ctx,cpu.arg(uint32_t(i))));
       JSValue r = JS_Call(ctx,st->answers[index],JS_UNDEFINED,int(a.size()),a.data());
@@ -618,7 +622,8 @@ void api::installUnion(JSContext* ctx) {
   JSValue o      = JS_NewObject(ctx);
   // 2: the streams of the C++ library and texts without the core. 3: the variables of the scripts (watch), and the object `scripts`.
   // 4: the scripts may call a mod from the thread that loads a world
-  JS_SetPropertyStr(ctx,o,"version",JS_NewInt32(ctx,4));
+  // 5: union.define with fastcall
+  JS_SetPropertyStr(ctx,o,"version",JS_NewInt32(ctx,5));
   js::fn(ctx,o,"open",     open,     0);
   js::fn(ctx,o,"list",     list,     0);
   js::fn(ctx,o,"load",     load,     1);

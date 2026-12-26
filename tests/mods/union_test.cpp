@@ -69,7 +69,7 @@ std::string fakeExe() {
   return f;
   }
 
-enum Kind { CallSite, Function, Broken, Refuses, Endless, NoFriends, NeedsCore, Attitude, Loadscreen, CanUse, Equip };
+enum Kind { CallSite, Function, Broken, Refuses, Endless, NoFriends, NeedsCore, Attitude, Loadscreen, CanUse, Equip, ChangeAttribute };
 
 /// a plugin that adds 7 to an attribute
 std::string fakeDll(Kind kind) {
@@ -102,6 +102,10 @@ std::string fakeDll(Kind kind) {
     code(f,p,{0xC6,0x05,0xC0,0x23,0x73,0x00,0xE9}); p += 7;
     store(0x7323C1,0x10001480-0x7323C5);
     }
+  if(kind==ChangeAttribute) {                              // a jump at the begin of oCNpc::ChangeAttribute
+    code(f,p,{0xC6,0x05,0x60,0xFF,0x72,0x00,0xE9}); p += 7;
+    store(0x72FF61,0x10001500-0x72FF65);
+    }
   if(kind==Endless) { code(f,p,{0xEB,0xFE}); p += 2; }
   code(f,p,{0xB8,kind==Refuses ? 0 : 1,0,0,0, 0xC2,0x0C,0x00});
   // push [esp+4]; mov eax,GetAttribute; call eax; add eax,7; ret 4
@@ -127,6 +131,9 @@ std::string fakeDll(Kind kind) {
   code(f,0x1460,{0xFF,0x74,0x24,0x04, 0xB8,0xB5,0x19,0x73,0x00, 0xFF,0xD0, 0xB8,0x01,0x00,0x00,0x00, 0xC2,0x04,0x00});
   // EquipItem(item): nothing is put on, the original is not called: ret 4
   code(f,0x1480,{0xC2,0x04,0x00});
+  // ChangeAttribute(attribute, value): the original with twice the value:
+  // mov eax,[esp+8]; add eax,eax; push eax; push [esp+8]; mov eax,ChangeAttribute+5; call eax; ret 8
+  code(f,0x1500,{0x8B,0x44,0x24,0x08, 0x01,0xC0, 0x50, 0xFF,0x74,0x24,0x08, 0xB8,0x65,0xFF,0x72,0x00, 0xFF,0xD0, 0xC2,0x08,0x00});
   // the zSTRING of the picture: the text at +8
   put<uint32_t>(f,0x1408,0x10001420); put<uint32_t>(f,0x140C,18);
   std::memcpy(f.data()+0x1420,"LOADING_HOOKED.TGA",19);
@@ -894,7 +901,8 @@ int main(int argc, char** argv) {
   const auto plain = host.binder;
   host.binder = [&](JSContext* ctx, Scripting::Mod& m) {
     plain(ctx,m);
-    const char* fake = "globalThis.wrapped = {}; globalThis.places = { wrap: (n, f) => { if (f === null) delete wrapped[n]; else wrapped[n] = f; }, list: () => [] };"
+    const char* fake = "globalThis.wrapped = {}; globalThis.places = { wrap: (n, f) => { if (f === null) delete wrapped[n]; else wrapped[n] = f; },"
+                       "  list: () => ['oCNpc::CanUse', 'oCNpc::EquipItem', 'oCNpc::ChangeAttribute'].map(name => ({ name, args: '' })) };"
                        "globalThis.sword = { instance: 'ITMW_SWORD', name: 'Sword', count: 1, category: 2, flags: 0, value: 10, equipped: false, condAtr: [4, 0, 0], condValue: [30, 0, 0], magCircle: 0 };"
                        "globalThis.asked = (name, gives) => { let ran = 0; const r = wrapped[name](testNpc(1,{}), [sword], () => { ++ran; return gives; }); return r + ' ' + ran; };";
     JS_FreeValue(ctx,JS_Eval(ctx,fake,std::strlen(fake),"places",JS_EVAL_TYPE_GLOBAL));
@@ -910,6 +918,10 @@ int main(int argc, char** argv) {
   CHECK(evaluate("asked('oCNpc::EquipItem', 1)")=="0 0");
   // a character that is not there: the game does it as without the plugins
   CHECK(evaluate("String(wrapped['oCNpc::EquipItem'](null, [sword], () => 1))")=="undefined");
+  // ChangeAttribute: the hook gives another value to the original, the game gets it
+  restart({{"ATTRIBUTE.DLL",fakeDll(ChangeAttribute)}});
+  CHECK(logged("the hook of oCNpc::ChangeAttribute runs when the game does the same"));
+  CHECK(evaluate("let got = null; wrapped['oCNpc::ChangeAttribute'](testNpc(1,{}), [0, -3], a => { got = a; return 0; }); String(got)")=="0,-6");
   restart({});
   CHECK(evaluate("Object.keys(wrapped).join()")=="");
   host.binder = plain;

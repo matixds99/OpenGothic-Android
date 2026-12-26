@@ -63,6 +63,11 @@ the same. When a plugin has hooked one of them (`union.isPatched` at its begin),
 | `oCNpc::GetAttitude`, `GetPermAttitude`, `IsDead`, `CanSee`, `GetTalentSkill`, `GetTrueGuild` | the scripts call `Npc_GetAttitude`, `Npc_GetPermAttitude`, `Npc_IsDead`, `Npc_CanSeeNpc`, `Npc_GetTalentSkill`, `Npc_GetTrueGuild`: the original answers these with the function of the engine (`scripts.watch`) |
 | `oCNpc::EquipItem` | an item is put on (`Inventory::use`: a weapon, armor, a rune, a ring...): the game puts it on only when the hooks call the original (`places.wrap`) |
 | `oCNpc::CanUse` | the conditions of an item when it is put on (`Inventory::setSlot`): a hook may say yes or no |
+| `oCNpc::Equip` | the player puts an item on or takes it off in the inventory |
+| `oCNpc::EquipArmor`, `EquipWeapon`, `EquipFarWeapon` | the armor, a weapon, a bow or a crossbow is put on (`Inventory::implUse`): inside of `EquipItem` |
+| `oCNpc::UnequipItem` | an item is taken off, also when another one takes its place (`Inventory::setSlot`): a hook that does not call the original keeps it on |
+| `oCNpc::AddItemEffects`, `RemoveItemEffects` | what an item gives and takes away when it is put on and off: the protection, the damage of a weapon in the hand, `on_equip` and `on_unequip` of the scripts |
+| `oCNpc::ChangeAttribute` | an attribute changes (a hit, `Npc_ChangeAttribute`, a trap...; `Npc::changeAttribute`): a hook may give another value to the original. The changes of the mods themselves (`setHealth`, `heal`, the network) are not given to it |
 | `oCNpc::AssessEnemy_S` | a character notices its enemy (the perception `PERC_ASSESSENEMY`, `Npc::perceptionProcess`) |
 | `oCGame::OpenLoadscreen` | the loading screen opens (`game:loading`): `gameStart` is 0 as in the original for every loading in the game (a new game, a savegame, another world), it is 1 only at the start of the program. The picture that a hook puts into `load_screen` is shown |
 | `oCNpc::OnDamage`, the attributes in `oCNpc::OnDamage_Hit` | a hit (`combat:hit`, `combat:attributes`), see above |
@@ -70,10 +75,13 @@ the same. When a plugin has hooked one of them (`union.isPatched` at its begin),
 The function is called in the process of the plugins with the objects of the game: the hooks of all the plugins run, in the order that
 they have hooked it, as on a PC. The original, which a hook calls in the end, gives what the game has computed for the same arguments,
 and the answer of the module (`runtime.js`, `objects.js`) for other ones. At a place of the game (`places.wrap`) the game does its work
-only when the original is called: a hook that does not call it keeps the game from doing it, as on a PC. What the game calls while it
-does that work is not given to the plugins again. What the hook gives back goes to the game, what it has changed in
-the characters too. A new place is a line in `CALLS` of `lib/hooks.js` and the name in `tools/union/hook_sites.py`. The hooks that the game
-does not ask yet are in the state of a plugin with the names of their functions (`missing: oCNpc::EquipArmor, ...`).
+only when the original is called: a hook that does not call it keeps the game from doing it, as on a PC. The numbers that a hook gives
+to the original go to the game (`original([...])` of `places.wrap`). What the game calls while it does that work goes to the hooks too,
+as in the original (`EquipItem` calls `EquipArmor` and `AddItemEffects`), but not the same place again. Before the original runs, what
+the hooks have changed in the characters goes to the game, after it what the game has done comes back to them. What the hook gives back
+goes to the game, what it has changed in the characters too: the health, the mana, the maximums, the strength, the dexterity, the
+protection and the AIVAR. A new place is a line in `CALLS` of `lib/hooks.js` and the name in `tools/union/hook_sites.py`. The hooks that the game
+does not ask yet are in the state of a plugin with the names of their functions (`missing: oCNpc::EV_DrawWeapon, ...`), the log has all of them once.
 
 ### The files of the engine
 
@@ -115,12 +123,13 @@ A new game sends the events 6 and 7, a savegame 8 and 9, another world 10 and 11
 `ninja()` → `[{name, where, path}]` (the patches of Ninja, `Ninja/<NAME>` in a volume), `patches()` → `[{name, where, path}]` (the `.patch` files),
 `text(path)` → a text of the plugins by its path (`SYSTEM/AUTORUN/SUB/A.D`, `NINJA/PATCH/CONTENT_G2.SRC`, `SYSTEM/UNION.PATCH`; the folder of the game
 first, then the volumes) or `null`, `open()` → `false` without the program of the game, `list()` → `[{name, where}]`, `load(name)` → `{name, base, size, patches: [[address, size], ...]}`,
-`define(address, {args, cdecl, float}, fn)` (`fn(this, ...args)`, before the plugins are loaded), `allow(address[, end])` (the original code of
+`define(address, {args, cdecl, fastcall, float}, fn)` (`fn(this, ...args)`, a fastcall `fn(this, edx, ...args)` with `args` the ones on the
+stack, before the plugins are loaded), `allow(address[, end])` (the original code of
 this function or of this range may run), `event(name, number)` → the new patches or `null` (the plugin has no function for it), `call(address, ecx, ...args)`, `run(start, stop, {eax, ecx, edx, ebx, esp, ebp, esi, edi})` → the registers,
 `failures(from)` → `[{plugin, place, why}]`, `cursor(x, y)` (the mouse in pixels), `setting(section, name)` → the text in `Gothic.ini` or `null`, `keepSettings([[section, name, value], ...])`,
 `file(name, content)` (a file that the plugins find in any folder, it is not on the disk), `isPatched(address, size)`, `alloc(size)`, `free(address)`, `str(address[, text])`, `u8`, `u16`, `u32`, `i32`, `f32` `(address[, value])`.
 `watch(symbol, address, count)` puts the numbers of a variable of the scripts to an address, `pull()` and `push()` carry what has changed to the
-memory and back, `restore()` forgets what a plugin has written before it failed, `ints(address, count)` reads many numbers at once. `version` is 4.
+memory and back, `restore()` forgets what a plugin has written before it failed, `ints(address, count)` reads many numbers at once. `version` is 5 (4: no fastcall).
 What a plugin does wrong is an `Error`.
 
 The process of the last `open()` and the scripts of Ikarus have one memory, as on the PC (new APK, docs/IKARUS.md, "The addresses"): `u32`,

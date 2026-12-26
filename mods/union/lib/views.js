@@ -236,6 +236,13 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         fn("getSize", 2, (self, w, h) => pair(w, get(self, "width"), h, get(self, "height")));
         fn("getPixelPos", 2, (self, x, y) => { pixels(self); pair(x, get(self, "pixelX"), y, get(self, "pixelY")); });
         fn("getPixelSize", 2, (self, w, h) => { pixels(self); pair(w, get(self, "pixelWidth"), h, get(self, "pixelHeight")); });
+        // zCView::GetViewport(int& x, int& y, int& width, int& height) is a __fastcall: the first one in EDX (union.version 5)
+        if (f.getViewport !== undefined && union.version >= 5) union.define(f.getViewport, { args: 3, fastcall: true }, (self, x, y, w, h) => {
+            pixels(self);
+            pair(x, get(self, "pixelX"), y, get(self, "pixelY"));
+            pair(w, get(self, "pixelWidth"), h, get(self, "pixelHeight"));
+            return 0;
+        });
 
         fn("setFont", 1, (self, name) => { setFont(self, text(name).trim().toUpperCase() || FONT); });
         fn("getFontName", 1, (self, result) => { makeText(result, fontOf(self)); return result; });

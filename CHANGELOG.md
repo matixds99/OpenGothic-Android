@@ -5,6 +5,25 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.16: haki zakładania, zdejmowania i atrybutów
+
+- **Kroniki Myrtany: rozmowy działają** (log 0.9.15: Ezekiel, Maiwen, Vrazka, Jorn po kolei). Pętla `ZS_Talk` zeruje `AIVAR[4]` bohatera,
+  gdy hak Ikarusa na `oCInformationManager::Update` ustawi `INFOMANAGER_HASFINISHED`.
+- **Nowe miejsca dla haków wtyczek** (nowy APK): `oCNpc::Equip` (gracz zakłada albo zdejmuje w ekwipunku), `EquipArmor`, `EquipWeapon`,
+  `EquipFarWeapon`, `UnequipItem`, `AddItemEffects`, `RemoveItemEffects` i `ChangeAttribute`. `UNION_ABI` New Balance zahacza je
+  wszystkie. Każda wtyczka, która je zahacza, działa tak samo.
+- Hak może dać oryginałowi inne liczby (`ChangeAttribute` z inną wartością): idą do gry (`original([...])` w `places.wrap`).
+- Gdy gra wykonuje pracę miejsca, to, co przy tym woła, też idzie do haków, jak w oryginale (`EquipItem` woła `EquipArmor` i
+  `AddItemEffects`), ale nie to samo miejsce jeszcze raz. Przed oryginałem zmiany haków w postaciach idą do gry, po nim to, co zrobiła gra,
+  wraca do nich.
+- Zmiany, które wtyczka zrobiła w pamięci postaci, trafiają do gry także dla maksimów zdrowia i many, siły, zręczności i ochrony
+  (nowe `npc.setAttribute`, `npc.setProtection`). Zmiany samych modów (`setHealth`, `heal`, `kill`, sieć) nie idą do haków `ChangeAttribute`.
+- `union.define` zna `fastcall` (`union.version` 5): moduł odpowiada na `zCView::GetViewport`, przez który `HEDIN_AUTOQUICKLOOT` wyłączał
+  część siebie.
+- Wiersz „Scripts” był „failed” w Kronikach, choć łatki `.patch` działały w części; teraz „part”.
+- Miejsce, którego APK nie ma (starszy APK), nie jest liczone jako działające (`places.list`).
+- Testy: `tests/mods/union_test.cpp` (hak `ChangeAttribute` daje oryginałowi podwójną wartość).
+
 ### 0.9.15: dialogi Kronik, pełna lista haków w logu
 
 - **Kroniki Myrtany: tylko pierwsza rozmowa się udaje.** Log 0.9.14 pokazał przyczynę: `ISHEROINVISIBLE` czyta `PC_HERO.AIVAR[4]`

@@ -308,6 +308,10 @@ class Npc final {
     bool       canSneak() const;
     int32_t    attribute (Attribute a) const;
     void       changeAttribute(Attribute a, int32_t val, bool allowUnconscious, const Npc* attacker = nullptr);
+    // a change that a mod makes itself: not given to the hooks of the plugins (oCNpc::ChangeAttribute), the ones of Ikarus see it
+    void       changeAttributeOwn(Attribute a, int32_t val, bool allowUnconscious) { if(a<ATR_MAX) implChangeAttribute(a,val,allowUnconscious,nullptr); }
+    // an attribute as a mod sets it, without the hooks and the scripts: 0..ATR_MAX-1
+    void       setAttributeOwn(Attribute a, int32_t val);
     int32_t    protection(Protection p) const;
     void       changeProtection(Protection p, int32_t val);
 
@@ -569,6 +573,7 @@ class Npc final {
     void      runEffect  (Effect&& e);
 
   private:
+    void       implChangeAttribute(Attribute a, int32_t val, bool allowUnconscious, const Npc* attacker);
     struct Routine final {
       gtime            start;
       gtime            end;

@@ -1054,7 +1054,7 @@ bool setTo(Ctx& c, const ExprP& x, int32_t op, int32_t k, bool want) {
       }
     c.did(std::string(npc->displayName())+" killed");
     if(!c.dry)
-      npc->changeAttribute(ATR_HITPOINTS,-100000,false);
+      npc->changeAttributeOwn(ATR_HITPOINTS,-100000,false);
     return true;
     }
 

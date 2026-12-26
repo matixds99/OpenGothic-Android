@@ -171,7 +171,7 @@ JSValue setHealth(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv
     npc->puppetSetHealth(value);
     return JS_UNDEFINED;
     }
-  npc->changeAttribute(ATR_HITPOINTS,value-npc->attribute(ATR_HITPOINTS),true);
+  npc->changeAttributeOwn(ATR_HITPOINTS,value-npc->attribute(ATR_HITPOINTS),true);
   return JS_UNDEFINED;
   }
 
@@ -188,7 +188,7 @@ JSValue heal(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   double v = 0;
   if(npc==nullptr || argc<1 || JS_IsException(number(ctx,argv[0],v)))
     return JS_UNDEFINED;
-  npc->changeAttribute(ATR_HITPOINTS,int32_t(v),true);
+  npc->changeAttributeOwn(ATR_HITPOINTS,int32_t(v),true);
   return JS_UNDEFINED;
   }
 
@@ -199,7 +199,32 @@ JSValue setMana(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) 
     return JS_UNDEFINED;
   const int32_t max   = npc->attribute(ATR_MANAMAX);
   const int32_t value = std::max<int32_t>(0,std::min<int32_t>(max,int32_t(v)));
-  npc->changeAttribute(ATR_MANA,value-npc->attribute(ATR_MANA),true);
+  npc->changeAttributeOwn(ATR_MANA,value-npc->attribute(ATR_MANA),true);
+  return JS_UNDEFINED;
+  }
+
+/// setAttribute(index, value): an attribute (0..7 as ATR_* of the scripts) as a plugin has set it in the memory of the engine.
+/// Without the hooks of the plugins and the scripts; the health and the mana stay in their maximum
+JSValue setAttribute(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc*    npc = self(ctx,obj);
+  int32_t at  = -1;
+  double  v   = 0;
+  if(npc==nullptr || npc->isPuppet() || argc<2 || JS_ToInt32(ctx,&at,argv[0])<0 || JS_IsException(number(ctx,argv[1],v)))
+    return JS_UNDEFINED;
+  if(at>=0 && at<int32_t(ATR_MAX))
+    npc->setAttributeOwn(Attribute(at),int32_t(std::max(-2147483648.0,std::min(2147483647.0,v))));
+  return JS_UNDEFINED;
+  }
+
+/// setProtection(index, value): a protection (PROT_*) as a plugin has set it in the memory of the engine
+JSValue setProtection(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc*    npc = self(ctx,obj);
+  int32_t at  = -1;
+  double  v   = 0;
+  if(npc==nullptr || argc<2 || JS_ToInt32(ctx,&at,argv[0])<0 || JS_IsException(number(ctx,argv[1],v)))
+    return JS_UNDEFINED;
+  if(at>=0 && at<int32_t(PROT_MAX))
+    npc->changeProtection(Protection(at),int32_t(std::max(-2147483648.0,std::min(2147483647.0,v))));
   return JS_UNDEFINED;
   }
 
@@ -215,7 +240,7 @@ JSValue kill(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
       npc->puppetSetHealth(0);
       return JS_UNDEFINED;
       }
-    npc->changeAttribute(ATR_HITPOINTS,-npc->attribute(ATR_HITPOINTS),true);
+    npc->changeAttributeOwn(ATR_HITPOINTS,-npc->attribute(ATR_HITPOINTS),true);
     }
   return JS_UNDEFINED;
   }
@@ -795,6 +820,8 @@ void game::installNpc(JSContext* ctx) {
   js::fn(ctx,proto,"setHealth", setHealth,1);
   js::fn(ctx,proto,"heal",      heal,1);
   js::fn(ctx,proto,"setMana",   setMana,1);
+  js::fn(ctx,proto,"setAttribute", setAttribute,2);
+  js::fn(ctx,proto,"setProtection",setProtection,2);
   js::fn(ctx,proto,"kill",      kill,1);
   js::fn(ctx,proto,"setPosition",setPosition,3);
   js::fn(ctx,proto,"teleport",  teleport,1);
