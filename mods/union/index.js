@@ -510,7 +510,7 @@ function report() {
 start();
 report();
 
-let drawn = false, frames = 0, pointing = false, bigWindow = false;
+let drawn = false, frames = 0, pointing = false, bigWindow = false, drawnPictures = "", busyHero = false;
 
 /// The plugins ask for the scripts of the game in Game_Init, so it waits for them. In the original program it comes before the world
 function begin() {
@@ -629,6 +629,12 @@ events.on("tick", e => {
     showButtons();
     // a window of a plugin is open: nothing else is drawn over it
     // what a big window of a plugin shows, once when it opens: a menu without a mouse for the finger (crafting, alchemy) is found by this
+    // for the log: what the plugins draw big, when it changes while the hero uses a mob (a menu of crafting has to be found)
+    if (runtime !== null && runtime.views.pictures) {
+        const busy = runtime.pointer.busy ? runtime.pointer.busy() : false;
+        const list = busy ? runtime.views.pictures().join(", ") : "";
+        if (busy !== busyHero || list !== drawnPictures) { busyHero = busy; drawnPictures = list; if (busy) console.log(`the hero uses a mob; the big pictures of the plugins: ${list || "none"}; the cursor of a plugin: ${runtime.views.hasCursor() ? "yes" : "no"}`); }
+    }
     if (runtime !== null && runtime.pointer.state) { const st = runtime.pointer.state(); if (st.big !== bigWindow) { bigWindow = st.big; console.log(st.big ? `a big window of a plugin is open: ${st.text}` : "the big window of a plugin is closed"); } }
     if (typeof screen !== "undefined" && (picture.length > 0 || drawn)) screen.draw(pointing ? windows : picture);
     drawn = picture.length > 0;

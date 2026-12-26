@@ -227,7 +227,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
 
     const messageCalls = new Map();                          // the key of a message -> when its place was asked last
     /// a message of the AI: {subtype, target, text, number, number} of the game
-    function message(cls, key, args, ptrOf) {
+    function message(cls, key, args, ptrOf, self = null) {
         const p = object(cls, key);
         if (p === 0) return 0;
         // oCNpcMessage::IsInUse: the first frame of the work of a message it is not in use yet, the next ones it is (the game asks the
@@ -247,7 +247,9 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
         if (cls === "oCMsgManipulate") {
             setText2(p, cls, "name", text); setText2(p, cls, "slot", String(args[5] || "")); set(p, cls, "flag", i1);
             // EV_EQUIPITEM (AI_EquipArmor): the item is the object of the message, as in the original (a hook reads it)
-            const item = (args[0] | 0) === EV_EQUIPITEM && text !== "" && objects.itemObject ? objects.itemObject({ instance: text, count: 1 }, `${key} equip`) : 0;
+            // it is an armor, and it is active when the character wears it already (the hook of New Balance then does not put it on again)
+            const item = (args[0] | 0) === EV_EQUIPITEM && text !== "" && objects.itemObject
+                ? objects.itemObject({ instance: text, count: 1, category: objects.ITM_CAT_ARMOR, equipped: objects.wears ? objects.wears(self, text) : false }, `${key} equip`) : 0;
             set(p, cls, "targetVob", item);
         }
         return p;
@@ -269,7 +271,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             backs.push(given => { given[n] = textOf(p); });
             return p;
         }
-        if (what === "msg") return message(rest, key, args, ptrOf);
+        if (what === "msg") return message(rest, key, args, ptrOf, self);
         if (what === "damage") {
             const C = "oSDamageDescriptor", p = keep(`${key} damage`, (layouts[C] || { size: 0x100 }).size);
             const attacker = ptrOf(args[0]), d = Array.from({ length: DAMAGES }, (_, i) => args[1 + i] | 0);

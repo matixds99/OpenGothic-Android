@@ -74,6 +74,13 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
     const TALENT_MAGE = 7, ITM_CAT_ARMOR = 1 << 4, WEAR_TORSO = 1, ITEM_ACTIVE = 1 << 30;
     const bags = new Map();                                  // "owner instance" -> {ptr, item, owner}
     const items = new Map();                                 // address -> {instance, owner, count}
+    const usesMob = c => { const s = c && c.compatibilityState; return s !== undefined && s !== null && typeof s.mob === "string" && s.mob !== ""; };
+    function wears(c, instance) {
+        if (c === undefined || c === null || typeof instance !== "string") return false;
+        const name = instance.toUpperCase();
+        return [c.armor, c.weaponItem, c.rangedItem].some(n => typeof n === "string" && n.toUpperCase() === name);
+    }
+
     function itemObject(i, owner, count = i.count) {
         const key = `${owner} ${i.instance}`;
         let ptr = bags.get(key);
@@ -632,7 +639,8 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
             return 0;
         });
         answer("oCNpc_States::GetStateInfo", "", (self, at) => { const c = character(self - N.state); return give(at, c && c.state || ""); });
-        answer("oCNpc::InMobInteraction", "", () => 0);
+        // the character uses a mob (the game tells its scheme)
+        answer("oCNpc::InMobInteraction", "", self => bool(usesMob(character(self))));
         // is the mob free for the character: the game asks the hooks of a mob (lib/hooks.js `this: "mob"`) only when it has found a free
         // place on it for the character, or when the character is on it already (the tables of alchemy of New Balance ask it in
         // their oCMobInter::CanInteractWith; without it nobody could use a mob)
@@ -643,6 +651,16 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         // mob for the character that is on it or that comes to it), whether it is in a state
         answer("oCMobInter::GetUseWithItem", "", self => { const s = M.useWithItem === undefined ? null : symbol(textOf(self + M.useWithItem)); return s === null ? -1 : s.index; });
         answer("oCMobInter::IsInteractingWith", "", () => 1);
+        // the scheme of the mob (LAB, RMAKER...) and the names of the animations of a change of its state, as the original makes them
+        const scemeOf = self => M.sceme === undefined ? "" : textOf(self + M.sceme);
+        answer("oCMobInter::GetScemeName", "", (self, at) => give(at, scemeOf(self)));
+        answer("oCMobInter::GetTransitionNames", "", (self, from, to, mobAni, npcAni) => {
+            from |= 0; to |= 0;
+            const part = from === -1 ? `STAND_2_S${to}` : to === -1 ? `S${from}_2_STAND` : `S${from}_2_S${to}`;
+            if (mobAni !== 0) makeText(mobAni, `T_${part}`);
+            if (npcAni !== 0) makeText(npcAni, `T_${scemeOf(self).toUpperCase()}_${part}`);
+            return 0;
+        });
         answer("oCMobInter::IsInState", "", (self, npc, state) => bool((u32(self + M.state) | 0) === (state | 0)));
         answer("oCMobInter::GetFreePosition", "", (self, npc, at) => {
             if (at !== 0) [0xC, 0x1C, 0x2C].forEach((o, i) => u32(at + i * 4, npc === 0 ? 0 : u32(npc + N.trafoObjToWorld + o)));
@@ -740,12 +758,22 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         messageInUse: (p, on) => { if (on) inUse.add(p); else inUse.delete(p); },
         /// oCNpc::Equip(item) of the original for a plugin that calls it itself: the character uses the item as from its bag (an armor or
         /// a weapon is put on, or taken off when it is on)
+        /// The original takes the item off when it is active and puts it on when it is not. The flag is what the plugin sees: when the
+        /// game has already done what the plugin wants (OpenGothic has put the armor on in AI_EquipArmor), nothing is done again
         equip(self, item) {
             const c = character(self), i = items.get(item);
             if (c === undefined || i === undefined || !c.useItem) return 0;
+            const active = (u32(item + I.flags) & ITEM_ACTIVE) !== 0;
+            if (wears(c, i.instance) !== active) return 0;
             ++acts;
-            return c.useItem(i.instance) ? 1 : 0;
+            c.useItem(i.instance);
+            return 0;
         },
+        /// the character (or its address) wears the item: its armor, its weapon or its bow
+        /// the hero uses a mob (a table of alchemy...)
+        heroUsesMob: () => usesMob(game.player),
+        wears: (who, instance) => wears(typeof who === "number" ? character(who) : who, instance),
+        ITM_CAT_ARMOR,
         define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, paint, npcObject, itemObject, collectOf: collect,
         /// the whole character again, also in a frame where it was painted: what the game has just done (a place of the hooks)
         repaint: (c, deep) => { const ptr = npcObject(c); paintedAt.delete(ptr); return paint(c, deep); },

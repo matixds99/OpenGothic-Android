@@ -25,7 +25,7 @@ const NAME_OF = new Map([...DIK].flatMap(([name, codes]) => codes.map(c => [c, n
 /// the key of DirectInput of a key of the game, 0 for the other keys
 const dikOf = name => { const c = DIK.get(name); return c === undefined ? 0 : c[0]; };
 
-function createPointer({ union, display, views }) {
+function createPointer({ union, display, views, busy = () => false }) {
     let down = new Set(), waiting = [];                 // keys of this frame, and the ones of the next frames
     let from = null, wheelAt = 0, moved = false, closing = 0, on = false;
     let moveX = 0, moveY = 0, last = null;             // how far the finger has moved since the plugins asked (zCInput::GetMousePos)
@@ -38,7 +38,8 @@ function createPointer({ union, display, views }) {
     /// crafting, alchemy, the runes, the statistics). An APK without union.cursorShown knows only the first
     /// only with a window of the plugin on the screen: a plugin shows the mouse of Windows for other things too (the window of the game is
     /// not in the front), and the controls of the game must not be gone then
-    const shown = () => views.hasCursor() || (typeof union.cursorShown === "function" && union.cursorShown() && views.hasWindow());
+    // a big window of a plugin while the hero uses a mob (the menus of alchemy, of the runes): the hero cannot walk then, the finger is for the window
+    const shown = () => views.hasCursor() || (views.hasWindow() && ((typeof union.cursorShown === "function" && union.cursorShown()) || busy()));
 
     function moveTo(x, y) {
         const s = display.size();
@@ -75,6 +76,7 @@ function createPointer({ union, display, views }) {
         /// zCInput::KeyToggled: pressed in this frame of the plugins
         isToggled: key => down.has(key) || toggled.has(key),
         isOn: () => on,
+        busy: () => busy(),
         /// zCInput::GetMousePos: the move of the mouse since the last question, in pixels
         move() { const m = [moveX, moveY]; moveX = moveY = 0; return m; },
         /// for the log: a window of a plugin covers the screen, and what has the mouse

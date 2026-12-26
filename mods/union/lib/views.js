@@ -14,7 +14,7 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
     const f = view.functions;
     const views = new Map();            // address -> what is not in the memory of the plugins
     let screenPtr = 0, items = [], maker = "";
-    let drawnCursor = false, drawnWindow = false, drawn = [];       // the last frame has drawn a cursor, a big window
+    let drawnCursor = false, drawnWindow = false, drawn = [], lastDrawn = [];       // the last frame has drawn a cursor, a big window
     const gone = new Set();              // windows that the player has closed, but the plugin has not
     const hidden = new Set(), broken = new Set();           // plugins whose windows are not shown any more, and ones that run without a part
     const READING = 120;                // ms
@@ -297,6 +297,7 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
             const pictures = drawn.filter(i => !FADE.test(i.back));
             drawnCursor = pictures.some(i => i.back.includes("CURSOR"));
             drawnWindow = pictures.some(i => i.area > VIRTUAL * VIRTUAL / 16) || pictures.reduce((a, i) => a + i.area, 0) > VIRTUAL * VIRTUAL / 8;
+            lastDrawn = pictures;
             items = [];
             drawn = [];
             const v = state(screenPtr);
@@ -305,6 +306,11 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         /// the plugin that runs now, the windows that it makes are its own
         by(name) { maker = name; },
         hasCursor: () => hasCursor() || drawnCursor,
+        /// for the log: the big pictures that the plugins have drawn in the last frame, the biggest first
+        pictures() {
+            const big = lastDrawn.filter(i => i.area > VIRTUAL * VIRTUAL / 64).sort((a, b) => b.area - a.area);
+            return [...new Set(big.map(i => `${i.back} ${Math.round(i.area * 100 / (VIRTUAL * VIRTUAL))}%`))].slice(0, 6);
+        },
         describe,
         /// a window of a plugin with a picture covers a part of the screen (a menu of New Balance: alchemy, crafting, the runes)
         /// a black or white picture over the screen is a fade (the start of a game, a cutscene), not a window to click in

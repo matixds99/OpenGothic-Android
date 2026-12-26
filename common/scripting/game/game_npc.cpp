@@ -8,6 +8,7 @@
 #include "gothic.h"
 #include "resources.h"
 #include "union/sharedmemory.h"
+#include "world/objects/interactive.h"
 #include "world/objects/item.h"
 #include "world/objects/npc.h"
 #include "world/world.h"
@@ -98,6 +99,9 @@ JSValue get(JSContext* ctx, JSValueConst obj, int prop) {
       JS_SetPropertyStr(ctx,state,"diveLimitMs",JS_NewInt32(ctx,npc->diveTimeLimit()));
       auto* effects = npc->world().globalFx();
       JS_SetPropertyStr(ctx,state,"requestedModelScale",JS_NewFloat64(ctx,effects==nullptr ? 1.0 : double(effects->modelTimeScale(*npc))));
+      // the scheme of the mob that the character uses (LAB, BOOK...), "" without one
+      auto* mob = npc->interactive();
+      JS_SetPropertyStr(ctx,state,"mob",JS_NewString(ctx,mob==nullptr ? "" : std::string(mob->schemeName()).c_str()));
       return state;
       }
     case WeaponState_: return JS_NewInt32(ctx,int32_t(npc->weaponState()));

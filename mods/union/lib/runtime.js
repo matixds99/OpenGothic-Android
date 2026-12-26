@@ -60,7 +60,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const externals = createExternals({ union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed });
     const options = createOptions({ union, option: engine.option, text: zstring, makeText, store });
     objects.settings.find = options.find;
-    const pointer = createPointer({ union, display, views });
+    const pointer = createPointer({ union, display, views, busy: () => objects.heroUsesMob() });
     const hooks = createHooks({ union, gothic, objects, views, makeText, setText, textOf: zstring, answers, trace, nameOf: address => nameOf(address) || `0x${address.toString(16).toUpperCase()}`, watch, wrap, guarded: (place, value, fn) => guarded(place, value, fn), log,
         say: text => { if (typeof screen !== "undefined" && typeof screen.print === "function") screen.print(text); } });
     const files = createFiles({ union, gothic, makeText, setText, textOf: zstring, exists, own: new Set((tables[gothic] || {}).own || []), log });

@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.45 + APK: zbroja zostaje na bohaterze, sterowanie znika przy stole alchemicznym
+
+- Zbroja: oryginalny `oCNpc::Equip` zdejmuje przedmiot, który jest aktywny, a zakłada nieaktywny. W 0.9.44 przedmiot
+  z wiadomości `EV_EquipItem` nigdy nie był aktywny, więc hak New Balance wołał `Equip` drugi raz i zbroja spadała.
+  Teraz przedmiot jest aktywny, gdy postać go nosi, a `Equip` nic nie robi, gdy gra już zrobiła to, czego chce wtyczka.
+- Haki mobsi: `oCMobInter::GetScemeName` (schemat moba) i `oCMobInter::GetTransitionNames` (nazwy animacji zmiany stanu,
+  jak w oryginale). Bez nich haki `CanChangeState` i `StopInteraction` się wyłączały.
+- `oCNpc::InMobInteraction` mówi prawdę: gra podaje schemat moba postaci (C++: `compatibilityState.mob`, nowy APK).
+- Duże okno wtyczki, gdy bohater używa moba (alchemia, stół runiczny), chowa sterowanie OpenGothic: palec jest myszą,
+  „wstecz” to Escape. Okno New Balance nie pokazuje kursora Windows, więc stara reguła go nie widziała.
+- Log: gdy bohater używa moba, log podaje duże obrazki wtyczek i to, czy wtyczka ma kursor.
+
 ### 0.9.44: haki mobsi bez wyłączania, zbroja zostaje, okno alchemii bez sterowania
 
 - Haki mobsi New Balance pytają grę o `oCMobInter::GetUseWithItem`, `IsInState` i `IsInteractingWith`. Tych funkcji nie było,
