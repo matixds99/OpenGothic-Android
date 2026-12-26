@@ -331,7 +331,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
         if (s.this === undefined && !isCharacter(args[s.self])) return undefined;
         return timed(s, () => guarded(s.name, undefined, () => {
             const painted = [];
-            const paint = c => { const p = objects.paint(c, false); painted.push(p); return p; };
+            const paint = c => { const p = objects.paint(c, c.isPlayer === true); painted.push(p); return p; };
             const ptrOf = c => isCharacter(c) ? paint(c) : 0;
             const backs = [];
             const self = s.this === undefined ? paint(args[s.self]) : thisOf(s, null, 0, args, ptrOf, backs);
@@ -388,7 +388,9 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     function askPlace(s, self, args, original) {
         return guarded(s.name, undefined, () => {
             const painted = [], characters = [];
-            const paint = c => { const p = objects.paint(c, false); painted.push(p); characters.push(c); return p; };
+            // the hero whole, with his AIVAR: the hooks of the items read the values of a mod there (New Balance: AIVAR 92, the stamina,
+            // a condition of its armors)
+            const paint = c => { const p = objects.paint(c, c.isPlayer === true); painted.push(p); characters.push(c); return p; };
             const ptrOf = c => isCharacter(c) ? paint(c) : 0;
             const backs = [];
             const selfPtr = isCharacter(self) ? paint(self) : 0;
@@ -416,14 +418,14 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
                     return r;
                 } finally {
                     running.delete(s);
-                    for (const c of characters) if (isCharacter(c)) (objects.repaint || objects.paint)(c, false);
+                    for (const c of characters) if (isCharacter(c)) (objects.repaint || objects.paint)(c, c.isPlayer === true);
                 }
             };
             const call = { address: s.address, values: all, matches, ran: false, result: 0, run, parts: s.parts === undefined ? undefined : new Set(s.parts) };
             const before = pending;
             pending = call;
             // the hero: what the hook does with the game's work is told in the log, with the functions of the engine that it calls
-            const tell = (s.parts !== undefined || s.must === true) && isCharacter(self) && self.isPlayer === true && (s.told || 0) < 12;
+            const tell = (s.parts !== undefined || s.must === true || s.name === "oCNpc::CanUse") && isCharacter(self) && self.isPlayer === true && (s.told || 0) < 12;
             const traceBefore = trace.list;
             if (tell) trace.list = [];
             let r;
@@ -434,9 +436,14 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
                 if (tell) {
                     const asked = trace.list.filter(([at]) => at !== s.address).map(([at, v]) => `${engineName(at)}=${v | 0}`);
                     trace.list = traceBefore;
-                    s.told = (s.told || 0) + 1;
                     const thing = args.find(a => a !== null && typeof a === "object" && typeof a.instance === "string");
-                    log(`the hook of ${s.name} for the hero${thing ? ` (${thing.instance})` : ""}: ${call.ran ? "the game did it" : "the game did not do it"}${asked.length ? `; it called ${asked.slice(0, 16).join(", ")}` : ""}`);
+                    // a question: only a no of the hooks, it takes the item off
+                    const question = s.name === "oCNpc::CanUse";
+                    if (!question || (r | 0) === 0) {
+                        s.told = (s.told || 0) + 1;
+                        const what = question ? `says no${call.ran ? ` (the game: ${call.result | 0})` : ""}` : call.ran ? "the game did it" : "the game did not do it";
+                        log(`the hook of ${s.name} for the hero${thing ? ` (${thing.instance})` : ""}: ${what}${asked.length ? `; it called ${asked.slice(0, 16).join(", ")}` : ""}`);
+                    }
                 }
             }
             for (const p of painted) objects.collectOf(p);

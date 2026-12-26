@@ -47,6 +47,14 @@ static Scripting::Place unequipItemPlace     ("oCNpc::UnequipItem",      "item")
 static Scripting::Place addItemEffectsPlace  ("oCNpc::AddItemEffects",   "item");
 static Scripting::Place removeItemEffectsPlace("oCNpc::RemoveItemEffects","item");
 
+// why the armor of the player is taken off, for the log: the first that says it (the outer one) is kept
+static thread_local const char* takeOffWhy = nullptr;
+struct TakeOffWhy final {
+  const char* old;
+  explicit TakeOffWhy(const char* why):old(takeOffWhy) { if(takeOffWhy==nullptr) takeOffWhy = why; }
+  ~TakeOffWhy() { takeOffWhy = old; }
+  };
+
 const Item& Inventory::Iterator::operator*() const {
   return *owner->items[at];
   }
@@ -329,6 +337,7 @@ void Inventory::delItem(Item *it, size_t count, Npc& owner) {
     return;
 
   // unequip, if have to
+  TakeOffWhy why("the item has left the inventory");
   unequip(it,owner);
   releaseSlots(it,owner);
 
@@ -382,6 +391,7 @@ bool Inventory::unequip(size_t cls, Npc &owner) {
   Item* it=findByClass(cls);
   if(it==nullptr || !it->isEquipped())
     return false;
+  TakeOffWhy why("Npc::unequipItem (a script, Ikarus, a plugin or the window of the inventory)");
   unequip(it,owner);
   return true;
   }
@@ -500,6 +510,15 @@ bool Inventory::setSlot(Item *&slot, Item* next, Npc& owner, bool force) {
       else if(!condRune)
         vm.printCannotCastError(owner,plMag,itMag);
       return false;
+      }
+    }
+
+  if(slot!=nullptr && next==nullptr && &slot==&armor && owner.isPlayer()) {
+    static int told = 0;
+    if(told<20) {
+      ++told;
+      Log::d("[equip] the armor ",slot->displayName()," of the player is taken off: ",takeOffWhy!=nullptr ? takeOffWhy : "unknown");
+      vm.printStack();
       }
     }
 
@@ -654,6 +673,7 @@ void Inventory::unequipWeapons(GameScript &, Npc &owner) {
   }
 
 void Inventory::unequipArmor(GameScript &, Npc &owner) {
+  TakeOffWhy why("AI_UnequipArmor or a change of the visual of the character");
   setSlot(armor,nullptr,owner,false);
   }
 
@@ -1083,6 +1103,7 @@ void Inventory::invalidateCond(Item *&slot, Npc &owner) {
   // the same question as when the item was put on (oCNpc::CanUse): a plugin that judges the conditions of its items itself
   // must not see them taken off by the conditions of the engine alone
   Item* it = slot;
+  TakeOffWhy why("an attribute has dropped and oCNpc::CanUse says no");
   const bool can = canUsePlace(owner,{it},[&] { return int32_t(it->checkCond(owner)); })!=0;
   if(!can && slot==it)
     unequip(slot,owner);

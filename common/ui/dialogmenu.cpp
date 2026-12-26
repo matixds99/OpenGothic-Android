@@ -1,5 +1,6 @@
 #include "dialogmenu.h"
 #include "readingfont.h"
+#include "camera.h"
 #include "ui/cursorshape.h"
 
 #include <Tempest/Painter>
@@ -312,13 +313,14 @@ void DialogMenu::dialogCamera(Camera& camera) {
     // hidden or moved by a mod) has its bones at the origin of the world, then where it stands
     auto pointOf = [](const Npc& n) {
       const Vec3 bone = n.cameraBone(), at = n.position();
-      if((bone-at).length()>400.f)
+      if(Camera::unionRuns() && (bone-at).length()>400.f)
         return at + Vec3(0,90,0);
       return bone;
       };
     auto p0 = pointOf(*pl);
     auto p1 = pointOf(*partner);
-    const bool far = pl!=other && (p0-p1).length()>1500.f;
+    const bool unionRuns = Camera::unionRuns();
+    const bool far = unionRuns && pl!=other && (p0-p1).length()>1500.f;
     if(farTold!=partner) {
       farTold = partner;
       const Vec3 b = partner->cameraBone(), at = partner->position();
@@ -346,7 +348,8 @@ void DialogMenu::dialogCamera(Camera& camera) {
       // stands aside, as Xardas of New Balance) would put the camera at a wall. When they face each other it is the same angle
       const float toPl    = 180.f*std::atan2( p0.z, p0.x)/float(M_PI);   // the partner faces the player so
       const float toOther = 180.f*std::atan2(-p0.z,-p0.x)/float(M_PI);   // the player faces the partner so
-      if(p0.x==0.f && p0.z==0.f) {
+      if(!unionRuns || (p0.x==0.f && p0.z==0.f)) {
+        // the game without the plugins of Union keeps its camera: from where the two look
         a = curentIsPl ? other->rotation()-45 : pl->rotation()+45;
         }
       else if(curentIsPl) {
@@ -359,6 +362,14 @@ void DialogMenu::dialogCamera(Camera& camera) {
       camera.setSpin(PointF(0,a));
       }
     }
+  }
+
+std::string DialogMenu::describeCamera() const {
+  if(pl==nullptr || other==nullptr)
+    return "";
+  auto v = [](const Vec3& p) { return "("+std::to_string(int(p.x))+" "+std::to_string(int(p.y))+" "+std::to_string(int(p.z))+")"; };
+  return "; the player at "+v(pl->position())+" looks "+std::to_string(int(pl->rotation()))+", "+std::string(other->displayName())+" at "+
+         v(other->position())+" looks "+std::to_string(int(other->rotation()))+(curentIsPl ? ", the player speaks" : "");
   }
 
 void DialogMenu::openPipe(Npc &player, Npc &npc, AiOuputPipe *&out) {

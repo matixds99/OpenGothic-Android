@@ -1800,6 +1800,8 @@ void MainWindow::tickCamera(uint64_t dt) {
       camera.setMode(Camera::Dialog);
       dialogs.dialogCamera(camera);
       }
+    if(dialogs.isActive() && dialogCameraTold<24)
+      dialogCameraLog = 20;
     }
   const auto ws           = pl!=nullptr ? pl->weaponState() : WeaponState::NoWeapon;
   const bool meleeFocus   = (ws==WeaponState::Fist ||
@@ -1841,6 +1843,10 @@ void MainWindow::tickCamera(uint64_t dt) {
   if(camera.isToggleEnabled() && !camera.isCutscene())
     camera.setMode(solveCameraMode());
   camera.tick(dt);
+  if(dialogCameraLog>0 && --dialogCameraLog==0 && dialogs.isActive()) {
+    ++dialogCameraTold;
+    Log::d("[talk] the camera: ",camera.describe(),dialogs.describeCamera());
+    }
   }
 
 Camera::Mode MainWindow::solveCameraMode() const {

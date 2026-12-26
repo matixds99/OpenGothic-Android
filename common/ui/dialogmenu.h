@@ -28,6 +28,8 @@ class DialogMenu : public Tempest::Widget {
 
     bool isMobsiDialog() const;
     void dialogCamera(Camera& camera);
+    /// where the two of the dialog are, for the log
+    std::string describeCamera() const;
 
     void openPipe(Npc &player, Npc& npc, AiOuputPipe*& out);
     /// a character that speaks in the dialog besides the two of it (a trialog of the mods)

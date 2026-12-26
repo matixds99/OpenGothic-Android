@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 #include <Tempest/Event>
 #include <Tempest/Matrix4x4>
 #include <Tempest/Point>
@@ -14,6 +16,11 @@ class Serialize;
 class Camera final {
   public:
     Camera();
+
+    /// where the camera is and what it looks at, for the log
+    std::string describe() const;
+    /// the plugins of Union run: the camera of a dialog looks for a free side (the game without them keeps its camera)
+    static bool unionRuns();
 
     constexpr static const float minShadowY = -0.025f;
 

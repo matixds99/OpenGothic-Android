@@ -5,6 +5,19 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.27: AIVAR bohatera dla haków, kamera rozmowy tylko z Unionem, zapisy w logu
+
+- Log z nowym APK (New Balance): Xardas stoi 260 cm od bohatera, a kamera dalej patrzy w ściany. Po rozmowie coś zdejmuje
+  bohaterowi `ITAR_HER_M`: `UnequipItem` robi gra, a hak `RemoveItemEffects` woła `oCNpc::CheckAllCanUse`.
+- `lib/hooks.js`: bohater idzie do haków cały, ze swoimi AIVAR. Haki przedmiotów czytają tam wartości moda (New Balance: AIVAR
+  92, wytrzymałość, warunek jego zbroi), a dotąd widziały stare liczby i mogły odpowiedzieć, że bohater nie może nosić zbroi.
+  Log mówi, gdy hak `oCNpc::CanUse` odpowiada bohaterowi „nie”, i jakie funkcje silnika przy tym woła.
+- Nowy APK: zmiany kamery rozmowy (kąt z kierunku między postaciami, rozmówca daleko, szukanie wolnej strony) działają tylko wtedy,
+  gdy działają wtyczki Uniona. Gra bez nich ma swoją dawną kamerę.
+- Nowy APK, zapisy w logu: `[talk] the camera: ...` (tryb kamery, gdzie stoi, na co patrzy, kąty, odległość, gdzie stoją obie
+  postacie) przy każdej kwestii, do 24 razy; `[equip] the armor ... of the player is taken off: ...` z powodem (rzecz wyszła z
+  plecaka, atrybut spadł, `AI_UnequipArmor`, `Npc::unequipItem`) i funkcjami skryptów, które wtedy działają.
+
 ### 0.9.26: haki tylko dla postaci blisko bohatera, rzadziej
 
 - Log 0.9.25 (New Balance): 55–70 ms na klatkę, postacie 70–85 ms. `EV_RemoveWeapon` i `IsMonster` szły do haków dla setek

@@ -120,6 +120,8 @@ class GameScript final {
     bool         dmaEnemyCandidate(Npc& npc, Npc& candidate);
     bool         dmaDropUnconscious(Npc& npc);
     bool         dmaDialogCameraOff() const;
+    /// the functions of the scripts that run now, into the log
+    void         printStack() const { vm.print_stack_trace(); }
     bool         dmaTrialogFinishPending() const;
     bool         dmaUnderwaterPickup() const;
     bool         dmaSaveDisabled() const;

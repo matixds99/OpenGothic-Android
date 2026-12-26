@@ -10,6 +10,7 @@
 #include "game/definitions/cameradefinitions.h"
 #include "graphics/mesh/animmath.h"
 #include "graphics/renderdistance.h"
+#include "union/sharedmemory.h"
 #include "game/serialize.h"
 #include "utils/gthfont.h"
 #include "utils/dbgpainter.h"
@@ -863,7 +864,7 @@ void Camera::tickThirdPerson(float dtF) {
   auto dir = Vec3{0,0,1};
   rotOffsetMat.project(dir);
 
-  if(camMod==Dialog && def.collision!=0) {
+  if(camMod==Dialog && def.collision!=0 && unionRuns()) {
     // the original engine looks for a free place for the camera of a dialog. In a small room (the tower of Xardas) the wall
     // behind the asked side pulls the camera to the middle of the two: they stand at the edges of the screen or out of it,
     // and the camera turns at the walls. The asked side first, then the mirrored side, then the others: the first with room
@@ -1017,6 +1018,20 @@ Matrix4x4 Camera::mkView(const Vec3& pos, const Vec3& spin) const {
   view.translate(-pos);
 
   return view;
+  }
+
+bool Camera::unionRuns() {
+  // the process of the plugins has the program of the game at 0x401000
+  return SharedMemory::pluginsHas(0x00401000,4);
+  }
+
+std::string Camera::describe() const {
+  static const char* modes[] = {"Dialog","Normal","Inventory","Melee","Ranged","Magic","Mobsi","Death","Swim","Dive","Fall","Cutscene","FirstPerson"};
+  static const char* marvin[] = {"normal","freeze","free","pinned"};
+  auto v = [](const Vec3& p) { return "("+std::to_string(int(p.x))+" "+std::to_string(int(p.y))+" "+std::to_string(int(p.z))+")"; };
+  return std::string("mode ")+modes[int(camMod)]+", marvin "+marvin[int(camMarvinMod)]+", at "+v(origin)+", looks at "+v(inter.target)+
+         " (asked "+v(state.target)+"), angles "+v(angles)+", spin "+v(state.spin)+", the distance of the dialog "+std::to_string(int(dlgRange))+
+         ", the distance now "+std::to_string(int((origin-inter.target).length()));
   }
 
 Matrix4x4 Camera::mkRotation(const Vec3& spin) const {
