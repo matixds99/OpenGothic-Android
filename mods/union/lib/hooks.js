@@ -14,7 +14,8 @@ const SITES = require("./sites.js");
 ///            work only when the hooks call the original; `args` as above, "item:N" an item. The numbers that the hooks give to the
 ///            original go to the game (a hook of ChangeAttribute changes the value)
 ///  event     an event of the game (see `events` below)
-/// `result`: what it gives back, "int", "bool" or "void"
+/// `result`: what it gives back, "int", "bool" or "void". `question`: it only answers (the game asks it many times in a frame): the same
+/// question in the same frame gets the same answer without the plugins, and after QUESTIONS of them in a frame the game answers itself
 const CALLS = [
     { name: "oCNpc::GetAttitude", external: "Npc_GetAttitude", self: 0, args: ["npc:1"], result: "int" },
     { name: "oCNpc::GetPermAttitude", external: "Npc_GetPermAttitude", self: 0, args: ["npc:1"], result: "int" },
@@ -33,6 +34,13 @@ const CALLS = [
     { name: "oCNpc::AddItemEffects", place: "oCNpc::AddItemEffects", args: ["item:0"], result: "void" },
     { name: "oCNpc::RemoveItemEffects", place: "oCNpc::RemoveItemEffects", args: ["item:0"], result: "void" },
     { name: "oCNpc::ChangeAttribute", place: "oCNpc::ChangeAttribute", args: ["int:0", "int:1"], result: "void" },
+    { name: "oCNpc::IsHostile", place: "oCNpc::IsHostile", args: ["npc:0"], result: "bool", question: true },
+    { name: "oCNpc::CanSense", place: "oCNpc::CanSense", args: ["npc:0"], result: "int", question: true },
+    { name: "oCNpc::FreeLineOfSight", place: "oCNpc::FreeLineOfSight", args: ["npc:0"], result: "bool", question: true },
+    { name: "oCNpc::IsMonster", place: "oCNpc::IsMonster", args: [], result: "bool", question: true },
+    { name: "oCNpc::CanDrawWeapon", place: "oCNpc::CanDrawWeapon", args: [], result: "bool" },
+    { name: "oCNpc::DoDie", place: "oCNpc::DoDie", args: ["npc:0"], result: "void" },
+    { name: "oCNpc::DoTakeVob", place: "oCNpc::DoTakeVob", args: ["item:0"], result: "bool" },
     { name: "oCGame::OpenLoadscreen", event: "game:loading" },
 ];
 
@@ -51,6 +59,8 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
     // EquipArmor and AddItemEffects), but not the same place again
     const running = new Set();
     const DEEPEST = 8;
+    const QUESTIONS = 120;                                  // in a frame, for each place
+    const answered = new Map();                              // a question of this frame -> the answer
     let picture = "";                                        // of the loading that runs now
 
     /// before the plugins: their hooks call these answers as the original
@@ -126,6 +136,21 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
     /// original (`original()` of the place); a hook that does not call it keeps the game from doing it, and its result is given
     function fromPlace(s, self, args, original) {
         if (!s.on || running.has(s) || running.size >= DEEPEST || !isCharacter(self)) return undefined;
+        let question = null;
+        if (s.question) {
+            const who = c => isCharacter(c) ? (c.serial === undefined ? c.id : c.serial) : "-";
+            question = `${s.address} ${who(self)} ${s.args.map(a => who(args[Number(a.split(":")[1])])).join(" ")}`;
+            const known = answered.get(question);
+            if (known !== undefined) return known;
+            if (s.asked >= QUESTIONS) return undefined;
+            s.asked = (s.asked || 0) + 1;
+        }
+        const r = askPlace(s, self, args, original);
+        if (question !== null && r !== undefined) answered.set(question, r);
+        return r;
+    }
+
+    function askPlace(s, self, args, original) {
         return guarded(s.name, undefined, () => {
             const painted = [], characters = [];
             const paint = c => { const p = objects.paint(c, false); painted.push(p); characters.push(c); return p; };
@@ -211,8 +236,14 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
         }
     }
 
+    /// a new frame: the questions are asked again
+    function nextFrame() {
+        answered.clear();
+        for (const s of sites) s.asked = 0;
+    }
+
     return {
-        define, refresh, stop, isServed, loading,
+        define, refresh, stop, isServed, loading, nextFrame,
         /// {name, on, used} of every place
         list: () => sites.map(({ name, on, used, external, event }) => ({ name, on, used, by: external || event })),
         nameOf: address => { const s = sites.find(x => x.address === address); return s === undefined ? null : s.name; }

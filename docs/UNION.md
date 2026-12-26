@@ -67,6 +67,10 @@ the same. When a plugin has hooked one of them (`union.isPatched` at its begin),
 | `oCNpc::EquipArmor`, `EquipWeapon`, `EquipFarWeapon` | the armor, a weapon, a bow or a crossbow is put on (`Inventory::implUse`): inside of `EquipItem` |
 | `oCNpc::UnequipItem` | an item is taken off, also when another one takes its place (`Inventory::setSlot`): a hook that does not call the original keeps it on |
 | `oCNpc::AddItemEffects`, `RemoveItemEffects` | what an item gives and takes away when it is put on and off: the protection, the damage of a weapon in the hand, `on_equip` and `on_unequip` of the scripts |
+| `oCNpc::IsHostile`, `CanSense`, `FreeLineOfSight`, `IsMonster` | the questions of the game: is another one an enemy (`Npc::isEnemy`), what does a character sense of another one, does it see it without a wall between (`Npc_CanSeeNpcFreeLOS`, the enemies near it), is it a monster. The same question in the same frame gets the same answer without the plugins, after 120 of them in a frame the game answers itself |
+| `oCNpc::CanDrawWeapon` | a character draws a weapon, a bow or its fists |
+| `oCNpc::DoDie` | a character dies (the killer): a hook that does not call the original keeps it alive |
+| `oCNpc::DoTakeVob` | a character picks up an item from the ground |
 | `oCNpc::ChangeAttribute` | an attribute changes (a hit, `Npc_ChangeAttribute`, a trap...; `Npc::changeAttribute`): a hook may give another value to the original. The changes of the mods themselves (`setHealth`, `heal`, the network) are not given to it |
 | `oCNpc::AssessEnemy_S` | a character notices its enemy (the perception `PERC_ASSESSENEMY`, `Npc::perceptionProcess`) |
 | `oCGame::OpenLoadscreen` | the loading screen opens (`game:loading`): `gameStart` is 0 as in the original for every loading in the game (a new game, a savegame, another world), it is 1 only at the start of the program. The picture that a hook puts into `load_screen` is shown |

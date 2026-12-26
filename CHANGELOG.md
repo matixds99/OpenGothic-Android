@@ -5,6 +5,15 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.17: haki wrogości, zmysłów, śmierci i podnoszenia
+
+- **Kolejne miejsca dla haków wtyczek** (nowy APK): `oCNpc::IsHostile` (czy inny jest wrogiem), `CanSense` (co postać wyczuwa),
+  `FreeLineOfSight` (czy widzi bez ściany), `IsMonster`, `CanDrawWeapon` (wyciąganie broni), `DoDie` (śmierć, z zabójcą) i `DoTakeVob`
+  (podnoszenie z ziemi). `UNION_ABI` New Balance zahacza je wszystkie: razem z 0.9.16 ma miejsce w grze 19 jego haków.
+- Pytania, które gra zadaje wiele razy w klatce, idą do wtyczek raz: to samo pytanie w tej samej klatce ma tę samą odpowiedź, a po 120
+  pytaniach jednego miejsca w klatce odpowiada sama gra, żeby nie spadała płynność.
+- Testy: `tests/mods/union_test.cpp` (hak `IsHostile`, pytanie raz na klatkę).
+
 ### 0.9.16: haki zakładania, zdejmowania i atrybutów
 
 - **Kroniki Myrtany: rozmowy działają** (log 0.9.15: Ezekiel, Maiwen, Vrazka, Jorn po kolei). Pętla `ZS_Talk` zeruje `AIVAR[4]` bohatera,

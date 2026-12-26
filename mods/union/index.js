@@ -535,6 +535,8 @@ let inGame = -1, owed = 0, lastPicture = [];
 /// what the plugins draw in this frame
 function frame(dt) {
     if (runtime === null || typeof world === "undefined") return [];
+    // the questions of the game to the hooks (IsHostile, CanSense...) are asked again in every frame
+    runtime.hooks.nextFrame();
     const name = world.name();
     const session = savegame.game ? savegame.game() : { number: 0, loaded: true };
     if (name !== inWorld || (name !== "" && session.number !== inGame)) {

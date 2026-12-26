@@ -18,6 +18,8 @@ SITES = {
     "oCNpc::GetTrueGuild": "", "oCNpc::EquipItem": "", "oCNpc::CanUse": "", "oCNpc::AssessEnemy_S": "",
     "oCNpc::Equip": "", "oCNpc::EquipArmor": "", "oCNpc::EquipWeapon": "", "oCNpc::EquipFarWeapon": "", "oCNpc::UnequipItem": "",
     "oCNpc::AddItemEffects": "", "oCNpc::RemoveItemEffects": "", "oCNpc::ChangeAttribute": "",
+    "oCNpc::IsHostile": "", "oCNpc::CanSense": "", "oCNpc::FreeLineOfSight": "(class zCVob *)", "oCNpc::IsMonster": "",
+    "oCNpc::CanDrawWeapon": "", "oCNpc::DoDie": "", "oCNpc::DoTakeVob": "",
 }
 FIELDS = {"oCGame": "load_screen", "zFILE_FILE": "dir drive filename ext complete_path complete_directory error file_handle file_mode",
           "zFILE_VDFS": "vdfHandle"}

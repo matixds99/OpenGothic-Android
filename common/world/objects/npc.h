@@ -360,6 +360,7 @@ class Npc final {
     void      resumeAiRoutine();
 
     bool      canSwitchWeapon() const;
+    bool      canDrawWeapon();
     bool      closeWeapon(bool noAnim);
     bool      drawWeaponFist();
     bool      drawWeaponMelee();
@@ -573,6 +574,11 @@ class Npc final {
     void      runEffect  (Effect&& e);
 
   private:
+    bool       implIsMonster() const;
+    bool       implCanSeeNpc(const Npc& oth, bool freeLos) const;
+    SensesBit  implCanSenseNpc(const Npc& oth, bool freeLos, float extRange) const;
+    void       implNoHealth(bool death, HitSound sndMask);
+    bool       implTakeItem(Item& i, bool animate, bool fetched);
     void       implChangeAttribute(Attribute a, int32_t val, bool allowUnconscious, const Npc* attacker);
     struct Routine final {
       gtime            start;

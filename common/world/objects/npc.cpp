@@ -31,6 +31,16 @@
 static Scripting::Place assessEnemyPlace("oCNpc::AssessEnemy_S","npc");
 // oCNpc::ChangeAttribute(attribute, value) of the original: a hook may change the value or not let it be done
 static Scripting::Place changeAttributePlace("oCNpc::ChangeAttribute","int,int");
+// the questions of the original that the game asks too: whether another one is an enemy, what it senses of another one, whether it sees
+// it without a wall between, whether it is a monster, whether it may draw a weapon
+static Scripting::Place isHostilePlace      ("oCNpc::IsHostile",      "npc");
+static Scripting::Place canSensePlace       ("oCNpc::CanSense",       "npc");
+static Scripting::Place freeLineOfSightPlace("oCNpc::FreeLineOfSight","npc");
+static Scripting::Place isMonsterPlace      ("oCNpc::IsMonster",      "");
+static Scripting::Place canDrawWeaponPlace  ("oCNpc::CanDrawWeapon",  "");
+// a character dies (the killer, or none), a character picks up an item from the ground
+static Scripting::Place doDiePlace          ("oCNpc::DoDie",          "npc");
+static Scripting::Place doTakeVobPlace      ("oCNpc::DoTakeVob",      "item");
 
 /// the calls of a trace in one line of the log (see DaedalusVm::trace)
 static std::string traceLine(const std::vector<std::string>& calls) {
@@ -797,6 +807,15 @@ bool Npc::checkHealth(bool onChange, bool allowUnconscious) {
   }
 
 void Npc::onNoHealth(bool death, HitSound sndMask) {
+  if(!death) {
+    implNoHealth(false,sndMask);
+    return;
+    }
+  // oCNpc::DoDie(killer) of the original: a hook that does not call it keeps the character from dying
+  doDiePlace(*this,{lastHit},[&] { implNoHealth(true,sndMask); return 0; });
+  }
+
+void Npc::implNoHealth(bool death, HitSound sndMask) {
   invent.switchActiveWeapon(*this,Item::NSLOT);
   // The runes of a monster are its body parts: the heart of an ice golem is the rune of Ice Cube. The rune that the monster had
   // cast with stays equipped, and the equipped items are not shown in the list of the dead body: the heart could not be taken
@@ -1826,6 +1845,10 @@ uint32_t Npc::guild() const {
   }
 
 bool Npc::isMonster() const {
+  return isMonsterPlace(const_cast<Npc&>(*this),{},[&] { return int32_t(implIsMonster()); })!=0;
+  }
+
+bool Npc::implIsMonster() const {
   const bool g2 = owner.version().game==2;
   const auto SEPERATOR_ORC = g2 ? GIL_SEPERATOR_ORC : GIL_G1_SEPERATOR_ORC;
   const auto SEPERATOR_HUM = g2 ? GIL_SEPERATOR_HUM : GIL_G1_SEPERATOR_HUM;
@@ -4813,6 +4836,11 @@ void Npc::notifyItemTaken(Item* it) {
   }
 
 bool Npc::takeItem(Item& item, bool animate, bool fetched) {
+  // oCNpc::DoTakeVob of the original
+  return doTakeVobPlace(*this,{&item},[&] { return int32_t(implTakeItem(item,animate,fetched)); })!=0;
+  }
+
+bool Npc::implTakeItem(Item& item, bool animate, bool fetched) {
   if(interactive()!=nullptr && !fetched)
     return false;
   if(item.isTorchBurn() && (fetched || isUsingTorch() || weaponState()!=WeaponState::NoWeapon))
@@ -5208,6 +5236,11 @@ void Npc::unequipItem(size_t item) {
   invent.unequip(item,*this);
   }
 
+bool Npc::canDrawWeapon() {
+  // oCNpc::CanDrawWeapon of the original
+  return canDrawWeaponPlace(*this,{},[&] { return int32_t(canSwitchWeapon()); })!=0;
+  }
+
 bool Npc::canSwitchWeapon() const {
   if(isUnconscious())
     return false;
@@ -5244,7 +5277,7 @@ bool Npc::closeWeapon(bool noAnim) {
   }
 
 bool Npc::drawWeaponFist() {
-  if(!canSwitchWeapon())
+  if(!canDrawWeapon())
     return false;
   auto weaponSt=weaponState();
   if(weaponSt==WeaponState::Fist)
@@ -5268,7 +5301,7 @@ bool Npc::drawWeaponFist() {
   }
 
 bool Npc::drawWeaponMelee() {
-  if(!canSwitchWeapon())
+  if(!canDrawWeapon())
     return false;
   auto weaponSt=weaponState();
   if(weaponSt==WeaponState::Fist || weaponSt==WeaponState::W1H || weaponSt==WeaponState::W2H)
@@ -5294,7 +5327,7 @@ bool Npc::drawWeaponMelee() {
   }
 
 bool Npc::drawWeaponBow() {
-  if(!canSwitchWeapon())
+  if(!canDrawWeapon())
     return false;
   auto weaponSt=weaponState();
   if(weaponSt==WeaponState::Bow || weaponSt==WeaponState::CBow || invent.currentRangedWeapon()==nullptr)
@@ -5723,7 +5756,9 @@ bool Npc::hasAmmunition() const {
   }
 
 bool Npc::isEnemy(const Npc &other) const {
-  return owner.script().personAttitude(*this,other)==ATT_HOSTILE;
+  return isHostilePlace(const_cast<Npc&>(*this),{const_cast<Npc*>(&other)},[&] {
+    return int32_t(owner.script().personAttitude(*this,other)==ATT_HOSTILE);
+    })!=0;
   }
 
 bool Npc::isDead() const {
@@ -6512,6 +6547,12 @@ void Npc::drawVobRay(DbgPainter& p, const Npc& oth) const {
   }
 
 bool Npc::canSeeNpc(const Npc &oth, bool freeLos) const {
+  if(freeLos)
+    return freeLineOfSightPlace(const_cast<Npc&>(*this),{const_cast<Npc*>(&oth)},[&] { return int32_t(implCanSeeNpc(oth,true)); })!=0;
+  return implCanSeeNpc(oth,false);
+  }
+
+bool Npc::implCanSeeNpc(const Npc &oth, bool freeLos) const {
   const auto mid = oth.physic.center();
   if(canRayHitPoint(mid,freeLos)) {
     // mid of dead npc may endedup inside a wall; extra check for physical center
@@ -6574,6 +6615,12 @@ bool Npc::canRayHitPoint(const Tempest::Vec3 self, const Tempest::Vec3 pos, floa
   }
 
 SensesBit Npc::canSenseNpc(const Npc &oth, bool freeLos, float extRange) const {
+  return SensesBit(canSensePlace(const_cast<Npc&>(*this),{const_cast<Npc*>(&oth)},[&] {
+    return int32_t(implCanSenseNpc(oth,freeLos,extRange));
+    }) & 7);
+  }
+
+SensesBit Npc::implCanSenseNpc(const Npc &oth, bool freeLos, float extRange) const {
   // NOTE1: https://github.com/Try/OpenGothic/pull/589#issuecomment-2045897394
   // NOTE2: interacting with chest(lockpicking) or some MOBSI should not produce 'noise'
   // NOTE3: seem npc can't hear player in general case, and hearing relevant only for sendImmediatePerc cases
