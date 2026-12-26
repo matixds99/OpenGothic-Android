@@ -113,6 +113,7 @@ JSValue itemOf(JSContext* ctx, Npc* owner, Item* it) {
   JS_SetPropertyStr(ctx,o,"count",      JS_NewInt64(ctx,int64_t(it->count())));
   JS_SetPropertyStr(ctx,o,"category",   JS_NewInt32(ctx,int32_t(h.main_flag)));
   JS_SetPropertyStr(ctx,o,"flags",      JS_NewInt32(ctx,int32_t(h.flags)));
+  JS_SetPropertyStr(ctx,o,"wear",       JS_NewInt32(ctx,int32_t(h.wear)));
   JS_SetPropertyStr(ctx,o,"value",      JS_NewInt32(ctx,h.value));
   JS_SetPropertyStr(ctx,o,"equipped",   JS_NewBool(ctx,it->isEquipped()));
   JS_SetPropertyStr(ctx,o,"condAtr",    atr);

@@ -22,7 +22,11 @@ const SITES = require("./sites.js");
 /// fraction, "text:N" a zSTRING (what a hook writes into it goes to the game), "msg:CLASS" a message of the AI (zCEventMessage) made
 /// of the arguments {subtype, target, text, number, number}, "damage" an oSDamageDescriptor made of {attacker, 8 damages, the spell,
 /// do not kill, the kinds} (the damages that a hook writes go to the game), "info" an oCInfo, "choice" an oCInfoChoice, "saveinfo" an
-/// oCSavegameInfo
+/// oCSavegameInfo.
+/// `parts`: the functions of the engine that do the work of the place in the original, which OpenGothic does at once: a hook that calls one
+/// of them for the same objects (EquipArmor of a plugin that calls EquipItem itself) lets the game do it. `must`: OpenGothic keeps what the
+/// place changes (the slots, the effects of the items) outside of the memory of the plugins, so a hook cannot do it there itself: the game
+/// does its work after the hooks, also when they have not called the original
 const CALLS = [
     { name: "oCNpc::GetAttitude", external: "Npc_GetAttitude", self: 0, args: ["npc:1"], result: "int" },
     { name: "oCNpc::GetPermAttitude", external: "Npc_GetPermAttitude", self: 0, args: ["npc:1"], result: "int" },
@@ -33,13 +37,13 @@ const CALLS = [
     { name: "oCNpc::EquipItem", place: "oCNpc::EquipItem", args: ["item:0"], result: "void" },
     { name: "oCNpc::CanUse", place: "oCNpc::CanUse", args: ["item:0"], result: "bool" },
     { name: "oCNpc::AssessEnemy_S", place: "oCNpc::AssessEnemy_S", args: ["npc:0"], result: "bool" },
-    { name: "oCNpc::Equip", place: "oCNpc::Equip", args: ["item:0"], result: "void" },
-    { name: "oCNpc::EquipArmor", place: "oCNpc::EquipArmor", args: ["item:0"], result: "void" },
-    { name: "oCNpc::EquipWeapon", place: "oCNpc::EquipWeapon", args: ["item:0"], result: "void" },
-    { name: "oCNpc::EquipFarWeapon", place: "oCNpc::EquipFarWeapon", args: ["item:0"], result: "void" },
-    { name: "oCNpc::UnequipItem", place: "oCNpc::UnequipItem", args: ["item:0"], result: "void" },
-    { name: "oCNpc::AddItemEffects", place: "oCNpc::AddItemEffects", args: ["item:0"], result: "void" },
-    { name: "oCNpc::RemoveItemEffects", place: "oCNpc::RemoveItemEffects", args: ["item:0"], result: "void" },
+    { name: "oCNpc::Equip", place: "oCNpc::Equip", args: ["item:0"], result: "void", parts: ["oCNpc::EquipItem", "oCNpc::UnequipItem"] },
+    { name: "oCNpc::EquipArmor", place: "oCNpc::EquipArmor", args: ["item:0"], result: "void", parts: ["oCNpc::EquipItem"] },
+    { name: "oCNpc::EquipWeapon", place: "oCNpc::EquipWeapon", args: ["item:0"], result: "void", parts: ["oCNpc::EquipItem"] },
+    { name: "oCNpc::EquipFarWeapon", place: "oCNpc::EquipFarWeapon", args: ["item:0"], result: "void", parts: ["oCNpc::EquipItem"] },
+    { name: "oCNpc::UnequipItem", place: "oCNpc::UnequipItem", args: ["item:0"], result: "void", must: true },
+    { name: "oCNpc::AddItemEffects", place: "oCNpc::AddItemEffects", args: ["item:0"], result: "void", must: true },
+    { name: "oCNpc::RemoveItemEffects", place: "oCNpc::RemoveItemEffects", args: ["item:0"], result: "void", must: true },
     { name: "oCNpc::ChangeAttribute", place: "oCNpc::ChangeAttribute", args: ["int:0", "int:1"], result: "void" },
     { name: "oCNpc::IsHostile", place: "oCNpc::IsHostile", args: ["npc:0"], result: "bool", question: true },
     { name: "oCNpc::CanSense", place: "oCNpc::CanSense", args: ["npc:0"], result: "int", question: true },
@@ -252,6 +256,11 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
                     if (pending.run !== undefined && !pending.ran) { pending.ran = true; pending.result = pending.run(a) >>> 0; }
                     return pending.result;
                 }
+                // a part of the work of the place that runs now, for its objects: the game does the place (its numbers stay)
+                if (pending !== null && pending.parts !== undefined && pending.parts.has(s.name) && pending.values.length <= a.length && pending.matches(a)) {
+                    if (!pending.ran) { pending.ran = true; pending.result = pending.run(pending.values) >>> 0; }
+                    return 0;
+                }
                 if (own !== null) return own(...a);
                 return before ? before.fn(...a) : 0;
             });
@@ -364,7 +373,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
                     for (const c of characters) if (isCharacter(c)) (objects.repaint || objects.paint)(c, false);
                 }
             };
-            const call = { address: s.address, values: all, matches, ran: false, result: 0, run };
+            const call = { address: s.address, values: all, matches, ran: false, result: 0, run, parts: s.parts === undefined ? undefined : new Set(s.parts) };
             const before = pending;
             pending = call;
             let r;
@@ -375,6 +384,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             }
             for (const p of painted) objects.collectOf(p);
             ++s.used;
+            if (s.must && !call.ran) { call.ran = true; call.result = run(all) >>> 0; }
             if (s.result === "void") return call.ran ? call.result | 0 : 0;
             return s.result === "bool" ? (r !== 0 ? 1 : 0) : r | 0;
         });

@@ -136,6 +136,8 @@ class Inventory final {
     void   implPutState(Npc& owner, size_t cls, std::string_view slot);
 
     bool   setSlot     (Item*& slot, Item *next, Npc &owner, bool force);
+    void   implUnequip (Item*& slot, Npc &owner, bool places);
+    void   releaseSlots(Item* it, Npc &owner);
     bool   implUse     (Item* it, Npc &owner, uint8_t slotHint, bool force);
     bool   equipNumSlot(Item *next, uint8_t slotHint, Npc &owner, bool force);
     void   applyArmor  (Item& it, Npc &owner, int32_t sgn);

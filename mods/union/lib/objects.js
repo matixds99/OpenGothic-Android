@@ -71,6 +71,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
     }
 
     // --- the things
+    const ITM_CAT_ARMOR = 1 << 4, WEAR_TORSO = 1, ITEM_ACTIVE = 1 << 30;
     const bags = new Map();                                  // "owner instance" -> {ptr, item, owner}
     const items = new Map();                                 // address -> {instance, owner, count}
     function itemObject(i, owner, count = i.count) {
@@ -79,9 +80,17 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         if (ptr === undefined) { bags.set(key, ptr = make("oCItem")); u32(ptr + I.type, VOB.item); }
         const s = shadowOf(ptr);
         items.set(ptr, { instance: i.instance, owner, count });
-        const found = s.get("index") === undefined ? symbol(i.instance) : null;
-        if (s.get("index") === undefined) s.set("index", found === null ? -1 : found.index);
-        for (const [at, v] of [[I.instanz, s.get("index")], [I.amount, count], [I.mainflag, i.category || 0], [I.flags, (i.flags || 0) | (i.equipped ? 1 << 30 : 0)], [I.value, i.value || 0]]) put(ptr, s, at, v);
+        // the number of the instance (oCItem::GetInstance): a hook gives up an item without one. The game tells it; the scripts may
+        // not be there yet when the first world is made
+        if (s.get("index") === undefined || s.get("index") < 0) {
+            const found = typeof i.instanceId === "number" && i.instanceId >= 0 && i.instanceId < 0x7FFFFFFF ? { index: i.instanceId } : symbol(i.instance);
+            s.set("index", found === null ? -1 : found.index);
+        }
+        // the engine has the category among the flags too (oCItem::HasFlag(ITM_CAT_ARMOR)); an armor without a place is worn on the body
+        const category = i.category || 0;
+        const wear = typeof i.wear === "number" ? i.wear : (category & ITM_CAT_ARMOR ? WEAR_TORSO : 0);
+        for (const [at, v] of [[I.instanz, s.get("index")], [I.amount, count], [I.mainflag, category], [I.flags, (i.flags || 0) | category | (i.equipped ? ITEM_ACTIVE : 0)], [I.value, i.value || 0], [I.wear, wear]])
+            if (at !== undefined) put(ptr, s, at, v);
         // the conditions, when the game gives them (places.wrap: oCNpc::CanUse reads them)
         if (Array.isArray(i.condAtr)) for (let k = 0; k < 3; ++k) { put(ptr, s, I.cond_atr + k * 4, i.condAtr[k] | 0); put(ptr, s, I.cond_value + k * 4, (i.condValue || [])[k] | 0); }
         if (typeof i.magCircle === "number") put(ptr, s, I.mag_circle, i.magCircle);

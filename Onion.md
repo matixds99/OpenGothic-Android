@@ -205,10 +205,10 @@ oryginał, który hak woła na końcu, oddaje to, co policzyła gra.
 | `oCNpc::GetAttitude`, `GetPermAttitude`, `IsDead`, `CanSee`, `GetTalentSkill`, `GetTrueGuild` | skrypt woła `Npc_GetAttitude`, `Npc_GetPermAttitude`, `Npc_IsDead`, `Npc_CanSeeNpc`, `Npc_GetTalentSkill`, `Npc_GetTrueGuild` (w oryginale te externale wołają właśnie tę funkcję) |
 | `oCNpc::EquipItem` | postać zakłada przedmiot (broń, zbroję, runę, pierścień...): gra zakłada go tylko wtedy, gdy haki zawołają oryginał |
 | `oCNpc::CanUse` | warunki przedmiotu przy zakładaniu (siła, zręczność, krąg runy): hak może powiedzieć tak albo nie |
-| `oCNpc::Equip` | gracz zakłada albo zdejmuje przedmiot w ekwipunku |
-| `oCNpc::EquipArmor`, `EquipWeapon`, `EquipFarWeapon` | zakładanie zbroi, broni białej, łuku lub kuszy (wewnątrz `EquipItem`) |
-| `oCNpc::UnequipItem` | zdejmowanie przedmiotu, także gdy inny zajmuje jego miejsce: hak, który nie woła oryginału, zostawia go na postaci |
-| `oCNpc::AddItemEffects`, `RemoveItemEffects` | to, co przedmiot daje i zabiera: ochrona, obrażenia broni w ręku, `on_equip` i `on_unequip` skryptów |
+| `oCNpc::Equip` | gracz zakłada albo zdejmuje przedmiot w ekwipunku; hak, który sam woła `EquipItem` albo `UnequipItem` dla tego przedmiotu, pozwala grze to zrobić (`parts`) |
+| `oCNpc::EquipArmor`, `EquipWeapon`, `EquipFarWeapon` | zakładanie zbroi, broni białej, łuku lub kuszy (wewnątrz `EquipItem`); hak, który sam woła `oCNpc::EquipItem` dla tej samej postaci i przedmiotu (tak robi `UNION_ABI`), pozwala grze go założyć (`parts`) |
+| `oCNpc::UnequipItem` | zdejmowanie przedmiotu, także gdy inny zajmuje jego miejsce. Miejsca na ciele trzyma gra, nie pamięć wtyczek: gra zdejmuje przedmiot po hakach, także gdy nie zawołały oryginału (`must`) |
+| `oCNpc::AddItemEffects`, `RemoveItemEffects` | to, co przedmiot daje i zabiera: ochrona, obrażenia broni w ręku, `on_equip` i `on_unequip` skryptów; gra robi to po hakach także bez oryginału (`must`) |
 | `oCNpc::IsHostile`, `CanSense`, `FreeLineOfSight`, `IsMonster` | pytania gry: czy inny jest wrogiem, co postać wyczuwa, czy widzi bez ściany między nimi, czy to potwór. To samo pytanie w tej samej klatce ma tę samą odpowiedź bez wtyczek, po 120 pytaniach w klatce odpowiada gra |
 | `oCNpc::CanDrawWeapon` | postać wyciąga broń, łuk albo pięści |
 | `oCNpc::DoDie` | postać ginie (zabójca): hak, który nie woła oryginału, zostawia ją przy życiu |
@@ -455,6 +455,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
 | 26.12.2026 | 0.9.18 | nowy APK: 32 kolejne miejsca haków (walka, czary, obrażenia, zapis i wczytanie, dialogi, handel, dokumenty); obiekty silnika robione dla haków (rozkaz AI, czar, opis obrażeń, informacja, wyzwalacz poziomu); miejsca gry bez postaci; `union.callFast` dla `__fastcall` | czeka na sprawdzenie |
+| 26.12.2026 | 0.9.20 | przedmiot dla wtyczek z numerem instancji, kategorią wśród flag i miejscem noszenia; zasady miejsc `parts` (hak woła `EquipItem`) i `must` (zdejmowanie i efekty przedmiotów robi gra); nowy APK: przedmiot, który wychodzi z ekwipunku, zwalnia miejsce na ciele | testy A–F: przyczyna wywrotki przy nowej grze i postaci bez ubrań to haki zakładania; 0.9.20 czeka na sprawdzenie |
 | 26.12.2026 | 0.9.17 | nowy APK: siedem kolejnych miejsc haków (`IsHostile`, `CanSense`, `FreeLineOfSight`, `IsMonster`, `CanDrawWeapon`, `DoDie`, `DoTakeVob`), wszystkie zahaczone przez `UNION_ABI`; pytania gry raz na klatkę | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.16 | nowy APK: miejsca zakładania i zdejmowania przedmiotów i `ChangeAttribute` dla haków wtyczek, liczby od haka idą do oryginału, zagnieżdżone miejsca, `union.define` z `fastcall` (`zCView::GetViewport`), zmiany atrybutów i ochrony z pamięci wtyczki trafiają do gry; wiersz „Scripts” nie jest „failed”, gdy łatki działają w części | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.15 | pełna lista haków bez miejsca w logu; nowy APK: `oCInformationManager::Update` dla Ikarusa (Kroniki), zapis przypisań zmiennych i końca `ZS_Talk` w logu `[talk]` | Kroniki: rozmowy działają z każdym. New Balance: lista 308 haków `UNION_ABI`, `HEDIN_AUTOQUICKLOOT` bez `zCView::GetViewport` |

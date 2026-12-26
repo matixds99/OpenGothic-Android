@@ -330,6 +330,7 @@ void Inventory::delItem(Item *it, size_t count, Npc& owner) {
 
   // unequip, if have to
   unequip(it,owner);
+  releaseSlots(it,owner);
 
   detachItemSlots(it,owner);
   sorted=false;
@@ -360,6 +361,7 @@ void Inventory::transfer(Inventory &to, Inventory &from, Npc* fromNpc, size_t it
           return; // error
           }
         from.unequip(&it,*fromNpc);
+        from.releaseSlots(&it,*fromNpc);
         }
       if(fromNpc!=nullptr)
         from.detachItemSlots(&it,*fromNpc);
@@ -428,6 +430,58 @@ void Inventory::unequip(Item *it, Npc &owner) {
     }
   }
 
+/// What oCNpc::UnequipItem does: the slot is empty, the mesh goes away, and the effects of the item end
+/// (with the hooks of oCNpc::RemoveItemEffects when `places`)
+void Inventory::implUnequip(Item*& slot, Npc& owner, bool places) {
+  GameScript& vm  = owner.world().script();
+  Item*       old = slot;
+  if(old==nullptr)
+    return;
+  auto& itData   = old->handle();
+  auto  mainFlag = ItmFlags(itData.main_flag);
+  auto  flag     = ItmFlags(itData.flags);
+  const bool inHand = (&slot==active);
+
+  if(old->isEquipped())
+    old->setAsEquipped(false);
+  slot=nullptr;
+
+  if(flag & ITM_SHIELD){
+    owner.setShield(MeshObjects::Mesh());
+    }
+  else if(mainFlag & ITM_CAT_ARMOR){
+    owner.updateArmor();
+    }
+  else if(mainFlag & ITM_CAT_NF){
+    owner.setSword(MeshObjects::Mesh());
+    }
+  else if(mainFlag & ITM_CAT_FF){
+    owner.setRangedWeapon(MeshObjects::Mesh());
+    vm.dmaEquipItem(owner,*old,false);
+    }
+  auto effects = [&] {
+    applyArmor(*old,owner,-1);
+    if(inHand)
+      applyWeaponStats(owner,*old,-1);
+    vm.invokeItem(&owner,uint32_t(itData.on_unequip),old);
+    return 0;
+    };
+  if(places)
+    removeItemEffectsPlace(owner,{old},effects); else
+    effects();
+  }
+
+/// An item that leaves the inventory leaves its slot too, whatever the hooks of the mods have said: the slot would
+/// point at an item that is not there any more
+void Inventory::releaseSlots(Item* it, Npc& owner) {
+  for(Item** s : {&armor,&belt,&amulet,&ringL,&ringR,&melee,&range,&shield})
+    if(*s==it)
+      implUnequip(*s,owner,false);
+  for(auto& i:numslot)
+    if(i==it)
+      implUnequip(i,owner,false);
+  }
+
 bool Inventory::setSlot(Item *&slot, Item* next, Npc& owner, bool force) {
   GameScript& vm = owner.world().script();
 
@@ -453,37 +507,8 @@ bool Inventory::setSlot(Item *&slot, Item* next, Npc& owner, bool force) {
     // oCNpc::UnequipItem of the original: a hook that does not let it be done keeps the item on, then nothing else goes there
     Item* old = slot;
     unequipItemPlace(owner,{old},[&] {
-      if(slot!=old)
-        return 0;
-      auto& itData   = old->handle();
-      auto  mainFlag = ItmFlags(itData.main_flag);
-      auto  flag     = ItmFlags(itData.flags);
-      const bool inHand = (&slot==active);
-
-      if(old->isEquipped())
-        old->setAsEquipped(false);
-      slot=nullptr;
-
-      if(flag & ITM_SHIELD){
-        owner.setShield(MeshObjects::Mesh());
-        }
-      else if(mainFlag & ITM_CAT_ARMOR){
-        owner.updateArmor();
-        }
-      else if(mainFlag & ITM_CAT_NF){
-        owner.setSword(MeshObjects::Mesh());
-        }
-      else if(mainFlag & ITM_CAT_FF){
-        owner.setRangedWeapon(MeshObjects::Mesh());
-        vm.dmaEquipItem(owner,*old,false);
-        }
-      removeItemEffectsPlace(owner,{old},[&] {
-        applyArmor(*old,owner,-1);
-        if(inHand)
-          applyWeaponStats(owner,*old,-1);
-        vm.invokeItem(&owner,uint32_t(itData.on_unequip),old);
-        return 0;
-        });
+      if(slot==old)
+        implUnequip(slot,owner,true);
       return 0;
       });
     if(slot!=nullptr)

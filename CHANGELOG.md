@@ -5,6 +5,26 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.20: wywrotka przy nowej grze i postacie bez ubrań
+
+- **Przyczyna obu błędów** (testy A–F na telefonie): haki zakładania i zdejmowania. Wtyczka sprawdza przedmiot tak jak silnik:
+  `oCItem::GetInstance` musi dać numer instancji, a `oCItem::HasFlag(ITM_CAT_ARMOR)` kategorię wśród flag. Obiekt przedmiotu dla wtyczek
+  nie miał ani jednego, ani drugiego (numer brany ze skryptów, których przy pierwszym świecie jeszcze nie było). Hak `UnequipItem`
+  kończył więc bez oryginału: przedmiot zostawał w miejscu na ciele, a gdy znikał z ekwipunku, miejsce wskazywało już nieistniejący
+  przedmiot. To psuło pamięć i gra padała w `ZS_DEAD` (`set_instance`). Hak `EquipArmor` nie zakładał pancerza: bohater i Xardas byli
+  bez ubrań.
+- Przedmiot dla wtyczek ma teraz numer instancji od gry, kategorię wśród flag i miejsce noszenia (`wear`; nowy APK podaje je z gry,
+  bez niego pancerz jest na tułowiu).
+- `lib/hooks.js`, dwie ogólne zasady miejsc:
+  - `parts`: funkcje silnika, które w oryginale robią pracę miejsca, a OpenGothic robi ją od razu. Hak `EquipArmor`, który sam woła
+    `oCNpc::EquipItem` dla tej samej postaci i przedmiotu (tak robi `UNION_ABI`), pozwala grze założyć przedmiot;
+  - `must`: miejsca, których stan OpenGothic trzyma poza pamięcią wtyczek (`UnequipItem`, `AddItemEffects`, `RemoveItemEffects`). Hak
+    nie może tego zrobić sam, więc gra robi swoją pracę po hakach, także gdy nie zawołały oryginału.
+- Nowy APK: przedmiot, który wychodzi z ekwipunku (zużycie, oddanie, kradzież), zawsze zwalnia swoje miejsce na ciele, cokolwiek
+  powiedzą haki modów.
+- Testy: `tests/mods/union_test.cpp` (hak `EquipArmor`, który woła `EquipItem` tylko dla pancerza z instancją; hak `UnequipItem`
+  bez oryginału).
+
 ### 0.9.18: haki walki, czarów, zapisu i dialogów
 
 - **32 kolejne miejsca dla haków wtyczek** (nowy APK), wszystkie zahaczone przez `UNION_ABI` New Balance:
