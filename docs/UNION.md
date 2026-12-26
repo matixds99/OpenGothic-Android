@@ -87,6 +87,8 @@ the same. When a plugin has hooked one of them (`union.isPatched` at its begin),
 | `oCGame::OpenLoadscreen` | the loading screen opens (`game:loading`): `gameStart` is 0 as in the original for every loading in the game (a new game, a savegame, another world), it is 1 only at the start of the program. The picture that a hook puts into `load_screen` is shown |
 | `oCNpc::OnDamage`, the attributes in `oCNpc::OnDamage_Hit` | a hit (`combat:hit`, `combat:attributes`), see above |
 
+The questions (`IsHostile`, `CanSense`, `FreeLineOfSight`, `IsMonster`), the functions of the scripts and the places that the game comes to in every frame while they last (the messages of the AI, `EV_*`) get 6 ms of a frame together; after that the game does them itself in that frame, as without the plugins. An answer to the same question holds 250 ms. Every 5 s the log tells how long the hooks took (`the hooks of the plugins took ...`) when it was much.
+
 The function is called in the process of the plugins with the objects of the game: the hooks of all the plugins run, in the order that
 they have hooked it, as on a PC. The original, which a hook calls in the end, gives what the game has computed for the same arguments,
 and the answer of the module (`runtime.js`, `objects.js`) for other ones. At a place of the game (`places.wrap`) the game does its work

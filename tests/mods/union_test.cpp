@@ -971,6 +971,10 @@ int main(int argc, char** argv) {
   restart({{"HOSTILE.DLL",fakeDll(Hostile)}});
   CHECK(logged("the hook of oCNpc::IsHostile runs when the game does the same"));
   CHECK(evaluate("let asks = 0; const q = () => wrapped['oCNpc::IsHostile'](testNpc(1,{}), [testNpc(2,{})], () => { ++asks; return 0; }); q() + ' ' + q()")=="1 1");
+  // hooks that take long: after BUDGET ms of a frame the game answers the questions itself (a clock that goes 10 ms in each call)
+  CHECK(evaluate("const realNow = Date.now; let t = 0; Date.now = () => (t += 10); let slow = 0;"
+                 "const ask = n => wrapped['oCNpc::IsHostile'](testNpc(n,{}), [testNpc(9,{})], () => { ++slow; return 0; });"
+                 "const got = String(ask(3)) + ' ' + String(ask(4)); Date.now = realNow; got")=="1 undefined");
   // OnDamage_Hit: the hook writes twice the damage into the descriptor, the game gets it
   restart({{"DAMAGE.DLL",fakeDll(Damage)}});
   CHECK(logged("the hook of oCNpc::OnDamage_Hit runs when the game does the same"));

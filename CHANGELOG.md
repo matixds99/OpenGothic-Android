@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.21: haki nie spowalniają gry
+
+- Log 0.9.20 (New Balance, nowa gra): bez wywrotki i z ubraniami, ale 10 klatek na sekundę. Postacie liczyły się 90 ms na klatkę,
+  z czego 68 ms to haki wtyczek: rozkazy AI (`EV_GotoVob`, `EV_PlayAni`...) gra wykonuje w każdej klatce, dopóki trwają, a pytania
+  (`IsHostile`, `CanSense`, `FreeLineOfSight`, `IsMonster`) zadaje setki razy na klatkę.
+- `lib/hooks.js`: pytania, funkcje skryptów i miejsca, które wracają w każdej klatce (`often`: rozkazy AI), mają razem 6 ms klatki. Po
+  nich gra robi je w tej klatce sama, tak jak bez wtyczek. Odpowiedź na to samo pytanie jest ważna 250 ms, a nie jedną klatkę.
+  Zakładanie, ciosy, śmierć, zapis i dialogi zawsze idą do haków.
+- Co 5 s log mówi, ile trwały haki i które najdłużej (`the hooks of the plugins took ...`), gdy to dużo, i ile razy gra zrobiła je sama.
+- Testy: `tests/mods/union_test.cpp` (pytanie po wyczerpaniu czasu klatki dostaje odpowiedź gry).
+
 ### 0.9.20: wywrotka przy nowej grze i postacie bez ubrań
 
 - **Przyczyna obu błędów** (testy A–F na telefonie): haki zakładania i zdejmowania. Wtyczka sprawdza przedmiot tak jak silnik:

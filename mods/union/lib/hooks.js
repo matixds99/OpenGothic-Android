@@ -15,7 +15,10 @@ const SITES = require("./sites.js");
 ///            original go to the game (a hook of ChangeAttribute changes the value)
 ///  event     an event of the game (see `events` below)
 /// `result`: what it gives back, "int", "bool" or "void". `question`: it only answers (the game asks it many times in a frame): the same
-/// question in the same frame gets the same answer without the plugins, and after QUESTIONS of them in a frame the game answers itself.
+/// question in QUESTION_MS gets the same answer without the plugins, and after QUESTIONS of them in a frame the game answers itself.
+/// `often`: the game comes there in every frame while it lasts (a message of the AI runs until it is done). The questions, the functions
+/// of the scripts and these places get BUDGET ms of a frame: after it the game does them itself in that frame, so the hooks do not make
+/// the game slow. Every 5 s the log tells how long the hooks have taken, when it was much
 /// `this`: the object of the function when it is not the character: an object of the engine ("game", "gameManager", "savegameManager",
 /// "infoManager", "dialogChoice", "documentManager"), or one that is made of the arguments of the game for the call ("spell": the
 /// oCSpell of the caster, "trigger": an oCTriggerChangeLevel). More kinds of `args`: "self" the character, "float:N" a number with a
@@ -52,19 +55,19 @@ const CALLS = [
     { name: "oCNpc::CanDrawWeapon", place: "oCNpc::CanDrawWeapon", args: [], result: "bool" },
     { name: "oCNpc::DoDie", place: "oCNpc::DoDie", args: ["npc:0"], result: "void" },
     { name: "oCNpc::DoTakeVob", place: "oCNpc::DoTakeVob", args: ["item:0"], result: "bool" },
-    { name: "oCNpc::EV_DrawWeapon", place: "oCNpc::EV_DrawWeapon", args: ["msg:oCMsgWeapon"], result: "int" },
-    { name: "oCNpc::EV_RemoveWeapon", place: "oCNpc::EV_RemoveWeapon", args: ["msg:oCMsgWeapon"], result: "int" },
-    { name: "oCNpc::EV_AttackForward", place: "oCNpc::EV_AttackForward", args: ["msg:oCMsgAttack"], result: "int" },
-    { name: "oCNpc::EV_AttackLeft", place: "oCNpc::EV_AttackLeft", args: ["msg:oCMsgAttack"], result: "int" },
-    { name: "oCNpc::EV_AttackRight", place: "oCNpc::EV_AttackRight", args: ["msg:oCMsgAttack"], result: "int" },
-    { name: "oCNpc::EV_AttackRun", place: "oCNpc::EV_AttackRun", args: ["msg:oCMsgAttack"], result: "int" },
-    { name: "oCNpc::EV_Parade", place: "oCNpc::EV_Parade", args: ["msg:oCMsgAttack"], result: "int" },
-    { name: "oCNpc::EV_ShootAt", place: "oCNpc::EV_ShootAt", args: ["msg:oCMsgAttack"], result: "int" },
-    { name: "oCNpc::EV_CastSpell", place: "oCNpc::EV_CastSpell", args: ["msg:oCMsgMagic"], result: "int" },
-    { name: "oCNpc::EV_PlayAni", place: "oCNpc::EV_PlayAni", args: ["msg:oCMsgConversation"], result: "int" },
-    { name: "oCNpc::EV_StandUp", place: "oCNpc::EV_StandUp", args: ["msg:oCMsgMovement"], result: "int" },
-    { name: "oCNpc::EV_GotoVob", place: "oCNpc::EV_GotoVob", args: ["msg:oCMsgMovement"], result: "int" },
-    { name: "oCNpc::EV_UseItemToState", place: "oCNpc::EV_UseItemToState", args: ["msg:oCMsgManipulate"], result: "int" },
+    { name: "oCNpc::EV_DrawWeapon", place: "oCNpc::EV_DrawWeapon", args: ["msg:oCMsgWeapon"], result: "int", often: true },
+    { name: "oCNpc::EV_RemoveWeapon", place: "oCNpc::EV_RemoveWeapon", args: ["msg:oCMsgWeapon"], result: "int", often: true },
+    { name: "oCNpc::EV_AttackForward", place: "oCNpc::EV_AttackForward", args: ["msg:oCMsgAttack"], result: "int", often: true },
+    { name: "oCNpc::EV_AttackLeft", place: "oCNpc::EV_AttackLeft", args: ["msg:oCMsgAttack"], result: "int", often: true },
+    { name: "oCNpc::EV_AttackRight", place: "oCNpc::EV_AttackRight", args: ["msg:oCMsgAttack"], result: "int", often: true },
+    { name: "oCNpc::EV_AttackRun", place: "oCNpc::EV_AttackRun", args: ["msg:oCMsgAttack"], result: "int", often: true },
+    { name: "oCNpc::EV_Parade", place: "oCNpc::EV_Parade", args: ["msg:oCMsgAttack"], result: "int", often: true },
+    { name: "oCNpc::EV_ShootAt", place: "oCNpc::EV_ShootAt", args: ["msg:oCMsgAttack"], result: "int", often: true },
+    { name: "oCNpc::EV_CastSpell", place: "oCNpc::EV_CastSpell", args: ["msg:oCMsgMagic"], result: "int", often: true },
+    { name: "oCNpc::EV_PlayAni", place: "oCNpc::EV_PlayAni", args: ["msg:oCMsgConversation"], result: "int", often: true },
+    { name: "oCNpc::EV_StandUp", place: "oCNpc::EV_StandUp", args: ["msg:oCMsgMovement"], result: "int", often: true },
+    { name: "oCNpc::EV_GotoVob", place: "oCNpc::EV_GotoVob", args: ["msg:oCMsgMovement"], result: "int", often: true },
+    { name: "oCNpc::EV_UseItemToState", place: "oCNpc::EV_UseItemToState", args: ["msg:oCMsgManipulate"], result: "int", often: true },
     { name: "oCNpc::OnDamage_Script", place: "oCNpc::OnDamage_Script", args: ["damage"], result: "void" },
     { name: "oCNpc::OnDamage_Hit", place: "oCNpc::OnDamage_Hit", args: ["damage"], result: "void" },
     { name: "oCNpc::OnDamage_Anim", place: "oCNpc::OnDamage_Anim", args: ["damage"], result: "void" },
@@ -105,7 +108,25 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     const running = new Set();
     const DEEPEST = 8;
     const QUESTIONS = 120;                                  // in a frame, for each place
-    const answered = new Map();                              // a question of this frame -> the answer
+    const QUESTION_MS = 250;                                 // how long an answer to a question holds
+    const BUDGET = 6;                                        // ms of a frame for the questions, the scripts and the places that come often
+    const answered = new Map();                              // a question -> the answer
+    // the time: a clock of whole ms, the sum of many calls is right on the average
+    const clock = () => Date.now();
+    let depth = 0, spent = 0, cleared = 0, windowAt = 0, skipped = 0;
+    const canWait = s => s.question === true || s.often === true || s.external !== undefined;
+    /// the hooks of the place, the time they take is counted; undefined when the game does it itself
+    function timed(s, fn) {
+        if (depth === 0 && canWait(s) && spent >= BUDGET) { ++skipped; return undefined; }
+        const t = depth === 0 ? clock() : 0;
+        ++depth;
+        try {
+            return fn();
+        } finally {
+            if (--depth === 0) { const d = clock() - t; spent += d; s.ms = (s.ms || 0) + d; }
+            s.calls = (s.calls || 0) + 1;
+        }
+    }
     let picture = "";                                        // of the loading that runs now
 
     // --- the objects that are made for a call: one for each place and its role, used again in the next call (the same place does not run
@@ -295,7 +316,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     function fromScripts(s, args, result) {
         if (!s.on || running.has(s) || running.size >= DEEPEST) return undefined;
         if (s.this === undefined && !isCharacter(args[s.self])) return undefined;
-        return guarded(s.name, undefined, () => {
+        return timed(s, () => guarded(s.name, undefined, () => {
             const painted = [];
             const paint = c => { const p = objects.paint(c, false); painted.push(p); return p; };
             const ptrOf = c => isCharacter(c) ? paint(c) : 0;
@@ -318,7 +339,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             if (s.result === "void") return undefined;
             const value = s.result === "bool" ? (r !== 0 ? 1 : 0) : r | 0;
             return value === native ? undefined : value;
-        });
+        }));
     }
 
     /// the game is at a place: the same function of the engine with the hooks of the plugins. The game does its work when they call the
@@ -334,7 +355,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             if (s.asked >= QUESTIONS) return undefined;
             s.asked = (s.asked || 0) + 1;
         }
-        const r = askPlace(s, self, args, original);
+        const r = timed(s, () => askPlace(s, self, args, original));
         if (question !== null && r !== undefined) answered.set(question, r);
         return r;
     }
@@ -434,8 +455,20 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
 
     /// a new frame: the questions are asked again
     function nextFrame() {
-        answered.clear();
+        const now = clock();
+        if (now - cleared >= QUESTION_MS) { answered.clear(); cleared = now; }
         for (const s of sites) s.asked = 0;
+        spent = 0;
+        if (windowAt === 0) windowAt = now;
+        if (now - windowAt < 5000) return;
+        const busy = sites.filter(s => s.ms > 0).sort((a, b) => b.ms - a.ms);
+        const total = busy.reduce((n, s) => n + s.ms, 0);
+        if (total >= 250 || skipped > 0)
+            log(`the hooks of the plugins took ${total} ms in ${now - windowAt} ms: ${busy.slice(0, 6).map(s => `${s.name} ${s.calls} times ${s.ms} ms`).join(", ")}` +
+                (skipped > 0 ? `; the game did ${skipped} of them itself (more than ${BUDGET} ms in a frame)` : ""));
+        for (const s of sites) { s.ms = 0; s.calls = 0; }
+        skipped = 0;
+        windowAt = now;
     }
 
     return {
