@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.31 + APK: dotyk dla okien wtyczek, które pokazują mysz Windows
+
+- Okna New Balance (alchemia, crafting, stół runiczny, statystyki, menu pomocy) nie rysują kursora jako okna gry: pokazują mysz
+  Windows (`while(ShowCursor(1)<0);`, chowają `while(ShowCursor(0)>=0);`, sprawdzają `GetCursorInfo`) i czytają ją przez
+  `GetCursorPos` → `ScreenToClient` → `screen->anx/any`, a klik przez `zinput->GetMouseButtonPressedLeft`. `ShowCursor` zawsze dawał
+  0, `GetCursorInfo` nic nie pisał, więc Onion nie wiedział, że okno chce myszy.
+- APK: `ShowCursor` liczy jak Windows (od -1), `GetCursorInfo` podaje `CURSOR_SHOWING` i pozycję (`common/union/unionvm.cpp`);
+  `union.cursorShown()` mówi modowi, że wtyczka pokazuje mysz (`common/scripting/api/api_union.cpp`).
+- `lib/pointer.js`: palec steruje myszą także wtedy, gdy wtyczka pokazuje mysz Windows: dotknięcie to klik w tym miejscu, przesunięcie
+  w górę/dół to kółko, „wstecz” to Escape. W logu: „a window of a plugin wants the mouse”. Ze starym APK działa jak dotąd (tylko
+  okna z obrazkiem kursora).
+
 ### 0.9.30: haki ataków, śmierci i wyboru w rozmowie
 
 - Log 0.9.29: część `UNION_ABI.DLL+0x1F2520` już się nie wyłącza. Klatka 18–24 ms.

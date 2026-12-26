@@ -991,7 +991,17 @@ void Vm::setupWindows() {
 
   // USER32, SHLWAPI: stdcall
   bind("ClipCursor",4,constant(1));
-  bind("ShowCursor",4,constant(0));
+  // the mouse of Windows: a plugin (the windows of New Balance) shows it while its window is open, `while(ShowCursor(1)<0);`, and hides
+  // it, `while(ShowCursor(0)>=0);`. The count is the one of Windows, -1 at the start (the game has hidden it). GetCursorInfo tells it
+  bind("ShowCursor",4,[this](C& c) -> uint32_t {
+    cursorCount = std::clamp(cursorCount + (c.arg(0)!=0 ? 1 : -1),-64,64);
+    return uint32_t(cursorCount);
+    });
+  bind("GetCursorInfo",4,[this](C& c) -> uint32_t {
+    const uint32_t info[5] = {20u, cursorCount>=0 ? 1u : 0u, cursorCount>=0 ? 0x10003u : 0u, cursorX, cursorY};   // CURSOR_SHOWING, IDC_ARROW
+    mem.copyIn(c.arg(0),info,sizeof(info));
+    return 1;
+    });
   bind("ShowWindow",8,constant(0));
   bind("GetClientRect",8,[this](C& c) -> uint32_t {
     const uint32_t r[4] = {0,0,1280,720};

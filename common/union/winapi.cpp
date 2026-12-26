@@ -648,7 +648,7 @@ void Vm::setupWindows2() {
 
   // --- more of them: what plugins with a newer C library ask for
   many(0,{{"AcquireSRWLockExclusive",4},{"ReleaseSRWLockExclusive",4},{"AcquireSRWLockShared",4},{"ReleaseSRWLockShared",4},{"WakeAllConditionVariable",4},{"WakeConditionVariable",4},
-          {"Module32FirstW",8},{"Module32NextW",8},{"PeekMessageA",20},{"GetCursorInfo",4},{"_Mtx_init_in_situ",0},{"_Mtx_destroy_in_situ",0},
+          {"Module32FirstW",8},{"Module32NextW",8},{"PeekMessageA",20},{"_Mtx_init_in_situ",0},{"_Mtx_destroy_in_situ",0},
           {"keybd_event",16},{"RedrawWindow",16},{"SetFocus",4},{"SetActiveWindow",4},{"CoCreateInstance",20},{"CoUninitialize",0},{"CoInitializeEx",8},{"srand",0}});
   many(1,{{"_Thrd_hardware_concurrency",0},{"SleepConditionVariableSRW",16},{"SetCurrentDirectoryA",4},{"DeleteObject",4},{"PostMessageA",16},{"ScreenToClient",8},{"__vcrt_InitializeCriticalSectionEx",0}});
   bind("CoCreateInstance",20,constant(0x80040154));        // there is no such class

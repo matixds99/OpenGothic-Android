@@ -1,4 +1,5 @@
-// The mouse and the keys for the windows of the plugins. There is no mouse on a phone: while a plugin shows one (a window with the picture of a cursor),
+// The mouse and the keys for the windows of the plugins. There is no mouse on a phone: while a plugin shows one (a window with the picture of a cursor,
+// or the mouse of Windows),
 // a finger moves it, a tap is a click, a swipe up or down is the wheel, and the button "back" is the key Escape.
 "use strict";
 
@@ -10,6 +11,10 @@ const PATIENCE = 20;                    // frames that a plugin has to close its
 function createPointer({ union, display, views }) {
     let down = new Set(), waiting = [];                 // keys of this frame, and the ones of the next frames
     let from = null, wheelAt = 0, moved = false, closing = 0, on = false;
+
+    /// a mouse is shown: a window with the picture of a cursor, or the mouse of Windows (ShowCursor: the windows of New Balance,
+    /// crafting, alchemy, the runes, the statistics). An APK without union.cursorShown knows only the first
+    const shown = () => views.hasCursor() || (typeof union.cursorShown === "function" && union.cursorShown());
 
     function moveTo(x, y) {
         const s = display.size();
@@ -40,9 +45,9 @@ function createPointer({ union, display, views }) {
         isOn: () => on,
         /// after a frame of the plugins. A key is down for one of their frames, then up for one
         next() {
-            on = views.hasCursor();
+            on = shown();
             if (!on) { waiting = []; from = null; closing = 0; }
-            if (closing > 0 && --closing === 0) { views.close(); on = views.hasCursor(); }
+            if (closing > 0 && --closing === 0) { views.close(); on = shown(); }
             down = down.size > 0 || waiting.length === 0 ? new Set() : new Set([waiting.shift()]);
         }
     };

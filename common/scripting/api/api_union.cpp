@@ -390,6 +390,11 @@ JSValue cursor(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return JS_UNDEFINED;
   }
 
+/// union.cursorShown(): a plugin shows the mouse of Windows (ShowCursor), its window wants clicks
+JSValue cursorShown(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  return JS_NewBool(ctx,process(ctx).cursorCount>=0);
+  }
+
 /// union.setting(section, name): the text of it in Gothic.ini, null without one
 JSValue setting(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto&       host = ModHost::inst();
@@ -641,6 +646,7 @@ void api::installUnion(JSContext* ctx) {
   js::fn(ctx,o,"event",    event,    2);
   js::fn(ctx,o,"failures", failures, 1);
   js::fn(ctx,o,"cursor",   cursor,   2);
+  js::fn(ctx,o,"cursorShown",cursorShown,0);
   js::fn(ctx,o,"setting",  setting,  2);
   js::fn(ctx,o,"keepSettings",keepSettings,1);
   js::fn(ctx,o,"call",     call,     2);

@@ -60,6 +60,8 @@ class Vm final {
     std::function<uint64_t()> clock;
     /// the mouse in pixels (GetCursorPos): the last touch on a window of a plugin
     uint32_t cursorX = 0, cursorY = 0;
+    /// the count of ShowCursor: the mouse of Windows is shown from 0 (a window of a plugin wants a mouse)
+    int32_t  cursorCount = -1;
     /// messages: what the plugins do not have here
     std::function<void(const std::string&)> log;
     /// the file of a DLL that a plugin needs (SHW32.DLL, the core of Union 1.0, or another plugin), false: there is none

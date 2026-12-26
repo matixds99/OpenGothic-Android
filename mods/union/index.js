@@ -585,7 +585,7 @@ events.on("tick", e => {
     if (wisp !== null) picture.push(...wisp.tick(e && e.dt || 0));
     if (tools !== null) picture.push(...tools.tick(e && e.dt || 0));
     for (const { run } of addons) if (run.tick) picture.push(...run.tick(e && e.dt || 0));
-    if (typeof touch !== "undefined" && touch.pointer) { const on = runtime !== null && inWorld !== "" && runtime.pointer.isOn(); if (on !== pointing) { pointing = on; touch.pointer(on); } }
+    if (typeof touch !== "undefined" && touch.pointer) { const on = runtime !== null && inWorld !== "" && runtime.pointer.isOn(); if (on !== pointing) { pointing = on; touch.pointer(on); console.log(on ? "a window of a plugin wants the mouse: a finger moves it, a tap is a click" : "the window of a plugin has no mouse any more"); } }
     showButtons();
     // a window of a plugin is open: nothing else is drawn over it
     if (typeof screen !== "undefined" && (picture.length > 0 || drawn)) screen.draw(pointing ? windows : picture);
