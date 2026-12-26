@@ -727,6 +727,10 @@ bool Gothic::isInDialog() const {
   return isNpcInDialogFn(nullptr);
   }
 
+Npc* Gothic::dialogPartner() const {
+  return dialogPartnerFn ? dialogPartnerFn() : nullptr;
+  }
+
 const FightAi& Gothic::fai() {
   return *instance->fight;
   }

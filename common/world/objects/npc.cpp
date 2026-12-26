@@ -30,6 +30,21 @@
 // the place of the original engine where a character notices its enemy, see perceptionProcess
 static Scripting::Place assessEnemyPlace("oCNpc::AssessEnemy_S","npc");
 
+/// the calls of a trace in one line of the log (see DaedalusVm::trace)
+static std::string traceLine(const std::vector<std::string>& calls) {
+  std::string line;
+  for(auto& c:calls) {
+    if(line.size()+c.size()>6000) {
+      line += " ...";
+      break;
+      }
+    if(!line.empty() && c.front()!='}')
+      line += ' ';
+    line += c;
+    }
+  return line;
+  }
+
 using namespace Tempest;
 
 /// how long AI_WaitTillEnd waits for a character before the scene goes on (ms)
@@ -4115,11 +4130,28 @@ bool Npc::startState(ScriptFn id, std::string_view wp, gtime endTime, bool noFin
 
 void Npc::clearState(bool noFinalize) {
   if(aiState.funcIni.isValid() && aiState.started) {
+    // A talk that ends before its dialog: the loop of ZS_Talk does not see the end of the dialog then (the hero stays in the
+    // state of the talk in the scripts, e.g. AIV_INVINCIBLE)
+    if(std::string_view(aiState.hint)=="ZS_TALK" && Gothic::inst().isNpcInDialog(*this))
+      Log::d("[talk] ",displayName()," leaves ZS_Talk while its dialog goes on",noFinalize ? ", without its end function" : "");
     if(!noFinalize) {
       const bool prev = stateEnding;
       stateEnding = true;
+      std::vector<std::string> calls;
+      const bool traced = talkEndTrace>0;
+      if(traced)
+        owner.script().traceCalls(&calls);
       owner.script().invokeState(this,currentOther,currentVictim,aiState.funcEnd);  // cleanup
+      if(traced) {
+        owner.script().traceCalls(nullptr);
+        talkEndTrace = 0;
+        Log::d("[talk] ",displayName()," ends ",aiState.hint," after the dialog, other ",currentOther ? currentOther->displayName() : "-",
+               ": ",traceLine(calls));
+        }
       stateEnding = prev;
+      } else if(talkEndTrace>0) {
+      talkEndTrace = 0;
+      Log::d("[talk] ",displayName()," leaves ",aiState.hint," after the dialog without its end function");
       }
     aiPrevState = aiState.funcIni;
     invent.putState(*this,0,0);
@@ -4232,6 +4264,18 @@ void Npc::tickRoutine() {
       else if(fastPath && currentFp!=nullptr) {
         // for debugging
         loop = sc.invokeState(this,currentOther,currentVictim,aiState.funcLoop);
+        }
+      else if(talkEndTrace>0) {
+        // after the dialog: what the loop of the state does (InfoManager_HasFinished, the flags of the talk)
+        std::vector<std::string> calls;
+        sc.traceCalls(&calls);
+        loop = sc.invokeState(this,currentOther,currentVictim,aiState.funcLoop);
+        sc.traceCalls(nullptr);
+        --talkEndTrace;
+        Log::d("[talk] ",displayName()," after the dialog, ",aiState.hint," (other ",currentOther ? currentOther->displayName() : "-",
+               ") gives ",loop==LOOP_CONTINUE ? "LOOP_CONTINUE" : "LOOP_END",": ",traceLine(calls));
+        if(loop!=LOOP_CONTINUE)
+          talkEndTrace = 1;  // its end function too
         }
       else {
         loop = sc.invokeState(this,currentOther,currentVictim,aiState.funcLoop);
@@ -5728,16 +5772,7 @@ void Npc::startDialog(Npc& pl) {
   if(asked)
     setOther(&pl);
   if(!talkAnswered) {
-    std::string line;
-    for(auto& c:calls) {
-      if(line.size()+c.size()>6000) {
-        line += " ...";
-        break;
-        }
-      if(!line.empty() && c.front()!='}')
-        line += ' ';
-      line += c;
-      }
+    const std::string line = traceLine(calls);
     Log::d("[talk] ",displayName()," has not taken ZS_Talk, ",asked ? "its scripts called: " : "the function of the talk did not run",line);
     }
   }

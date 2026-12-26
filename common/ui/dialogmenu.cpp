@@ -315,6 +315,10 @@ void DialogMenu::addGuest(Npc& guest) {
   guest.setOutputPipe(&pipe);
   }
 
+Npc* DialogMenu::partner() const {
+  return state==State::Idle ? nullptr : other;
+  }
+
 bool DialogMenu::isNpcInDialog(const Npc* npc) const {
   if(state==State::Idle)
     return false;
@@ -521,8 +525,11 @@ void DialogMenu::onDoneText() {
 void DialogMenu::close() {
   auto prevPl  = pl;
   auto prevNpc = other;
-  if(prevNpc!=nullptr)
+  if(prevNpc!=nullptr) {
     Tempest::Log::d("[talk] the dialog with ",prevNpc->displayName()," (",prevNpc->instanceSymbol(),") is closed");
+    if(prevNpc!=prevPl)
+      prevNpc->traceAfterTalk();
+    }
 
   if(pl!=nullptr)
     pl->world().script().dmaDialogChoice(nullptr,false,-1);

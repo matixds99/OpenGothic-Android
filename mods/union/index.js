@@ -110,6 +110,11 @@ function judge(p) {
     p.state = p.patches.length === 0 ? "idle" : missing.length === 0 ? "works" : works > 0 || asked > 0 ? "part" : "loaded";
     p.detail = `${works}/${p.patches.length} hooks` + functions + (missing.length > 0 ? ", missing: " + missing.slice(0, 8).map(x => placeName(x[0])).join(", ") : "") +
         off + (p.error ? `\n${p.error}` : "");
+    // the state shows the first ones, the log all of them once (the next places of lib/hooks.js are chosen by it)
+    if (missing.length > 8 && p.listed !== p.patches.length) {
+        p.listed = p.patches.length;
+        console.info(`${p.name}: the ${missing.length} hooks that the game does not reach: ${missing.map(x => placeName(x[0])).join(", ")}`);
+    }
 }
 
 /// The functions inside of a plugin that have failed: it goes on without them. The log tells every one once

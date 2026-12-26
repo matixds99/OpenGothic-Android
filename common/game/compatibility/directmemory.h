@@ -9,6 +9,8 @@
 #include <map>
 #include <thread>
 #include <functional>
+#include <initializer_list>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -63,6 +65,8 @@ class DirectMemory {
       };
     bool        hasHook(uint32_t address) const;
     bool        fireHook(uint32_t address, HookRegs& regs);
+    /// the same without the functions in `skip` (the names of the scripts), which OpenGothic answers in another way
+    bool        fireHook(uint32_t address, HookRegs& regs, std::initializer_list<std::string_view> skip);
 
     /// What the scripts have put on the screen (the views and the texts of LeGo), for the drawing, see directmemory_ui.cpp
     void        collectOverlay(std::vector<GameScript::DmaOverlayItem>& out, int width, int height);
@@ -194,6 +198,19 @@ class DirectMemory {
     ptr32_t     fontMan_Ptr     = 0;
     ptr32_t     zRenderer_Ptr   = 0;
     ptr32_t     focusList[6]    = {};
+
+    /// oCInformationManager of the engine (0x58 bytes): the state of the dialog for the scripts (MEM_InformationMan of
+    /// Ikarus) and for the hooks of oCInformationManager::Update, which the engine calls every frame
+    struct InfoManager {
+      uint8_t  lastMethod[20] = {};
+      ptr32_t  dlgStatus = 0, dlgTrade = 0, dlgChoice = 0, npc = 0, player = 0, info = 0;
+      int32_t  isDone = 1, isWaitingForEnd = 0, isWaitingForScript = 0, isWaitingForOpen = 0, isWaitingForClose = 0;
+      int32_t  isWaitingForSelection = 0, mustOpen = 0, indexBye = 0, importantCurrent = 0, importantMax = 0, mode = 0;
+      };
+    static_assert(sizeof(InfoManager)==0x58);
+    InfoManager infoManager     = {};
+    ptr32_t     infoManager_Ptr = 0;
+    void        tickInfoManager();
 
     ptr32_t     scriptVariables = 0;
     // the variables of the script in the pretended memory: a slot (20 bytes) holds a variable, five elements of an int

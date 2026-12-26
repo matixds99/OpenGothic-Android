@@ -117,7 +117,10 @@ What it showed for CoM (scripts of CoM: about 5000 functions):
   change of the level (begin, end), saving and loading, `oCNpcInventory::Insert` (the player takes an item: the quests of CoM),
   `oCNpc::ChangeAttribute` (the hook may change the value), `oCNpc::OnDamage` and the script of the damage (armor penetration,
   the damage that must not kill: `oSDamageDescriptor` is filled), the fall damage, the keys of the game (`oCGame::HandleEvent`),
-  the change of the zone of the music (the places that CoM checks).
+  the change of the zone of the music (the places that CoM checks), `oCInformationManager::Update` (every frame, as the
+  engine calls it: `ECX` is an `oCInformationManager` at the address of `MEMINT_oCInformationManager_Address` of Ikarus, with
+  `Npc`, `Player`, `IsDone` and `Mode` of the dialog of OpenGothic; `CRAFTINGVIEW_UPDATE` of CoM is called from the choices,
+  see `eventDialogChoice`).
 - **Savegames.** LeGo writes the handles of PermMem to `SCRPTSAVE.SAV` through `CreateFileA`, `WriteFile`, `ReadFile`: these
   functions work on files in memory, which go into the savegame of OpenGothic (the entry `game/dma`). After a load the
   original engine calls `Init_Global` and `Init_<world>`, and the layer does the same (`GameSession`, only for such mods): LeGo
@@ -131,7 +134,11 @@ What it showed for CoM (scripts of CoM: about 5000 functions):
   `DEFAULT.TGA` is a rectangle of its color. Not done: the color and the alpha of the text (the font has its own color),
   `zCFont::GetFontName`, the animations of `zCView` (`fxOpen`), the children of a view.
 - Every exception of a script prints the stack of the script the first two times (log, red): it says who did it.
-- `HookEngine` places that are not answered are listed in the tab Debug, Ikarus, not in the log (the log has one line).
+- `HookEngine` places that are not answered are listed in the tab Debug, Ikarus, and in the log, one line for each
+  (`not implemented call [HookEngineI] (0x660bb0 -> ...)`).
+- **A talk that does not start** (`[talk]` in the log): what `B_AssessTalk` has called, the variables of int that it has read
+  (`PC_HERO.AIVAR[4]=1`) and set (`:=`). After a dialog the log tells the same for the loop of the state of the character
+  (`ZS_Talk_Loop`) and its end function, and when the state of the talk ends before its dialog.
 
 ## Current CoM coverage and remaining work
 

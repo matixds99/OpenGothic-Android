@@ -182,6 +182,7 @@ class Gothic final {
     void         openDialogPipe (Npc& player, Npc& npc, AiOuputPipe*& pipe);
     bool         isNpcInDialog(const Npc& npc) const;
     bool         isInDialog() const;
+    Npc*         dialogPartner() const;   // the character that the hero talks with, nullptr without a dialog
 
     Tempest::Signal<void(std::string_view)>                             onStartGame;
     Tempest::Signal<void(std::string_view)>                             onLoadGame;
@@ -193,6 +194,7 @@ class Gothic final {
     Tempest::Signal<void()>                                            onStopAllSounds;
     Tempest::Signal<void(Npc&,Npc&)>                                    onOpenTrade;   // the player and the trader, without a dialog (mods)
     std::function<bool(const Npc*)>                                     isNpcInDialogFn;
+    std::function<Npc*()>                                               dialogPartnerFn;
 
     Tempest::Signal<void(std::string_view,int,int,int,const GthFont&)>  onPrintScreen;
     Tempest::Signal<void(std::string_view)>                             onPrint;

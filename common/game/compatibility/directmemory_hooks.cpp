@@ -11,6 +11,7 @@
 #include "logbudget.h"
 #include "world/objects/item.h"
 #include "world/objects/npc.h"
+#include "gothic.h"
 
 using namespace Tempest;
 using namespace Compatibility;
@@ -59,6 +60,7 @@ bool DirectMemory::isHookAnswered(uint32_t address) {
     HookAdr::SpriteRender,
     HookAdr::GameRender,
     HookAdr::StatusScreenShow,
+    HookAdr::InfoManagerUpdate,
     HookAdr::StatusScreenClose,
     HookAdr::ApplySomeSettings,
     HookAdr::ApplySomeSettingsEnd,
@@ -106,6 +108,25 @@ bool DirectMemory::cutsceneStatusHidden() {
   return regs.eax!=0;
   }
 
+/// oCInformationManager::Update of the engine runs every frame, in a dialog and outside of it. The object tells the scripts
+/// what the dialog is: the characters, IsDone. CRAFTINGVIEW_UPDATE of CoM reads the window of the choices of the engine, it
+/// is called with the choices of OpenGothic (eventDialogChoice).
+void DirectMemory::tickInfoManager() {
+  auto* hero    = gameScript.world().player();
+  auto* partner = Gothic::inst().dialogPartner();
+  const bool done = partner==nullptr;
+  infoManager.isDone  = done ? 1 : 0;
+  infoManager.npc     = partner==nullptr ? 0 : ptrOf(*partner);
+  infoManager.player  = done || hero==nullptr ? 0 : ptrOf(*hero);
+  infoManager.mode    = done ? 0 : 1;                     // INFO_MGR_MODE_INFO
+  infoManager.isWaitingForSelection = 0;
+  if(!hasHook(HookAdr::InfoManagerUpdate))
+    return;
+  HookRegs r;
+  r.ecx = infoManager_Ptr;
+  fireHook(HookAdr::InfoManagerUpdate,r,{"CRAFTINGVIEW_UPDATE"});
+  }
+
 bool DirectMemory::hasHook(uint32_t address) const {
   auto it = hooks.find(address);
   return it!=hooks.end() && !it->second.empty();
@@ -122,10 +143,22 @@ auto DirectMemory::ptrOf(Item& item) -> ptr32_t {
 /// Calls the functions that are hooked at the address: the registers are the variables ECX, EAX, ... of LeGo, the stack
 /// is a piece of the pretended memory ([esp] is the address of the return, [esp+4] the first argument).
 bool DirectMemory::fireHook(uint32_t address, HookRegs& regs) {
+  return fireHook(address,regs,{});
+  }
+
+bool DirectMemory::fireHook(uint32_t address, HookRegs& regs, std::initializer_list<std::string_view> skip) {
   auto it = hooks.find(address);
   if(it==hooks.end() || it->second.empty())
     return false;
-  const auto funcs = it->second; // the hook may hook another one
+  auto funcs = it->second; // the hook may hook another one
+  if(skip.size()>0) {
+    funcs.erase(std::remove_if(funcs.begin(),funcs.end(),[&](uint32_t idx) {
+      auto* sym = vm.find_symbol_by_index(idx);
+      return sym!=nullptr && std::find(skip.begin(),skip.end(),std::string_view(sym->name()))!=skip.end();
+      }),funcs.end());
+    if(funcs.empty())
+      return false;
+    }
 
   // once for every place: the log says which of the hooks of the libraries the game has reached
   {

@@ -33,6 +33,8 @@ class DialogMenu : public Tempest::Widget {
     /// a character that speaks in the dialog besides the two of it (a trialog of the mods)
     void addGuest(Npc& guest);
     bool isNpcInDialog(const Npc* npc) const;
+    /// the character that the hero talks with, nullptr without a dialog
+    Npc* partner() const;
 
     bool isActive() const;
     bool hasContent() const;

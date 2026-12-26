@@ -201,6 +201,18 @@ int main(int argc, char** argv) {
     CHECK(vm.call_function<int>("COUNTED")==101);
     vm.trace = nullptr;
     CHECK(calls.size()==1 && calls[0]=="COUNTER=100");
+    // a variable that the scripts set: "NAME:=value", also with += (the hook of Ninja adds 1 to INITS)
+    calls.clear();
+    vm.trace = &calls;
+    vm.call_function("INIT_GLOBAL");
+    vm.trace = nullptr;
+    std::string t;
+    for(auto& c:calls)
+      t += (t.empty() ? "" : " ")+c;
+    if(t.find("COUNTER:=100")==std::string::npos || t.find("NINJA_PATCH_INIT{ INITS:=2 }")==std::string::npos)
+      std::fprintf(stderr,"the trace of INIT_GLOBAL: %s\n",t.c_str());
+    CHECK(t.find("COUNTER:=100")!=std::string::npos && t.find("NINJA_PATCH_INIT{ INITS:=2 }")!=std::string::npos);
+    vm.find_symbol_by_name("INITS")->set_int(1);
   }
   auto hero = vm.init_opaque_instance(vm.find_symbol_by_name("PC_HERO"));
   CHECK(vm.find_symbol_by_name("C_NPC.NAME")->get_string(0,hero.get())=="Pepe");

@@ -346,6 +346,7 @@ void DirectMemory::tick(uint64_t dt) {
     HookRegs r;
     fireHook(HookAdr::BarUpdateResolution,r);
     }
+  tickInfoManager();
   if(hasHook(HookAdr::UpdatePlayerStatus)) {
     // the engine updates the status of the player every frame; LeGo shows or hides its bars when showPlayerStatus changes
     HookRegs r;
@@ -748,6 +749,23 @@ void DirectMemory::setupEngineMemory() {
   mem32.pin(&focusList, OCNPCFOCUS__FOCUSLIST_G2, sizeof(focusList), "OCNPCFOCUS__FOCUSLIST_G2");
   const ptr32_t ZCVIEW_SCREEN                  = 0xAB6468; // zCView* screen, set to the view of the screen below
   mem32.pin(&screenView, ZCVIEW_SCREEN, 4, "zCView* screen");
+
+  // oCInformationManager: at the address that the scripts know (Ikarus: MEMINT_oCInformationManager_Address), else anywhere
+  // for the hooks of oCInformationManager::Update (ecx)
+  for(auto& sym:vm.symbols()) {
+    const auto& name = sym.name();
+    if(!sym.is_const() || sym.type()!=zenkit::DaedalusDataType::INT || sym.count()!=1 || !name.ends_with("INFORMATIONMANAGER_ADDRESS"))
+      continue;
+    try {
+      infoManager_Ptr = mem32.pin(&infoManager, ptr32_t(sym.get_int()), sizeof(infoManager), "oCInformationManager");
+      }
+    catch(...) {
+      Log::e("DMA: oCInformationManager cannot be at ",name," (",reinterpret_cast<void*>(uint64_t(uint32_t(sym.get_int()))),")");
+      }
+    break;
+    }
+  if(infoManager_Ptr==0)
+    infoManager_Ptr = mem32.pin(&infoManager, sizeof(infoManager), "oCInformationManager");
 
   const ptr32_t INGAME_MENU_INSTANCE = 8980576;
   mem32.pin(menuName, INGAME_MENU_INSTANCE, sizeof(menuName)-1, "MENU_NAME");

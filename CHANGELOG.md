@@ -5,6 +5,20 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.15: dialogi Kronik, pełna lista haków w logu
+
+- **Kroniki Myrtany: tylko pierwsza rozmowa się udaje.** Log 0.9.14 pokazał przyczynę: `ISHEROINVISIBLE` czyta `PC_HERO.AIVAR[4]`
+  (`AIV_INVINCIBLE`), które rozmowa ustawia na 1, a po niej nic go nie zeruje. Kroniki mają sześć haków Ikarusa na
+  `oCInformationManager::Update`, które oryginał woła co klatkę, a OpenGothic nie wołał wcale. Nowy APK woła je co klatkę z obiektem
+  `oCInformationManager` (rozmówca, bohater, `IsDone`) pod adresem, który znają skrypty (`MEMINT_oCInformationManager_Address`).
+- **Diagnostyka** (nowy APK): ślad maszyny skryptów zapisuje także przypisania (`PC_HERO.AIVAR[4]:=0`, również `+=`). Po zamknięciu
+  dialogu log `[talk]` pisze, co robi pętla i koniec stanu rozmowy postaci, oraz gdy stan rozmowy kończy się przed dialogiem.
+  Haki Ikarusa bez odpowiedzi są w logu (linie `not implemented call [HookEngineI]`).
+- Moduł Union wypisuje w logu raz pełną listę haków wtyczki, do których gra nie dochodzi (stan pokazuje pierwsze 8).
+- Poprawka opisu z 0.9.14: `UNION_ABI` New Balance tylko woła `oCNpc::EquipItem` i `AssessEnemy_S` (opakowania gothic-api), nie zahacza ich.
+  Te miejsca działają dla wtyczek, które je zahaczają; w New Balance działa z nich `CanUse`.
+- Testy: `tests/mods/parser_test.cpp` (przypisania w śladzie).
+
 ### 0.9.14: ekran wczytywania, pliki silnika, haki EquipItem, CanUse, AssessEnemy_S
 
 - **Naprawione**: hak `oCGame::OpenLoadscreen` dostawał przy nowej grze i wczytaniu zapisu `gameStart` = 1. W oryginale 1 jest tylko przy starcie

@@ -337,6 +337,9 @@ class Npc final {
 
     void      startDialog(Npc& other);
     void      noteTalkAnswered() { talkAnswered = true; }
+    /// the dialog with the hero is closed: the log tells what the state of the character does next (the loop and the end of
+    /// ZS_Talk, what they read and set), once or twice
+    void      traceAfterTalk() { talkEndTrace = 2; }
     bool      startState(ScriptFn id, std::string_view wp);
     bool      startState(ScriptFn id, std::string_view wp, gtime endTime, bool noFinalize);
     void      clearState(bool noFinalize);
@@ -835,6 +838,7 @@ class Npc final {
     bool                           puppetInteract = false;
     /// the scripts have given the character ZS_Talk or AI_ProcessInfos while the hero started a talk (startDialog)
     bool                           talkAnswered = false;
+    int                            talkEndTrace = 0;
     bool                           puppetFinish = false;
     bool                           puppetRemoteAnim = false;
     int32_t                        puppetDamage = 0;
