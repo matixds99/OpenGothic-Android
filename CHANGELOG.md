@@ -5,6 +5,13 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.35: zapis zablokowany przez wtyczkę jest widoczny (w JavaScripcie)
+
+- Cofnięte: poprawki walki potworów i zapisu w C++ (`npc.cpp`, `mainwindow.cpp`) — Onion działa tylko w JavaScripcie.
+- `lib/hooks.js`: gdy hak wtyczki na `CGameManager::Write_Savegame` albo `oCSavegameManager::SetAndWriteSavegame` nie wywoła
+  gry (New Balance zapisuje tylko w miejscach skryptów, chyba że włączone jest „Zapisywanie w dowolnym miejscu”), log
+  „the game is not saved...” i napis „A plugin does not allow saving here” (`screen.print`).
+
 ### 0.9.34: czarne przejście nie zabiera sterowania
 
 - Log 0.9.33: na początku nowej gry wtyczka kładzie na ekran czarny obrazek (`BLACK.TGA`, przejście). Ze starszym APK mysz

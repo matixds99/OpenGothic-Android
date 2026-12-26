@@ -93,7 +93,9 @@ const CALLS = [
 /// `answers`: what the module answers for a function of the engine (address -> {how, fn}), the original of a hook when the game has
 /// not just done it. `watch(name, fn)` is scripts.watch, `wrap(name, fn)` places.wrap, false without them (an older APK).
 /// `guarded(place, value, fn)`: a place that fails is off
-function createHooks({ union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log }) {
+const SAVES = new Set(["CGameManager::Write_Savegame", "oCSavegameManager::SetAndWriteSavegame"]);
+
+function createHooks({ union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {} }) {
     const { functions, fields, objects: layouts = {} } = SITES[gothic] || { functions: {}, fields: {} };
     // a __fastcall (the object in ECX, the first argument in EDX) needs union.callFast
     const canFast = union.version >= 6 && typeof union.callFast === "function";
@@ -473,6 +475,12 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
                         log(`the hook of ${s.name} for the hero${thing ? ` (${thing.instance})` : ""}: ${what}${asked.length ? `; it called ${asked.slice(0, 16).join(", ")}` : ""}`);
                     }
                 }
+            }
+            // a plugin may keep the game from saving (New Balance saves only at the places of its scripts, unless "save anywhere"
+            // is on): its hook does not call the game then, and the player is told, the game was silent before
+            if (SAVES.has(s.name) && !call.ran && !s.must) {
+                log(`the game is not saved: the hook of ${s.name} did not let it`);
+                say("A plugin does not allow saving here");
             }
             for (const p of painted) objects.collectOf(p);
             ++s.used;
