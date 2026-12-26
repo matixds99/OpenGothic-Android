@@ -20,6 +20,11 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
   spadku atrybutu bohatera (rana, osłabienie na początku rozdziału „Ukryte zagrożenie”) zdejmował mu zbroję. Warunek na liczbie,
   która nie jest atrybutem silnika, ocenia wtyczka (`oCNpc::CanUse`), a sprawdzenie po spadku atrybutu pyta to samo miejsce
   `oCNpc::CanUse` co zakładanie. W grze bez modów przedmioty mają warunki tylko na atrybutach, więc nic się nie zmienia.
+- Kamera rozmowy (nowy APK, `common/ui/dialogmenu.cpp`): na screenach z 0.9.25 Xardasa nie widać wcale, bohater stoi przy
+  krawędzi, a kamera patrzy w pokój. Kamera patrzy na środek między dwiema postaciami; gdy punkt rozmówcy jest daleko, środek
+  wypada w ścianach. Teraz: postać, której model nie stoi tam, gdzie ona (kości w środku świata), liczy się od miejsca, w którym
+  stoi; rozmówca dalej niż 15 m (głos z daleka, postać trzymana przez moda gdzie indziej) — kamera patrzy w twarz bohatera.
+  Log `[talk] the camera of the dialog: ... cm away` mówi raz na rozmówcę, jak daleko jest i gdzie jest jego model.
 
 ### 0.9.25: kamera rozmowy, rozkazy AI zawsze w grze
 
