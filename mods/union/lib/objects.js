@@ -637,6 +637,12 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         // place on it for the character, or when the character is on it already (the tables of alchemy of New Balance ask it in
         // their oCMobInter::CanInteractWith; without it nobody could use a mob)
         answer("oCMobInter::IsAvailable", "", () => 1);
+        // the free place on the mob for the character: there is one, for the same reason (the game has found it). The place is where the
+        // character is, the game puts it on its place itself (the tables of New Balance ask it in oCMobInter::CanInteractWith)
+        answer("oCMobInter::GetFreePosition", "", (self, npc, at) => {
+            if (at !== 0) [0xC, 0x1C, 0x2C].forEach((o, i) => u32(at + i * 4, npc === 0 ? 0 : u32(npc + N.trafoObjToWorld + o)));
+            return 1;
+        });
         answer("zCWorld::TraceRayFirstHit", "", () => 0);     // nothing is in the way
         answer("zCAICamera::SetTargetList", "", () => 0);
         answer("zCVob::SetVobName", "", (self, name) => { makeText(self + N.objectName, textOf(name)); return 0; });

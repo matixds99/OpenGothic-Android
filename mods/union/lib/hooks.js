@@ -223,6 +223,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     const getText = (ptr, cls, field) => { const a = at(ptr, cls, field); return a === 0 ? null : textOf(a); };
     const floatBits = v => { const b = new DataView(new ArrayBuffer(4)); b.setFloat32(0, Number(v) || 0, true); return b.getUint32(0, true); };
     const DAMAGES = 8;
+    const EV_EQUIPITEM = 14;                                 // oCMsgManipulate::EV_EQUIPITEM
 
     const messageCalls = new Map();                          // the key of a message -> when its place was asked last
     /// a message of the AI: {subtype, target, text, number, number} of the game
@@ -243,7 +244,12 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
         if (cls === "oCMsgConversation") { setText2(p, cls, "name", text); set(p, cls, "target", target); set(p, cls, "ani", -1); }
         if (cls === "oCMsgMovement") { set(p, cls, "targetVob", target); setText2(p, cls, "targetName", text); }
         // the item by its name, the slot of the hands (ZS_LEFTHAND...) for the items of the animations
-        if (cls === "oCMsgManipulate") { setText2(p, cls, "name", text); setText2(p, cls, "slot", String(args[5] || "")); set(p, cls, "flag", i1); set(p, cls, "targetVob", 0); }
+        if (cls === "oCMsgManipulate") {
+            setText2(p, cls, "name", text); setText2(p, cls, "slot", String(args[5] || "")); set(p, cls, "flag", i1);
+            // EV_EQUIPITEM (AI_EquipArmor): the item is the object of the message, as in the original (a hook reads it)
+            const item = (args[0] | 0) === EV_EQUIPITEM && text !== "" && objects.itemObject ? objects.itemObject({ instance: text, count: 1 }, `${key} equip`) : 0;
+            set(p, cls, "targetVob", item);
+        }
         return p;
     }
 
@@ -538,7 +544,9 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             const before = pending;
             pending = call;
             // the hero: what the hook does with the game's work is told in the log, with the functions of the engine that it calls
-            const tell = (s.parts !== undefined || s.must === true || s.name === "oCNpc::CanUse" || s.this === "mob") && isCharacter(self) && self.isPlayer === true && (s.told || 0) < (s.this === "mob" ? 40 : 12);
+            // the player talks to a character: the hook of oCNpc::CanBeTalkedTo has that character, it is told when it says no
+            const talk = s.name === "oCNpc::CanBeTalkedTo" && isCharacter(self);
+            const tell = ((s.parts !== undefined || s.must === true || s.name === "oCNpc::CanUse" || s.this === "mob") && isCharacter(self) && self.isPlayer === true || talk) && (s.told || 0) < (s.this === "mob" ? 40 : 12);
             const traceBefore = trace.list;
             if (tell) trace.list = [];
             let r;
@@ -553,11 +561,11 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
                     const thing = s.this === "mob" ? { instance: `${args[1]} ${args[0] || args[8]}${args[4] ? ` ${args[4]}` : ""}, state ${args[2]}` }
                         : args.find(a => a !== null && typeof a === "object" && typeof a.instance === "string");
                     // a question: only a no of the hooks, it takes the item off
-                    const question = s.name === "oCNpc::CanUse";
+                    const question = s.name === "oCNpc::CanUse" || talk;
                     if (!question || (r | 0) === 0) {
                         s.told = (s.told || 0) + 1;
                         const what = question ? `says no${call.ran ? ` (the game: ${call.result | 0})` : ""}` : call.ran ? "the game did it" : "the game did not do it";
-                        log(`the hook of ${s.name} for the hero${thing ? ` (${thing.instance})` : ""}: ${what}${s.this === "mob" ? `, it gives ${r | 0}` : ""}${asked.length ? `; it called ${asked.slice(0, 16).join(", ")}` : ""}`);
+                        log(`the hook of ${s.name} for ${talk ? `${self.name || self.instance || "a character"} (the hero talks to it)` : "the hero"}${thing ? ` (${thing.instance})` : ""}: ${what}${s.this === "mob" ? `, it gives ${r | 0}` : ""}${asked.length ? `; it called ${asked.slice(0, 16).join(", ")}` : ""}`);
                     }
                 }
             }

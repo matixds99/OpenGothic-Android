@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.43: interakcja z mobami, `EV_EquipItem`, ustawienia wtyczek w menu gry
+
+- Hak New Balance `oCMobInter::CanInteractWith` pyta też o `oCMobInter::GetFreePosition`, czyli wolne miejsce przy mobie.
+  Tej funkcji nie było, więc dotyk interakcji nie działał przy żadnym mobie. Postacie dalej próbowały co klatkę, około
+  4000 razy na 5 s. `lib/objects.js` odpowiada teraz: jest miejsce, a pozycją jest miejsce postaci.
+- `oCNpc::EV_EquipItem`: hak czytał przedmiot z wiadomości, a tam był pusty adres, więc hak się wyłączał. Wiadomość ma
+  teraz przedmiot o nazwie zbroi.
+- Rozmowa: gdy hak `oCNpc::CanBeTalkedTo` mówi „nie”, log podaje postać i to, o co hak pytał grę.
+- Ustawienia wtyczek (np. `[AST]` New Balance) trafiają do pliku ustawień gry, jak w oryginale: `zCOption` zapisuje wartość,
+  której jeszcze nie ma. Menu opcji gry pokazuje je zamiast pustych pól. Wybór z zakładki Union też tam trafia.
+
 ### 0.9.42 + APK: klawiatura dla wtyczek Uniona, `oCGame::CallScriptStartup`
 
 - Klawiatura, tylko w JS. Do tej pory wtyczki zawsze widziały puszczony klawisz, więc skróty New Balance nie działały:

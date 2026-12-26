@@ -31,7 +31,21 @@ function createOptions({ union, option, text, makeText, store }) {
         const value = set === undefined ? normal : kind === "text" ? set : kind === "bool" ? number(set) !== 0 : kind === "int" ? Math.trunc(number(set)) : number(set);
         store.seen(id, normal);
         known.set(id, { id, section, key, kind, normal, value });
+        show(section, key, kind, value);
         return value;
+    }
+
+    /// the settings of the plugins in the file of the settings of the game, as the original does (zCOption::Read* writes what is not
+    /// there yet): the menu of the options of the game shows them then (the menus of New Balance: [AST]...), not empty fields. What the
+    /// player has chosen in the tab Union goes there too
+    const shown = new Set();
+    function show(section, key, kind, value) {
+        const id = nameOf(section, key);
+        if (key === "" || shown.has(id) || OURS.has(section.toUpperCase())) return;
+        shown.add(id);
+        const t = kind === "bool" ? (value ? "1" : "0") : String(value);
+        const file = union.setting ? union.setting(section, key) : null;
+        if (file === null || (store.has && store.has(`${section.toUpperCase()}.${key}`) && file !== t)) waiting.set(id, [section, key, t]);
     }
 
     function write(section, key, value, temporary) {
