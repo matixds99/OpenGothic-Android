@@ -32,6 +32,12 @@
 #include "commandline.h"
 #include "game/compatibility/gaplog.h"
 #include "mainwindow.h"
+#include "scripting/engineplace.h"
+
+// the game stops and goes on (a menu, a screen of a chapter), and the loading screen closes: for the hooks of the plugins
+static Scripting::Place pausePlace          ("oCGame::Pause",          "int");
+static Scripting::Place unpausePlace        ("oCGame::Unpause",        "");
+static Scripting::Place closeLoadscreenPlace("oCGame::CloseLoadscreen","");
 #include "scripting/gameapi.h"
 #include "scripting/modhost.h"
 
@@ -457,11 +463,13 @@ void Gothic::setSoundOutputPaused(bool paused) {
   }
 
 void Gothic::pushPause() {
-  pauseSum++;
+  if(pauseSum++==0)
+    pausePlace(nullptr,{int32_t(0)},[] { return 0; });
   }
 
 void Gothic::popPause() {
-  pauseSum--;
+  if(--pauseSum==0)
+    unpausePlace(nullptr,{},[] { return 0; });
   }
 
 bool Gothic::isPause() const {
@@ -531,6 +539,7 @@ bool Gothic::finishLoading() {
     saveTex = Texture2d();
     loadTex = Texture2d();
     onWorldLoaded();
+    closeLoadscreenPlace(nullptr,{},[] { return 0; });
     return true;
     }
   return false;

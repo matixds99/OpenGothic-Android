@@ -67,6 +67,12 @@ static Scripting::Place fallDamagePlace     ("oCNpc::CreateFallDamage", "float")
 // the spell of the caster: {the spell, the target, the level, the invested mana}
 static Scripting::Place spellInvestPlace    ("oCSpell::Invest",         "int,npc,int,int");
 static Scripting::Place spellCastPlace      ("oCSpell::Cast",           "int,npc,int,int");
+// small places of 0.9.38: the character drops an item, takes off an overlay, is it a human, teleports, takes its best weapon
+static Scripting::Place doDropVobPlace       ("oCNpc::DoDropVob",       "item");
+static Scripting::Place removeOverlayPlace   ("oCNpc::RemoveOverlay",   "text");
+static Scripting::Place isHumanPlace         ("oCNpc::IsHuman",         "");
+static Scripting::Place beamToPlace          ("oCNpc::BeamTo",          "text");
+static Scripting::Place equipBestWeaponPlace ("oCNpc::EquipBestWeapon", "int");
 
 // the subtypes of the messages of the original (oNpcMessages.h)
 enum : int32_t { EV_DRAWWEAPON=0, EV_REMOVEWEAPON=3, EV_ATTACKFORWARD=0, EV_ATTACKLEFT=1, EV_ATTACKRIGHT=2, EV_ATTACKRUN=3, EV_PARADE=5,
@@ -1145,7 +1151,7 @@ void Npc::addOverlay(const Skeleton* sk, uint64_t time) {
   }
 
 void Npc::delOverlay(std::string_view sk) {
-  visual.delOverlay(sk);
+  removeOverlayPlace(*this,{std::string(sk)},[&] { visual.delOverlay(sk); return 0; });
   }
 
 void Npc::delOverlay(const Skeleton *sk) {
@@ -1910,6 +1916,10 @@ bool Npc::implIsMonster() const {
   }
 
 bool Npc::isHuman() const {
+  return isHumanPlace(const_cast<Npc&>(*this),{},[&] { return int32_t(implIsHuman()); })!=0;
+  }
+
+bool Npc::implIsHuman() const {
   const bool g2 = owner.version().game==2;
   const auto SEPERATOR_HUM = g2 ? GIL_SEPERATOR_HUM : GIL_G1_SEPERATOR_HUM;
   return guild() < SEPERATOR_HUM;
@@ -3917,10 +3927,10 @@ void Npc::implAiAction(AiQueue& queue, AiQueue::AiAction&& act, uint64_t dt) {
       invent.equipBestArmor(*this);
       break;
     case AI_EquipMelee:
-      invent.equipBestMeleeWeapon(*this);
+      equipBestWeapon(ITM_CAT_NF);
       break;
     case AI_EquipRange:
-      invent.equipBestRangedWeapon(*this);
+      equipBestWeapon(ITM_CAT_FF);
       break;
     case AI_UseMob: {
       if(act.i0<0) {
@@ -3994,12 +4004,16 @@ void Npc::implAiAction(AiQueue& queue, AiQueue::AiAction&& act, uint64_t dt) {
         }
       break;
     case AI_Teleport: {
-      setPosition (act.point->position() );
-      setDirection(act.point->direction());
-      if(isPlayer()) {
-        updateTransform();
-        Gothic::inst().camera()->reset(this);
-        }
+      auto* point = act.point;
+      beamToPlace(*this,{std::string(point->name)},[&] {
+        setPosition (point->position() );
+        setDirection(point->direction());
+        if(isPlayer()) {
+          updateTransform();
+          Gothic::inst().camera()->reset(this);
+          }
+        return 0;
+        });
       }
       break;
     case AI_DrawWeapon:
@@ -5102,6 +5116,16 @@ void Npc::dropItem(size_t id, size_t count) {
     count = cnt;
   if(count<1)
     return;
+  // oCNpc::DoDropVob of the original: a hook of a plugin may keep the item
+  Item* itm = invent.getItem(id);
+  if(itm!=nullptr && doDropVobPlace.isWrapped()) {
+    doDropVobPlace(*this,{itm},[&] { implDropItem(id,count); return 1; });
+    return;
+    }
+  implDropItem(id,count);
+  }
+
+void Npc::implDropItem(size_t id, size_t count) {
 
   // mods of Ikarus and LeGo (CoM) keep the important items
   if(isPlayer()) {
@@ -5370,10 +5394,13 @@ void Npc::setCurrentItem(size_t item) {
   }
 
 void Npc::equipBestWeapon(ItmFlags category) {
-  if(category==ITM_CAT_NF)
-    invent.equipBestMeleeWeapon(*this);
-  else if(category==ITM_CAT_FF)
-    invent.equipBestRangedWeapon(*this);
+  equipBestWeaponPlace(*this,{int32_t(category)},[&] {
+    if(category==ITM_CAT_NF)
+      invent.equipBestMeleeWeapon(*this);
+    else if(category==ITM_CAT_FF)
+      invent.equipBestRangedWeapon(*this);
+    return 0;
+    });
   }
 
 void Npc::unequipItem(size_t item) {

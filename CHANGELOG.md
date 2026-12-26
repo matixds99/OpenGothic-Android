@@ -5,6 +5,26 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.38 + APK: 10 nowych małych haków, lista wszystkich haków
+
+- Onion.md, „Haki: co jest i co da się zbudować”: wszystkie 308 haków `UNION_ABI` w czterech grupach:
+  - działa: 61;
+  - małe, do zrobienia następne: ~35;
+  - średnie, potrzebny nowy obiekt silnika: ~75;
+  - wnętrze starego silnika, OpenGothic robi to inaczej: ~75.
+- Nowe miejsca silnika (most) i wiersze w `lib/hooks.js`:
+  - `oCNpc::CanBeTalkedTo`: rozmowa z postacią, „nie” haka jej nie zaczyna;
+  - `oCNpc::OpenDeadNpc`: łupienie ciała;
+  - `oCNpc::DoDropVob`: upuszczenie przedmiotu, „nie” haka zostawia go w ekwipunku;
+  - `oCNpc::BeamTo`: teleport `AI_Teleport` (nazwa punktu);
+  - `oCNpc::EquipBestWeapon`: `AI_EquipBestMeleeWeapon`/`RangedWeapon`;
+  - `oCNpc::RemoveOverlay`: zdjęcie nakładki animacji;
+  - `oCNpc::IsHuman`: pytanie;
+  - `oCGame::Pause`/`Unpause`: menu, ekran rozdziału;
+  - `oCGame::CloseLoadscreen`: koniec ekranu wczytywania.
+- `lib/hooks.js`: funkcja, która w tej grze ma mniej argumentów (`oCGame::Pause` Gothica 1), dostaje tylko tyle, ile ma.
+- `lib/sites.js`: adresy nowych funkcji dla Gothica 1 i 2 (z gothic-api), także w `tools/union/hook_sites.py`.
+
 ### 0.9.37 + APK: kamera scenek i rozmowy w JavaScripcie
 
 - Silnik daje JS ogólny dostęp do kamery (`camera.state`, `camera.look`, `camera.lookAt`, `camera.space`, `camera.point`,

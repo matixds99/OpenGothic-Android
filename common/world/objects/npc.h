@@ -320,6 +320,7 @@ class Npc final {
     uint32_t   guild() const;
     bool       isMonster() const;
     bool       isHuman() const;
+    bool       implIsHuman() const;
     void       setTrueGuild(int32_t g);
     int32_t    trueGuild() const;
     int32_t    magicCyrcle() const;
@@ -484,6 +485,7 @@ class Npc final {
     void      sellItem   (size_t id, Npc& to,            size_t count=1);
     void      buyItem    (size_t id, Npc& from,          size_t count=1);
     void      dropItem   (size_t id,                     size_t count=1);
+    void      implDropItem(size_t id,                    size_t count);
     Item*     itemInSlot (std::string_view slot);
     bool      dropFromSlot(std::string_view slot);
     bool      isSpellActive(int32_t spell) const;

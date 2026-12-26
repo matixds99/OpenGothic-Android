@@ -99,6 +99,44 @@ o jego użyciu decyduje JS. Poprawki silnika z 0.9.25–0.9.35 zostały cofnięt
 teraz w JS; kamera scenek i rozmowy od 0.9.37 też, przez ogólne `camera` dla JS). Gałąź `touch-ui` (osobny port NB w C++) służy tylko jako
 wiedza o tym, co robi New Balance.
 
+### Haki: co jest i co da się zbudować
+
+`UNION_ABI` (New Balance) ma 308 haków na funkcje silnika. Hak działa, gdy gra ma w tym miejscu `Scripting::Place` (most w C++), a
+`lib/hooks.js` ma go w `CALLS`, z adresem w `lib/sites.js`. Stan od 0.9.38:
+
+- **Działa: 61** — wiersze `CALLS` w `lib/hooks.js` i tabela w docs/UNION.md. W 0.9.38 doszło 10 małych i widocznych:
+  - `CanBeTalkedTo` (rozmowa), `OpenDeadNpc` (łupienie ciała), `DoDropVob` (upuszczanie);
+  - `BeamTo` (teleport), `EquipBestWeapon` (najlepsza broń);
+  - `RemoveOverlay` (zdjęcie stylu ruchu), `IsHuman`;
+  - `oCGame::Pause`, `Unpause`, `CloseLoadscreen`.
+- **Małe, do zrobienia następne (~35)** — `oCNpc` z prostymi argumentami, OpenGothic ma to samo miejsce:
+  - rozkazy AI: `EV_EquipItem`, `EV_PlaySound`, `EV_PlayAniSound`, `EV_Strafe`, `EV_DrawWeapon1/2`, `EV_RemoveWeapon1/2`,
+    `EV_DamagePerFrame`, `EV_InsertInteractItem`, `EV_ExchangeInteractItem`, `EV_DestroyInteractItem`;
+  - postać: `Interrupt`, `PutInInv`, `DropFromSlot`, `CleanUp`, `SetWeaponMode2`, `IsSpellActive`, `IsSameHeight`;
+  - walka: `GetNextEnemy`, `TurnToEnemy`, `IsInFightFocus`;
+  - czary: `oCSpell::EndTimedEffect`, `oCMag_Book::Register`;
+  - świat: `oCSpawnManager::SummonNpc`/`DeleteNpc`, `oCRtnManager::CheckRoutines`, `oCNpc_States::DoAIState`;
+  - gra: `oCGame::Init`, `CallScriptStartup`, `UpdatePlayerStatus`, `CGameManager::HandleCancelKey`,
+    `oCMsgConversation::IsOverlay`.
+- **Średnie (~75)** — potrzebny nowy obiekt silnika dla wtyczek:
+  - mobsi (stół alchemiczny, runiczny, skrzynie): `oCMobInter` (13), `oCMobLockable::PickLock`, `oCMobContainer::Open`;
+  - ekwipunek i handel: `oCNpcInventory` (9), `oCItemContainer` (5), `oCNpcContainer` (4), `oCStealContainer`,
+    `oCViewDialogTrade::OnTransferRight`;
+  - walka: `oCAIHuman` (12), `oCNpc::FindNextFightAction`, `FightAttackMelee`, `Fighting`, `GetCurrentFightMove`, `Turn`,
+    `FocusCheck`, `CollectFocusVob`, `GetNearestValidVob`, `RbtGotoFollowPosition`, `EV_RobustTrace`;
+  - dokumenty i mapa: `oCDocumentManager` (2), `oCViewDocumentMap` (2);
+  - menu, konsola i paski: `zCMenu`, `oCMenu_*`, `zCConsole`, `oCViewStatusBar`, `zCViewProgressBar` (~20);
+  - przedmiot: `oCItem::GetStateEffectFunc`, `RenderItem`.
+- **Wnętrze starego silnika (~75)** — OpenGothic robi to po swojemu, więc nie ma miejsca na hak:
+  - efekty `oCVisualFX` (12) i `oCEmitterKey`;
+  - kamera `zCAICamera` (6) — dla kamery jest teraz `lib/camera.js`;
+  - dźwięk `zCSndSys_MSS` (9);
+  - fizyka i model: `zCAIPlayer`, `zCModel`, `zCRigidBody`, `zCVob`, `zCCollObjectCharacter`;
+  - animacje `oCAniCtrl_Human` (17), strzały `oCAIArrow` (6);
+  - archiwa i świat: `zCArchiver`, `zCWayNet`, `oCWorld`;
+  - tablice AI (`zCAIBase`, `oCAI*`), `_rand`, `zERROR::Report`, `zCOption::Load`;
+  - adresy w środku innych funkcji (`OnDamage`, `PerceptionCheck`, `OnMessage`...).
+
 ### Który kafelek
 
 Union działa tylko w silniku OpenGothic z gałęzi `Onion`. Kafelek **New Balance** uruchamia osobny silnik autora moda (`nb/`, gałąź `touch-ui`),
@@ -488,6 +526,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 | 26.12.2026 | 0.9.35 | cofnięta walka i zapis w C++; zapis zablokowany przez hak wtyczki: log i napis (JS) | czeka na test |
 | 26.12.2026 | 0.9.36 + APK | cofnięte poprawki silnika (kamera scenek i rozmowy, dalekie postacie, zbroja i głowa, warunek zbroi); w JS: zbroja wraca po `Mdl_SetVisualBody(NO_ARMOR)`, `CanUse` pomija warunki na liczbach NB, `world.setFarTicks` | czeka na test |
 | 26.12.2026 | 0.9.37 + APK | ogólny dostęp JS do kamery (`camera.state`, `look`, `lookAt`, `space`, `point`); `lib/camera.js`: kamera sceny krążącej bez celu patrzy w środek drogi lub na bohatera, kamera rozmowy z kierunku między postaciami, z wolnej strony, przy dalekim rozmówcy na bohatera | czeka na test |
+| 26.12.2026 | 0.9.38 + APK | lista wszystkich haków `UNION_ABI` (działa / małe / średnie / wnętrze silnika); 10 nowych: `CanBeTalkedTo`, `OpenDeadNpc`, `DoDropVob`, `BeamTo`, `EquipBestWeapon`, `RemoveOverlay`, `IsHuman`, `oCGame::Pause`, `Unpause`, `CloseLoadscreen` (61 z 308) | czeka na test |
 | 26.12.2026 | 0.9.17 | nowy APK: siedem kolejnych miejsc haków (`IsHostile`, `CanSense`, `FreeLineOfSight`, `IsMonster`, `CanDrawWeapon`, `DoDie`, `DoTakeVob`), wszystkie zahaczone przez `UNION_ABI`; pytania gry raz na klatkę | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.16 | nowy APK: miejsca zakładania i zdejmowania przedmiotów i `ChangeAttribute` dla haków wtyczek, liczby od haka idą do oryginału, zagnieżdżone miejsca, `union.define` z `fastcall` (`zCView::GetViewport`), zmiany atrybutów i ochrony z pamięci wtyczki trafiają do gry; wiersz „Scripts” nie jest „failed”, gdy łatki działają w części | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.15 | pełna lista haków bez miejsca w logu; nowy APK: `oCInformationManager::Update` dla Ikarusa (Kroniki), zapis przypisań zmiennych i końca `ZS_Talk` w logu `[talk]` | Kroniki: rozmowy działają z każdym. New Balance: lista 308 haków `UNION_ABI`, `HEDIN_AUTOQUICKLOOT` bez `zCView::GetViewport` |

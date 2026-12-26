@@ -88,6 +88,17 @@ const CALLS = [
     { name: "oCInformationManager::OnTradeBegin", place: "oCInformationManager::OnTradeBegin", this: "infoManager", args: [], result: "void" },
     { name: "oCDocumentManager::Show", external: "Doc_Show", this: "documentManager", args: ["int:0"], result: "void" },
     { name: "oCGame::OpenLoadscreen", event: "game:loading" },
+    // 0.9.38: small places that a player sees: a talk, a dead body, a dropped item, a teleport, the best weapon, an overlay, the pause
+    { name: "oCNpc::CanBeTalkedTo", place: "oCNpc::CanBeTalkedTo", args: [], result: "bool" },
+    { name: "oCNpc::OpenDeadNpc", place: "oCNpc::OpenDeadNpc", args: [], result: "void" },
+    { name: "oCNpc::DoDropVob", place: "oCNpc::DoDropVob", args: ["item:0"], result: "bool" },
+    { name: "oCNpc::BeamTo", place: "oCNpc::BeamTo", args: ["text:0"], result: "bool" },
+    { name: "oCNpc::EquipBestWeapon", place: "oCNpc::EquipBestWeapon", args: ["int:0"], result: "void" },
+    { name: "oCNpc::RemoveOverlay", place: "oCNpc::RemoveOverlay", args: ["text:0"], result: "void" },
+    { name: "oCNpc::IsHuman", place: "oCNpc::IsHuman", args: [], result: "bool", question: true },
+    { name: "oCGame::Pause", place: "oCGame::Pause", this: "game", args: ["int:0"], result: "void" },
+    { name: "oCGame::Unpause", place: "oCGame::Unpause", this: "game", args: [], result: "void" },
+    { name: "oCGame::CloseLoadscreen", place: "oCGame::CloseLoadscreen", this: "game", args: [], result: "void" },
 ];
 
 /// `answers`: what the module answers for a function of the engine (address -> {how, fn}), the original of a hook when the game has
@@ -117,7 +128,9 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     // a __fastcall (the object in ECX, the first argument in EDX) needs union.callFast
     const canFast = union.version >= 6 && typeof union.callFast === "function";
     const sites = CALLS.filter(c => functions[c.name] !== undefined && (functions[c.name][3] !== 1 || canFast))
-        .map(c => ({ ...c, address: functions[c.name][0], places: functions[c.name][1], fast: functions[c.name][3] === 1, on: false, used: 0 }));
+        .map(c => ({ ...c, address: functions[c.name][0], places: functions[c.name][1], fast: functions[c.name][3] === 1, on: false, used: 0 }))
+        // a function with fewer arguments in this game (oCGame::Pause of Gothic 1 has none) gets only as many as it has
+        .map(s => s.args !== undefined && !s.fast && s.args.length > s.places ? { ...s, args: s.args.slice(0, s.places) } : s);
     const byName = new Map(sites.map(s => [s.name, s]));
     // the call of the game that runs now in the process of the plugins: the original gives its result for the same arguments, `result`
     // when the game has done it already, `run(numbers)` when the game does it now (a place: the numbers may be others)

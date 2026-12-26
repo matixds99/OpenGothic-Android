@@ -14,6 +14,11 @@
 #include "ui/inventorymenu.h"
 #include "gothic.h"
 #include "scripting/modhost.h"
+#include "scripting/engineplace.h"
+
+// the player talks to a character (oCNpc::CanBeTalkedTo of that character) and opens a dead one (oCNpc::OpenDeadNpc of the player)
+static Scripting::Place canBeTalkedToPlace("oCNpc::CanBeTalkedTo","");
+static Scripting::Place openDeadNpcPlace  ("oCNpc::OpenDeadNpc",  "npc");
 
 namespace {
 
@@ -388,12 +393,15 @@ bool PlayerControl::interact(Npc &other) {
   if(other.isDown()) {
     if(state!=BS_STAND && state!=BS_SNEAK && state!=BS_SWIM && state!=BS_DIVE)
       return false;
-    if(!inv.ransack(*w->player(),other))
+    bool got = true;
+    openDeadNpcPlace(*pl,{&other},[&] { got = inv.ransack(*pl,other); return 0; });
+    if(!got)
       w->script().printNothingToGet();
     } else {
     if((state&BS_MAX)!=BS_NONE)
       return false;
-    other.startDialog(*pl);
+    if(canBeTalkedToPlace(other,{},[] { return 1; })!=0)
+      other.startDialog(*pl);
     }
   return true;
   }

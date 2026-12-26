@@ -71,6 +71,12 @@ the same. When a plugin has hooked one of them (`union.isPatched` at its begin),
 | `oCNpc::CanDrawWeapon` | a character draws a weapon, a bow or its fists |
 | `oCNpc::DoDie` | a character dies (the killer): a hook that does not call the original keeps it alive |
 | `oCNpc::DoTakeVob` | a character picks up an item from the ground |
+| `oCNpc::DoDropVob` | a character drops an item (`Npc::dropItem`): a hook that does not call the original keeps it |
+| `oCNpc::CanBeTalkedTo`, `oCNpc::OpenDeadNpc` | the player talks to a character, the player opens a dead or knocked out one (`PlayerControl::interact`): a no of a hook keeps the talk or the bag closed |
+| `oCNpc::BeamTo` | a character is teleported to a way point (`AI_Teleport`), the text is the name of the point |
+| `oCNpc::EquipBestWeapon` | a character takes its best melee weapon (2) or bow (4) (`AI_EquipBestMeleeWeapon`, `AI_EquipBestRangedWeapon`) |
+| `oCNpc::RemoveOverlay`, `oCNpc::IsHuman` | an overlay of animations is taken off (`Mdl_RemoveOverlayMds`); a question: is it a human |
+| `oCGame::Pause`, `oCGame::Unpause`, `oCGame::CloseLoadscreen` | the game stops (a menu, the screen of a chapter) and goes on, the loading screen closes: the hooks are told, the game does it itself |
 | `oCNpc::EV_DrawWeapon`, `EV_RemoveWeapon` | a character draws a weapon, a bow, a spell or its fists, and puts it away (the player and the AI): the message `oCMsgWeapon` is made for the hooks |
 | `oCNpc::EV_AttackForward`, `EV_AttackLeft`, `EV_AttackRight`, `EV_AttackRun`, `EV_Parade`, `EV_ShootAt` | a blow forward, left, right, in a run, a parade, a shot (`Npc::doAttack`, `Npc::shootBow`): `oCMsgAttack` with the target |
 | `oCNpc::EV_CastSpell`, `oCSpell::Invest`, `oCSpell::Cast` | a spell is invested (each time the scripts are asked for the mana) and cast: `oCMsgMagic` and an `oCSpell` of the caster with the spell, the target, the level and the mana |

@@ -29,6 +29,8 @@ SITES = {
     "oCGame::CallScriptInit": "", "oCTriggerChangeLevel::TriggerTarget": "", "oCInformationManager::CollectChoices": "",
     "zCViewDialogChoice::AddChoice": "", "oCInformationManager::OnChoice": "(class oCInfoChoice *)", "oCInformationManager::OnTradeBegin": "",
     "oCDocumentManager::Show": "", "oCSpawnManager::SummonNpc": "",
+    "oCNpc::DoDropVob": "", "oCNpc::RemoveOverlay": "", "oCNpc::IsHuman": "", "oCNpc::BeamTo": "", "oCNpc::EquipBestWeapon": "",
+    "oCNpc::CanBeTalkedTo": "", "oCNpc::OpenDeadNpc": "", "oCGame::Pause": "", "oCGame::Unpause": "", "oCGame::CloseLoadscreen": "",
 }
 # the objects that are made for the hooks (lib/hooks.js): the fields of the class itself, its size and its table of virtual functions.
 # The fields of the base zCEventMessage (subType) are in its own row
