@@ -18,6 +18,9 @@
 #include "scripting/gameapi.h"
 #include "scripting/modutil.h"
 
+// a container opens for the player (oCMobContainer::Open of the original): the hooks of the plugins are told, the game opens it
+static Scripting::Place containerOpenPlace("oCMobContainer::Open",Interactive::MOB_ARGS);
+
 using namespace Tempest;
 
 static Scripting::Place equipPlace("oCNpc::Equip","item");   // the player puts an item on or takes it off in the inventory
@@ -289,6 +292,7 @@ void InventoryMenu::open(Npc &pl, Interactive &ch) {
     state = State::LockPicking;
     } else {
     state = State::Chest;
+    containerOpenPlace(pl,ch.placeArgs(),[] { return 0; });
     }
 
   player = &pl;

@@ -19,6 +19,7 @@
 // the player talks to a character (oCNpc::CanBeTalkedTo of that character) and opens a dead one (oCNpc::OpenDeadNpc of the player)
 static Scripting::Place canBeTalkedToPlace("oCNpc::CanBeTalkedTo","");
 static Scripting::Place openDeadNpcPlace  ("oCNpc::OpenDeadNpc",  "npc");
+static Scripting::Place pickLockPlace     ("oCMobLockable::PickLock",std::string(Interactive::MOB_ARGS)+",int");   // the mob, the key L or R
 
 namespace {
 
@@ -1125,6 +1126,15 @@ void PlayerControl::processPickLock(Npc& pl, Interactive& inter, KeyCodec::Actio
     }
   else
     return;
+
+  // oCMobLockable::PickLock of the original: a hook may do the lock itself (it does not call the original)
+  pickLockPlace(pl,inter.placeArgs({int32_t(ch)}),[&] { implPickLock(pl,inter,ch); return 1; });
+  }
+
+void PlayerControl::implPickLock(Npc& pl, Interactive& inter, char ch) {
+  auto                   w             = Gothic::inst().world();
+  auto&                  script        = w->script();
+  const size_t           ItKE_lockpick = script.lockPickId();
 
   auto cmp = inter.pickLockCode();
   // mods of Ikarus and LeGo (CoM): the talent and the bonus shorten the code that has to be entered

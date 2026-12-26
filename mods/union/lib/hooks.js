@@ -99,6 +99,16 @@ const CALLS = [
     { name: "oCGame::Pause", place: "oCGame::Pause", this: "game", args: ["int:0"], result: "void" },
     { name: "oCGame::Unpause", place: "oCGame::Unpause", this: "game", args: [], result: "void" },
     { name: "oCGame::CloseLoadscreen", place: "oCGame::CloseLoadscreen", this: "game", args: [], result: "void" },
+    // 0.9.39: the mobs (the tables of alchemy and of runes, the chests, the locks): the mob is `this`, the character that uses it the
+    // argument; the game gives the mob in its first 12 arguments (mobOf)
+    { name: "oCMobInter::CanInteractWith", place: "oCMobInter::CanInteractWith", this: "mob", args: ["self"], result: "bool" },
+    { name: "oCMobInter::StartInteraction", place: "oCMobInter::StartInteraction", this: "mob", args: ["self"], result: "void" },
+    { name: "oCMobInter::StopInteraction", place: "oCMobInter::StopInteraction", this: "mob", args: ["self"], result: "void", must: true },
+    { name: "oCMobInter::CallOnStateFunc", place: "oCMobInter::CallOnStateFunc", this: "mob", args: ["self", "int:12"], result: "void" },
+    { name: "oCMobInter::CanChangeState", place: "oCMobInter::CanChangeState", this: "mob", args: ["self", "int:12", "int:13"], result: "bool" },
+    { name: "oCMobInter::HasUseWithItem", place: "oCMobInter::HasUseWithItem", this: "mob", args: ["self"], result: "bool" },
+    { name: "oCMobLockable::PickLock", place: "oCMobLockable::PickLock", this: "mob", args: ["self", "int:12"], result: "int" },
+    { name: "oCMobContainer::Open", place: "oCMobContainer::Open", this: "mob", args: ["self"], result: "void", must: true },
 ];
 
 /// `answers`: what the module answers for a function of the engine (address -> {how, fn}), the original of a hook when the game has
@@ -328,7 +338,29 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             });
             return p;
         }
+        if (kind === "mob") return mobOf(s, args);
         return objects.engineObject ? objects.engineObject(kind) : 0;
+    }
+
+    /// a mob of the game (Interactive) as an oCMobInter of the class that it is: the game gives [name, scheme, state, the number of
+    /// the states, the function of the states, the condition, the item to use, the target, the focus name, the key, the code of the
+    /// lock, the class]. The hooks of the plugins (the tables of alchemy and of runes of New Balance) read the scheme, the state and
+    /// the function there
+    function mobOf(s, args) {
+        const cls = layouts[args[11]] !== undefined ? args[11] : "oCMobInter";
+        const base = layouts.oCMobInter;
+        if (base === undefined) return 0;
+        const p = keep(`${s.address} mob`, Math.max(0x300, (layouts[cls] || base).size));
+        const vt = (layouts[cls] || base).vtable;
+        if (vt) union.u32(p, vt);
+        union.u32(p + 4, 1);
+        setText2(p, "zCObject", "objectName", args[0]); setText2(p, "oCMOB", "name", args[8]);
+        setText2(p, "oCMobInter", "sceme", args[1]);
+        set(p, "oCMobInter", "state", args[2] | 0); set(p, "oCMobInter", "state_num", args[3] | 0); set(p, "oCMobInter", "state_target", args[2] | 0);
+        setText2(p, "oCMobInter", "onStateFuncName", args[4]); setText2(p, "oCMobInter", "conditionFunc", args[5]);
+        setText2(p, "oCMobInter", "useWithItem", args[6]); setText2(p, "oCMobInter", "triggerTarget", args[7]);
+        if (cls === "oCMobContainer" || cls === "oCMobDoor") { setText2(p, "oCMobLockable", "keyInstance", args[9]); setText2(p, "oCMobLockable", "pickLockStr", args[10]); }
+        return p;
     }
 
     /// a call of a function of the engine: a __fastcall has its first argument in EDX
@@ -492,7 +524,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             const before = pending;
             pending = call;
             // the hero: what the hook does with the game's work is told in the log, with the functions of the engine that it calls
-            const tell = (s.parts !== undefined || s.must === true || s.name === "oCNpc::CanUse") && isCharacter(self) && self.isPlayer === true && (s.told || 0) < 12;
+            const tell = (s.parts !== undefined || s.must === true || s.name === "oCNpc::CanUse" || s.this === "mob") && isCharacter(self) && self.isPlayer === true && (s.told || 0) < (s.this === "mob" ? 40 : 12);
             const traceBefore = trace.list;
             if (tell) trace.list = [];
             let r;
@@ -503,13 +535,15 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
                 if (tell) {
                     const asked = trace.list.filter(([at]) => at !== s.address).map(([at, v]) => `${engineName(at)}=${v | 0}`);
                     trace.list = traceBefore;
-                    const thing = args.find(a => a !== null && typeof a === "object" && typeof a.instance === "string");
+                    // a mob: its scheme, the name and the function of its states (LAB, the table of alchemy: POTIONALCHEMY)
+                    const thing = s.this === "mob" ? { instance: `${args[1]} ${args[0] || args[8]}${args[4] ? ` ${args[4]}` : ""}, state ${args[2]}` }
+                        : args.find(a => a !== null && typeof a === "object" && typeof a.instance === "string");
                     // a question: only a no of the hooks, it takes the item off
                     const question = s.name === "oCNpc::CanUse";
                     if (!question || (r | 0) === 0) {
                         s.told = (s.told || 0) + 1;
                         const what = question ? `says no${call.ran ? ` (the game: ${call.result | 0})` : ""}` : call.ran ? "the game did it" : "the game did not do it";
-                        log(`the hook of ${s.name} for the hero${thing ? ` (${thing.instance})` : ""}: ${what}${asked.length ? `; it called ${asked.slice(0, 16).join(", ")}` : ""}`);
+                        log(`the hook of ${s.name} for the hero${thing ? ` (${thing.instance})` : ""}: ${what}${s.this === "mob" ? `, it gives ${r | 0}` : ""}${asked.length ? `; it called ${asked.slice(0, 16).join(", ")}` : ""}`);
                     }
                 }
             }

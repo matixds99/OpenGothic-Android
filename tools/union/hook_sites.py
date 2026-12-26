@@ -31,6 +31,9 @@ SITES = {
     "oCDocumentManager::Show": "", "oCSpawnManager::SummonNpc": "",
     "oCNpc::DoDropVob": "", "oCNpc::RemoveOverlay": "", "oCNpc::IsHuman": "", "oCNpc::BeamTo": "", "oCNpc::EquipBestWeapon": "",
     "oCNpc::CanBeTalkedTo": "", "oCNpc::OpenDeadNpc": "", "oCGame::Pause": "", "oCGame::Unpause": "", "oCGame::CloseLoadscreen": "",
+    "oCMobInter::CanInteractWith": "", "oCMobInter::StartInteraction": "", "oCMobInter::StopInteraction": "",
+    "oCMobInter::CallOnStateFunc": "", "oCMobInter::CanChangeState": "", "oCMobInter::HasUseWithItem": "",
+    "oCMobLockable::PickLock": "", "oCMobContainer::Open": "",
 }
 # the objects that are made for the hooks (lib/hooks.js): the fields of the class itself, its size and its table of virtual functions.
 # The fields of the base zCEventMessage (subType) are in its own row
@@ -40,10 +43,15 @@ OBJECTS = {
     "oCMsgMovement": "targetName targetVob targetMode", "oCMsgManipulate": "name slot targetVob flag",
     "oCSpell": "spellCaster spellCasterNpc spellTarget spellTargetNpc manaInvested spellLevel spellStatus spellID spellEnabled",
     "oSDamageDescriptor": "dwFieldsValid pVobAttacker pNpcAttacker pItemWeapon nSpellID nSpellLevel enuModeDamage enuModeWeapon aryDamage fDamageTotal fDamageMultiplier bDamageDontKill fDamageReal fDamageEffective",
-    "oCInfo": "name pd told instance", "Tpd": "npc nr important description trade permanent", "oCInfoChoice": "Text Function",
+    "oCInfo": "name pd told instance listChoices", "Tpd": "npc nr important description trade permanent", "oCInfoChoice": "Text Function",
     "oCTriggerChangeLevel": "levelName startVob", "oCSavegameInfo": "m_SlotNr m_Name m_WorldName",
+    # a mob (lib/hooks.js `this: "mob"`): the name of the object, the focus name, the fields of oCMobInter and of the locks
+    "zCObject": "objectName", "oCMOB": "name",
+    "oCMobInter": "triggerTarget useWithItem sceme conditionFunc onStateFuncName state state_num state_target",
+    "oCMobLockable": "keyInstance pickLockStr", "oCMobContainer": "contains", "oCMobDoor": "addName", "oCMobFire": "fireSlot",
+    "oCMobBed": "addName", "oCMobLadder": "Interacting", "oCMobSwitch": "", "oCMobWheel": "",
 }
-FIELDS = {"oCGame": "load_screen", "zFILE_FILE": "dir drive filename ext complete_path complete_directory error file_handle file_mode",
+FIELDS = {"oCGame": "load_screen", "oCInformationManager": "Info", "zFILE_FILE": "dir drive filename ext complete_path complete_directory error file_handle file_mode",
           "zFILE_VDFS": "vdfHandle"}
 SIZES = ("zFILE_FILE", "zFILE_VDFS")
 # the functions that make a file of the engine (Names.txt) and the classes whose table of virtual functions is written, most derived first
@@ -181,7 +189,7 @@ def main():
             own = {}
             for t, n, z, o in re.findall(r"([\w:<>* ]+?)\s*\b(\w+)(?:\[[^\]]*\])?\s*;\s*//\s*sizeof (\w+)h\s+offset (\w+)h", body):
                 own.setdefault(n, int(o, 16))
-            ends = [int(o, 16) + int(z, 16) for z, o in re.findall(r"//\s*sizeof (\w+)h\s+offset (\w+)h", body)]
+            ends = [int(o, 16) + int(z, 16) for z, o in re.findall(r"//\s*sizeof (\w+)h\s+offset (\w+)h", body)] or [0]
             missing = [n for n in names.split() if n not in own]
             if missing:
                 print(f"{key}: {cls}: {missing} are not in the game")

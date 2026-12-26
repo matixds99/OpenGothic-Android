@@ -5,6 +5,23 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.39 + APK: haki mobsi (stół alchemiczny i runiczny, skrzynie, zamki)
+
+- Nowe miejsca silnika w `Interactive` (most):
+  - `oCMobInter::CanInteractWith`: czy postać może użyć moba, z warunkami, kluczem, wytrychem i przedmiotem;
+  - `StartInteraction`: postać podchodzi i zaczyna;
+  - `StopInteraction`: koniec, gra robi go i tak;
+  - `CallOnStateFunc`: funkcja stanu, np. `POTIONALCHEMY_S1`. Wywoływana też dla moba bez funkcji, jak w oryginale;
+  - `CanChangeState`: zmiana stanu;
+  - `HasUseWithItem`: przedmiot do użycia.
+- Nowe miejsca w `PlayerControl` i `InventoryMenu`: `oCMobLockable::PickLock` (klawisz zamka) i `oCMobContainer::Open` (otwarcie
+  skrzyni).
+- `lib/hooks.js`: mob dla wtyczek to `oCMobInter` swojej klasy (`oCMobContainer`, `oCMobDoor`, `oCMobFire`...), z nazwą, nazwą
+  fokusu, schematem (`LAB`, `RMAKER`), stanem, liczbą stanów, funkcjami, przedmiotem, kluczem i kodem zamka. Log mówi, co hak
+  zrobił dla bohatera: „the hook of oCMobInter::CallOnStateFunc for the hero (LAB ...)”.
+- `lib/sites.js`: adresy i układ klas mobów dla Gothica 1 i 2. `tools/union/hook_sites.py` zna już pola dopisane ręcznie
+  (`oCInformationManager.Info`, `oCInfo.listChoices`), więc ponowne wygenerowanie ich nie gubi.
+
 ### 0.9.38 + APK: 10 nowych małych haków, lista wszystkich haków
 
 - Onion.md, „Haki: co jest i co da się zbudować”: wszystkie 308 haków `UNION_ABI` w czterech grupach:

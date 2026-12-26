@@ -9,6 +9,7 @@
 #include "game/inventory.h"
 #include "utils/keycodec.h"
 #include "vob.h"
+#include "scripting/engineplace.h"
 
 class Npc;
 class World;
@@ -69,6 +70,11 @@ class Interactive : public Vob {
     std::string_view    keyName() const { return keyInstance; }
     /// the function of the scripts without the state: "USEBOOK" of USEBOOK_S1
     std::string_view    stateFunction() const { return onStateFunc; }
+    /// the mob for the hooks of the plugins (oCMobInter of the original): its name, scheme, state, number of the states, the
+    /// function of the states, the condition, the item to use, the target, the focus name, the key, the code of the lock and its
+    /// class (MOB_ARGS), then `more`
+    std::vector<Scripting::Place::Arg> placeArgs(std::initializer_list<Scripting::Place::Arg> more = {}) const;
+    static constexpr const char* MOB_ARGS = "text,text,int,int,text,text,text,text,text,text,text,text";
     void                setAsCracked(bool c) { isLockCracked = c; }
     void                setPickLockCode(std::string_view s) { pickLockStr = s; }
     bool                isCracked() const { return isLockCracked; }
@@ -137,6 +143,7 @@ class Interactive : public Vob {
     bool                setPos(Npc& npc, const Tempest::Vec3& pos);
     void                setDir(Npc& npc,const Tempest::Matrix4x4& mt);
     bool                attach(Npc& npc,Pos& to);
+    bool                implAttach(Npc& npc, Pos& to, const Tempest::Vec3& mv, const Tempest::Matrix4x4& mat);
     void                implAddItem(std::string_view name);
     void                autoDetachNpc();
     void                implChState(bool next);

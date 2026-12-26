@@ -14,6 +14,15 @@
 #include "gothic.h"
 #include "scripting/gameapi.h"
 
+// the places of a mob for the hooks of the plugins (oCMobInter of the original): the character that uses it is the self of them
+static const std::string mobArgs = Interactive::MOB_ARGS;
+static Scripting::Place canInteractWithPlace ("oCMobInter::CanInteractWith", mobArgs);
+static Scripting::Place startInteractionPlace("oCMobInter::StartInteraction",mobArgs);
+static Scripting::Place stopInteractionPlace ("oCMobInter::StopInteraction", mobArgs);
+static Scripting::Place callOnStateFuncPlace ("oCMobInter::CallOnStateFunc", mobArgs+",int");
+static Scripting::Place canChangeStatePlace  ("oCMobInter::CanChangeState",  mobArgs+",int,int");
+static Scripting::Place hasUseWithItemPlace  ("oCMobInter::HasUseWithItem",  mobArgs);
+
 static Npc::Anim toNpcAnim(Interactive::Anim dir) {
   switch(dir) {
     case Interactive::Anim::In:        return Npc::Anim::InteractIn;
@@ -374,6 +383,7 @@ void Interactive::implTick(Pos& p) {
     }
 
   if(p.started==Quit) {
+    stopInteractionPlace(npc,placeArgs(),[] { return 0; });
     npc.quitInteraction();
     loopState = false;
     p.user    = nullptr;
@@ -431,9 +441,13 @@ void Interactive::implTick(Pos& p) {
     }
 
   const int prev = state;
-  if(attach)
-    setState(std::min(stateNum,state+1)); else
-    setState(std::max(0,state-1));
+  const int next = attach ? std::min(stateNum,state+1) : std::max(0,state-1);
+  if(next!=prev && canChangeStatePlace.isWrapped() &&
+     canChangeStatePlace(npc,placeArgs({int32_t(prev),int32_t(next)}),[] { return 1; })==0) {
+    loopState = true;   // a hook keeps the state
+    return;
+    }
+  setState(next);
   loopState = (prev==state);
   }
 
@@ -517,17 +531,41 @@ bool Interactive::setMobState(std::string_view scheme, int32_t st) {
   }
 
 void Interactive::invokeStateFunc(Npc& npc) {
-  if(onStateFunc.empty() || state<0)
+  if(state<0 || loopState)
     return;
-  if(loopState)
+  // a mob without a function of the states: the original asks oCMobInter::CallOnStateFunc all the same, the hooks may do something
+  if(onStateFunc.empty() && !callOnStateFuncPlace.isWrapped())
     return;
 
   // TODO: hero only?
-  string_frm func(onStateFunc,"_S",state);
-  auto& sc = npc.world().script();
-  sc.useInteractive(npc.handlePtr(), func);
-  if(npc.isPlayer())
-    Scripting::game::onUseFunction(func);
+  callOnStateFuncPlace(npc,placeArgs({int32_t(state)}),[&] {
+    if(onStateFunc.empty())
+      return 0;
+    string_frm func(onStateFunc,"_S",state);
+    auto& sc = npc.world().script();
+    sc.useInteractive(npc.handlePtr(), func);
+    if(npc.isPlayer())
+      Scripting::game::onUseFunction(func);
+    return 0;
+    });
+  }
+
+std::vector<Scripting::Place::Arg> Interactive::placeArgs(std::initializer_list<Scripting::Place::Arg> more) const {
+  const char* cls = "oCMobInter";
+  switch(vobType) {
+    case zenkit::VirtualObjectType::oCMobContainer: cls = "oCMobContainer"; break;
+    case zenkit::VirtualObjectType::oCMobDoor:      cls = "oCMobDoor";      break;
+    case zenkit::VirtualObjectType::oCMobFire:      cls = "oCMobFire";      break;
+    case zenkit::VirtualObjectType::oCMobBed:       cls = "oCMobBed";       break;
+    case zenkit::VirtualObjectType::oCMobSwitch:    cls = "oCMobSwitch";    break;
+    case zenkit::VirtualObjectType::oCMobWheel:     cls = "oCMobWheel";     break;
+    case zenkit::VirtualObjectType::oCMobLadder:    cls = "oCMobLadder";    break;
+    default: break;
+    }
+  std::vector<Scripting::Place::Arg> ret = {vobName, std::string(schemeName()), state, stateNum, onStateFunc, conditionFunc,
+                                            useWithItem, triggerTarget, focName, keyInstance, pickLockStr, std::string(cls)};
+  ret.insert(ret.end(),more.begin(),more.end());
+  return ret;
   }
 
 void Interactive::emitTriggerEvent(TriggerEvent::Type type, const Npc& npc) const {
@@ -846,14 +884,19 @@ bool Interactive::attach(Npc& npc, Interactive::Pos& to) {
       return false; // TODO: same for npc
     }
 
-  if(!checkUseConditions(npc))
+  if(canInteractWithPlace(npc,placeArgs(),[&] { return int32_t(checkUseConditions(npc)); })==0)
     return false;
 
-  if(!useWithItem.empty()) {
-    size_t it = world.script().findSymbolIndex(useWithItem);
-    npc.setCurrentItem(it);
-    }
+  const size_t useItem = useWithItem.empty() ? size_t(-1) : world.script().findSymbolIndex(useWithItem);
+  if(hasUseWithItemPlace(npc,placeArgs(),[&] { return int32_t(useItem!=size_t(-1)); })!=0 && useItem!=size_t(-1))
+    npc.setCurrentItem(useItem);
 
+  bool started = false;
+  startInteractionPlace(npc,placeArgs(),[&] { started = implAttach(npc,to,mv,mat); return 0; });
+  return started;
+  }
+
+bool Interactive::implAttach(Npc& npc, Interactive::Pos& to, const Tempest::Vec3& mv, const Tempest::Matrix4x4& mat) {
   if(!setPos(npc,mv))
     return false;
 
