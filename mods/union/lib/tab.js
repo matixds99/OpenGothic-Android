@@ -45,7 +45,8 @@ function createTab({ ui, plugins, message, isOff, setOff, optionsOf, change, ext
                 const typed = ui.inputText(label, String(now));
                 if (typed !== String(now)) next = o.kind === "text" ? typed : typed.trim() === "" ? o.normal : Number(typed);
             }
-            if (next !== now && !Number.isNaN(next)) { change(o.id, next === o.normal ? undefined : next); changed = true; }
+            // kept also when it is what the plugin takes without a setting: Gothic.ini may have another value (New Balance: bToggleCraftMouse=0)
+            if (next !== now && !Number.isNaN(next)) { change(o.id, next); changed = true; }
         });
     }
 

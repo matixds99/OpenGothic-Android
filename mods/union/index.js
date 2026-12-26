@@ -564,8 +564,12 @@ function keepArmor() {
     keepsArmor = watchScripts("Mdl_SetVisualBody", args => {
         const npc = args[0], armor = args[7];
         if (runtime === null || npc === null || typeof npc !== "object" || npc.isPlayer !== true || (armor | 0) >= 0) return undefined;
-        if (heroArmor !== "" && npc.armor === "" && typeof npc.useItem === "function" && npc.useItem(heroArmor))
-            console.log(`the hero keeps his armor ${heroArmor}: Mdl_SetVisualBody with NO_ARMOR changes only the body, as in the original`);
+        // the armor that he wore before the script: a hook of the hero in this frame knows it (a dialog may put on another armor in the
+        // same frame, Xardas at the start of New Balance gives ITAR_HER_M), else the one of the start of the frame
+        const before = runtime.hooks.heroArmorBefore ? runtime.hooks.heroArmorBefore() : null;
+        const was = before !== null && before !== "" ? before : heroArmor;
+        if (was !== "" && npc.armor === "" && typeof npc.useItem === "function" && npc.useItem(was))
+            console.log(`the hero keeps his armor ${was}: Mdl_SetVisualBody with NO_ARMOR changes only the body, as in the original`);
         return undefined;
     });
 }
@@ -732,7 +736,8 @@ if (typeof ui !== "undefined") {
         const name = p.name.toUpperCase();
         const list = name === XP_BAR ? (bar === null ? [] : bar.options()) : name === INVENTORY ? (bags === null ? [] : bags.options()) :
             p.own ? addonOptions(name) : runtime === null ? [] : runtime.options.list().filter(o => askedBy.get(o.id) === p.name);
-        return list.map(o => { const id = sameId(settings(), o.id); return { ...o, value: id !== undefined ? settings()[id] : o.normal }; });
+        // what the plugin really has: the choice in the tab, else what it has read (Gothic.ini may have another value than its own)
+        return list.map(o => { const id = sameId(settings(), o.id); return { ...o, value: id !== undefined ? settings()[id] : o.value !== undefined ? o.value : o.normal }; });
     };
     ui.tab("Union", createTab({
         ui, plugins: () => plugins, message: () => message, isOff, setOff, optionsOf, change: setSetting,

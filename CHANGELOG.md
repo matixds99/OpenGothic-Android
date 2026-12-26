@@ -5,6 +5,15 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.47: ustawienia wtyczek i zbroja po głowie New Balance
+
+- Zakładka Union pokazywała wartość domyślną wtyczki, nie tę, którą wtyczka czyta. New Balance czytał `[AST] bToggleCraftMouse = 0`
+  z Gothic.ini, a zakładka pokazywała 1, więc kursor menu rzemiosła był wyłączony i dotyk nic nie wybierał. Teraz zakładka pokazuje
+  prawdziwą wartość, a wybór gracza jest zapisywany także wtedy, gdy jest równy domyślnemu (inaczej wygrywałby plik).
+- Zbroja: Xardas zdejmuje starą zbroję i zakłada `ITAR_HER_M`, a w tej samej klatce skrypt nowej głowy wywołuje
+  `Mdl_SetVisualBody(..., NO_ARMOR)`, które w OpenGothic zdejmuje zbroję. Ochrona zakładała zbroję z początku klatki (już zdjętą).
+  Teraz bierze tę, którą bohater miał przed skryptem (haki bohatera w tej klatce ją zapamiętują).
+
 ### 0.9.46: log zbroi i kursora wtyczki
 
 - Bohater dalej traci zbroję: gra zakłada `ITAR_HER_M` i zaraz ją zdejmuje. Log podaje teraz każde `oCNpc::Equip` wtyczki
