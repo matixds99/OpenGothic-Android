@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### APK: postacie daleko od bohatera rzadziej (tylko z Unionem)
+
+- Klatka New Balance to w większości postacie OpenGothic (33–62 ms): New Balance wstawia ich setki, a OpenGothic robił każdą w każdej
+  klatce. Oryginalny silnik wyjmuje postacie dalsze niż 45–50 m ze świata (menedżer spawnu).
+- `common/world/worldobjects.cpp`: z wtyczkami Uniona postać dalej niż 45 m od bohatera idzie dalej co 250 ms, z całym czasem, który
+  minął (plan dnia, walka, ruch), część z nich w każdej klatce, nie wszystkie w tej samej. Bliskie postacie, rozmówca, cel bohatera i
+  ten, kto celuje w bohatera — w każdej klatce, jak dotąd. Gra bez wtyczek bez zmian.
+
 ### APK: kamera sceny, która krąży bez celu
 
 - Log: łachmany zostają. Kamera przy kwestiach bohatera to nie kamera rozmowy, tylko kamera sceny (`mode Cutscene`) New Balance:

@@ -398,6 +398,8 @@ class Npc final {
     bool      isDown() const;
     bool      isAttack() const;
     bool      isTalk() const;
+    /// the time that a character far from the player has not been ticked yet (WorldObjects::tick, with the plugins of Union)
+    uint64_t  farTime = 0;
 
     bool      isAttackAnim() const;
     bool      isPrehit() const;
