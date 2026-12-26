@@ -96,7 +96,7 @@ Union to wtyczka JavaScript (`mods/union`). W C++ jest tylko most:
 
 Silnik gry nie dostaje poprawek pod jeden mod. Gdy czegoś brakuje, silnik daje JS małe, ogólne narzędzie (np. `world.setFarTicks`), a
 o jego użyciu decyduje JS. Poprawki silnika z 0.9.25–0.9.35 zostały cofnięte w 0.9.36 (zbroja, warunki zbroi i dalekie postacie są
-teraz w JS; kamery scenek i rozmowy nie ma, bo JS nie ma dostępu do kamery). Gałąź `touch-ui` (osobny port NB w C++) służy tylko jako
+teraz w JS; kamera scenek i rozmowy od 0.9.37 też, przez ogólne `camera` dla JS). Gałąź `touch-ui` (osobny port NB w C++) służy tylko jako
 wiedza o tym, co robi New Balance.
 
 ### Który kafelek
@@ -487,6 +487,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 | 26.12.2026 | 0.9.34 | czarne/białe przejście na cały ekran nie jest oknem do klikania | czeka na test |
 | 26.12.2026 | 0.9.35 | cofnięta walka i zapis w C++; zapis zablokowany przez hak wtyczki: log i napis (JS) | czeka na test |
 | 26.12.2026 | 0.9.36 + APK | cofnięte poprawki silnika (kamera scenek i rozmowy, dalekie postacie, zbroja i głowa, warunek zbroi); w JS: zbroja wraca po `Mdl_SetVisualBody(NO_ARMOR)`, `CanUse` pomija warunki na liczbach NB, `world.setFarTicks` | czeka na test |
+| 26.12.2026 | 0.9.37 + APK | ogólny dostęp JS do kamery (`camera.state`, `look`, `lookAt`, `space`, `point`); `lib/camera.js`: kamera sceny krążącej bez celu patrzy w środek drogi lub na bohatera, kamera rozmowy z kierunku między postaciami, z wolnej strony, przy dalekim rozmówcy na bohatera | czeka na test |
 | 26.12.2026 | 0.9.17 | nowy APK: siedem kolejnych miejsc haków (`IsHostile`, `CanSense`, `FreeLineOfSight`, `IsMonster`, `CanDrawWeapon`, `DoDie`, `DoTakeVob`), wszystkie zahaczone przez `UNION_ABI`; pytania gry raz na klatkę | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.16 | nowy APK: miejsca zakładania i zdejmowania przedmiotów i `ChangeAttribute` dla haków wtyczek, liczby od haka idą do oryginału, zagnieżdżone miejsca, `union.define` z `fastcall` (`zCView::GetViewport`), zmiany atrybutów i ochrony z pamięci wtyczki trafiają do gry; wiersz „Scripts” nie jest „failed”, gdy łatki działają w części | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.15 | pełna lista haków bez miejsca w logu; nowy APK: `oCInformationManager::Update` dla Ikarusa (Kroniki), zapis przypisań zmiennych i końca `ZS_Talk` w logu `[talk]` | Kroniki: rozmowy działają z każdym. New Balance: lista 308 haków `UNION_ABI`, `HEDIN_AUTOQUICKLOOT` bez `zCView::GetViewport` |

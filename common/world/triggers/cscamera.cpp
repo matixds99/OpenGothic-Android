@@ -138,6 +138,13 @@ CsCamera::CsCamera(Vob* parent, World& world, const zenkit::VCutsceneCamera& cam
   targetSpline = KbSpline(cam.target_frames, cam.total_duration, cam.vob_name);
   }
 
+void CsCamera::way(std::vector<std::pair<Tempest::Vec3,Tempest::Vec3>>& keys, size_t& targets) const {
+  keys.clear();
+  for(auto& k:posSpline.keyframe)
+    keys.emplace_back(k.c[3],k.at);
+  targets = targetSpline.size();
+  }
+
 bool CsCamera::isPlayerMovable() const {
   return playerMovable;
   }

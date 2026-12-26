@@ -327,6 +327,7 @@ void DialogMenu::dialogCamera(Camera& camera) {
       partner = speaker;
     auto p0 = pl     ->cameraBone();
     auto p1 = partner->cameraBone();
+    camera.setTalkers(p0,p1,curentIsPl);
     camera.setTarget((p0+p1)*0.5f + Vec3(0,50,0));
     p0 -= p1;
 

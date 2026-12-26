@@ -5,6 +5,19 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.37 + APK: kamera scenek i rozmowy w JavaScripcie
+
+- Silnik daje JS ogólny dostęp do kamery (`camera.state`, `camera.look`, `camera.lookAt`, `camera.space`, `camera.point`,
+  docs/MODS.md). Sam nic nie zmienia w kamerze: bez moda, który ją ustawia, kamera jest jak w podstawce.
+- `lib/camera.js` (tylko z wtyczkami Uniona):
+  - **kamera sceny**, która krąży bez punktów celu (start New Balance, wieża Xardasa), patrzy w środek swojej drogi, a gdy
+    bohater jest w środku tej drogi, na bohatera;
+  - **kamera rozmowy** patrzy na oboje z kierunku między nimi, a nie stamtąd, gdzie patrzą. W ciasnym pokoju szuka strony z
+    miejscem: najpierw tej zwykłej, potem odbitej, potem innych;
+  - gdy rozmówca mówi z daleka (ponad 15 m), kamera patrzy na twarz bohatera.
+- Log: „the camera of the scene ... goes round without a target” i „[talk] the camera of the dialog: ...”.
+- Testy: `tests/js/union_camera.test.js`.
+
 ### 0.9.36 + APK: poprawki silnika przeniesione do JavaScriptu
 
 Onion działa tylko w JavaScripcie (`mods/union`), a silnik daje mu jedynie most. Wcześniejsze poprawki w C++ są cofnięte. To, co

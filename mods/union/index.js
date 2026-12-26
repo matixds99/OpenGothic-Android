@@ -15,6 +15,7 @@ const { createSettings, rowsOf, valueOf } = require("./lib/addons/common.js");
 const { createAutorun } = require("./lib/autorun.js");
 const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
+const { createCamera } = require("./lib/camera.js");
 const ADDONS = ["rules", "hackchest", "quickloot", "markitems", "miscutils", "torch", "speech"].flatMap(n => require(`./lib/addons/${n}.js`));
 let runtime = null, message = "", plugins = [];
 
@@ -404,6 +405,13 @@ const scriptsOf = () => typeof scripts === "undefined" ? { symbol: () => null, t
 /// The original engine takes the characters farther than 45..50 m out of the world (its spawn manager). New Balance puts hundreds of
 /// them into the world, and all of them in every frame took 33..62 ms of a frame: with the plugins those farther than 45 m go on
 /// every 250 ms (world.setFarTicks of the game, without it in an older APK every frame)
+/// the camera of scenes and dialogs with the plugins (lib/camera.js); without them the game keeps its own
+let pluginCamera = null;
+function cameraOn(on) {
+    if (pluginCamera !== null && !on) pluginCamera.stop();
+    pluginCamera = on && typeof camera !== "undefined" ? createCamera(camera, hero, text => console.log(text)) : null;
+}
+
 function farTicks(on) {
     if (typeof world !== "undefined" && typeof world.setFarTicks === "function") world.setFarTicks(on ? 4500 : 0, on ? 250 : 0);
 }
@@ -412,6 +420,7 @@ function start() {
     if (runtime !== null) runtime.hooks.stop();
     runtime = null;
     farTicks(false);
+    cameraOn(false);
     message = "";
     if (typeof union === "undefined") { message = "This build of the game has no Union. The tile New Balance starts the engine of the mod, which has none: start the tile Gothic II with the folder of New Balance and the mod GothicII.ini, in the APK of the branch Onion."; return; }
     plugins = union.list().map(p => ({ ...p, state: "off", detail: "", patches: [], loaded: false, silent: new Set(), error: "" }));
@@ -457,6 +466,7 @@ function start() {
         r.define();
         runtime = r;
         farTicks(true);
+        cameraOn(true);
         // the .patch files of Union, before the plugins start, as on the PC
         if (autorun !== null) patchFiles(true);
         time("the program of the game");
@@ -534,6 +544,7 @@ function refresh(dt) {
         runtime.hooks.stop();
         runtime = null;
         farTicks(false);
+        cameraOn(false);
         return false;
     }
 }
@@ -561,6 +572,7 @@ function keepArmor() {
 function frame(dt) {
     if (runtime === null || typeof world === "undefined") return [];
     keepArmor();
+    if (pluginCamera !== null) pluginCamera.frame();
     { const h = hero(); if (h !== null && typeof h.armor === "string") heroArmor = h.armor; }
     // the questions of the game to the hooks (IsHostile, CanSense...) are asked again in every frame
     runtime.hooks.nextFrame();

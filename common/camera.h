@@ -122,7 +122,30 @@ class Camera final {
     float              zNear() const;
     float              zFar()  const;
 
+    // --- for the mods (camera of JS, see game_camera.cpp)
+    struct Talkers {
+      bool          on           = false;
+      bool          playerSpeaks = false;
+      Tempest::Vec3 player       = {};
+      Tempest::Vec3 partner      = {};
+      uint32_t      age          = 0;
+      };
+    /// a mod puts the camera for `frames` ticks: where it stands (or where the game puts it, keepPos) and what it looks at
+    void               setScriptPose(const Tempest::Vec3& pos, const Tempest::Vec3& at, uint32_t frames, bool keepPos = false);
+    /// the two of a dialog as its camera sees them (DialogMenu::dialogCamera)
+    void               setTalkers(const Tempest::Vec3& player, const Tempest::Vec3& partner, bool playerSpeaks);
+    const Talkers&     talkers() const { return talk; }
+    Mode               mode() const { return camMod; }
+    Tempest::Vec3      lookTarget() const { return inter.target; }
+
   private:
+    void               applyScriptPose();
+    Tempest::Vec3      scriptPos    = {};
+    Tempest::Vec3      scriptAt     = {};
+    uint32_t           scriptFrames = 0;
+    bool               scriptKeep   = false;
+    Talkers            talk;
+
     struct Pin {
       Tempest::Vec3       origin = {};
       Tempest::Vec3       spin   = {};

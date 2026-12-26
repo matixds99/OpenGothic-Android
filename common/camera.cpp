@@ -719,7 +719,11 @@ void Camera::tick(uint64_t dt) {
   if(Gothic::inst().isPause() || (camMarvinMod==M_Freeze && camMod!=Dialog))
     return;
 
+  if(talk.on && ++talk.age>2)
+    talk.on = false;
+
   if(isCutscene()) {
+    applyScriptPose();
     return; // handle pass thru water ?
     }
 
@@ -768,6 +772,9 @@ void Camera::tick(uint64_t dt) {
       }
     }
 
+  if(camMarvinMod==M_Normal)
+    applyScriptPose();
+
   if(auto w = Gothic::inst().world()) {
     Vec3 sh;
     w->globalFx()->shake(sh);
@@ -805,6 +812,26 @@ void Camera::tick(uint64_t dt) {
       inWater = inWater ^ (physic.cameraRay(prev, origin).waterCol % 2);
       }
     }
+  }
+
+void Camera::setScriptPose(const Tempest::Vec3& pos, const Tempest::Vec3& at, uint32_t frames, bool keepPos) {
+  scriptKeep   = keepPos;
+  scriptPos    = pos;
+  scriptAt     = at;
+  scriptFrames = frames;
+  }
+
+void Camera::setTalkers(const Tempest::Vec3& player, const Tempest::Vec3& partner, bool playerSpeaks) {
+  talk = {true,playerSpeaks,player,partner,0};
+  }
+
+void Camera::applyScriptPose() {
+  if(scriptFrames==0)
+    return;
+  --scriptFrames;
+  if(!scriptKeep)
+    origin = scriptPos;
+  angles = calcLookAtAngles(origin, scriptAt, Vec3(0), angles);
   }
 
 void Camera::tickFirstPerson(float /*dtF*/) {

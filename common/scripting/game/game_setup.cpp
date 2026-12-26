@@ -66,6 +66,7 @@ void game::setup() {
     installNpcs(ctx);
     installItems(ctx);
     installWorld(ctx);
+    installCamera(ctx);
     installEffects(ctx);
     installQuests(ctx);
     installScreen(ctx);

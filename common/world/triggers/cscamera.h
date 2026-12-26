@@ -15,6 +15,9 @@ class CsCamera : public AbstractTrigger {
 
     void debugDraw(DbgPainter& p) const;
 
+    /// for the mods (camera.state of JS): the keys of its way [position, where it looks] and the number of the keys of a target
+    void way(std::vector<std::pair<Tempest::Vec3,Tempest::Vec3>>& keys, size_t& targets) const;
+
   private:
     struct KeyFrame {
       float         time = 0;
