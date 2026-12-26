@@ -1078,9 +1078,14 @@ void Inventory::invalidateCond(Npc &owner) {
   }
 
 void Inventory::invalidateCond(Item *&slot, Npc &owner) {
-  if(slot && !slot->checkCond(owner)) {
+  if(slot==nullptr)
+    return;
+  // the same question as when the item was put on (oCNpc::CanUse): a plugin that judges the conditions of its items itself
+  // must not see them taken off by the conditions of the engine alone
+  Item* it = slot;
+  const bool can = canUsePlace(owner,{it},[&] { return int32_t(it->checkCond(owner)); })!=0;
+  if(!can && slot==it)
     unequip(slot,owner);
-    }
   }
 
 void Inventory::autoEquipWeapons(Npc &owner) {

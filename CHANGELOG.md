@@ -15,6 +15,11 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 - Log haków dla bohatera obejmuje też zdejmowanie i efekty przedmiotów (`UnequipItem`, `AddItemEffects`, `RemoveItemEffects`), do 12
   wpisów na hak: ma pokazać, co zdejmuje ubranie bohaterowi.
 - Test (`tests/mods/union_test.cpp`): postać dalej niż 45 m nie idzie do haków.
+- Ubranie bohatera (nowy APK, `common/game/inventory.cpp`, `common/world/objects/item.cpp`): zbroje New Balance mają warunek na
+  liczbie 92 (`AIVRX_NPC_ATR_STAMINA`, wytrzymałość w AIVAR), a nie na atrybucie silnika. OpenGothic czytał tam 0 i przy każdym
+  spadku atrybutu bohatera (rana, osłabienie na początku rozdziału „Ukryte zagrożenie”) zdejmował mu zbroję. Warunek na liczbie,
+  która nie jest atrybutem silnika, ocenia wtyczka (`oCNpc::CanUse`), a sprawdzenie po spadku atrybutu pyta to samo miejsce
+  `oCNpc::CanUse` co zakładanie. W grze bez modów przedmioty mają warunki tylko na atrybutach, więc nic się nie zmienia.
 
 ### 0.9.25: kamera rozmowy, rozkazy AI zawsze w grze
 

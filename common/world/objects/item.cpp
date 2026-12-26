@@ -375,6 +375,10 @@ bool Item::checkCond(const Npc &other) const {
 
 bool Item::checkCondUse(const Npc &other, int32_t &a, int32_t &nv) const {
   for(size_t i=0;i<zenkit::IItem::condition_count;++i){
+    // a condition on a number that is no attribute of the engine (New Balance: 89..92, its own values of a character in AIVARs)
+    // is judged by the plugin of the mod in oCNpc::CanUse; the engine alone has nothing to compare it with
+    if(hitem->cond_atr[i]<0 || hitem->cond_atr[i]>=int32_t(ATR_MAX))
+      continue;
     auto atr = Attribute(hitem->cond_atr[i]);
     if(other.attribute(atr)<hitem->cond_value[i] && hitem->cond_value[i]!=0) {
       a  = atr;
