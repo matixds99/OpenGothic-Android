@@ -5,6 +5,19 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.23: bohater zakłada pancerz z haka, rozkazy AI rzadziej
+
+- Log 0.9.22: bohater dalej bez łachmanów po rozmowie z Xardasem. Hak `EquipArmor` wtyczki sam pyta `oCNpc::CanUse(item)`, zanim
+  założy pancerz (poza miejscem gry, które pyta `CanUse` w `Inventory::setSlot`). Union odpowiadał na to 0, a dla bohatera hak wtedy
+  pisze „nie możesz tego użyć” i nic nie zakłada (inne postacie zakłada mimo to, dlatego Xardas miał ubranie). Gra ponawiała
+  zakładanie: 107 razy po 6,5 ms (sekundowe przycięcia).
+- `lib/objects.js`: `oCNpc::CanUse` jak w oryginale: warunki przedmiotu (`cond_atr`, `cond_value`) z atrybutami postaci, krąg runy
+  z talentem magii.
+- `lib/hooks.js`: rozkaz AI, który trwa w każdej klatce (`EV_RemoveWeapon` 1500 razy na sekundę): gdy hak pozwolił grze go wykonać,
+  ta sama postać wraca do haków dopiero po 500 ms, resztę gra robi sama.
+- Testy (`tests/mods/union_test.cpp`): hak `EquipArmor`, który sam pyta `CanUse` (za słaby na pancerz: nie zakłada), i rozkaz AI po
+  500 ms.
+
 ### 0.9.22: łachmany bohatera po dialogu, mniej pytań
 
 - Log 0.9.21: 38–44 ms na klatkę (0.9.20: 100 ms), ale `IsMonster` dalej zjadał czas klatki (8000 razy w 5 s), a bohater po rozmowie

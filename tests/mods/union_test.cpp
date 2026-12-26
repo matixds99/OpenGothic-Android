@@ -70,7 +70,7 @@ std::string fakeExe() {
   }
 
 enum Kind { CallSite, Function, Broken, Refuses, Endless, NoFriends, NeedsCore, Attitude, Loadscreen, CanUse, Equip, ChangeAttribute, Hostile, Damage, Trade,
-            EquipArmor, Unequip };
+            EquipArmor, Unequip, RemoveWeapon };
 
 /// a plugin that adds 7 to an attribute
 std::string fakeDll(Kind kind) {
@@ -110,6 +110,10 @@ std::string fakeDll(Kind kind) {
   if(kind==Unequip) {                                      // a jump at the begin of oCNpc::UnequipItem
     code(f,p,{0xC6,0x05,0xC0,0x26,0x73,0x00,0xE9}); p += 7;
     store(0x7326C1,0x100015C0-0x7326C5);
+    }
+  if(kind==RemoveWeapon) {                                 // a jump at the begin of oCNpc::EV_RemoveWeapon
+    code(f,p,{0xC6,0x05,0x20,0xDB,0x74,0x00,0xE9}); p += 7;
+    store(0x74DB21,0x100015D0-0x74DB25);
     }
   if(kind==Hostile) {                                      // a jump at the begin of oCNpc::IsHostile
     code(f,p,{0xC6,0x05,0x70,0xF8,0x72,0x00,0xE9}); p += 7;
@@ -163,12 +167,16 @@ std::string fakeDll(Kind kind) {
   code(f,0x1560,{0x31,0xC0, 0xC3});
   code(f,0x1540,{0x8B,0x44,0x24,0x04, 0xD1,0x60,0x2C, 0x50, 0xB8,0x15,0x66,0x66,0x00, 0xFF,0xD0, 0xC2,0x04,0x00});
   // EquipArmor(item) does the work itself, as a plugin may: an armor (oCItem::HasFlag(ITM_CAT_ARMOR), the flags at +158) with an instance
-  // (+330) is put on by oCNpc::EquipItem, the original is not called: mov eax,[esp+4]; test dword [eax+158],10; jz end;
-  // cmp dword [eax+330],0; jle end; push eax; mov eax,EquipItem; call eax; end: ret 4
-  code(f,0x1580,{0x8B,0x44,0x24,0x04, 0xF7,0x80,0x58,0x01,0x00,0x00,0x10,0x00,0x00,0x00, 0x74,0x11, 0x83,0xB8,0x30,0x03,0x00,0x00,0x00, 0x7E,0x08,
-                 0x50, 0xB8,0xC0,0x23,0x73,0x00, 0xFF,0xD0, 0xC2,0x04,0x00});
+  // (+330) that the character can use (oCNpc::CanUse, which the plugin calls itself) is put on by oCNpc::EquipItem, the original is not
+  // called: push ecx; mov eax,[esp+8]; test dword [eax+158],10; jz end; cmp dword [eax+330],0; jle end; push eax; push eax;
+  // mov eax,CanUse; call eax; test eax,eax; pop eax; jz end; mov ecx,[esp]; push eax; mov eax,EquipItem; call eax; end: pop ecx; ret 4
+  code(f,0x1580,{0x51,0x8B,0x44,0x24,0x08,0xF7,0x80,0x58,0x01,0x00,0x00,0x10,0x00,0x00,0x00,0x74,0x22,0x83,0xB8,0x30,0x03,0x00,0x00,0x00,
+                 0x7E,0x19,0x50,0x50,0xB8,0xB0,0x19,0x73,0x00,0xFF,0xD0,0x85,0xC0,0x58,0x74,0x0B,0x8B,0x0C,0x24,0x50,0xB8,0xC0,0x23,0x73,0x00,
+                 0xFF,0xD0,0x59,0xC2,0x04,0x00});
   // UnequipItem(item): the original is not called: ret 4
   code(f,0x15C0,{0xC2,0x04,0x00});
+  // EV_RemoveWeapon(message): the original, its result: push [esp+4]; mov eax,EV_RemoveWeapon+5; call eax; ret 4
+  code(f,0x15D0,{0xFF,0x74,0x24,0x04, 0xB8,0x25,0xDB,0x74,0x00, 0xFF,0xD0, 0xC2,0x04,0x00});
   // the zSTRING of the picture: the text at +8
   put<uint32_t>(f,0x1408,0x10001420); put<uint32_t>(f,0x140C,18);
   std::memcpy(f.data()+0x1420,"LOADING_HOOKED.TGA",19);
@@ -937,7 +945,7 @@ int main(int argc, char** argv) {
   host.binder = [&](JSContext* ctx, Scripting::Mod& m) {
     plain(ctx,m);
     const char* fake = "globalThis.wrapped = {}; globalThis.places = { wrap: (n, f) => { if (f === null) delete wrapped[n]; else wrapped[n] = f; },"
-                       "  list: () => ['oCNpc::CanUse', 'oCNpc::EquipItem', 'oCNpc::EquipArmor', 'oCNpc::UnequipItem', 'oCNpc::ChangeAttribute', 'oCNpc::IsHostile', 'oCNpc::OnDamage_Hit', 'oCInformationManager::OnTradeBegin'].map(name => ({ name, args: '' })) };"
+                       "  list: () => ['oCNpc::CanUse', 'oCNpc::EquipItem', 'oCNpc::EquipArmor', 'oCNpc::UnequipItem', 'oCNpc::ChangeAttribute', 'oCNpc::IsHostile', 'oCNpc::OnDamage_Hit', 'oCInformationManager::OnTradeBegin', 'oCNpc::EV_RemoveWeapon'].map(name => ({ name, args: '' })) };"
                        "globalThis.armor = { instance: 'ITAR_TEST', instanceId: 7, name: 'Armor', count: 1, category: 16, flags: 0, wear: 1, value: 10, equipped: false, condAtr: [0, 0, 0], condValue: [0, 0, 0], magCircle: 0 };"
                        "globalThis.sword = { instance: 'ITMW_SWORD', name: 'Sword', count: 1, category: 2, flags: 0, value: 10, equipped: false, condAtr: [4, 0, 0], condValue: [30, 0, 0], magCircle: 0 };"
                        "globalThis.asked = (name, gives) => { let ran = 0; const r = wrapped[name](testNpc(1,{}), [sword], () => { ++ran; return gives; }); return r + ' ' + ran; };";
@@ -960,9 +968,19 @@ int main(int argc, char** argv) {
   CHECK(logged("the hook of oCNpc::EquipArmor runs when the game does the same"));
   CHECK(evaluate("globalThis.puts = thing => { let ran = 0; return wrapped['oCNpc::EquipArmor'](testNpc(1,{}), [thing], () => { ++ran; return 1; }) + ' ' + ran; }; puts(armor)")=="1 1");
   CHECK(evaluate("puts(sword)")=="0 0");
+  // the plugin asks oCNpc::CanUse itself, outside of the place: the conditions of the item against the attributes of the character
+  // (strength 50): an armor of strength 100 is not put on, as in the original engine
+  CHECK(evaluate("puts(Object.assign({}, armor, { instanceId: 8, instance: 'ITAR_HEAVY', condAtr: [4, 0, 0], condValue: [100, 0, 0] }))")=="0 0");
+  CHECK(evaluate("puts(Object.assign({}, armor, { instanceId: 9, instance: 'ITAR_LIGHT', condAtr: [4, 0, 0], condValue: [40, 0, 0] }))")=="1 1");
   // UnequipItem: the slots and the effects are the game's, the hook cannot keep the item on
   restart({{"UNEQUIP.DLL",fakeDll(Unequip)}});
   CHECK(evaluate("let takes = 0; wrapped['oCNpc::UnequipItem'](testNpc(1,{}), [armor], () => { ++takes; return 0; }) + ' ' + takes")=="0 1");
+  // a message of the AI that goes on in every frame: the hook has let the game do it, the same character comes to it again after 500 ms
+  restart({{"REMOVE.DLL",fakeDll(RemoveWeapon)}});
+  CHECK(logged("the hook of oCNpc::EV_RemoveWeapon runs when the game does the same"));
+  CHECK(evaluate("const nowOf = Date.now; let at = 1000, runs = 0; Date.now = () => at;"
+                 "const rw = n => String(wrapped['oCNpc::EV_RemoveWeapon'](testNpc(n,{}), [3, null, '', 0, 0], () => { ++runs; return 0; }));"
+                 "const order = [rw(5), rw(5), rw(6)]; at += 600; order.push(rw(5)); Date.now = nowOf; order.join(' ') + ' ' + runs")=="0 undefined 0 0 3");
   // ChangeAttribute: the hook gives another value to the original, the game gets it
   restart({{"ATTRIBUTE.DLL",fakeDll(ChangeAttribute)}});
   CHECK(logged("the hook of oCNpc::ChangeAttribute runs when the game does the same"));

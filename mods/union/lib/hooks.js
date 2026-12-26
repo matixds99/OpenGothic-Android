@@ -18,7 +18,7 @@ const SITES = require("./sites.js");
 /// question in QUESTION_MS (OWN_MS when it is about the character alone) gets the same answer without the plugins, and after QUESTIONS of them in a frame the game answers itself.
 /// `often`: the game comes there in every frame while it lasts (a message of the AI runs until it is done). The questions, the functions
 /// of the scripts and these places get BUDGET ms of a frame: after it the game does them itself in that frame, so the hooks do not make
-/// the game slow. Every 5 s the log tells how long the hooks have taken, when it was much
+/// the game slow. When the hooks have let the game do such a place, the same character comes to them again after OFTEN_MS. Every 5 s the log tells how long the hooks have taken, when it was much
 /// `this`: the object of the function when it is not the character: an object of the engine ("game", "gameManager", "savegameManager",
 /// "infoManager", "dialogChoice", "documentManager"), or one that is made of the arguments of the game for the call ("spell": the
 /// oCSpell of the caster, "trigger": an oCTriggerChangeLevel). More kinds of `args`: "self" the character, "float:N" a number with a
@@ -110,8 +110,10 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     const QUESTIONS = 120;                                  // in a frame, for each place
     const QUESTION_MS = 250;                                 // how long an answer to a question holds
     const OWN_MS = 2000;                                     // the same for a question about the character alone (IsMonster)
+    const OFTEN_MS = 500;                                    // a place that comes often: the same character asks the hooks so often
     const BUDGET = 6;                                        // ms of a frame for the questions, the scripts and the places that come often
     const answered = new Map();                              // a question -> the answer
+    const lastOften = new Map();                             // a place that comes often and a character -> when the hooks let the game do it
     // the time: a clock of whole ms, the sum of many calls is right on the average
     const clock = () => Date.now();
     let depth = 0, spent = 0, cleared = 0, windowAt = 0, skipped = 0;
@@ -356,8 +358,19 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             if (s.asked >= QUESTIONS) return undefined;
             s.asked = (s.asked || 0) + 1;
         }
+        // a message of the AI that goes on in every frame: when the hooks have let the game do it, the next frames of the same
+        // character go to them only every OFTEN_MS (they act at its start), the game does the rest itself
+        let often = null, letGame = false;
+        if (s.often && isCharacter(self)) {
+            often = `${s.address} ${self.serial === undefined ? self.id : self.serial}`;
+            const at = lastOften.get(often);
+            if (at !== undefined && clock() - at < OFTEN_MS) { ++skipped; return undefined; }
+            const game = original;
+            original = (...a) => { letGame = true; return game(...a); };
+        }
         const r = timed(s, () => askPlace(s, self, args, original));
         if (question !== null && r !== undefined) answered.set(question, { r, at: clock() });
+        if (often !== null) { if (letGame) lastOften.set(often, clock()); else lastOften.delete(often); }
         return r;
     }
 
@@ -457,7 +470,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     /// a new frame: the questions are asked again
     function nextFrame() {
         const now = clock();
-        if (now - cleared >= OWN_MS) { answered.clear(); cleared = now; }
+        if (now - cleared >= OWN_MS) { answered.clear(); lastOften.clear(); cleared = now; }
         for (const s of sites) s.asked = 0;
         spent = 0;
         if (windowAt === 0) windowAt = now;

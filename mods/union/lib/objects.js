@@ -71,7 +71,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
     }
 
     // --- the things
-    const ITM_CAT_ARMOR = 1 << 4, WEAR_TORSO = 1, ITEM_ACTIVE = 1 << 30;
+    const TALENT_MAGE = 7, ITM_CAT_ARMOR = 1 << 4, WEAR_TORSO = 1, ITEM_ACTIVE = 1 << 30;
     const bags = new Map();                                  // "owner instance" -> {ptr, item, owner}
     const items = new Map();                                 // address -> {instance, owner, count}
     function itemObject(i, owner, count = i.count) {
@@ -507,6 +507,17 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         answer("oCNpc::GetName", "", (self, at) => give(at, character(self) ? character(self).name : ""));
         // what is near and in the focus is seen; the game itself looks for the focus with the walls
         answer("oCNpc::FreeLineOfSight", "", () => 1);
+        // oCNpc::CanUse of the original, for a plugin that asks it itself (its own EquipArmor): the conditions of the item against the
+        // attributes of the character, the circle of a rune against its magic. The game asks it in its own place (Inventory::setSlot)
+        answer("oCNpc::CanUse", "", (self, item) => {
+            if (self === 0 || item === 0) return 0;
+            for (let k = 0; k < 3; ++k) {
+                const atr = union.i32(item + I.cond_atr + k * 4), need = union.i32(item + I.cond_value + k * 4);
+                if (need !== 0 && atr >= 0 && atr < 8 && union.i32(self + N.attribute + atr * 4) < need) return 0;
+            }
+            const circle = I.mag_circle === undefined ? 0 : union.i32(item + I.mag_circle), c = character(self);
+            return bool(circle <= 0 || (c && c.talent ? c.talent(TALENT_MAGE) : 0) >= circle);
+        });
 
         // --- its things
         const find = (self, test) => { const i = bagOf(self).find(test); return i === undefined ? undefined : i; };
