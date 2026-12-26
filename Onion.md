@@ -473,6 +473,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 | 26.12.2026 | 0.9.32 + APK | `GetForegroundWindow`/`GetWindowTextA` dają okno gry; mysz Windows przejmuje dotyk tylko przy oknie wtyczki na ekranie | sterowanie wróciło; menu alchemii nie klika, zapis i ZS_Attack wilka nie działają |
 | 26.12.2026 | 0.9.33 | kursor wtyczki także w jej oknach; log dużych okien wtyczek | log bez alchemii: czarne przejście BLACK.TGA brało dotyk |
 | 26.12.2026 | 0.9.34 | czarne/białe przejście na cały ekran nie jest oknem do klikania | czeka na test |
+| 26.12.2026 | APK | walka potworów jak w oryginale (z touch-ui), napis przy zapisie zablokowanym przez wtyczkę | czeka na test |
 | 26.12.2026 | 0.9.17 | nowy APK: siedem kolejnych miejsc haków (`IsHostile`, `CanSense`, `FreeLineOfSight`, `IsMonster`, `CanDrawWeapon`, `DoDie`, `DoTakeVob`), wszystkie zahaczone przez `UNION_ABI`; pytania gry raz na klatkę | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.16 | nowy APK: miejsca zakładania i zdejmowania przedmiotów i `ChangeAttribute` dla haków wtyczek, liczby od haka idą do oryginału, zagnieżdżone miejsca, `union.define` z `fastcall` (`zCView::GetViewport`), zmiany atrybutów i ochrony z pamięci wtyczki trafiają do gry; wiersz „Scripts” nie jest „failed”, gdy łatki działają w części | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.15 | pełna lista haków bez miejsca w logu; nowy APK: `oCInformationManager::Update` dla Ikarusa (Kroniki), zapis przypisań zmiennych i końca `ZS_Talk` w logu `[talk]` | Kroniki: rozmowy działają z każdym. New Balance: lista 308 haków `UNION_ABI`, `HEDIN_AUTOQUICKLOOT` bez `zCView::GetViewport` |
@@ -505,6 +506,21 @@ Starsze wersje: [CHANGELOG.md](CHANGELOG.md).
 7. Odtwarzać funkcje silnika, które log wymienia jako `not done here`, zaczynając od walki i ekwipunku.
 8. Dodawać miejsca haków niezależnych od gry (`lib/hooks.js`) według nazw z `missing: ...`: zbroja (`oCNpc::EquipArmor`), inne percepcje (`AssessPlayer_S`, `AssessBody_S`), obiekty (`oCMobInter::*`).
 9. Kroniki Myrtany: według logu `[talk]` z odczytanymi zmiennymi ustalić, dlaczego `ISHEROINVISIBLE` daje 1.
+
+### Wiedza z gałęzi touch-ui
+
+Gałąź `touch-ui` to osobny port New Balance w C++ (ok. 700 poprawek „NB fix”). Onion go nie przenosi, bo uruchamia prawdziwą
+wtyczkę `UNION_ABI.DLL` — oba naraz dublowałyby działanie NB. Z `touch-ui` bierzemy:
+
+- **poprawki zachowania silnika jak w oryginale** (walka potworów, pętla `ZS_Attack` w każdej klatce, droga do celu), tylko
+  z Unionem — zob. CHANGELOG „APK: walka potworów jak w oryginale”;
+- **wiedzę o New Balance**:
+  - zapis: skrypty decydują (`RX_CheckCanSavePlace`, `RX_CanSaveCheck` — zapis w dowolnym miejscu, `_bCanSave` — miejsce
+    skryptów); na PC wtyczka pokazuje `RX_Str_CantSaveNow`;
+  - menu craftingu: własny kursor `AS_CRAFT_CURSOR.TGA` tylko przy `AST.bToggleCraftMouse`, bez niego klawisze (strzałki,
+    numeryczne +/-, Enter);
+  - wtyczka sama pisze zmienne skryptów (flagi przyzwanych sług, `RX_SaveCounter`...) i ustawienia `AST` (`bMainDiff`
+    przy wyborze trudności w menu) — `docs/NB_PLUGIN_WRITES.md` na `touch-ui`.
 
 ## Zgłaszanie błędów
 

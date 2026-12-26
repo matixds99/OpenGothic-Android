@@ -27,6 +27,15 @@
 #include "resources.h"
 #include "scripting/engineplace.h"
 
+/// With Union the fight of the monsters goes as in the original engine (from the port of New Balance, branch touch-ui):
+/// the hits a character got since its last jump back
+static std::unordered_map<const void*,int>& fightHitsSinceJump() {
+  static std::unordered_map<const void*,int> m;
+  if(m.size()>4096)
+    m.clear();
+  return m;
+  }
+
 // the place of the original engine where a character notices its enemy, see perceptionProcess
 static Scripting::Place assessEnemyPlace("oCNpc::AssessEnemy_S","npc");
 // oCNpc::ChangeAttribute(attribute, value) of the original: a hook may change the value or not let it be done
@@ -2277,7 +2286,12 @@ bool Npc::implAttack(uint64_t dt) {
     mvAlgo.tick(dt,MoveAlgo::FaiMove);
     return true;
     }
+  // with Union the fight goes as in the original engine (the port of New Balance, branch touch-ui)
+  const bool asPc = Camera::unionRuns();
   if(bs==BS_STUMBLE || bs==BS_FALL || isInAir()) {
+    // a character in the stumble still turns to the enemy (an ogre in a stunlock turns slowly between the blows)
+    if(asPc && bs==BS_STUMBLE && !isPlayer() && currentTarget!=nullptr)
+      implTurnToFai(*currentTarget,dt);
     mvAlgo.tick(dt,MoveAlgo::FaiMove);
     return true;
     }
@@ -2293,11 +2307,34 @@ bool Npc::implAttack(uint64_t dt) {
   // NOTE: in original-game, this behaviour seem to be hardcoded
   // test case: wolf jump-back quite often when close, but programmed to jump only if attacked
   // so far promoting wait to jump seem to work best
-  const bool jmp = fghAlgo.isInCloseupRange(*this,*currentTarget,owner.script()) && fghAlgo.isInFocusAngle(*this,*currentTarget);
+  bool jmp = fghAlgo.isInCloseupRange(*this,*currentTarget,owner.script()) && fghAlgo.isInFocusAngle(*this,*currentTarget);
+  if(asPc) {
+    // the promotion was done for any WAIT/TURN within 0.75 of the base fight distance - the normal melee distance of a
+    // wolf: with FA_MY_W_FOCUS = {ATTACK, WAIT} every second decision was a jump back, the monsters backed off and circled
+    // instead of fighting. Only a WAIT, and only when the bodies really overlap (half of the base distance)
+    const float closeD = fghAlgo.baseDistance(*this,*currentTarget,owner.script())*0.5f;
+    jmp = fghAlgo.qDistTo(*this,*currentTarget)<=closeD*closeD && fghAlgo.isInFocusAngle(*this,*currentTarget);
+    }
 
   // vanilla behavior, required for orcs in G1 orcgraveyard
   if(ws==WeaponState::NoWeapon && isAiQueueEmpty() && canSwitchWeapon()) {
-    drawWeaponMelee();
+    // a monster with a club (Npc_SetToFightMode) that put the club away has no animation to take it again: it stood in
+    // ZS_MM_Attack without a weapon. In Gothic it has the club in the hand at once - here after 1 s of failures
+    static std::unordered_map<const Npc*,uint64_t> drawFail;
+    if(drawWeaponMelee()) {
+      drawFail.erase(this);
+      }
+    else if(asPc && !isHuman() && invent.currentMeleeWeapon()!=nullptr) {
+      if(drawFail.size()>4096)
+        drawFail.clear();
+      auto it = drawFail.find(this);
+      if(it==drawFail.end())
+        drawFail[this] = owner.tickCount(); else
+      if(owner.tickCount()>it->second+1000) {
+        drawFail.erase(it);
+        setToFightMode(invent.currentMeleeWeapon()->clsId());
+        }
+      }
     return true;
     }
 
@@ -2398,12 +2435,18 @@ bool Npc::implAttack(uint64_t dt) {
       const bool atk     = doAttack(atkType, BS_HIT);
 
       if(atk || mvAlgo.isSwim() || mvAlgo.isDive()) {
-        uint64_t aniTime = visual.pose().atkTotalTime()+1;
+        // atkTotalTime ends at DEF_HIT_END - the window of the combo of a weapon. A monster (and a fist) has no combo:
+        // the next attack cut the animation and the animals bit ~1.5 times faster than in Gothic
+        uint64_t aniTime = (asPc && ws==WeaponState::Fist ? visual.pose().animationTotalTime() : visual.pose().atkTotalTime())+1;
         implFaiWait(aniTime);
         if(bs==BS_RUN)
           implAniWait(aniTime);
         fghAlgo.consumeAction();
         } else {
+        // a fighter with fists in the run loop has no attack from the run (no T_FISTATTACKMOVE): it ran in place next to
+        // the enemy. The run stops, the next attack is the one from the stand
+        if(asPc && ws==WeaponState::Fist && bs==BS_RUN)
+          stopWalkAnimation();
         implTurnToFai(*currentTarget,dt);
         }
       }
@@ -2456,7 +2499,29 @@ bool Npc::implAttack(uint64_t dt) {
     return true;
     }
 
-  if(act==FightAlgo::MV_JUMPBACK || (act==FightAlgo::MV_WAIT && jmp) || (act==FightAlgo::MV_TURN && jmp)) {
+  // the jump back of a monster that is too close at most every 2.5 s, only for the monsters (a human with a weapon jumped
+  // back instead of hitting), and from the swing of the enemy only after two hits (the rhythm of a scavenger in Gothic)
+  static std::unordered_map<const Npc*,uint64_t> closeJumpTime;
+  const uint64_t now       = owner.tickCount();
+  const auto     cjIt      = closeJumpTime.find(this);
+  const bool     cjReady   = (cjIt==closeJumpTime.end() || now>=cjIt->second+2500);
+  const bool     closeJump = asPc ? (act==FightAlgo::MV_WAIT && jmp && cjReady && ws==WeaponState::Fist)
+                                  : ((act==FightAlgo::MV_WAIT && jmp) || (act==FightAlgo::MV_TURN && jmp));
+  if(asPc && act==FightAlgo::MV_JUMPBACK && !closeJump && ws==WeaponState::Fist && currentTarget->isPrehit()) {
+    auto& hits = fightHitsSinceJump();
+    auto  it   = hits.find(this);
+    if(it==hits.end() || it->second<2) {
+      fghAlgo.consumeAction();
+      implFaiWait(200);
+      return true;
+      }
+    }
+  if(act==FightAlgo::MV_JUMPBACK || closeJump) {
+    if(asPc && closeJump) {
+      if(closeJumpTime.size()>4096)
+        closeJumpTime.clear();
+      closeJumpTime[this] = now;
+      }
     if(isSwim()) {
       fghAlgo.consumeAction();
       return true;
@@ -2472,6 +2537,7 @@ bool Npc::implAttack(uint64_t dt) {
       return true;
       }
     if(setAnim(Npc::Anim::MoveBack)) {
+      fightHitsSinceJump().erase(this);
       implFaiWait(visual.pose().animationTotalTime());
       fghAlgo.consumeAction();
       }
@@ -2492,21 +2558,53 @@ bool Npc::implAttack(uint64_t dt) {
     const float distance = qDistTo(*currentTarget);
     const float range    = float(handle().senses_range);
 
+    // the way around an obstacle goes on, also when it leads farther than the senses range for a while: it was dropped at
+    // the range and the creature ran straight at the target again, into the same rock, and never attacked
+    if(asPc && !prGRange && distance>=range*range && go2.flag==GT_Way && wayPath.last()!=nullptr &&
+       currentTarget->qDistTo(wayPath.last())<range*range)
+      return false;
+
     if(!prGRange && distance<range*range) {
       // if npc is reasonably far, we can switch to propper pathfinding
       const auto hit = owner.physic()->ray(this->collosionCenter(), currentTarget->collosionCenter());
-      if(hit.hasCol) {
+      // a target on another level (2 m) is reached along the way points too, even when it can be seen (a winding stair)
+      const bool otherLevel = asPc && std::abs(currentTarget->position().y-position().y)>200.f;
+      if(hit.hasCol || otherLevel) {
         auto near = owner.findWayPoint(currentTarget->position(), [this](const WayPoint &wp) {
           if(!currentTarget->canRayHitPoint(wp.pos))
             return false;
           return true;
           });
-        if(near!=nullptr) {
-          if(near!=wayPath.last()) {
-            wayPath = owner.wayTo(*this,*near);
-            go2.set(wayPath.first(), GT_Way);
+        if(!asPc) {
+          if(near!=nullptr) {
+            if(near!=wayPath.last()) {
+              wayPath = owner.wayTo(*this,*near);
+              go2.set(wayPath.first(), GT_Way);
+              }
+            return false;
             }
-          return false;
+          } else {
+          // not only the points in the view cone of the target: one it sees behind it, on its own level
+          if(near==nullptr) {
+            near = owner.findWayPoint(currentTarget->position(), [this](const WayPoint &wp) {
+              return std::abs(wp.pos.y-currentTarget->position().y)<250.f && currentTarget->canRayHitPoint(wp.pos,true);
+              });
+            }
+          // a monster that stood at that way point already got a path of this one point on every tick and stood there in
+          // the run animation for the whole fight: AI_Attack of the original engine runs straight at the target then
+          const float nearWp = 250.f;
+          if(near!=nullptr && qDistTo(near)>nearWp*nearWp) {
+            if(near!=wayPath.last()) {
+              wayPath = owner.wayTo(*this,*near);
+              if(wayPath.first()!=nullptr) {
+                go2.set(wayPath.first(), GT_Way);
+                return false;
+                }
+              }
+            else if(go2.flag==GT_Way) {
+              return false;
+              }
+            }
           }
         }
       }
@@ -2895,6 +2993,7 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
   // oCNpc::OnDamage_Anim of the original: the stumble and the flight
   auto anim = [&] {
   if(hitResult.hasHit) {
+    ++fightHitsSinceJump()[this];   // the rhythm of the jump back of the monsters (implAttack)
     auto state = bodyStateMasked();
     if(interactive()==nullptr && ((state&BS_FLAG_INTERRUPTABLE)!=BS_NONE || state==BS_RUN || state==BS_NONE)) {
       //NONE/RUN requires for monsters like waran
@@ -4253,7 +4352,10 @@ bool Npc::startState(ScriptFn id, std::string_view wp, gtime endTime, bool noFin
     return false;
 
   if(aiState.funcIni==id) {
-    if(!noFinalize) {
+    // B_AssessDamage / ZS_Attack_Loop turn the attacker to another target with B_ClearPerceptions + AI_StartState(ZS_Attack): on the
+    // PC the init runs anew and gives the perceptions back. Here the same state was skipped, the perceptions stayed off and the
+    // character no longer answered any blow (with Union)
+    if(!noFinalize || (Camera::unionRuns() && isAttackState(id))) {
       // NOTE: B_AssessQuietSound can cause soft-lock on npc without this
       aiState.started = false;
       }
@@ -4369,6 +4471,20 @@ bool Npc::isAmbientAnimalState() const {
   return sym!=nullptr && sym->name().rfind("ZS_MM_RTN_",0)==0;
   }
 
+bool Npc::isAttackState(const ScriptFn& fn) const {
+  if(!fn.isValid())
+    return false;
+  auto& sc = owner.script();
+  static const GameScript* of = nullptr;
+  static size_t attack = size_t(-1), mmAttack = size_t(-1);
+  if(of!=&sc) {
+    of       = &sc;
+    attack   = sc.findSymbolIndex("ZS_ATTACK");
+    mmAttack = sc.findSymbolIndex("ZS_MM_ATTACK");
+    }
+  return fn.ptr==attack || fn.ptr==mmAttack;
+  }
+
 void Npc::tickRoutine() {
   tickLooseWeapon();
 
@@ -4414,6 +4530,10 @@ void Npc::tickRoutine() {
     // (ZS_MM_Rtn_Roam, _Rest, ...) play their animations of sniffing and scratching with Hlp_Random(1000)<=5 per call: once a second
     // the rats of the ship in CoM stood still for minutes. Near the player and without a target they are called every frame, as there.
     if(aiPolicy==NpcProcessPolicy::AiNormal && currentTarget==nullptr && isAmbientAnimalState())
+      aiState.loopNextTime = owner.tickCount();
+    // With Union the loop of the attack states runs every frame too, as on the PC (B_SelectSpell of a mage every 22 ms; here once
+    // per perception time, ~250 ms: the monsters and the mages waited between their decisions)
+    if(Camera::unionRuns() && aiPolicy==NpcProcessPolicy::AiNormal && isAttackState())
       aiState.loopNextTime = owner.tickCount();
 
     // The character that warns the player about the weapon (ZS_AssessFighter) waits for the perception of the removed weapon. The perception
