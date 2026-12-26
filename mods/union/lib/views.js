@@ -306,6 +306,13 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         /// the plugin that runs now, the windows that it makes are its own
         by(name) { maker = name; },
         hasCursor: () => hasCursor() || drawnCursor,
+        /// for the log: the windows with a cursor, where they are
+        cursors() {
+            const out = [];
+            for (const [ptr, v] of views) if (blitName(ptr).back.includes("CURSOR"))
+                out.push(`${v.back} ${v.owner === screenPtr ? "on the screen" : v.owner === 0 ? "nowhere" : "in a window"}${gone.has(ptr) ? ", closed by the player" : ""}${hidden.has(v.maker) ? ", hidden" : ""}`);
+            return out.slice(0, 4).join("; ") || "none";
+        },
         /// for the log: the big pictures that the plugins have drawn in the last frame, the biggest first
         pictures() {
             const big = lastDrawn.filter(i => i.area > VIRTUAL * VIRTUAL / 64).sort((a, b) => b.area - a.area);

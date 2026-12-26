@@ -30,7 +30,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
     function putFloat(ptr, s, at, value) { if (s.get(at) !== value) { s.set(at, value); f32(ptr + at, value); } }
     function putText(ptr, s, at, value) { if (at !== undefined && s.get(at) !== value) { s.set(at, value); makeText(ptr + at, value || ""); } }
 
-    let acts = 0;                                            // how many times a plugin has changed something in the game
+    let acts = 0, equips = 0;                                            // how many times a plugin has changed something in the game
 
     // --- objects that are only there: a plugin asks for them, nothing of the game is in them
     let worldPtr = 0, gamePtr = 0, infoPtr = 0, timerPtr = 0, ticker = 0;
@@ -763,8 +763,9 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         equip(self, item) {
             const c = character(self), i = items.get(item);
             if (c === undefined || i === undefined || !c.useItem) return 0;
-            const active = (u32(item + I.flags) & ITEM_ACTIVE) !== 0;
-            if (wears(c, i.instance) !== active) return 0;
+            const active = (u32(item + I.flags) & ITEM_ACTIVE) !== 0, on = wears(c, i.instance);
+            if (c === game.player && equips < 20) { ++equips; log(`oCNpc::Equip by a plugin for the hero: ${i.instance}, active for the plugin: ${active ? "yes" : "no"}, worn: ${on ? "yes" : "no"}: ${on !== active ? "nothing to do" : active ? "taken off" : "put on"}`); }
+            if (on !== active) return 0;
             ++acts;
             c.useItem(i.instance);
             return 0;

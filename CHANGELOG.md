@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.46: log zbroi i kursora wtyczki
+
+- Bohater dalej traci zbroję: gra zakłada `ITAR_HER_M` i zaraz ją zdejmuje. Log podaje teraz każde `oCNpc::Equip` wtyczki
+  dla bohatera (co wtyczka widzi, co bohater nosi, co zrobiono) i każdą zmianę zbroi bohatera.
+- Przy stole sterowanie już znika, ale dotyk nic nie wybiera: menu New Balance czyta miejsce kliknięcia ze swojego kursora,
+  a ten się nie pokazuje. Log podaje okna z kursorem wtyczki (na ekranie, nigdzie, zamknięte) i ustawienia myszy wtyczek
+  (`[AST] bToggleCraftMouse`).
+
 ### 0.9.45 + APK: zbroja zostaje na bohaterze, sterowanie znika przy stole alchemicznym
 
 - Zbroja: oryginalny `oCNpc::Equip` zdejmuje przedmiot, który jest aktywny, a zakłada nieaktywny. W 0.9.44 przedmiot

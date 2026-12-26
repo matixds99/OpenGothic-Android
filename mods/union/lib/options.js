@@ -7,7 +7,7 @@ const OURS = new Set(["GAME", "VIDEO", "SOUND", "KEYS", "ENGINE", "INTERNAL", "P
 const DIR_SYSTEM = 0, DIR_SAVEGAMES = 2;
 
 /// `store` keeps {"SECTION.key": value} and what the plugins take without one (seen)
-function createOptions({ union, option, text, makeText, store }) {
+function createOptions({ union, option, text, makeText, store, log = null }) {
     const known = new Map();            // "SECTION.key" -> {section, key, kind, normal, value}
     const bits = new DataView(new ArrayBuffer(4));
     const toFloat = v => { bits.setUint32(0, v); return bits.getFloat32(0); };
@@ -30,6 +30,8 @@ function createOptions({ union, option, text, makeText, store }) {
         const set = find(section, key);
         const value = set === undefined ? normal : kind === "text" ? set : kind === "bool" ? number(set) !== 0 : kind === "int" ? Math.trunc(number(set)) : number(set);
         store.seen(id, normal);
+        // for the log: the settings of the mouse of the plugins (the menus of crafting of New Balance want bToggleCraftMouse)
+        if (!known.has(id) && /mouse|cursor/i.test(key) && log) log(`the setting [${section}] ${key} of a plugin: ${value} (${set === undefined ? "not set, what the plugin takes" : "set"})`);
         known.set(id, { id, section, key, kind, normal, value });
         show(section, key, kind, value);
         return value;

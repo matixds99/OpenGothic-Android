@@ -58,7 +58,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const characters = { get: ptr => objects.character(ptr), has: ptr => objects.character(ptr) !== undefined };
     const symbols = createSymbols({ union, scripts, answer: objects.answer, objects, makeText, setText, textOf: zstring, parserPtr: engine.parser.object, callFunc: engine.parser.callFunc });
     const externals = createExternals({ union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed });
-    const options = createOptions({ union, option: engine.option, text: zstring, makeText, store });
+    const options = createOptions({ union, option: engine.option, text: zstring, makeText, store, log });
     objects.settings.find = options.find;
     const pointer = createPointer({ union, display, views, busy: () => objects.heroUsesMob() });
     const hooks = createHooks({ union, gothic, objects, views, makeText, setText, textOf: zstring, answers, trace, nameOf: address => nameOf(address) || `0x${address.toString(16).toUpperCase()}`, watch, wrap, guarded: (place, value, fn) => guarded(place, value, fn), log,
