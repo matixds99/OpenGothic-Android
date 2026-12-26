@@ -7,6 +7,7 @@
 #include <Tempest/Application>
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 
 #include "scripting/gameapi.h"
 #include "utils/gthfont.h"
@@ -318,10 +319,17 @@ void DialogMenu::dialogCamera(Camera& camera) {
       } else {
       float l = p0.length();
       float a = 0;
-      if(curentIsPl) {
-        a = other->rotation()-45;
+      // the direction from one to the other, not where they look: a character that a mod does not turn to the other (or that
+      // stands aside, as Xardas of New Balance) would put the camera at a wall. When they face each other it is the same angle
+      const float toPl    = 180.f*std::atan2( p0.z, p0.x)/float(M_PI);   // the partner faces the player so
+      const float toOther = 180.f*std::atan2(-p0.z,-p0.x)/float(M_PI);   // the player faces the partner so
+      if(p0.x==0.f && p0.z==0.f) {
+        a = curentIsPl ? other->rotation()-45 : pl->rotation()+45;
+        }
+      else if(curentIsPl) {
+        a = toPl-45;
         } else {
-        a = pl->rotation()+45;
+        a = toOther+45;
         }
 
       camera.setDialogDistance(l);

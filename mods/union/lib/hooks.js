@@ -18,7 +18,7 @@ const SITES = require("./sites.js");
 /// question in QUESTION_MS (OWN_MS when it is about the character alone) gets the same answer without the plugins, and after QUESTIONS of them in a frame the game answers itself.
 /// `often`: the game comes there in every frame while it lasts (a message of the AI runs until it is done). The questions, the functions
 /// of the scripts and these places get BUDGET ms of a frame: after it the game does them itself in that frame, so the hooks do not make
-/// the game slow. When the hooks have let the game do such a place, the same character comes to them again after OFTEN_MS. Every 5 s the log tells how long the hooks have taken, when it was much
+/// the game slow. The game does such a place also when a hook has done it itself (its animations of the old engine are not here), and the same character comes to them again after OFTEN_MS. Every 5 s the log tells how long the hooks have taken, when it was much
 /// `this`: the object of the function when it is not the character: an object of the engine ("game", "gameManager", "savegameManager",
 /// "infoManager", "dialogChoice", "documentManager"), or one that is made of the arguments of the game for the call ("spell": the
 /// oCSpell of the caster, "trigger": an oCTriggerChangeLevel). More kinds of `args`: "self" the character, "float:N" a number with a
@@ -114,9 +114,6 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     const BUDGET = 6;                                        // ms of a frame for the questions, the scripts and the places that come often
     const answered = new Map();                              // a question -> the answer
     const lastOften = new Map();                             // a place that comes often and a character -> when the hooks let the game do it
-    const STUCK_MS = 2000;                                   // a hook that keeps the game from such a place so long: the game does it
-    const holding = new Map();                               // a place that comes often and a character -> since when the hooks keep the game from it
-    let keptCleared = 0;
     // the time: a clock of whole ms, the sum of many calls is right on the average
     const clock = () => Date.now();
     let depth = 0, spent = 0, cleared = 0, windowAt = 0, skipped = 0;
@@ -368,23 +365,12 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             often = `${s.address} ${self.serial === undefined ? self.id : self.serial}`;
             const at = lastOften.get(often);
             if (at !== undefined && clock() - at < OFTEN_MS) { ++skipped; return undefined; }
-            // a hook that says "not done" and keeps the game from it in every frame: it needs a part of the old engine that is not here
-            // (the animations of its model), the character would stay so. The game does it itself
-            const since = holding.get(often);
-            if (since !== undefined && clock() - since >= STUCK_MS) {
-                if (!s.stuckTold) { s.stuckTold = true; log(`the hook of ${s.name} keeps the game from it and does not end it (${STUCK_MS / 1000} s): the game does it itself`); }
-                ++skipped;
-                return undefined;
-            }
             const game = original;
             original = (...a) => { letGame = true; return game(...a); };
         }
         const r = timed(s, () => askPlace(s, self, args, original));
         if (question !== null && r !== undefined) answered.set(question, { r, at: clock() });
-        if (often !== null) {
-            if (letGame) { lastOften.set(often, clock()); holding.delete(often); }
-            else { lastOften.delete(often); if (r === 0) { if (!holding.has(often)) holding.set(often, clock()); } else holding.delete(often); }
-        }
+        if (often !== null) { if (letGame) lastOften.set(often, clock()); else lastOften.delete(often); }
         return r;
     }
 
@@ -445,6 +431,9 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             for (const p of painted) objects.collectOf(p);
             ++s.used;
             if (s.must && !call.ran) { call.ran = true; call.result = run(all) >>> 0; }
+            // a message of the AI that the hook has done itself: its own animations of the model of the old engine are not here, the
+            // game plays its own, and its result tells whether the message is over
+            if (s.often && !call.ran) { call.ran = true; call.result = run(all) >>> 0; return call.result | 0; }
             if (s.result === "void") return call.ran ? call.result | 0 : 0;
             return s.result === "bool" ? (r !== 0 ? 1 : 0) : r | 0;
         });
@@ -496,7 +485,6 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     function nextFrame() {
         const now = clock();
         if (now - cleared >= OWN_MS) { answered.clear(); lastOften.clear(); cleared = now; }
-        if (now - keptCleared >= 5 * STUCK_MS) { holding.clear(); keptCleared = now; }
         for (const s of sites) s.asked = 0;
         spent = 0;
         if (windowAt === 0) windowAt = now;

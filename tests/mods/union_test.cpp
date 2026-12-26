@@ -990,12 +990,12 @@ int main(int argc, char** argv) {
   CHECK(evaluate("const nowOf = Date.now; let at = 1000, runs = 0; Date.now = () => at;"
                  "const rw = n => String(wrapped['oCNpc::EV_RemoveWeapon'](testNpc(n,{}), [3, null, '', 0, 0], () => { ++runs; return 0; }));"
                  "const order = [rw(5), rw(5), rw(6)]; at += 600; order.push(rw(5)); Date.now = nowOf; order.join(' ') + ' ' + runs")=="0 undefined 0 0 3");
-  // a hook that keeps the game from it and never ends it: after 2 s the game does it itself
+  // a hook that does the message itself and never ends it (it needs the animations of the old engine): the game does it, its result
+  // tells whether the message is over; then the same character comes to the hook after 500 ms
   restart({{"STUCK.DLL",fakeDll(RemoveStuck)}});
   CHECK(evaluate("const nowOf2 = Date.now; let at2 = 1000, runs2 = 0; Date.now = () => at2;"
                  "const rw2 = () => String(wrapped['oCNpc::EV_RemoveWeapon'](testNpc(5,{}), [3, null, '', 0, 0], () => { ++runs2; return 1; }));"
-                 "const order2 = [rw2(), rw2()]; at2 += 2100; order2.push(rw2()); Date.now = nowOf2; order2.join(' ') + ' ' + runs2")=="0 0 undefined 0");
-  CHECK(logged("the hook of oCNpc::EV_RemoveWeapon keeps the game from it and does not end it (2 s): the game does it itself"));
+                 "const order2 = [rw2(), rw2()]; at2 += 600; order2.push(rw2()); Date.now = nowOf2; order2.join(' ') + ' ' + runs2")=="1 undefined 1 2");
   // ChangeAttribute: the hook gives another value to the original, the game gets it
   restart({{"ATTRIBUTE.DLL",fakeDll(ChangeAttribute)}});
   CHECK(logged("the hook of oCNpc::ChangeAttribute runs when the game does the same"));

@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.25: kamera rozmowy, rozkazy AI zawsze w grze
+
+- Log 0.9.24 (New Balance): łachmany są (hak `EquipArmor` dla bohatera oddaje zakładanie grze), ale kamera w rozmowie z Xardasem
+  patrzy w ściany, a `EV_RemoveWeapon` dalej 1200 razy na sekundę.
+- `common/ui/dialogmenu.cpp` (nowy APK): kamera rozmowy liczy kąt z kierunku jednej postaci do drugiej, a nie z tego, gdzie patrzą.
+  Postać, która nie odwraca się do rozmówcy (albo stoi z boku), stawiała kamerę przy ścianie. Gdy patrzą na siebie, kąt jest ten sam
+  co wcześniej, więc gra bez modów wygląda tak samo.
+- `lib/hooks.js`: rozkaz AI (`often`), który hak zrobił sam, gra robi i tak, a jej wynik mówi, czy rozkaz się skończył. Hak potrzebuje
+  animacji modelu starego silnika, których tu nie ma: postać zostawała z bronią, a gra pytała w każdej klatce. Teraz ta sama postać
+  wraca do haków co 500 ms. Zamiast tego, co było w 0.9.24 (gra po 2 s).
+- Test (`tests/mods/union_test.cpp`): hak, który robi rozkaz sam i go nie kończy.
+
 ### 0.9.24: rozkazy AI, których hak nie kończy; log haka dla bohatera
 
 - Log 0.9.23 (New Balance): `EV_RemoveWeapon` dalej 1300 razy na sekundę. Hak wtyczki robi tę wiadomość sam (animacje modelu
