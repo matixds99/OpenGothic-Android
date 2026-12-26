@@ -5,6 +5,15 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.29: broń bohatera dla wtyczek (część UNION_ABI+0x1F2520)
+
+- Część New Balance `UNION_ABI.DLL+0x1F2520` (co klatkę rysuje okno z tekstami i kolorami, m.in. o broni bohatera) pyta
+  `oCNpc::GetEquippedMeleeWeapon` i `oCNpc::GetEquippedRangedWeapon`. Nie miały odpowiedzi i biegły w kodzie gry na obiektach
+  wtyczek; potem kopia tekstu czytała pod 0x278 i ta część się wyłączała. Teraz odpowiadają rzeczy założone przez bohatera (i postać
+  w fokusie): broń biała, broń dystansowa, a `oCNpc::GetEquippedArmor` pancerz zamiast 0 (`lib/objects.js`, `lib/tables.js`).
+- APK: błąd w kodzie gry pokazuje też miejsce wtyczki, które go wywołało (pierwszy adres DLL na stosie), bo funkcje gry nie mają
+  ramek i ślad pomijał to miejsce (`common/union/unionvm.cpp`).
+
 ### 0.9.28: kolejne haki — wybór w rozmowie, upadek, śmierć
 
 - Log: kamera i łachmany działają, klatka 23–26 ms (było 46–52 ms).

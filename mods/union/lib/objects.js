@@ -559,7 +559,14 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         answer("oCNpcInventory::IsIn", "zSTRING", (self, name, n) => { const t = textOf(name); return enough(find(self - N.inventory2, i => sameName(i, t)), n); });
         answer("oCNpc::CreateItems", "", (self, index, n) => { const s = nameOf(index | 0); if (s !== "") add(self, s, n); return 0; });
         answer("oCNpcInventory::GetNumItemsInCategory", "", self => bagOf(self - N.inventory2).length);
-        for (const n of ["oCNpc::GetSlotItem", "oCNpc::GetRightHand", "oCNpc::GetLeftHand", "oCNpc::GetEquippedArmor"]) answer(n, "", () => 0);
+        for (const n of ["oCNpc::GetSlotItem", "oCNpc::GetRightHand", "oCNpc::GetLeftHand"]) answer(n, "", () => 0);
+        // the worn things of the hero and of the one in the focus (the window of New Balance draws the weapons of the hero). They ran
+        // in the program of the game on the objects of the plugins: what they gave was no item
+        const ITM_CAT_NF = 1 << 1, ITM_CAT_FF = 1 << 2;
+        const worn = category => self => { const i = bagOf(self).find(i => i.equipped && ((i.category | 0) & category) !== 0); return i === undefined ? 0 : i.ptr; };
+        answer("oCNpc::GetEquippedMeleeWeapon", "", worn(ITM_CAT_NF));
+        answer("oCNpc::GetEquippedRangedWeapon", "", worn(ITM_CAT_FF));
+        answer("oCNpc::GetEquippedArmor", "", worn(ITM_CAT_ARMOR));
         answer("oCItem::GetName", "", (self, at) => give(at, textOf(self + I.name)));
         answer("oCItem::GetInstanceName", "", (self, at) => give(at, items.has(self) ? items.get(self).instance : ""));
 

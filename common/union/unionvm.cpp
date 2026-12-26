@@ -560,6 +560,18 @@ std::string Vm::callers() const {
   // a call of a function that is not there: who has called is still on the top of the stack
   if(!mem.isMapped(cpu.s.eip) && mem.isMapped(cpu.s.r[X86Cpu::ESP],4))
     ret += " < "+place(mem.read<uint32_t>(cpu.s.r[X86Cpu::ESP]));
+  // in the program of the game (its functions have no frames): the call of a plugin is among the first words of the stack, the frames
+  // would show only the one that has called that plugin
+  else if(cpu.s.eip<DllBegin) {
+    const ptr32_t esp = cpu.s.r[X86Cpu::ESP];
+    for(uint32_t i=0; i<12 && mem.isMapped(esp+i*4,4); ++i) {
+      const auto w = mem.read<uint32_t>(esp+i*4);
+      if(w>=DllBegin && w<nextDll) {
+        ret += " < "+place(w)+" (on the stack)";
+        break;
+        }
+      }
+    }
   for(int i=0; i<Callers; ++i) {
     if(at<StackTop-StackSize || at>StackTop-8 || at%4!=0)
       break;
