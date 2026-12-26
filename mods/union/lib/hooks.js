@@ -81,6 +81,7 @@ const CALLS = [
     { name: "CGameManager::Write_Savegame", place: "CGameManager::Write_Savegame", this: "gameManager", args: ["int:0"], result: "void" },
     { name: "oCSavegameManager::SetAndWriteSavegame", place: "oCSavegameManager::SetAndWriteSavegame", this: "savegameManager", args: ["int:0", "saveinfo"], result: "void" },
     { name: "oCGame::CallScriptInit", place: "oCGame::CallScriptInit", this: "game", args: [], result: "void" },
+    { name: "oCGame::CallScriptStartup", place: "oCGame::CallScriptStartup", this: "game", args: [], result: "void" },
     { name: "oCTriggerChangeLevel::TriggerTarget", place: "oCTriggerChangeLevel::TriggerTarget", this: "trigger", args: ["self"], result: "void" },
     { name: "oCInformationManager::CollectChoices", place: "oCInformationManager::CollectChoices", this: "infoManager", args: ["info"], result: "int" },
     { name: "zCViewDialogChoice::AddChoice", place: "zCViewDialogChoice::AddChoice", this: "dialogChoice", args: ["text:0", "int:1"], result: "void" },
@@ -88,6 +89,10 @@ const CALLS = [
     { name: "oCInformationManager::OnTradeBegin", place: "oCInformationManager::OnTradeBegin", this: "infoManager", args: [], result: "void" },
     { name: "oCDocumentManager::Show", external: "Doc_Show", this: "documentManager", args: ["int:0"], result: "void" },
     { name: "oCGame::OpenLoadscreen", event: "game:loading" },
+    // 0.9.42: a key of the keyboard in the game (the keys of the plugins: New Balance): first the manager of the game, then the game,
+    // as in the original; a hook that gives 1 has used the key. The game does its own work of the key as before
+    { name: "CGameManager::HandleEvent", event: "key:down" },
+    { name: "oCGame::HandleEvent", event: "key:down" },
     // 0.9.38: small places that a player sees: a talk, a dead body, a dropped item, a teleport, the best weapon, an overlay, the pause
     { name: "oCNpc::CanBeTalkedTo", place: "oCNpc::CanBeTalkedTo", args: [], result: "bool" },
     { name: "oCNpc::OpenDeadNpc", place: "oCNpc::OpenDeadNpc", args: [], result: "void" },
@@ -417,7 +422,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             if (s.external !== undefined && !watch(s.external, hooked ? (args, result) => fromScripts(s, args, result) : null)) continue;
             if (s.place !== undefined && !wrap(s.place, hooked ? (self, args, original) => fromPlace(s, self, args, original) : null)) continue;
             s.on = hooked;
-            if (hooked) log(`the hook of ${s.name} runs when the game ${s.external ? `calls ${s.external}` : s.place ? "does the same" : "opens the loading screen"}`);
+            if (hooked) log(`the hook of ${s.name} runs when the game ${s.external ? `calls ${s.external}` : s.place ? "does the same" : s.event === "key:down" ? "gets a key" : "opens the loading screen"}`);
         }
     }
 
@@ -573,6 +578,26 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
         });
     }
 
+    /// key:down: the hooks of CGameManager::HandleEvent and oCGame::HandleEvent get the key of DirectInput (DIK_*), in a world only.
+    /// The first one that gives 1 has used it (the original of both gives 0: the game does the keys itself)
+    function key(dik) {
+        if (dik === 0) return false;
+        const game = objects.gamePtr();
+        if (game === 0) return false;
+        for (const [name, self] of [["CGameManager::HandleEvent", () => objects.engineObject ? objects.engineObject("gameManager") : 0], ["oCGame::HandleEvent", () => game]]) {
+            const s = byName.get(name);
+            if (s === undefined || !s.on) continue;
+            const used = guarded(s.name, 0, () => {
+                const p = self();
+                if (p === 0) return 0;
+                ++s.used;
+                return union.call(s.address, p, dik) | 0;
+            });
+            if (used !== 0) return true;
+        }
+        return false;
+    }
+
     /// game:loading {world, gameStart, picture}: the hooks of oCGame::OpenLoadscreen may put another picture into the window
     function loading(e) {
         const s = byName.get("oCGame::OpenLoadscreen");
@@ -634,7 +659,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     }
 
     return {
-        define, refresh, stop, isServed, loading, nextFrame,
+        define, refresh, stop, isServed, loading, key, nextFrame,
         /// {name, on, used} of every place
         list: () => sites.map(({ name, on, used, external, event }) => ({ name, on, used, by: external || event })),
         nameOf: address => { const s = sites.find(x => x.address === address); return s === undefined ? null : s.name; }

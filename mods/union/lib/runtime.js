@@ -109,6 +109,8 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         union.define(game.keyToggled, { args: 1 }, (self, key) => pointer.isToggled(key) ? 1 : 0);
         objects.answer("zCInput_Win32::GetMouseButtonPressedLeft", "", () => pointer.isDown(LEFT) ? 1 : 0);
         objects.answer("zCInput_Win32::GetMouseButtonPressedRight", "", () => 0);
+        // zCInput::GetState(key): how much a key is pressed, 1 or 0 for the keys of the keyboard
+        objects.answer("zCInput_Win32::GetState", "", (self, key) => pointer.isDown(key & 0xFFFF) ? 1 : 0, true);
 
         // the scripts of the game
         symbols.define();

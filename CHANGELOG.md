@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.42 + APK: klawiatura dla wtyczek Uniona, `oCGame::CallScriptStartup`
+
+- Klawiatura, tylko w JS. Do tej pory wtyczki zawsze widziały puszczony klawisz, więc skróty New Balance nie działały:
+  - `zCInput::KeyPressed` i `GetState` mówią, czy klawisz jest wciśnięty;
+  - `KeyToggled` mówi, czy klawisz wciśnięto w tej klatce wtyczek.
+  Klawisze gry są zamieniane na kody DirectInput (`DIK_*`) w `lib/pointer.js`.
+- Haki `CGameManager::HandleEvent` i `oCGame::HandleEvent` dostają klawisz wciśnięty w świecie, w kolejności jak w
+  oryginale. Klawisz, którego hak użył, nie trafia już do modów. Gra obsługuje klawisze jak dotąd.
+- Nowe miejsce silnika `oCGame::CallScriptStartup`: skrypty `STARTUP_` świata przy pierwszym wejściu.
+- Test `tests/js/union_keys.test.js`.
+
 ### 0.9.41 + APK: przedmioty w ręce, zakładanie przez AI, przerwanie moba, usuwanie postaci
 
 - Nowe miejsca silnika (most):

@@ -81,6 +81,8 @@ the same. When a plugin has hooked one of them (`union.isPatched` at its begin),
 | `oCNpc::EV_EquipItem` | `AI_EquipArmor`: the message `oCMsgManipulate` with the name of the armor |
 | `oCMobInter::InterruptInteraction` | a character is taken off a mob at once (a hit, a teleport, a cutscene); the mob is `this` as for the other hooks of the mobs, the game does it after the hooks (`must`) |
 | `oCSpawnManager::DeleteNpc` | a character goes away from the world (`Wld_RemoveNpc`...); the game takes it away after the hooks (`must`) |
+| `CGameManager::HandleEvent`, `oCGame::HandleEvent` | a key of the keyboard in a world (`key:down`), as the key of DirectInput (`DIK_*`): first the manager of the game, then the game; a hook that gives 1 has used the key (the mods do not get it then). The game does its own work of the key as before. The plugins ask the keys too: `zCInput::KeyPressed`, `KeyToggled` (pressed in this frame of the plugins) and `GetState` give the keys of the keyboard (lib/pointer.js) |
+| `oCGame::CallScriptStartup` | the scripts `STARTUP_` of a world, the first time (inside `oCGame::CallScriptInit`) |
 | `oCGame::Pause`, `oCGame::Unpause`, `oCGame::CloseLoadscreen` | the game stops (a menu, the screen of a chapter) and goes on, the loading screen closes: the hooks are told, the game does it itself |
 | `oCNpc::EV_DrawWeapon`, `EV_RemoveWeapon` | a character draws a weapon, a bow, a spell or its fists, and puts it away (the player and the AI): the message `oCMsgWeapon` is made for the hooks |
 | `oCNpc::EV_AttackForward`, `EV_AttackLeft`, `EV_AttackRight`, `EV_AttackRun`, `EV_Parade`, `EV_ShootAt` | a blow forward, left, right, in a run, a parade, a shot (`Npc::doAttack`, `Npc::shootBow`): `oCMsgAttack` with the target |

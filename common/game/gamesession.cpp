@@ -21,6 +21,8 @@
 
 // oCGame::CallScriptInit of the original: the scripts STARTUP_ and INIT_ of a world
 static Scripting::Place callScriptInitPlace("oCGame::CallScriptInit","");
+// oCGame::CallScriptStartup: the scripts STARTUP_ of a world, the first time only
+static Scripting::Place callScriptStartupPlace("oCGame::CallScriptStartup","");
 
 using namespace Tempest;
 
@@ -568,12 +570,15 @@ void GameSession::implInitScripts(bool firstTime, bool afterLoad) {
   auto name  = (dot==std::string::npos ? wname : wname.substr(0,dot));
 
   if(firstTime) {
-    if(vm->hasSymbolName("startup_global"))
-      vm->getVm().call_function("startup_global");
+    callScriptStartupPlace(nullptr,{},[&] {
+      if(vm->hasSymbolName("startup_global"))
+        vm->getVm().call_function("startup_global");
 
-    string_frm startup("startup_", name);
-    if(vm->hasSymbolName(startup))
-      vm->getVm().call_function(startup);
+      string_frm startup("startup_", name);
+      if(vm->hasSymbolName(startup))
+        vm->getVm().call_function(startup);
+      return 0;
+      });
     }
 
   if(vm->hasSymbolName("init_global"))

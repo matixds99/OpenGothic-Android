@@ -1,0 +1,31 @@
+// The keys of the keyboard for the plugins of Union (mods/union/lib/pointer.js): zCInput::KeyPressed, KeyToggled, GetState
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert");
+
+test("the keys of the keyboard are the keys of DirectInput of the plugins", () => {
+    const down = new Set(["Q", "Shift"]);
+    globalThis.input = { isDown: name => down.has(name) };
+    try {
+        const { createPointer, dikOf } = require("../../mods/union/lib/pointer.js");
+        assert.strictEqual(dikOf("Escape"), 0x01);
+        assert.strictEqual(dikOf("F1"), 0x3B);
+        assert.strictEqual(dikOf("A"), 0x1E);
+        assert.strictEqual(dikOf("M"), 0x32);
+        assert.strictEqual(dikOf("9"), 0x0A);
+        assert.strictEqual(dikOf("Enter?"), 0);
+        const p = createPointer({ union: {}, display: { size: () => ({}) }, views: { hasCursor: () => false, hasWindow: () => false } });
+        assert.ok(p.isDown(0x10), "Q is down");
+        assert.ok(p.isDown(0x36), "the right Shift is the Shift");
+        assert.ok(!p.isDown(0x11), "W is up");
+        // a key pressed: toggled in the next frame of the plugins only, and not a key of a window
+        assert.strictEqual(p.key("E"), false);
+        assert.ok(!p.isToggled(0x12));
+        p.next();
+        assert.ok(p.isToggled(0x12));
+        p.next();
+        assert.ok(!p.isToggled(0x12));
+    } finally {
+        delete globalThis.input;
+    }
+});

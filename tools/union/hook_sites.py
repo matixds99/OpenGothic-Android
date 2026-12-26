@@ -36,6 +36,7 @@ SITES = {
     "oCMobLockable::PickLock": "", "oCMobContainer::Open": "",
     "oCNpc::EV_InsertInteractItem": "", "oCNpc::EV_ExchangeInteractItem": "", "oCNpc::EV_DestroyInteractItem": "",
     "oCNpc::EV_EquipItem": "", "oCMobInter::InterruptInteraction": "", "oCSpawnManager::DeleteNpc": "",
+    "CGameManager::HandleEvent": "", "oCGame::HandleEvent": "", "oCGame::CallScriptStartup": "",
 }
 # the objects that are made for the hooks (lib/hooks.js): the fields of the class itself, its size and its table of virtual functions.
 # The fields of the base zCEventMessage (subType) are in its own row

@@ -86,6 +86,9 @@ exports.G2 = {
         "oCNpc::EV_EquipItem": [0x755580, 1, "(oCMsgManipulate *)"],
         "oCMobInter::InterruptInteraction": [0x720CE0, 1, "(oCNpc *)"],
         "oCSpawnManager::DeleteNpc": [0x779690, 1, "(oCNpc *)"],
+        "CGameManager::HandleEvent": [0x42AD50, 1, "(int)"],
+        "oCGame::HandleEvent": [0x6FC170, 1, "(int)"],
+        "oCGame::CallScriptStartup": [0x6C1C70, 0, "(void)"],
     },
     fields: { oCGame_load_screen: 0x80, oCInformationManager_Info: 0x28, zFILE_FILE_dir: 0x10, zFILE_FILE_drive: 0x24, zFILE_FILE_filename: 0x38, zFILE_FILE_ext: 0x4C, zFILE_FILE_complete_path: 0x60, zFILE_FILE_complete_directory: 0x74, zFILE_FILE_error: 0x88, zFILE_FILE_file_handle: 0x8C, zFILE_FILE_file_mode: 0x90, zFILE_VDFS_vdfHandle: 0x2A0C, zFILE_FILE_size: 0x1BC, zFILE_VDFS_size: 0x2A34 },
     // class: {vtable, size, the places of the fields}
@@ -207,6 +210,9 @@ exports.G1 = {
         "oCNpc::EV_EquipItem": [0x6AF8B0, 1, "(oCMsgManipulate *)"],
         "oCMobInter::InterruptInteraction": [0x67F360, 1, "(oCNpc *)"],
         "oCSpawnManager::DeleteNpc": [0x6D0DE0, 1, "(oCNpc *)"],
+        "CGameManager::HandleEvent": [0x4293C0, 1, "(int)"],
+        "oCGame::HandleEvent": [0x65EEE0, 1, "(int)"],
+        "oCGame::CallScriptStartup": [0x637C10, 0, "(void)"],
     },
     fields: { oCGame_load_screen: 0x80, oCInformationManager_Info: 0x28, zFILE_FILE_dir: 0x10, zFILE_FILE_drive: 0x24, zFILE_FILE_filename: 0x38, zFILE_FILE_ext: 0x4C, zFILE_FILE_complete_path: 0x60, zFILE_FILE_complete_directory: 0x74, zFILE_FILE_error: 0x88, zFILE_FILE_file_handle: 0x8C, zFILE_FILE_file_mode: 0x90, zFILE_VDFS_vdfHandle: 0x2A0C, zFILE_FILE_size: 0x1BC, zFILE_VDFS_size: 0x2A34 },
     // class: {vtable, size, the places of the fields}

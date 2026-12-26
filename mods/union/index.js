@@ -3,6 +3,7 @@
 
 const engines = require("./lib/engines.js");
 const { createRuntime } = require("./lib/runtime.js");
+const { dikOf } = require("./lib/pointer.js");
 
 const engine = engines[GothicJS.game];
 const { createPages } = require("./lib/pages.js");
@@ -638,6 +639,8 @@ events.on("touch:pointer", e => { if (runtime !== null) runtime.pointer.touch(e)
 
 events.on("key:down", ({ key }) => {
     if (runtime !== null && runtime.pointer.key(key)) return;
+    // the keys of the plugins (CGameManager::HandleEvent, oCGame::HandleEvent): a key that a hook has used is not a key of the mods
+    if (runtime !== null && runtime.hooks.key(dikOf(key))) return;
     if (wisp !== null && key === "F5" && input.isDown("Shift")) wisp.key();
     if (bar !== null && key === "H" && input.isDown("Shift")) bar.key();
     if (tools !== null) tools.key(key);
