@@ -89,8 +89,9 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         // the engine has the category among the flags too (oCItem::HasFlag(ITM_CAT_ARMOR)); an armor without a place is worn on the body
         const category = i.category || 0;
         const wear = typeof i.wear === "number" ? i.wear : (category & ITM_CAT_ARMOR ? WEAR_TORSO : 0);
+        // written every time: a plugin changes the flags of the item itself (oCItem::SetFlag(ITEM_ACTIVE) in its own EquipItem)
         for (const [at, v] of [[I.instanz, s.get("index")], [I.amount, count], [I.mainflag, category], [I.flags, (i.flags || 0) | category | (i.equipped ? ITEM_ACTIVE : 0)], [I.value, i.value || 0], [I.wear, wear]])
-            if (at !== undefined) put(ptr, s, at, v);
+            if (at !== undefined) { s.set(at, v >>> 0); u32(ptr + at, v >>> 0); }
         // the conditions, when the game gives them (places.wrap: oCNpc::CanUse reads them)
         if (Array.isArray(i.condAtr)) for (let k = 0; k < 3; ++k) { put(ptr, s, I.cond_atr + k * 4, i.condAtr[k] | 0); put(ptr, s, I.cond_value + k * 4, (i.condValue || [])[k] | 0); }
         if (typeof i.magCircle === "number") put(ptr, s, I.mag_circle, i.magCircle);

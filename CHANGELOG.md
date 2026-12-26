@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.22: łachmany bohatera po dialogu, mniej pytań
+
+- Log 0.9.21: 38–44 ms na klatkę (0.9.20: 100 ms), ale `IsMonster` dalej zjadał czas klatki (8000 razy w 5 s), a bohater po rozmowie
+  z Xardasem (`AI_UnequipArmor`, potem `AI_EquipArmor`) zostawał bez łachmanów.
+- Przyczyna łachmanów: wtyczka sama zmienia flagi przedmiotu (`oCItem::SetFlag` i `ClearFlag(ITEM_ACTIVE)` w swoich `Equip` i
+  `RemoveItemEffects`). Obiekt przedmiotu był zapisywany tylko wtedy, gdy wartość w grze się zmieniła, więc w pamięci zostawało
+  „założony”. Hak `EquipArmor` widział założony przedmiot i go zdejmował zamiast założyć. Teraz pola przedmiotu są wpisywane przy
+  każdym wywołaniu.
+- Odpowiedź na pytanie o samą postać (`IsMonster`) jest ważna 2 s, inne pytania 250 ms.
+
 ### 0.9.21: haki nie spowalniają gry
 
 - Log 0.9.20 (New Balance, nowa gra): bez wywrotki i z ubraniami, ale 10 klatek na sekundę. Postacie liczyły się 90 ms na klatkę,

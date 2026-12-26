@@ -15,7 +15,7 @@ const SITES = require("./sites.js");
 ///            original go to the game (a hook of ChangeAttribute changes the value)
 ///  event     an event of the game (see `events` below)
 /// `result`: what it gives back, "int", "bool" or "void". `question`: it only answers (the game asks it many times in a frame): the same
-/// question in QUESTION_MS gets the same answer without the plugins, and after QUESTIONS of them in a frame the game answers itself.
+/// question in QUESTION_MS (OWN_MS when it is about the character alone) gets the same answer without the plugins, and after QUESTIONS of them in a frame the game answers itself.
 /// `often`: the game comes there in every frame while it lasts (a message of the AI runs until it is done). The questions, the functions
 /// of the scripts and these places get BUDGET ms of a frame: after it the game does them itself in that frame, so the hooks do not make
 /// the game slow. Every 5 s the log tells how long the hooks have taken, when it was much
@@ -109,6 +109,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     const DEEPEST = 8;
     const QUESTIONS = 120;                                  // in a frame, for each place
     const QUESTION_MS = 250;                                 // how long an answer to a question holds
+    const OWN_MS = 2000;                                     // the same for a question about the character alone (IsMonster)
     const BUDGET = 6;                                        // ms of a frame for the questions, the scripts and the places that come often
     const answered = new Map();                              // a question -> the answer
     // the time: a clock of whole ms, the sum of many calls is right on the average
@@ -351,12 +352,12 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             const who = c => isCharacter(c) ? (c.serial === undefined ? c.id : c.serial) : "-";
             question = `${s.address} ${who(self)} ${s.args.map(a => who(args[Number(a.split(":")[1])])).join(" ")}`;
             const known = answered.get(question);
-            if (known !== undefined) return known;
+            if (known !== undefined && clock() - known.at <= (s.args.length === 0 ? OWN_MS : QUESTION_MS)) return known.r;
             if (s.asked >= QUESTIONS) return undefined;
             s.asked = (s.asked || 0) + 1;
         }
         const r = timed(s, () => askPlace(s, self, args, original));
-        if (question !== null && r !== undefined) answered.set(question, r);
+        if (question !== null && r !== undefined) answered.set(question, { r, at: clock() });
         return r;
     }
 
@@ -456,7 +457,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     /// a new frame: the questions are asked again
     function nextFrame() {
         const now = clock();
-        if (now - cleared >= QUESTION_MS) { answered.clear(); cleared = now; }
+        if (now - cleared >= OWN_MS) { answered.clear(); cleared = now; }
         for (const s of sites) s.asked = 0;
         spent = 0;
         if (windowAt === 0) windowAt = now;
