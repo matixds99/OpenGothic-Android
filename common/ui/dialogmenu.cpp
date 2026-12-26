@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <array>
 
 #include "scripting/gameapi.h"
 #include "utils/gthfont.h"
@@ -25,8 +26,24 @@
 // the places of the dialog of the original (the hooks of the plugins, engineplace.h)
 static Scripting::Place collectChoicesPlace("oCInformationManager::CollectChoices","int,int,int,int,text");
 static Scripting::Place addChoicePlace     ("zCViewDialogChoice::AddChoice",       "text,int");
-static Scripting::Place onChoicePlace      ("oCInformationManager::OnChoice",      "text,int");
+static Scripting::Place onChoicePlace      ("oCInformationManager::OnChoice",      "text,int,int,int,int");
 static Scripting::Place onTradeBeginPlace  ("oCInformationManager::OnTradeBegin",  "");
+
+/// a choice of Info_AddChoice for the hooks: its text and function, the symbol of its info, its place in the list of the info and the
+/// count of the choices there (the hooks look for it in oCInfo.listChoices)
+static std::array<int32_t,3> choiceArgs(const GameScript::DlgChoice& e) {
+  int32_t instance = -1, index = 0, count = 1;
+  if(e.handle!=nullptr) {
+    instance = int32_t(e.handle->symbol_index());
+    count    = int32_t(std::max<size_t>(e.handle->choices.size(),1));
+    for(size_t i=0; i<e.handle->choices.size(); ++i)
+      if(e.handle->choices[i].function==int(e.scriptFn)) {
+        index = int32_t(i);
+        break;
+        }
+    }
+  return {instance,index,count};
+  }
 
 /// the choices are shown: the hooks of the plugins see each info (CollectChoices) and each line (AddChoice), which they may change
 static void showChoices(std::vector<GameScript::DlgChoice>& choice, Npc& other) {
@@ -721,10 +738,13 @@ void DialogMenu::onEntry(const GameScript::DlgChoice &e) {
     depth    = 1;
     dlgTrade = e.isTrade;
     except.push_back(e.scriptFn);
-    if(e.isSubChoice)
+    if(e.isSubChoice) {
       // oCInformationManager::OnChoice(oCInfoChoice) of the original: a choice of Info_AddChoice
-      onChoicePlace(nullptr,{e.title,int32_t(e.scriptFn)},[&] { Gothic::inst().dialogExec(e,*pl,*other); return 0; }); else
+      const auto c = choiceArgs(e);
+      onChoicePlace(nullptr,{e.title,int32_t(e.scriptFn),c[0],c[1],c[2]},[&] { Gothic::inst().dialogExec(e,*pl,*other); return 0; });
+      } else {
       Gothic::inst().dialogExec(e,*pl,*other);
+      }
 
     onDoneText();
     }

@@ -410,6 +410,8 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         answer("zCView::InsertBack", "zCTexture *", (self, texture) => texture === 0 ? 0 : union.call(engine.view.functions.insertBack, self, texture + N.objectName));
         answer("zCView::DefPrintwin", "", () => 0);
         answer("zSCtrlValue::~zSCtrlValue", "", () => 0);
+        // a hook of oCNpc::CreateFallDamage (New Balance) makes an oSDamageDescriptor on its stack and ends it: nothing of the engine to free
+        answer("oCNpc::oSDamageDescriptor::~oSDamageDescriptor", "", () => 0);
 
         // objects of the plugins themselves
         answer("zCClassDef::zCClassDef", "", (self, name, base, create, flags, size) => {
@@ -459,6 +461,13 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
             if (name === undefined) return 0;
             if (!anis.has(name)) { const a = union.alloc(0x100); anis.set(name, a); aniNames.set(a, name); }
             return anis.get(name);
+        });
+        // the number of an animation by its name (a hook of oCNpc::DoDie of New Balance asks whether the animation of the death runs): a
+        // name that is not in the list gets the next number
+        answer("zCModel::GetAniIDFromAniName", "", (self, name) => {
+            const n = textOf(name).toUpperCase();
+            const i = names.indexOf(n);
+            return i >= 0 ? i + 1 : names.push(n);
         });
         answer("zCModel::IsAniActive", "", (self, ani) => {
             const c = character(owners.get(self)), name = aniNames.get(ani);

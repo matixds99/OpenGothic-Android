@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.28: kolejne haki — wybór w rozmowie, upadek, śmierć
+
+- Log: kamera i łachmany działają, klatka 23–26 ms (było 46–52 ms).
+- `oCInformationManager::OnChoice` (New Balance): hak szuka wybranej odpowiedzi na liście kwestii, która trwa
+  (`oCInformationManager.Info`, `oCInfo.listChoices`) i czyta jej instancję. Tam było 0: odczyt pod 0x58 i hak wyłączony. Teraz
+  menedżer rozmów ma kwestię z listą odpowiedzi i symbolem kwestii (`lib/hooks.js`, `lib/tables.js`, `lib/sites.js`). Nowy APK
+  podaje symbol kwestii, miejsce odpowiedzi na liście i ich liczbę (`common/ui/dialogmenu.cpp`); ze starym APK lista ma jedną odpowiedź.
+- `oCNpc::CreateFallDamage`: hak tworzy `oSDamageDescriptor` i go kończy; destruktor (0x4962F0 w Gothic 2, 0x48D7C0 w Gothic 1) nie
+  miał odpowiedzi. Ma (`lib/objects.js`).
+- `oCNpc::DoDie`: hak pyta o numer animacji po nazwie (`zCModel::GetAniIDFromAniName`, 0x612070 / 0x47EC50), który biegł w kodzie
+  gry i czytał pod 0x0. Teraz odpowiada lista numerów animacji Uniona.
+
 ### APK: postacie daleko od bohatera rzadziej (tylko z Unionem)
 
 - Klatka New Balance to w większości postacie OpenGothic (33–62 ms): New Balance wstawia ich setki, a OpenGothic robił każdą w każdej

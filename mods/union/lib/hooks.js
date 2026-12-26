@@ -232,6 +232,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
         if (what === "choice") {
             const p = keep(`${key} choice`, (layouts.oCInfoChoice || { size: 0x18 }).size);
             setText2(p, "oCInfoChoice", "Text", args[0]); set(p, "oCInfoChoice", "Function", args[1]);
+            infoOfChoice(key, p, args);
             return p;
         }
         if (what === "saveinfo") {
@@ -241,6 +242,27 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             return p;
         }
         return 0;
+    }
+
+    /// oCInformationManager::OnChoice: the hooks look for the choice in the list of the info that runs (oCInformationManager.Info,
+    /// oCInfo.listChoices) and read its instance. That was 0: New Balance read at 0x58 and its hook was off. The args after the text and
+    /// the function: the symbol of the info, the place of the choice in its list, the count of the choices
+    function infoOfChoice(key, choice, args) {
+        const im = objects.engineObject ? objects.engineObject("infoManager") : 0;
+        if (im === 0 || fields.oCInformationManager === undefined || fields.oCInformationManager.Info === undefined) return;
+        const info = object("oCInfo", `${key} the info of the choice`);
+        if (info === 0) return;
+        set(info, "oCInfo", "instance", args[2] === undefined ? -1 : args[2]);
+        const count = Math.max(1, Math.min(64, args[4] | 0)), index = Math.max(0, Math.min(count - 1, args[3] | 0));
+        const nodes = keep(`${key} the list of the choices`, 8 * count);
+        const other = keep(`${key} another choice`, (layouts.oCInfoChoice || { size: 0x18 }).size);
+        for (let i = 0; i < count; ++i) {
+            union.u32(nodes + 8 * i, i === index ? choice : other);
+            union.u32(nodes + 8 * i + 4, i + 1 < count ? nodes + 8 * (i + 1) : 0);
+        }
+        const list = at(info, "oCInfo", "listChoices");
+        if (list !== 0) { union.u32(list, 0); union.u32(list + 4, nodes); }
+        union.u32(im + fields.oCInformationManager.Info, info);
     }
 
     /// the object of the function: the character, an object of the engine, or one that is made of the arguments of the game
