@@ -109,6 +109,14 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         union.define(game.keyToggled, { args: 1 }, (self, key) => pointer.isToggled(key) ? 1 : 0);
         objects.answer("zCInput_Win32::GetMouseButtonPressedLeft", "", () => pointer.isDown(LEFT) ? 1 : 0);
         objects.answer("zCInput_Win32::GetMouseButtonPressedRight", "", () => 0);
+        // zCInput::GetMousePos(x, y, wheel): how far the mouse has moved, the finger on the window of a plugin
+        objects.answer("zCInput_Win32::GetMousePos", "", (self, x, y, z) => {
+            const [dx, dy] = pointer.move();
+            if (x !== 0) union.f32(x, dx);
+            if (y !== 0) union.f32(y, dy);
+            if (z !== 0) union.f32(z, 0);
+            return 0;
+        });
         // zCInput::GetState(key): how much a key is pressed, 1 or 0 for the keys of the keyboard
         objects.answer("zCInput_Win32::GetState", "", (self, key) => pointer.isDown(key & 0xFFFF) ? 1 : 0, true);
 

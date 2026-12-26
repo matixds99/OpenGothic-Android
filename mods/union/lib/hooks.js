@@ -408,6 +408,8 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
                     return 0;
                 }
                 if (own !== null) return own(...a);
+                // oCNpc::Equip called by a plugin itself (its hook of oCNpc::EV_EquipItem, AI_EquipArmor), not in the place of the game
+                if (s.name === "oCNpc::Equip" && objects.equip) return objects.equip(a[0], a[1]);
                 return before ? before.fn(...a) : 0;
             });
         }

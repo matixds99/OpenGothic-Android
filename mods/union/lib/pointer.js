@@ -28,6 +28,7 @@ const dikOf = name => { const c = DIK.get(name); return c === undefined ? 0 : c[
 function createPointer({ union, display, views }) {
     let down = new Set(), waiting = [];                 // keys of this frame, and the ones of the next frames
     let from = null, wheelAt = 0, moved = false, closing = 0, on = false;
+    let moveX = 0, moveY = 0, last = null;             // how far the finger has moved since the plugins asked (zCInput::GetMousePos)
     let fresh = new Set(), toggled = new Set();         // the keys of the keyboard pressed since the last frame of the plugins, in it
     const keyboard = typeof input !== "undefined" && input && typeof input.isDown === "function" ? input : null;
     /// a key of the keyboard is down now (the game keeps them, lib/game_input)
@@ -45,8 +46,12 @@ function createPointer({ union, display, views }) {
     }
 
     function touch({ x, y, phase }) {
-        if (phase === "down") { from = { x, y }; wheelAt = y; moved = false; moveTo(x, y); return; }
+        if (phase === "down") { from = { x, y }; last = { x, y }; wheelAt = y; moved = false; moveTo(x, y); return; }
         if (from === null) return;
+        // the mouse of the engine moves with the finger: a plugin moves its own cursor by it
+        if (last !== null) { const s = display.size(); moveX += (x - last.x) * (s.width || 800) / VIRTUAL; moveY += (y - last.y) * (s.height || 600) / VIRTUAL; }
+        last = { x, y };
+        if (phase !== "up") moveTo(x, y);
         if (Math.abs(x - from.x) > TAP || Math.abs(y - from.y) > TAP) moved = true;
         if (moved) for (; Math.abs(y - wheelAt) >= STEP && waiting.length < 8; wheelAt += Math.sign(y - wheelAt) * STEP) waiting.push(y > wheelAt ? WHEEL_UP : WHEEL_DOWN);
         if (phase !== "up") return;
@@ -70,6 +75,8 @@ function createPointer({ union, display, views }) {
         /// zCInput::KeyToggled: pressed in this frame of the plugins
         isToggled: key => down.has(key) || toggled.has(key),
         isOn: () => on,
+        /// zCInput::GetMousePos: the move of the mouse since the last question, in pixels
+        move() { const m = [moveX, moveY]; moveX = moveY = 0; return m; },
         /// for the log: a window of a plugin covers the screen, and what has the mouse
         state() {
             const big = views.hasWindow();

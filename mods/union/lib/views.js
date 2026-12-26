@@ -14,6 +14,7 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
     const f = view.functions;
     const views = new Map();            // address -> what is not in the memory of the plugins
     let screenPtr = 0, items = [], maker = "";
+    let drawnCursor = false, drawnWindow = false, drawn = [];       // the last frame has drawn a cursor, a big window
     const gone = new Set();              // windows that the player has closed, but the plugin has not
     const hidden = new Set(), broken = new Set();           // plugins whose windows are not shown any more, and ones that run without a part
     const READING = 120;                // ms
@@ -135,7 +136,7 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         if (v.back) {
             const alpha = Math.max(0, Math.min(255, get(ptr, "alpha")));
             const p = alpha === 0 ? null : place(ptr);
-            if (p !== null && isRead(texture(v.back))) items.push({ image: texture(v.back), x: p.x, y: p.y, width: p.width, height: p.height, color: withAlpha(union.u32(ptr + view.tint), alpha), add: get(ptr, "blend") === BLEND_ADD });
+            if (p !== null && isRead(texture(v.back))) { drawn.push({ back: v.back, area: Math.max(0, p.width) * Math.max(0, p.height) }); items.push({ image: texture(v.back), x: p.x, y: p.y, width: p.width, height: p.height, color: withAlpha(union.u32(ptr + view.tint), alpha), add: get(ptr, "blend") === BLEND_ADD }); }
         }
         blitText(ptr);
     }
@@ -291,17 +292,23 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         backOf: ptr => views.has(ptr) ? state(ptr).back : "",
         /// the frame begins: the engine clears the texts of the screen
         begin() {
+            // what the last frame has drawn: a plugin may draw its windows itself (zCView::Blit), without putting them on the screen
+            // (the menus of alchemy and of the runes of New Balance with their cursor AS_CRAFT_CURSOR.TGA)
+            const pictures = drawn.filter(i => !FADE.test(i.back));
+            drawnCursor = pictures.some(i => i.back.includes("CURSOR"));
+            drawnWindow = pictures.some(i => i.area > VIRTUAL * VIRTUAL / 16) || pictures.reduce((a, i) => a + i.area, 0) > VIRTUAL * VIRTUAL / 8;
             items = [];
+            drawn = [];
             const v = state(screenPtr);
             v.texts = v.texts.filter(t => t.until !== 0);
         },
         /// the plugin that runs now, the windows that it makes are its own
         by(name) { maker = name; },
-        hasCursor: () => hasCursor(),
+        hasCursor: () => hasCursor() || drawnCursor,
         describe,
         /// a window of a plugin with a picture covers a part of the screen (a menu of New Balance: alchemy, crafting, the runes)
         /// a black or white picture over the screen is a fade (the start of a game, a cutscene), not a window to click in
-        hasWindow: () => state(screenPtr).children.some(c => { if (gone.has(c) || hidden.has(state(c).maker) || get(c, "texture") === 0 || FADE.test(blitName(c).back)) return false; const p = place(c); return p.width * p.height > VIRTUAL * VIRTUAL / 16; }),
+        hasWindow: () => drawnWindow || state(screenPtr).children.some(c => { if (gone.has(c) || hidden.has(state(c).maker) || get(c, "texture") === 0 || FADE.test(blitName(c).back)) return false; const p = place(c); return p.width * p.height > VIRTUAL * VIRTUAL / 16; }),
         /// the player wants the window with the mouse gone and the plugin does not close it: what covers the screen is not shown until it is opened anew
         close() {
             for (const c of state(screenPtr).children) { const p = place(c); if (blitName(c).back.includes("CURSOR") || p.width * p.height > VIRTUAL * VIRTUAL / 16) gone.add(c); }

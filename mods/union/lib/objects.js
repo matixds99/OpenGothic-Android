@@ -639,6 +639,11 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         answer("oCMobInter::IsAvailable", "", () => 1);
         // the free place on the mob for the character: there is one, for the same reason (the game has found it). The place is where the
         // character is, the game puts it on its place itself (the tables of New Balance ask it in oCMobInter::CanInteractWith)
+        // the item to use with the mob (its number in the scripts, -1: none), whether the character is on it (the game asks the hooks of a
+        // mob for the character that is on it or that comes to it), whether it is in a state
+        answer("oCMobInter::GetUseWithItem", "", self => { const s = M.useWithItem === undefined ? null : symbol(textOf(self + M.useWithItem)); return s === null ? -1 : s.index; });
+        answer("oCMobInter::IsInteractingWith", "", () => 1);
+        answer("oCMobInter::IsInState", "", (self, npc, state) => bool((u32(self + M.state) | 0) === (state | 0)));
         answer("oCMobInter::GetFreePosition", "", (self, npc, at) => {
             if (at !== 0) [0xC, 0x1C, 0x2C].forEach((o, i) => u32(at + i * 4, npc === 0 ? 0 : u32(npc + N.trafoObjToWorld + o)));
             return 1;
@@ -733,6 +738,14 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
 
     return {
         messageInUse: (p, on) => { if (on) inUse.add(p); else inUse.delete(p); },
+        /// oCNpc::Equip(item) of the original for a plugin that calls it itself: the character uses the item as from its bag (an armor or
+        /// a weapon is put on, or taken off when it is on)
+        equip(self, item) {
+            const c = character(self), i = items.get(item);
+            if (c === undefined || i === undefined || !c.useItem) return 0;
+            ++acts;
+            return c.useItem(i.instance) ? 1 : 0;
+        },
         define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, paint, npcObject, itemObject, collectOf: collect,
         /// the whole character again, also in a frame where it was painted: what the game has just done (a place of the hooks)
         repaint: (c, deep) => { const ptr = npcObject(c); paintedAt.delete(ptr); return paint(c, deep); },

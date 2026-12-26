@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.44: haki mobsi bez wyłączania, zbroja zostaje, okno alchemii bez sterowania
+
+- Haki mobsi New Balance pytają grę o `oCMobInter::GetUseWithItem`, `IsInState` i `IsInteractingWith`. Tych funkcji nie było,
+  więc haki `CanInteractWith`, `HasUseWithItem`, `CanChangeState` i `StopInteraction` się wyłączały. `lib/objects.js`
+  odpowiada teraz: przedmiot potrzebny do moba (`useWithItem`), stan moba i „tak” dla postaci przy mobie.
+- Bohater tracił zbroję: hak NB na `oCNpc::EV_EquipItem` zakłada zbroję sam przez `oCNpc::Equip`, a ta funkcja nic nie robiła.
+  Teraz zakłada przedmiot postaci w grze.
+- Okno alchemii NB wtyczka rysuje sama (`zCView::Blit`, kursor `AS_CRAFT_CURSOR.TGA`), bez wstawiania go na ekran. Teraz
+  narysowany kursor albo duże okno w ostatniej klatce też włącza tryb okna: sterowanie OpenGothic znika, palec jest myszą.
+- `zCInput::GetMousePos`: ruch palca to ruch myszy, więc kursor wtyczki idzie za palcem.
+
 ### 0.9.43: interakcja z mobami, `EV_EquipItem`, ustawienia wtyczek w menu gry
 
 - Hak New Balance `oCMobInter::CanInteractWith` pyta też o `oCMobInter::GetFreePosition`, czyli wolne miejsce przy mobie.
