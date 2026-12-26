@@ -12,6 +12,7 @@
 #include "world/objects/item.h"
 #include "world/objects/npc.h"
 #include "world/world.h"
+#include "gothic.h"
 
 using namespace Scripting;
 
@@ -62,15 +63,24 @@ JSValue callOriginal(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv,
   auto* f = reinterpret_cast<Frame*>(static_cast<uintptr_t>(at));
   if(running().find(f)==running().end())
     return JS_UNDEFINED;
-  // original([numbers]): the numbers among the arguments change for the next mods and the game, the characters and the items stay
+  // original([values]): the numbers and the texts among the arguments change for the next mods and the game, the characters and
+  // the items stay
   if(argc>0 && JS_IsArray(argv[0]) && f->args!=nullptr && !f->called) {
     for(uint32_t i=0; i<f->args->size(); ++i) {
-      if(!std::holds_alternative<int32_t>((*f->args)[i]))
+      auto& arg = (*f->args)[i];
+      if(std::holds_alternative<Npc*>(arg) || std::holds_alternative<Item*>(arg))
         continue;
       JSValue v = JS_GetPropertyUint32(ctx,argv[0],i);
       double  d = 0;
-      if(JS_IsNumber(v) && JS_ToFloat64(ctx,&d,v)==0)
-        (*f->args)[i] = whole(d);
+      if(std::holds_alternative<std::string>(arg)) {
+        if(JS_IsString(v))
+          arg = utf8ToGame(js::str(ctx,v));
+        }
+      else if(JS_IsNumber(v) && JS_ToFloat64(ctx,&d,v)==0) {
+        if(std::holds_alternative<float>(arg))
+          arg = std::isfinite(d) ? float(d) : 0.f; else
+          arg = whole(d);
+        }
       JS_FreeValue(ctx,v);
       }
     }
@@ -85,9 +95,10 @@ JSValue callOriginal(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv,
   }
 
 /// an item for the mods: what the hooks of the plugins read of an oCItem
-JSValue itemOf(JSContext* ctx, Npc& owner, Item* it) {
+JSValue itemOf(JSContext* ctx, Npc* owner, Item* it) {
   if(it==nullptr)
     return JS_NULL;
+  World* world = owner!=nullptr ? &owner->world() : Gothic::inst().world();
   auto&   h   = it->handle();
   JSValue atr = JS_NewArray(ctx), val = JS_NewArray(ctx);
   for(uint32_t i=0; i<3; ++i) {
@@ -95,7 +106,7 @@ JSValue itemOf(JSContext* ctx, Npc& owner, Item* it) {
     JS_SetPropertyUint32(ctx,val,i,JS_NewInt32(ctx,h.cond_value[i]));
     }
   JSValue o = JS_NewObject(ctx);
-  JS_SetPropertyStr(ctx,o,"instance",   JS_NewString(ctx,game::instanceName(owner.world(),it->clsId()).c_str()));
+  JS_SetPropertyStr(ctx,o,"instance",   world!=nullptr ? JS_NewString(ctx,game::instanceName(*world,it->clsId()).c_str()) : JS_NewString(ctx,""));
   JS_SetPropertyStr(ctx,o,"instanceId", JS_NewInt64(ctx,int64_t(it->clsId())));
   JS_SetPropertyStr(ctx,o,"name",       JS_NewString(ctx,gameToUtf8(it->displayName()).c_str()));
   JS_SetPropertyStr(ctx,o,"description",JS_NewString(ctx,gameToUtf8(h.description).c_str()));
@@ -110,9 +121,13 @@ JSValue itemOf(JSContext* ctx, Npc& owner, Item* it) {
   return o;
   }
 
-JSValue argOf(JSContext* ctx, Npc& self, const Place::Arg& a) {
+JSValue argOf(JSContext* ctx, Npc* self, const Place::Arg& a) {
   if(auto* i = std::get_if<int32_t>(&a))
     return JS_NewInt32(ctx,*i);
+  if(auto* v = std::get_if<float>(&a))
+    return JS_NewFloat64(ctx,double(*v));
+  if(auto* t = std::get_if<std::string>(&a))
+    return JS_NewString(ctx,gameToUtf8(*t).c_str());
   if(auto* n = std::get_if<Npc*>(&a))
     return *n==nullptr ? JS_NULL : game::wrapNpc(ctx,**n);
   return itemOf(ctx,self,std::get<Item*>(a));
@@ -163,7 +178,7 @@ const std::vector<const Place*>& Place::all() {
   return listOf();
   }
 
-int32_t Place::ask(Npc& self, std::vector<Arg> args, std::function<int32_t(const std::vector<Arg>&)> original) {
+int32_t Place::ask(Npc* self, std::vector<Arg> args, std::function<int32_t(const std::vector<Arg>&)> original) {
   auto&         host = ModHost::inst();
   ModHost::Lock lock(host);           // a world is loaded in a thread of its own
   const auto    mods = host.watchersOf(title);
@@ -189,7 +204,7 @@ int32_t Place::ask(Npc& self, std::vector<Arg> args, std::function<int32_t(const
     for(size_t k=0; k<args.size(); ++k)
       JS_SetPropertyUint32(ctx,arr,uint32_t(k),argOf(ctx,self,args[k]));
     JSValue at   = JS_NewInt64(ctx,int64_t(reinterpret_cast<uintptr_t>(&f)));
-    JSValue a[3] = {game::wrapNpc(ctx,self), arr, JS_NewCFunctionData(ctx,callOriginal,0,0,1,&at)};
+    JSValue a[3] = {self!=nullptr ? game::wrapNpc(ctx,*self) : JS_NULL, arr, JS_NewCFunctionData(ctx,callOriginal,0,0,1,&at)};
     JSValue fn   = JS_DupValue(ctx,found->second);
     running().insert(&f);
     JSValue r    = JS_UNDEFINED;

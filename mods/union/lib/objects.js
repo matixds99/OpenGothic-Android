@@ -140,7 +140,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         return ptr;
     }
 
-    let gameMan = 0;
+    let gameMan = 0, docs = 0;
     const settingsOf = { find: () => undefined };             // options.js
     const attributesOf = c => [c.health, c.maxHealth, c.mana, c.maxMana, c.strength, c.dexterity];
     const paintedAt = new Map(), vars = new Map();           // address -> the frame; the AIVAR that are in the memory
@@ -690,6 +690,17 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         /// a plugin has another factory now: true when the characters have to be made again
         renewed: () => { const now = madeBy(), other = now !== lastMade; lastMade = now; return other; }, acts: () => acts,
         character, gamePtr: () => gamePtr, infoPtr: () => infoPtr,
+        /// the objects of the engine that a hook gets as `this`: the game, its manager, the manager of the savegames, the dialog, the
+        /// window of its choices, the documents (0 when there is none yet)
+        engineObject(name) {
+            if (name === "game") return gamePtr;
+            if (name === "gameManager") return gameMan;
+            if (name === "savegameManager") return gameMan === 0 ? 0 : u32(gameMan + fields.CGameManager.savegameManager);
+            if (name === "infoManager") return infoPtr;
+            if (name === "dialogChoice") return infoPtr === 0 ? 0 : u32(infoPtr + fields.oCInformationManager.DlgChoice);
+            if (name === "documentManager") { if (docs === 0) docs = union.alloc(0x40); return docs; }
+            return 0;
+        },
         /// While a world is loaded there are no frames, and a character changes from one call to the next
         next() { ++frameNo; collectLater.clear(); },
         /// Another world: what was around is gone. The characters stay that are there (`there`), the scripts have worked with them already

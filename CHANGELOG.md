@@ -5,6 +5,27 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.18: haki walki, czarów, zapisu i dialogów
+
+- **32 kolejne miejsca dla haków wtyczek** (nowy APK), wszystkie zahaczone przez `UNION_ABI` New Balance:
+  - walka: wyciąganie i chowanie broni (`EV_DrawWeapon`, `EV_RemoveWeapon`), ciosy do przodu, w lewo, w prawo i w biegu, parowanie,
+    strzał (`EV_Attack*`, `EV_Parade`, `EV_ShootAt`), części ciosu (`OnDamage_Script`, `OnDamage_Hit`, `OnDamage_Anim`, `OnDamage_Events`),
+    utrata przytomności i upadek (`DropUnconscious`, `CreateFallDamage`);
+  - rozkazy AI: `EV_PlayAni`, `EV_StandUp`, `EV_GotoVob`, `EV_UseItemToState`;
+  - czary: `EV_CastSpell`, `oCSpell::Invest`, `oCSpell::Cast`;
+  - zapis i wczytanie: `oCGame::LoadGame`, `LoadSavegame`, `CGameManager::Write_Savegame`, `oCSavegameManager::SetAndWriteSavegame`,
+    skrypty startowe świata (`CallScriptInit`), zmiana poziomu (`oCTriggerChangeLevel::TriggerTarget`);
+  - dialogi i handel: `CollectChoices`, `AddChoice` (tekst wyboru, który hak zmieni, jest pokazany), `OnChoice`, `OnTradeBegin`;
+  - dokumenty: `oCDocumentManager::Show` (`Doc_Show`).
+  Razem z 0.9.16 i 0.9.17 ma miejsce w grze 51 haków `UNION_ABI` z 309.
+- Obiekty silnika, których gra nie ma, są robione dla haka na czas wywołania, w miejscach pól oryginału (z nagłówków gothic-api):
+  rozkaz AI (`oCMsgWeapon`, `oCMsgAttack`, `oCMsgMagic`...), czar (`oCSpell`), opis obrażeń (`oSDamageDescriptor`: obrażenia, które hak
+  wpisze, idą do gry), informacja dialogu, wybór, wyzwalacz poziomu, opis zapisu.
+- Miejsca gry bez postaci (zapis, dialog), teksty i liczby z ułamkiem w argumentach miejsc, `union.callFast` dla funkcji `__fastcall`
+  (`union.version` 6).
+- Testy: `tests/mods/union_test.cpp` (hak `OnDamage_Hit` podwaja obrażenia w opisie, gra je dostaje; hak `OnTradeBegin` bez postaci,
+  `__fastcall`, nie pozwala zacząć handlu).
+
 ### 0.9.17: haki wrogości, zmysłów, śmierci i podnoszenia
 
 - **Kolejne miejsca dla haków wtyczek** (nowy APK): `oCNpc::IsHostile` (czy inny jest wrogiem), `CanSense` (co postać wyczuwa),

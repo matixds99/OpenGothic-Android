@@ -17,6 +17,10 @@
 #include "scripting/modhost.h"
 #include "gothic.h"
 #include "utils/frameclock.h"
+#include "scripting/engineplace.h"
+
+// oCGame::CallScriptInit of the original: the scripts STARTUP_ and INIT_ of a world
+static Scripting::Place callScriptInitPlace("oCGame::CallScriptInit","");
 
 using namespace Tempest;
 
@@ -555,6 +559,10 @@ void GameSession::initPerceptions() {
   }
 
 void GameSession::initScripts(bool firstTime, bool afterLoad) {
+  callScriptInitPlace(nullptr,{},[&] { implInitScripts(firstTime,afterLoad); return 0; });
+  }
+
+void GameSession::implInitScripts(bool firstTime, bool afterLoad) {
   auto wname = wrld->name();
   auto dot   = wname.rfind('.');
   auto name  = (dot==std::string::npos ? wname : wname.substr(0,dot));

@@ -71,6 +71,17 @@ the same. When a plugin has hooked one of them (`union.isPatched` at its begin),
 | `oCNpc::CanDrawWeapon` | a character draws a weapon, a bow or its fists |
 | `oCNpc::DoDie` | a character dies (the killer): a hook that does not call the original keeps it alive |
 | `oCNpc::DoTakeVob` | a character picks up an item from the ground |
+| `oCNpc::EV_DrawWeapon`, `EV_RemoveWeapon` | a character draws a weapon, a bow, a spell or its fists, and puts it away (the player and the AI): the message `oCMsgWeapon` is made for the hooks |
+| `oCNpc::EV_AttackForward`, `EV_AttackLeft`, `EV_AttackRight`, `EV_AttackRun`, `EV_Parade`, `EV_ShootAt` | a blow forward, left, right, in a run, a parade, a shot (`Npc::doAttack`, `Npc::shootBow`): `oCMsgAttack` with the target |
+| `oCNpc::EV_CastSpell`, `oCSpell::Invest`, `oCSpell::Cast` | a spell is invested (each time the scripts are asked for the mana) and cast: `oCMsgMagic` and an `oCSpell` of the caster with the spell, the target, the level and the mana |
+| `oCNpc::EV_PlayAni`, `EV_StandUp`, `EV_GotoVob`, `EV_UseItemToState` | the actions `AI_PlayAni`, `AI_StandUp`, `AI_GotoNpc`, `AI_UseItemToState` of the AI. A hook that does not call the original and gives 0 lets the game do the action again in the next frame, as the message stays in the original |
+| `oCNpc::OnDamage_Script`, `OnDamage_Hit`, `OnDamage_Anim`, `OnDamage_Events` | the parts of a hit: the perception of the damage, the damage itself, the stumble, what the others see. An `oSDamageDescriptor` is made: the damages and "do not kill" that a hook writes into it before the original go to the game |
+| `oCNpc::DropUnconscious`, `CreateFallDamage` | a character is knocked out, a character falls |
+| `oCGame::LoadGame`, `oCGame::LoadSavegame`, `CGameManager::Write_Savegame`, `oCSavegameManager::SetAndWriteSavegame` | a new game, the loading and the saving of a savegame (the slot) |
+| `oCGame::CallScriptInit` | the scripts `STARTUP_` and `INIT_` of a world run |
+| `oCTriggerChangeLevel::TriggerTarget` | the player goes into another world: the world and the place that a hook writes into the trigger are taken |
+| `oCInformationManager::CollectChoices`, `zCViewDialogChoice::AddChoice`, `oCInformationManager::OnChoice`, `OnTradeBegin` | the infos of a dialog and each line of its choices (the text that a hook writes is shown), a choice of `Info_AddChoice`, the trade (`__fastcall`, `union.callFast`) |
+| `oCDocumentManager::Show` | the scripts call `Doc_Show` |
 | `oCNpc::ChangeAttribute` | an attribute changes (a hit, `Npc_ChangeAttribute`, a trap...; `Npc::changeAttribute`): a hook may give another value to the original. The changes of the mods themselves (`setHealth`, `heal`, the network) are not given to it |
 | `oCNpc::AssessEnemy_S` | a character notices its enemy (the perception `PERC_ASSESSENEMY`, `Npc::perceptionProcess`) |
 | `oCGame::OpenLoadscreen` | the loading screen opens (`game:loading`): `gameStart` is 0 as in the original for every loading in the game (a new game, a savegame, another world), it is 1 only at the start of the program. The picture that a hook puts into `load_screen` is shown |
@@ -84,7 +95,10 @@ to the original go to the game (`original([...])` of `places.wrap`). What the ga
 as in the original (`EquipItem` calls `EquipArmor` and `AddItemEffects`), but not the same place again. Before the original runs, what
 the hooks have changed in the characters goes to the game, after it what the game has done comes back to them. What the hook gives back
 goes to the game, what it has changed in the characters too: the health, the mana, the maximums, the strength, the dexterity, the
-protection and the AIVAR. A new place is a line in `CALLS` of `lib/hooks.js` and the name in `tools/union/hook_sites.py`. The hooks that the game
+protection and the AIVAR. A new place is a line in `CALLS` of `lib/hooks.js` and the name in `tools/union/hook_sites.py`. The objects that a hook gets and that
+the game does not have (a message of the AI, a spell, a damage descriptor, an info, a trigger) are made for the call at the places of
+the fields of the original (`objects` of `lib/sites.js`, from the headers of gothic-api), with the table of the virtual functions of their class.
+A place of the game itself (a savegame, a dialog) has no character: the object of the function is the one of the engine (the game, its manager). The hooks that the game
 does not ask yet are in the state of a plugin with the names of their functions (`missing: oCNpc::EV_DrawWeapon, ...`), the log has all of them once.
 
 ### The files of the engine
@@ -129,11 +143,11 @@ A new game sends the events 6 and 7, a savegame 8 and 9, another world 10 and 11
 first, then the volumes) or `null`, `open()` → `false` without the program of the game, `list()` → `[{name, where}]`, `load(name)` → `{name, base, size, patches: [[address, size], ...]}`,
 `define(address, {args, cdecl, fastcall, float}, fn)` (`fn(this, ...args)`, a fastcall `fn(this, edx, ...args)` with `args` the ones on the
 stack, before the plugins are loaded), `allow(address[, end])` (the original code of
-this function or of this range may run), `event(name, number)` → the new patches or `null` (the plugin has no function for it), `call(address, ecx, ...args)`, `run(start, stop, {eax, ecx, edx, ebx, esp, ebp, esi, edi})` → the registers,
+this function or of this range may run), `event(name, number)` → the new patches or `null` (the plugin has no function for it), `call(address, ecx, ...args)`, `callFast(address, ecx, edx, ...args)` (a `__fastcall` of the engine), `run(start, stop, {eax, ecx, edx, ebx, esp, ebp, esi, edi})` → the registers,
 `failures(from)` → `[{plugin, place, why}]`, `cursor(x, y)` (the mouse in pixels), `setting(section, name)` → the text in `Gothic.ini` or `null`, `keepSettings([[section, name, value], ...])`,
 `file(name, content)` (a file that the plugins find in any folder, it is not on the disk), `isPatched(address, size)`, `alloc(size)`, `free(address)`, `str(address[, text])`, `u8`, `u16`, `u32`, `i32`, `f32` `(address[, value])`.
 `watch(symbol, address, count)` puts the numbers of a variable of the scripts to an address, `pull()` and `push()` carry what has changed to the
-memory and back, `restore()` forgets what a plugin has written before it failed, `ints(address, count)` reads many numbers at once. `version` is 5 (4: no fastcall).
+memory and back, `restore()` forgets what a plugin has written before it failed, `ints(address, count)` reads many numbers at once. `version` is 6 (5: no `callFast`, 4: no fastcall).
 What a plugin does wrong is an `Error`.
 
 The process of the last `open()` and the scripts of Ikarus have one memory, as on the PC (new APK, docs/IKARUS.md, "The addresses"): `u32`,

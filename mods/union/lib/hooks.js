@@ -15,7 +15,14 @@ const SITES = require("./sites.js");
 ///            original go to the game (a hook of ChangeAttribute changes the value)
 ///  event     an event of the game (see `events` below)
 /// `result`: what it gives back, "int", "bool" or "void". `question`: it only answers (the game asks it many times in a frame): the same
-/// question in the same frame gets the same answer without the plugins, and after QUESTIONS of them in a frame the game answers itself
+/// question in the same frame gets the same answer without the plugins, and after QUESTIONS of them in a frame the game answers itself.
+/// `this`: the object of the function when it is not the character: an object of the engine ("game", "gameManager", "savegameManager",
+/// "infoManager", "dialogChoice", "documentManager"), or one that is made of the arguments of the game for the call ("spell": the
+/// oCSpell of the caster, "trigger": an oCTriggerChangeLevel). More kinds of `args`: "self" the character, "float:N" a number with a
+/// fraction, "text:N" a zSTRING (what a hook writes into it goes to the game), "msg:CLASS" a message of the AI (zCEventMessage) made
+/// of the arguments {subtype, target, text, number, number}, "damage" an oSDamageDescriptor made of {attacker, 8 damages, the spell,
+/// do not kill, the kinds} (the damages that a hook writes go to the game), "info" an oCInfo, "choice" an oCInfoChoice, "saveinfo" an
+/// oCSavegameInfo
 const CALLS = [
     { name: "oCNpc::GetAttitude", external: "Npc_GetAttitude", self: 0, args: ["npc:1"], result: "int" },
     { name: "oCNpc::GetPermAttitude", external: "Npc_GetPermAttitude", self: 0, args: ["npc:1"], result: "int" },
@@ -41,16 +48,50 @@ const CALLS = [
     { name: "oCNpc::CanDrawWeapon", place: "oCNpc::CanDrawWeapon", args: [], result: "bool" },
     { name: "oCNpc::DoDie", place: "oCNpc::DoDie", args: ["npc:0"], result: "void" },
     { name: "oCNpc::DoTakeVob", place: "oCNpc::DoTakeVob", args: ["item:0"], result: "bool" },
+    { name: "oCNpc::EV_DrawWeapon", place: "oCNpc::EV_DrawWeapon", args: ["msg:oCMsgWeapon"], result: "int" },
+    { name: "oCNpc::EV_RemoveWeapon", place: "oCNpc::EV_RemoveWeapon", args: ["msg:oCMsgWeapon"], result: "int" },
+    { name: "oCNpc::EV_AttackForward", place: "oCNpc::EV_AttackForward", args: ["msg:oCMsgAttack"], result: "int" },
+    { name: "oCNpc::EV_AttackLeft", place: "oCNpc::EV_AttackLeft", args: ["msg:oCMsgAttack"], result: "int" },
+    { name: "oCNpc::EV_AttackRight", place: "oCNpc::EV_AttackRight", args: ["msg:oCMsgAttack"], result: "int" },
+    { name: "oCNpc::EV_AttackRun", place: "oCNpc::EV_AttackRun", args: ["msg:oCMsgAttack"], result: "int" },
+    { name: "oCNpc::EV_Parade", place: "oCNpc::EV_Parade", args: ["msg:oCMsgAttack"], result: "int" },
+    { name: "oCNpc::EV_ShootAt", place: "oCNpc::EV_ShootAt", args: ["msg:oCMsgAttack"], result: "int" },
+    { name: "oCNpc::EV_CastSpell", place: "oCNpc::EV_CastSpell", args: ["msg:oCMsgMagic"], result: "int" },
+    { name: "oCNpc::EV_PlayAni", place: "oCNpc::EV_PlayAni", args: ["msg:oCMsgConversation"], result: "int" },
+    { name: "oCNpc::EV_StandUp", place: "oCNpc::EV_StandUp", args: ["msg:oCMsgMovement"], result: "int" },
+    { name: "oCNpc::EV_GotoVob", place: "oCNpc::EV_GotoVob", args: ["msg:oCMsgMovement"], result: "int" },
+    { name: "oCNpc::EV_UseItemToState", place: "oCNpc::EV_UseItemToState", args: ["msg:oCMsgManipulate"], result: "int" },
+    { name: "oCNpc::OnDamage_Script", place: "oCNpc::OnDamage_Script", args: ["damage"], result: "void" },
+    { name: "oCNpc::OnDamage_Hit", place: "oCNpc::OnDamage_Hit", args: ["damage"], result: "void" },
+    { name: "oCNpc::OnDamage_Anim", place: "oCNpc::OnDamage_Anim", args: ["damage"], result: "void" },
+    { name: "oCNpc::OnDamage_Events", place: "oCNpc::OnDamage_Events", args: ["damage"], result: "void" },
+    { name: "oCNpc::DropUnconscious", place: "oCNpc::DropUnconscious", args: ["float:0", "npc:1"], result: "void" },
+    { name: "oCNpc::CreateFallDamage", place: "oCNpc::CreateFallDamage", args: ["float:0"], result: "void" },
+    { name: "oCSpell::Invest", place: "oCSpell::Invest", this: "spell", args: [], result: "int" },
+    { name: "oCSpell::Cast", place: "oCSpell::Cast", this: "spell", args: [], result: "int" },
+    { name: "oCGame::LoadGame", place: "oCGame::LoadGame", this: "game", args: ["int:0", "text:1"], result: "void" },
+    { name: "oCGame::LoadSavegame", place: "oCGame::LoadSavegame", this: "game", args: ["int:0", "int:1"], result: "void" },
+    { name: "CGameManager::Write_Savegame", place: "CGameManager::Write_Savegame", this: "gameManager", args: ["int:0"], result: "void" },
+    { name: "oCSavegameManager::SetAndWriteSavegame", place: "oCSavegameManager::SetAndWriteSavegame", this: "savegameManager", args: ["int:0", "saveinfo"], result: "void" },
+    { name: "oCGame::CallScriptInit", place: "oCGame::CallScriptInit", this: "game", args: [], result: "void" },
+    { name: "oCTriggerChangeLevel::TriggerTarget", place: "oCTriggerChangeLevel::TriggerTarget", this: "trigger", args: ["self"], result: "void" },
+    { name: "oCInformationManager::CollectChoices", place: "oCInformationManager::CollectChoices", this: "infoManager", args: ["info"], result: "int" },
+    { name: "zCViewDialogChoice::AddChoice", place: "zCViewDialogChoice::AddChoice", this: "dialogChoice", args: ["text:0", "int:1"], result: "void" },
+    { name: "oCInformationManager::OnChoice", place: "oCInformationManager::OnChoice", this: "infoManager", args: ["choice"], result: "void" },
+    { name: "oCInformationManager::OnTradeBegin", place: "oCInformationManager::OnTradeBegin", this: "infoManager", args: [], result: "void" },
+    { name: "oCDocumentManager::Show", external: "Doc_Show", this: "documentManager", args: ["int:0"], result: "void" },
     { name: "oCGame::OpenLoadscreen", event: "game:loading" },
 ];
 
 /// `answers`: what the module answers for a function of the engine (address -> {how, fn}), the original of a hook when the game has
 /// not just done it. `watch(name, fn)` is scripts.watch, `wrap(name, fn)` places.wrap, false without them (an older APK).
 /// `guarded(place, value, fn)`: a place that fails is off
-function createHooks({ union, gothic, objects, views, makeText, answers, watch, wrap = () => false, guarded, log }) {
-    const { functions, fields } = SITES[gothic] || { functions: {}, fields: {} };
-    const sites = CALLS.filter(c => functions[c.name] !== undefined)
-        .map(c => ({ ...c, address: functions[c.name][0], places: functions[c.name][1], on: false, used: 0 }));
+function createHooks({ union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, watch, wrap = () => false, guarded, log }) {
+    const { functions, fields, objects: layouts = {} } = SITES[gothic] || { functions: {}, fields: {} };
+    // a __fastcall (the object in ECX, the first argument in EDX) needs union.callFast
+    const canFast = union.version >= 6 && typeof union.callFast === "function";
+    const sites = CALLS.filter(c => functions[c.name] !== undefined && (functions[c.name][3] !== 1 || canFast))
+        .map(c => ({ ...c, address: functions[c.name][0], places: functions[c.name][1], fast: functions[c.name][3] === 1, on: false, used: 0 }));
     const byName = new Map(sites.map(s => [s.name, s]));
     // the call of the game that runs now in the process of the plugins: the original gives its result for the same arguments, `result`
     // when the game has done it already, `run(numbers)` when the game does it now (a place: the numbers may be others)
@@ -63,12 +104,150 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
     const answered = new Map();                              // a question of this frame -> the answer
     let picture = "";                                        // of the loading that runs now
 
+    // --- the objects that are made for a call: one for each place and its role, used again in the next call (the same place does not run
+    // inside of itself)
+    const kept = new Map(), texts = new Set();
+    function keep(key, size) {
+        let p = kept.get(key);
+        if (p === undefined) { p = union.alloc(size + 0x40); kept.set(key, p); }
+        return p;
+    }
+    /// a zSTRING at the place: made once, then given another text
+    function putText(ptr, value) {
+        if (texts.has(ptr)) setText(ptr, String(value)); else { makeText(ptr, String(value)); texts.add(ptr); }
+    }
+    function object(cls, key) {
+        const o = layouts[cls];
+        if (o === undefined) return 0;
+        const p = keep(`${key} ${cls}`, o.size);
+        if (o.vtable) union.u32(p, o.vtable);
+        union.u32(p + 4, 1);                                  // the count of the references
+        return p;
+    }
+    const at = (ptr, cls, field) => layouts[cls] !== undefined && layouts[cls][field] !== undefined ? ptr + layouts[cls][field] : 0;
+    const set = (ptr, cls, field, v) => { const a = at(ptr, cls, field); if (a !== 0) union.u32(a, v >>> 0); };
+    const setText2 = (ptr, cls, field, v) => { const a = at(ptr, cls, field); if (a !== 0) putText(a, v || ""); };
+    const getText = (ptr, cls, field) => { const a = at(ptr, cls, field); return a === 0 ? null : textOf(a); };
+    const floatBits = v => { const b = new DataView(new ArrayBuffer(4)); b.setFloat32(0, Number(v) || 0, true); return b.getUint32(0, true); };
+    const DAMAGES = 8;
+
+    /// a message of the AI: {subtype, target, text, number, number} of the game
+    function message(cls, key, args, ptrOf) {
+        const p = object(cls, key);
+        if (p === 0) return 0;
+        const sub = at(p, "zCEventMessage", "subType");
+        if (sub !== 0) union.u16(sub, (args[0] | 0) & 0xFFFF);
+        const target = ptrOf(args[1]), text = String(args[2] || ""), i0 = args[3] | 0, i1 = args[4] | 0;
+        if (cls === "oCMsgWeapon") set(p, cls, "targetMode", i0);
+        if (cls === "oCMsgAttack") { set(p, cls, "combo", i0); set(p, cls, "target", target); set(p, cls, "hitAni", -1); }
+        if (cls === "oCMsgMagic") { set(p, cls, "level", i0); set(p, cls, "manaInvested", i1); set(p, cls, "target", target); }
+        if (cls === "oCMsgConversation") { setText2(p, cls, "name", text); set(p, cls, "target", target); set(p, cls, "ani", -1); }
+        if (cls === "oCMsgMovement") { set(p, cls, "targetVob", target); setText2(p, cls, "targetName", text); }
+        if (cls === "oCMsgManipulate") { setText2(p, cls, "name", text); set(p, cls, "flag", i1); set(p, cls, "targetVob", 0); }
+        return p;
+    }
+
+    /// An argument of a function of the engine made of the arguments of the game. `back(given)` writes into `given` what a hook has
+    /// changed, before the work of the game; `after(result)` what the game has done, for the hooks after it
+    function argument(kind, key, self, selfPtr, args, ptrOf, backs) {
+        const [what, rest] = kind.split(":");
+        if (what === "self") return selfPtr;
+        if (what === "=") return Number(kind.slice(1)) >>> 0;
+        if (what === "npc") return ptrOf(args[Number(rest)]);
+        if (what === "item") { const v = args[Number(rest)]; return v !== null && typeof v === "object" ? objects.itemObject(v, `npc ${self ? self.id : "-"}`) : 0; }
+        if (what === "int") return (args[Number(rest)] | 0) >>> 0;
+        if (what === "float") return floatBits(args[Number(rest)]);
+        if (what === "text") {
+            const n = Number(rest), p = keep(`${key} text ${n}`, 0x14);
+            putText(p, args[n] === undefined ? "" : args[n]);
+            backs.push(given => { given[n] = textOf(p); });
+            return p;
+        }
+        if (what === "msg") return message(rest, key, args, ptrOf);
+        if (what === "damage") {
+            const C = "oSDamageDescriptor", p = keep(`${key} damage`, (layouts[C] || { size: 0x100 }).size);
+            const attacker = ptrOf(args[0]), d = Array.from({ length: DAMAGES }, (_, i) => args[1 + i] | 0);
+            set(p, C, "dwFieldsValid", 1 | 2 | 32 | 64 | 128 | 512);
+            set(p, C, "pVobAttacker", attacker); set(p, C, "pNpcAttacker", attacker); set(p, C, "pItemWeapon", 0);
+            set(p, C, "nSpellID", args[1 + DAMAGES] | 0); set(p, C, "nSpellLevel", 1); set(p, C, "enuModeDamage", args[3 + DAMAGES] | 0);
+            const ary = at(p, C, "aryDamage");
+            if (ary !== 0) d.forEach((v, i) => union.u32(ary + i * 4, v >>> 0));
+            set(p, C, "fDamageTotal", floatBits(d.reduce((a, b) => a + b, 0)));
+            set(p, C, "fDamageMultiplier", floatBits(1));
+            set(p, C, "bDamageDontKill", args[2 + DAMAGES] | 0);
+            set(p, C, "fDamageReal", 0); set(p, C, "fDamageEffective", 0);
+            backs.push(given => {
+                if (ary !== 0) for (let i = 0; i < DAMAGES; ++i) given[1 + i] = union.u32(ary + i * 4) | 0;
+                const keepAlive = at(p, C, "bDamageDontKill");
+                if (keepAlive !== 0) given[2 + DAMAGES] = union.u32(keepAlive) | 0;
+            });
+            backs.after = r => { set(p, C, "fDamageReal", floatBits(r)); set(p, C, "fDamageEffective", floatBits(r)); };
+            return p;
+        }
+        if (what === "info") {
+            const p = object("oCInfo", key), pd = at(p, "oCInfo", "pd");
+            if (p === 0 || pd === 0) return p;
+            set(pd, "Tpd", "nr", args[0]); set(pd, "Tpd", "important", args[1]); set(pd, "Tpd", "permanent", args[2]); set(pd, "Tpd", "trade", args[3]);
+            setText2(pd, "Tpd", "description", args[4]);
+            return p;
+        }
+        if (what === "choice") {
+            const p = keep(`${key} choice`, (layouts.oCInfoChoice || { size: 0x18 }).size);
+            setText2(p, "oCInfoChoice", "Text", args[0]); set(p, "oCInfoChoice", "Function", args[1]);
+            return p;
+        }
+        if (what === "saveinfo") {
+            const p = object("oCSavegameInfo", key);
+            if (p === 0) return 0;
+            set(p, "oCSavegameInfo", "m_SlotNr", args[0]); setText2(p, "oCSavegameInfo", "m_Name", args[1]);
+            return p;
+        }
+        return 0;
+    }
+
+    /// the object of the function: the character, an object of the engine, or one that is made of the arguments of the game
+    function thisOf(s, self, selfPtr, args, ptrOf, backs) {
+        const kind = s.this;
+        if (kind === undefined) return selfPtr;
+        if (kind === "spell") {
+            const C = "oCSpell", p = object(C, s.address);
+            if (p === 0) return 0;
+            const target = ptrOf(args[1]);
+            set(p, C, "spellCaster", selfPtr); set(p, C, "spellCasterNpc", selfPtr);
+            set(p, C, "spellTarget", target); set(p, C, "spellTargetNpc", target);
+            set(p, C, "spellID", args[0]); set(p, C, "spellLevel", args[2]); set(p, C, "manaInvested", args[3]);
+            set(p, C, "spellEnabled", 1); set(p, C, "spellStatus", 0);
+            return p;
+        }
+        if (kind === "trigger") {
+            const C = "oCTriggerChangeLevel", p = object(C, s.address);
+            if (p === 0) return 0;
+            setText2(p, C, "levelName", args[0]); setText2(p, C, "startVob", args[1]);
+            backs.push(given => {
+                const level = getText(p, C, "levelName"), vob = getText(p, C, "startVob");
+                if (level !== null) given[0] = level;
+                if (vob !== null) given[1] = vob;
+            });
+            return p;
+        }
+        return objects.engineObject ? objects.engineObject(kind) : 0;
+    }
+
+    /// a call of a function of the engine: a __fastcall has its first argument in EDX
+    const callOf = (s, self, values) => s.fast ? union.callFast(s.address, self, values.length > 0 ? values[0] : 0, ...values.slice(1)) : union.call(s.address, self, ...values);
+    /// the places of 4 bytes on the stack, and what the answer of the original gets: (this, EDX, ...) for a __fastcall
+    const howOf = s => s.fast ? { args: Math.max(0, s.places - 1), fastcall: true } : { args: s.places };
+    const givenOf = (s, a) => s.fast && s.places === 0 ? a.slice(0, 1) : a;
+    /// the character of the call has to be there
+    const needsCharacter = s => s.this === undefined || s.this === "spell" || s.this === "trigger" || s.args.includes("self");
+
     /// before the plugins: their hooks call these answers as the original
     function define() {
         for (const s of sites) {
             const before = answers.get(s.address);
             const own = s.name === "oCGame::OpenLoadscreen" ? openLoadscreen : null;
-            union.define(s.address, before ? before.how : { args: s.places }, (...a) => {
+            union.define(s.address, before ? before.how : howOf(s), (...all) => {
+                const a = givenOf(s, all);
                 if (pending !== null && pending.address === s.address && pending.values.length === a.length && pending.matches(a)) {
                     if (pending.run !== undefined && !pending.ran) { pending.ran = true; pending.result = pending.run(a) >>> 0; }
                     return pending.result;
@@ -105,28 +284,29 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
 
     /// a function of the scripts has run: the same function of the engine with the hooks of the plugins
     function fromScripts(s, args, result) {
-        if (!s.on || running.has(s) || running.size >= DEEPEST || !isCharacter(args[s.self])) return undefined;
+        if (!s.on || running.has(s) || running.size >= DEEPEST) return undefined;
+        if (s.this === undefined && !isCharacter(args[s.self])) return undefined;
         return guarded(s.name, undefined, () => {
             const painted = [];
             const paint = c => { const p = objects.paint(c, false); painted.push(p); return p; };
-            const self = paint(args[s.self]);
-            const values = s.args.map(a => {
-                if (a[0] === "=") return Number(a.slice(1)) >>> 0;
-                const [kind, at] = a.split(":"), v = args[Number(at)];
-                return kind === "npc" ? (isCharacter(v) ? paint(v) : 0) : (v | 0) >>> 0;
-            });
+            const ptrOf = c => isCharacter(c) ? paint(c) : 0;
+            const backs = [];
+            const self = s.this === undefined ? paint(args[s.self]) : thisOf(s, null, 0, args, ptrOf, backs);
+            if (self === 0) return undefined;
+            const values = s.args.map(a => argument(a, s.address, null, self, args, ptrOf, backs));
             const native = s.result === "bool" ? (result ? 1 : 0) : result | 0;
             const before = pending, all = [self, ...values];
             pending = { address: s.address, values: all, matches: same(all), result: native >>> 0 };
             let r;
             try {
-                r = union.call(s.address, self, ...values);
+                r = callOf(s, self, values);
             } finally {
                 pending = before;
             }
             // what a hook has changed in the characters goes to the game
             for (const p of painted) objects.collectOf(p);
             ++s.used;
+            if (s.result === "void") return undefined;
             const value = s.result === "bool" ? (r !== 0 ? 1 : 0) : r | 0;
             return value === native ? undefined : value;
         });
@@ -135,7 +315,7 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
     /// the game is at a place: the same function of the engine with the hooks of the plugins. The game does its work when they call the
     /// original (`original()` of the place); a hook that does not call it keeps the game from doing it, and its result is given
     function fromPlace(s, self, args, original) {
-        if (!s.on || running.has(s) || running.size >= DEEPEST || !isCharacter(self)) return undefined;
+        if (!s.on || running.has(s) || running.size >= DEEPEST || (needsCharacter(s) && !isCharacter(self))) return undefined;
         let question = null;
         if (s.question) {
             const who = c => isCharacter(c) ? (c.serial === undefined ? c.id : c.serial) : "-";
@@ -154,25 +334,31 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
         return guarded(s.name, undefined, () => {
             const painted = [], characters = [];
             const paint = c => { const p = objects.paint(c, false); painted.push(p); characters.push(c); return p; };
-            const selfPtr = paint(self);
+            const ptrOf = c => isCharacter(c) ? paint(c) : 0;
+            const backs = [];
+            const selfPtr = isCharacter(self) ? paint(self) : 0;
+            const thisPtr = thisOf(s, self, selfPtr, args, ptrOf, backs);
+            if (thisPtr === 0) return undefined;
             const kinds = s.args.map(a => a.split(":"));
-            const values = kinds.map(([kind, at]) => {
-                const v = args[Number(at)];
-                if (kind === "npc") return isCharacter(v) ? paint(v) : 0;
-                if (kind === "item") return v !== null && typeof v === "object" ? objects.itemObject(v, `npc ${self.id}`) : 0;
-                return (v | 0) >>> 0;
-            });
-            const all = [selfPtr, ...values];
-            // the original of the place: the same character and objects, the numbers may be others
-            const matches = a => a[0] >>> 0 === selfPtr && kinds.every(([kind], i) => kind === "int" || all[i + 1] === (a[i + 1] >>> 0));
+            const values = s.args.map(a => argument(a, s.address, self, selfPtr, args, ptrOf, backs));
+            const all = [thisPtr, ...values];
+            // the original of the place: the same objects, the numbers may be others
+            const free = kind => kind === "int" || kind === "float";
+            const matches = a => a[0] >>> 0 === thisPtr && kinds.every(([kind], i) => free(kind) || all[i + 1] === (a[i + 1] >>> 0));
             const run = a => {
                 // what the hooks have done before goes to the game, and what the game has done comes back for the rest of them
                 for (const p of painted) objects.collectOf(p);
                 const given = Array.from(args);
-                kinds.forEach(([kind, at], i) => { if (kind === "int") given[Number(at)] = a[i + 1] | 0; });
+                kinds.forEach(([kind, n], i) => {
+                    if (kind === "int") given[Number(n)] = a[i + 1] | 0;
+                    if (kind === "float") { const b = new DataView(new ArrayBuffer(4)); b.setUint32(0, a[i + 1] >>> 0, true); given[Number(n)] = b.getFloat32(0, true); }
+                });
+                for (const back of backs) back(given);
                 running.add(s);
                 try {
-                    return original(given) | 0;
+                    const r = original(given) | 0;
+                    if (backs.after) backs.after(r);
+                    return r;
                 } finally {
                     running.delete(s);
                     for (const c of characters) if (isCharacter(c)) (objects.repaint || objects.paint)(c, false);
@@ -183,7 +369,7 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
             pending = call;
             let r;
             try {
-                r = union.call(s.address, selfPtr, ...values);
+                r = callOf(s, thisPtr, values);
             } finally {
                 pending = before;
             }

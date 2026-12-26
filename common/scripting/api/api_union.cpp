@@ -425,22 +425,31 @@ JSValue keepSettings(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
   return JS_UNDEFINED;
   }
 
-/// union.call(address, ecx, ...args)
-JSValue call(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+/// union.call(address, ecx, ...args); fast: union.callFast(address, ecx, edx, ...args), a __fastcall of the engine
+JSValue callWith(JSContext* ctx, int argc, JSValueConst* argv, bool fast) {
   return guarded(ctx,[&] {
     auto& vm = process(ctx);
     auto& s  = state(ctx);
     if(s.depth>=16)
       throw Union::Fault("too many calls inside of calls");
     std::vector<uint32_t> args;
-    for(int i=2; i<argc; ++i)
+    for(int i=fast ? 3 : 2; i<argc; ++i)
       args.push_back(number(ctx,argv[i]));
+    const uint32_t edx = fast ? argument(ctx,argc,argv,2) : 0;
     uint32_t r = 0;
     ++s.depth;
-    try { r = vm.call(argument(ctx,argc,argv,0),argument(ctx,argc,argv,1),0,args); } catch(...) { --s.depth; throw; }
+    try { r = vm.call(argument(ctx,argc,argv,0),argument(ctx,argc,argv,1),edx,args); } catch(...) { --s.depth; throw; }
     --s.depth;
     return JS_NewUint32(ctx,r);
     });
+  }
+
+JSValue call(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  return callWith(ctx,argc,argv,false);
+  }
+
+JSValue callFast(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  return callWith(ctx,argc,argv,true);
   }
 
 constexpr const char* regNames[8] = {"eax","ecx","edx","ebx","esp","ebp","esi","edi"};
@@ -622,8 +631,8 @@ void api::installUnion(JSContext* ctx) {
   JSValue o      = JS_NewObject(ctx);
   // 2: the streams of the C++ library and texts without the core. 3: the variables of the scripts (watch), and the object `scripts`.
   // 4: the scripts may call a mod from the thread that loads a world
-  // 5: union.define with fastcall
-  JS_SetPropertyStr(ctx,o,"version",JS_NewInt32(ctx,5));
+  // 5: union.define with fastcall. 6: union.callFast
+  JS_SetPropertyStr(ctx,o,"version",JS_NewInt32(ctx,6));
   js::fn(ctx,o,"open",     open,     0);
   js::fn(ctx,o,"list",     list,     0);
   js::fn(ctx,o,"load",     load,     1);
@@ -635,6 +644,7 @@ void api::installUnion(JSContext* ctx) {
   js::fn(ctx,o,"setting",  setting,  2);
   js::fn(ctx,o,"keepSettings",keepSettings,1);
   js::fn(ctx,o,"call",     call,     2);
+  js::fn(ctx,o,"callFast", callFast, 3);
   js::fn(ctx,o,"run",      run,      3);
   js::fn(ctx,o,"isPatched",isPatched,2);
   js::fn(ctx,o,"scripts",  scripts,  0);

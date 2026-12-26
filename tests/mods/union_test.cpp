@@ -69,7 +69,7 @@ std::string fakeExe() {
   return f;
   }
 
-enum Kind { CallSite, Function, Broken, Refuses, Endless, NoFriends, NeedsCore, Attitude, Loadscreen, CanUse, Equip, ChangeAttribute, Hostile };
+enum Kind { CallSite, Function, Broken, Refuses, Endless, NoFriends, NeedsCore, Attitude, Loadscreen, CanUse, Equip, ChangeAttribute, Hostile, Damage, Trade };
 
 /// a plugin that adds 7 to an attribute
 std::string fakeDll(Kind kind) {
@@ -106,6 +106,14 @@ std::string fakeDll(Kind kind) {
     code(f,p,{0xC6,0x05,0x70,0xF8,0x72,0x00,0xE9}); p += 7;
     store(0x72F871,0x10001520-0x72F875);
     }
+  if(kind==Trade) {                                        // a jump at the begin of oCInformationManager::OnTradeBegin (__fastcall)
+    code(f,p,{0xC6,0x05,0x60,0x2E,0x66,0x00,0xE9}); p += 7;
+    store(0x662E61,0x10001560-0x662E65);
+    }
+  if(kind==Damage) {                                       // a jump at the begin of oCNpc::OnDamage_Hit
+    code(f,p,{0xC6,0x05,0x10,0x66,0x66,0x00,0xE9}); p += 7;
+    store(0x666611,0x10001540-0x666615);
+    }
   if(kind==ChangeAttribute) {                              // a jump at the begin of oCNpc::ChangeAttribute
     code(f,p,{0xC6,0x05,0x60,0xFF,0x72,0x00,0xE9}); p += 7;
     store(0x72FF61,0x10001500-0x72FF65);
@@ -140,6 +148,11 @@ std::string fakeDll(Kind kind) {
   code(f,0x1500,{0x8B,0x44,0x24,0x08, 0x01,0xC0, 0x50, 0xFF,0x74,0x24,0x08, 0xB8,0x65,0xFF,0x72,0x00, 0xFF,0xD0, 0xC2,0x08,0x00});
   // IsHostile(other): everybody is an enemy, the original is not asked: mov eax,1; ret 4
   code(f,0x1520,{0xB8,0x01,0x00,0x00,0x00, 0xC2,0x04,0x00});
+  // OnDamage_Hit(descriptor): twice the first damage, then the original:
+  // mov eax,[esp+4]; shl dword [eax+2C],1; push eax; mov eax,OnDamage_Hit+5; call eax; ret 4
+  // OnTradeBegin(): no trade, the original is not called: xor eax,eax; ret
+  code(f,0x1560,{0x31,0xC0, 0xC3});
+  code(f,0x1540,{0x8B,0x44,0x24,0x04, 0xD1,0x60,0x2C, 0x50, 0xB8,0x15,0x66,0x66,0x00, 0xFF,0xD0, 0xC2,0x04,0x00});
   // the zSTRING of the picture: the text at +8
   put<uint32_t>(f,0x1408,0x10001420); put<uint32_t>(f,0x140C,18);
   std::memcpy(f.data()+0x1420,"LOADING_HOOKED.TGA",19);
@@ -908,7 +921,7 @@ int main(int argc, char** argv) {
   host.binder = [&](JSContext* ctx, Scripting::Mod& m) {
     plain(ctx,m);
     const char* fake = "globalThis.wrapped = {}; globalThis.places = { wrap: (n, f) => { if (f === null) delete wrapped[n]; else wrapped[n] = f; },"
-                       "  list: () => ['oCNpc::CanUse', 'oCNpc::EquipItem', 'oCNpc::ChangeAttribute', 'oCNpc::IsHostile'].map(name => ({ name, args: '' })) };"
+                       "  list: () => ['oCNpc::CanUse', 'oCNpc::EquipItem', 'oCNpc::ChangeAttribute', 'oCNpc::IsHostile', 'oCNpc::OnDamage_Hit', 'oCInformationManager::OnTradeBegin'].map(name => ({ name, args: '' })) };"
                        "globalThis.sword = { instance: 'ITMW_SWORD', name: 'Sword', count: 1, category: 2, flags: 0, value: 10, equipped: false, condAtr: [4, 0, 0], condValue: [30, 0, 0], magCircle: 0 };"
                        "globalThis.asked = (name, gives) => { let ran = 0; const r = wrapped[name](testNpc(1,{}), [sword], () => { ++ran; return gives; }); return r + ' ' + ran; };";
     JS_FreeValue(ctx,JS_Eval(ctx,fake,std::strlen(fake),"places",JS_EVAL_TYPE_GLOBAL));
@@ -932,6 +945,14 @@ int main(int argc, char** argv) {
   restart({{"HOSTILE.DLL",fakeDll(Hostile)}});
   CHECK(logged("the hook of oCNpc::IsHostile runs when the game does the same"));
   CHECK(evaluate("let asks = 0; const q = () => wrapped['oCNpc::IsHostile'](testNpc(1,{}), [testNpc(2,{})], () => { ++asks; return 0; }); q() + ' ' + q()")=="1 1");
+  // OnDamage_Hit: the hook writes twice the damage into the descriptor, the game gets it
+  restart({{"DAMAGE.DLL",fakeDll(Damage)}});
+  CHECK(logged("the hook of oCNpc::OnDamage_Hit runs when the game does the same"));
+  CHECK(evaluate("let hit = null; wrapped['oCNpc::OnDamage_Hit'](testNpc(1,{}), [testNpc(2,{}), 5,0,0,0,0,0,0,0, 0,0,1], a => { hit = a; return 10; }); String(hit[1]) + ' ' + String(hit[10])")=="10 0");
+  // OnTradeBegin: a place of the game without a character, a __fastcall of the engine; the hook does not let the trade begin
+  restart({{"TRADE.DLL",fakeDll(Trade)}});
+  CHECK(logged("the hook of oCInformationManager::OnTradeBegin runs when the game does the same"));
+  CHECK(evaluate("let trades = 0; String(wrapped['oCInformationManager::OnTradeBegin'](null, [], () => { ++trades; return 0; })) + ' ' + trades")=="0 0");
   restart({});
   CHECK(evaluate("Object.keys(wrapped).join()")=="");
   host.binder = plain;

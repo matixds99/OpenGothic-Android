@@ -18,6 +18,36 @@
 #include "gothic.h"
 #include "inventorymenu.h"
 #include "resources.h"
+#include "scripting/engineplace.h"
+
+// the places of the dialog of the original (the hooks of the plugins, engineplace.h)
+static Scripting::Place collectChoicesPlace("oCInformationManager::CollectChoices","int,int,int,int,text");
+static Scripting::Place addChoicePlace     ("zCViewDialogChoice::AddChoice",       "text,int");
+static Scripting::Place onChoicePlace      ("oCInformationManager::OnChoice",      "text,int");
+static Scripting::Place onTradeBeginPlace  ("oCInformationManager::OnTradeBegin",  "");
+
+/// the choices are shown: the hooks of the plugins see each info (CollectChoices) and each line (AddChoice), which they may change
+static void showChoices(std::vector<GameScript::DlgChoice>& choice, Npc& other) {
+  if(collectChoicesPlace.isWrapped()) {
+    for(auto& c:choice) {
+      if(c.handle==nullptr)
+        continue;
+      collectChoicesPlace(other,{int32_t(c.handle->nr),int32_t(c.handle->important),int32_t(c.handle->permanent),int32_t(c.handle->trade),
+                                 c.title},[] { return 1; });
+      }
+    }
+  if(addChoicePlace.isWrapped()) {
+    for(size_t i=0; i<choice.size(); ++i) {
+      auto& c = choice[i];
+      if(c.title.empty())
+        continue;
+      addChoicePlace(nullptr,{c.title,int32_t(i)},[&](const std::vector<Scripting::Place::Arg>& a) {
+        c.title = Scripting::Place::textOf(a,0,c.title);
+        return 0;
+        });
+      }
+    }
+  }
 
 using namespace Tempest;
 
@@ -411,6 +441,7 @@ bool DialogMenu::hasContent() const {
 
 bool DialogMenu::onStart(Npc &p, Npc &ot, bool important) {
   choice         = ot.dialogChoices(p,except,important || state==State::PreStart);
+  showChoices(choice,ot);
   // DIAGNOSTICS: the talk that starts again and again (Ramirez): who, at which step, what the list of the choices holds
   Tempest::Log::d("[talk] the dialog with ",ot.displayName()," (",ot.instanceSymbol(),") ",state==State::PreStart ? "starts" : "goes on",
                   ", choices ",choice.size(),", important ",choice.size()>0 && choice[0].title.empty() ? 1 : 0,
@@ -507,6 +538,7 @@ void DialogMenu::onDoneText() {
     }
   state = State::Active;
   choice = Gothic::inst().updateDialog(selected,*pl,*other);
+  showChoices(choice,*other);
   dlgSel = 0;
 #ifdef OPENGOTHIC_TOUCH_UI
   scrollToSelection();
@@ -598,7 +630,7 @@ bool DialogMenu::haveToShowSubtitles(bool isPl) const {
 
 void DialogMenu::startTrade() {
   if(pl!=nullptr && other!=nullptr)
-    trade.trade(*pl,*other);
+    onTradeBeginPlace(nullptr,{},[&] { trade.trade(*pl,*other); return 0; });
   dlgTrade=false;
   }
 
@@ -647,7 +679,10 @@ void DialogMenu::onEntry(const GameScript::DlgChoice &e) {
     depth    = 1;
     dlgTrade = e.isTrade;
     except.push_back(e.scriptFn);
-    Gothic::inst().dialogExec(e,*pl,*other);
+    if(e.isSubChoice)
+      // oCInformationManager::OnChoice(oCInfoChoice) of the original: a choice of Info_AddChoice
+      onChoicePlace(nullptr,{e.title,int32_t(e.scriptFn)},[&] { Gothic::inst().dialogExec(e,*pl,*other); return 0; }); else
+      Gothic::inst().dialogExec(e,*pl,*other);
 
     onDoneText();
     }

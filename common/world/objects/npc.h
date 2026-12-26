@@ -574,6 +574,17 @@ class Npc final {
     void      runEffect  (Effect&& e);
 
   private:
+    bool       implDrawWeaponFist();
+    bool       implDrawWeaponMelee();
+    bool       implDrawWeaponBow();
+    bool       implDrawSpell(int32_t spell);
+    bool       implCloseWeapon(bool noAnim);
+    bool       implDoAttack(Anim anim, BodyState bs);
+    bool       implShootBow(Interactive* focOverride);
+    void       implCommitSpell();
+    int32_t    investSpell();
+    void       implFallDamage(const Tempest::Vec3& fallSpeed);
+    void       implAiAction(AiQueue& queue, AiQueue::AiAction&& act, uint64_t dt);
     bool       implIsMonster() const;
     bool       implCanSeeNpc(const Npc& oth, bool freeLos) const;
     SensesBit  implCanSenseNpc(const Npc& oth, bool freeLos, float extRange) const;

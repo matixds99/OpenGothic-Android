@@ -20,6 +20,26 @@ SITES = {
     "oCNpc::AddItemEffects": "", "oCNpc::RemoveItemEffects": "", "oCNpc::ChangeAttribute": "",
     "oCNpc::IsHostile": "", "oCNpc::CanSense": "", "oCNpc::FreeLineOfSight": "(class zCVob *)", "oCNpc::IsMonster": "",
     "oCNpc::CanDrawWeapon": "", "oCNpc::DoDie": "", "oCNpc::DoTakeVob": "",
+    "oCNpc::EV_DrawWeapon": "", "oCNpc::EV_RemoveWeapon": "", "oCNpc::EV_AttackForward": "", "oCNpc::EV_AttackLeft": "",
+    "oCNpc::EV_AttackRight": "", "oCNpc::EV_AttackRun": "", "oCNpc::EV_Parade": "", "oCNpc::EV_ShootAt": "", "oCNpc::EV_CastSpell": "",
+    "oCNpc::EV_PlayAni": "", "oCNpc::EV_StandUp": "", "oCNpc::EV_GotoVob": "", "oCNpc::EV_UseItemToState": "",
+    "oCNpc::OnDamage_Script": "", "oCNpc::OnDamage_Hit": "", "oCNpc::OnDamage_Anim": "", "oCNpc::OnDamage_Events": "",
+    "oCNpc::DropUnconscious": "", "oCNpc::CreateFallDamage": "", "oCSpell::Invest": "", "oCSpell::Cast": "",
+    "oCGame::LoadGame": "", "oCGame::LoadSavegame": "", "CGameManager::Write_Savegame": "", "oCSavegameManager::SetAndWriteSavegame": "",
+    "oCGame::CallScriptInit": "", "oCTriggerChangeLevel::TriggerTarget": "", "oCInformationManager::CollectChoices": "",
+    "zCViewDialogChoice::AddChoice": "", "oCInformationManager::OnChoice": "(class oCInfoChoice *)", "oCInformationManager::OnTradeBegin": "",
+    "oCDocumentManager::Show": "", "oCSpawnManager::SummonNpc": "",
+}
+# the objects that are made for the hooks (lib/hooks.js): the fields of the class itself, its size and its table of virtual functions.
+# The fields of the base zCEventMessage (subType) are in its own row
+OBJECTS = {
+    "zCEventMessage": "subType", "oCMsgWeapon": "targetMode ani", "oCMsgAttack": "combo target hitAni",
+    "oCMsgMagic": "what level manaInvested target activeSpell", "oCMsgConversation": "text name target ani",
+    "oCMsgMovement": "targetName targetVob targetMode", "oCMsgManipulate": "name slot targetVob flag",
+    "oCSpell": "spellCaster spellCasterNpc spellTarget spellTargetNpc manaInvested spellLevel spellStatus spellID spellEnabled",
+    "oSDamageDescriptor": "dwFieldsValid pVobAttacker pNpcAttacker pItemWeapon nSpellID nSpellLevel enuModeDamage enuModeWeapon aryDamage fDamageTotal fDamageMultiplier bDamageDontKill fDamageReal fDamageEffective",
+    "oCInfo": "name pd told instance", "Tpd": "npc nr important description trade permanent", "oCInfoChoice": "Text Function",
+    "oCTriggerChangeLevel": "levelName startVob", "oCSavegameInfo": "m_SlotNr m_Name m_WorldName",
 }
 FIELDS = {"oCGame": "load_screen", "zFILE_FILE": "dir drive filename ext complete_path complete_directory error file_handle file_mode",
           "zFILE_VDFS": "vdfHandle"}
@@ -59,7 +79,7 @@ def class_body(here, cls):
     """the text of the class in its header, from { to its }"""
     for f in sorted(os.listdir(os.path.join(here, "API"))):
         text = open(os.path.join(here, "API", f), encoding="latin1").read()
-        m = re.search(r"\bclass " + cls + r"\b[^;{]*\{", text)
+        m = re.search(r"\b(?:class|struct) " + cls + r"\b[^;{]*\{", text)
         if m is None:
             continue
         depth, at = 1, m.end()
@@ -127,11 +147,16 @@ def main():
         text.append("    functions: {")
         for name, part in SITES.items():
             found = [(a, s) for a, s in sigs if re.search(r"[ *]" + re.escape(name) + r"\(", s) and part in s]
+            if len(found) == 0:
+                print(f"{key}: {name} is not in the game")
+                continue
             if len(found) != 1:
                 raise SystemExit(f"{key}: {name} is found {len(found)} times")
             a, s = found[0]
             args = s[s.index("("):s.rindex(")")+1].replace("class ", "").replace("struct ", "").replace("enum ", "")
-            text.append(f'        "{name}": [0x{a:X}, {api_args(s)}, "{args}"],')
+            # a __fastcall has the object in ECX and the first argument in EDX: the 4th number is 1 then
+            fast = ", 1" if "__fastcall" in s else ""
+            text.append(f'        "{name}": [0x{a:X}, {api_args(s)}, "{args}"{fast}],')
         text.append("    },")
         fields = []
         for cls, names in FIELDS.items():
@@ -147,6 +172,22 @@ def main():
             ends = [int(o, 16) + int(z, 16) for z, o in re.findall(r"//\s*sizeof (\w+)h\s+offset (\w+)h", class_body(here, cls))]
             fields.append(f"{cls}_size: 0x{max(ends):X}")
         text.append("    fields: { " + ", ".join(fields) + " },")
+        text.append("    // class: {vtable, size, the places of the fields}")
+        text.append("    objects: {")
+        for cls, names in OBJECTS.items():
+            body = class_body(here, cls)
+            own = {}
+            for t, n, z, o in re.findall(r"([\w:<>* ]+?)\s*\b(\w+)(?:\[[^\]]*\])?\s*;\s*//\s*sizeof (\w+)h\s+offset (\w+)h", body):
+                own.setdefault(n, int(o, 16))
+            ends = [int(o, 16) + int(z, 16) for z, o in re.findall(r"//\s*sizeof (\w+)h\s+offset (\w+)h", body)]
+            missing = [n for n in names.split() if n not in own]
+            if missing:
+                print(f"{key}: {cls}: {missing} are not in the game")
+            vt = next((a for a, s in sigs if s.strip().endswith(f"{cls}::`vftable'")), 0)
+            vt = vt or next((int(m.group(1), 16) for m in [re.search(r"0x([0-9A-Fa-f]{8})\s+const " + re.escape(cls) + r"::`vftable'", open(os.path.join(here, "Names.txt"), encoding="latin1").read())] if m), 0)
+            parts = ", ".join(f"{n}: 0x{own[n]:X}" for n in names.split() if n in own)
+            text.append(f"        {cls}: {{ vtable: 0x{vt:X}, size: 0x{max(ends):X}, {parts} }},")
+        text.append("    },")
         text.append("    files: {")
         made = []
         for name in MAKE:

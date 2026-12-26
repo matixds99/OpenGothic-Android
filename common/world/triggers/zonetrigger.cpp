@@ -4,6 +4,10 @@
 
 #include "world/objects/npc.h"
 #include "world/world.h"
+#include "scripting/engineplace.h"
+
+// oCTriggerChangeLevel::TriggerTarget(the player) of the original: {the world, the place in it}
+static Scripting::Place triggerChangeLevelPlace("oCTriggerChangeLevel::TriggerTarget","text,text");
 
 ZoneTrigger::ZoneTrigger(Vob* parent, World &world, const zenkit::VTriggerChangeLevel& trig, Flags flags)
   :AbstractTrigger(parent,world,trig,flags){
@@ -20,7 +24,10 @@ void ZoneTrigger::onIntersect(Npc &n) {
     }
   onTrigger(TriggerEvent());
   if(n.isPlayer())
-    world.triggerChangeWorld(levelName, startVobName);
+    triggerChangeLevelPlace(n,{levelName,startVobName},[&](const std::vector<Scripting::Place::Arg>& a) {
+      world.triggerChangeWorld(Scripting::Place::textOf(a,0,levelName), Scripting::Place::textOf(a,1,startVobName));
+      return 0;
+      });
   }
 
 void ZoneTrigger::onTrigger(const TriggerEvent& evt) {

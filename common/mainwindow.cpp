@@ -43,6 +43,24 @@
 #include "commandline.h"
 #include "gothic.h"
 #include "game/modsave.h"
+#include "scripting/engineplace.h"
+
+// the places of the original for a new game, a savegame and its loading (the hooks of the plugins, engineplace.h)
+static Scripting::Place loadGamePlace     ("oCGame::LoadGame",                     "int,text");
+static Scripting::Place loadSavegamePlace ("oCGame::LoadSavegame",                 "int,int");
+static Scripting::Place writeSavegamePlace("CGameManager::Write_Savegame",         "int");
+static Scripting::Place setAndWritePlace  ("oCSavegameManager::SetAndWriteSavegame","int,text");
+
+/// the number of a slot of a savegame from its file (save_slot_3.sav: 3, a quick save: 0)
+static int32_t slotNumber(std::string_view slot) {
+  int32_t n = 0;
+  bool    any = false;
+  for(char c:slot) {
+    if('0'<=c && c<='9') { n = (any ? n*10 : 0) + (c-'0'); any = true; }
+    else if(any && c=='.') break;
+    }
+  return std::min(n,999);
+  }
 
 using namespace Tempest;
 
@@ -1884,6 +1902,8 @@ void MainWindow::startGame(std::string_view slot) {
   const std::string banner = Gothic::loadingBannerName(Gothic::inst().world()!=nullptr ? &Gothic::inst().world()->script() : nullptr,"LOADING.TGA",slot,false);
   // gothic.emitGlobalSound(gothic.loadSoundFx("NEWGAME"));
 
+  // oCGame::LoadGame(-2, the world) of the original: a new game
+  loadGamePlace(nullptr,{int32_t(-2),std::string(slot)},[&] {
   if(Gothic::inst().checkLoading()==Gothic::LoadState::Idle){
     setGameImpl(nullptr);
     }
@@ -1904,6 +1924,8 @@ void MainWindow::startGame(std::string_view slot) {
     std::unique_ptr<GameSession> w(new GameSession(slot));
     return w;
     });
+  return 0;
+  });
 
   background = Texture2d();
   update();
@@ -1933,6 +1955,8 @@ void MainWindow::loadGame(std::string_view slot) {
     Log::i("The scripts of the mod do not allow loading now (ENABLELOADGAME)");
     return;
     }
+  // oCGame::LoadSavegame(slot, the globals too) of the original
+  loadSavegamePlace(nullptr,{slotNumber(slot),int32_t(1)},[&] {
   if(Gothic::inst().checkLoading()==Gothic::LoadState::Idle) {
     setGameImpl(nullptr);
     }
@@ -1954,6 +1978,8 @@ void MainWindow::loadGame(std::string_view slot) {
       throw std::runtime_error("save-game '"+slot+"': "+e.what());
       }
     });
+  return 0;
+  });
 
   background = Texture2d();
   update();
@@ -2002,6 +2028,9 @@ void MainWindow::saveGame(std::string_view slot, std::string_view name) {
   auto& thumb = lres.isEmpty() ? tex : lres;
   auto  pm    = device.readPixels(textureCast<const Texture2d&>(thumb));
 
+  // CGameManager::Write_Savegame(slot) of the original, and oCSavegameManager::SetAndWriteSavegame(slot, info) in it
+  writeSavegamePlace(nullptr,{slotNumber(slot)},[&] {
+    return setAndWritePlace(nullptr,{slotNumber(slot),std::string(name)},[&] {
   Gothic::inst().startSave(std::move(textureCast<Texture2d&>(tex)),[slot=std::string(slot),name=std::string(name),pm](std::unique_ptr<GameSession>&& game){
     if(!game)
       return std::move(game);
@@ -2015,6 +2044,9 @@ void MainWindow::saveGame(std::string_view slot, std::string_view name) {
     // no print yet, because threading
     // gothic.print("Game saved");
     return std::move(game);
+    });
+      return 0;
+      });
     });
 
   update();

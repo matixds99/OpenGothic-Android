@@ -41,6 +41,59 @@ static Scripting::Place canDrawWeaponPlace  ("oCNpc::CanDrawWeapon",  "");
 // a character dies (the killer, or none), a character picks up an item from the ground
 static Scripting::Place doDiePlace          ("oCNpc::DoDie",          "npc");
 static Scripting::Place doTakeVobPlace      ("oCNpc::DoTakeVob",      "item");
+// the messages of the AI of the original (oCNpc::EV_*), done by the game: {the subtype of the message, the target, the text, two numbers}.
+// The result: 1 when it is done; a hook that does not call the original and gives 0 lets the game do it again in the next frame
+static Scripting::Place evDrawWeaponPlace   ("oCNpc::EV_DrawWeapon",    "int,npc,text,int,int");
+static Scripting::Place evRemoveWeaponPlace ("oCNpc::EV_RemoveWeapon",  "int,npc,text,int,int");
+static Scripting::Place evAttackForwardPlace("oCNpc::EV_AttackForward", "int,npc,text,int,int");
+static Scripting::Place evAttackLeftPlace   ("oCNpc::EV_AttackLeft",    "int,npc,text,int,int");
+static Scripting::Place evAttackRightPlace  ("oCNpc::EV_AttackRight",   "int,npc,text,int,int");
+static Scripting::Place evAttackRunPlace    ("oCNpc::EV_AttackRun",     "int,npc,text,int,int");
+static Scripting::Place evParadePlace       ("oCNpc::EV_Parade",        "int,npc,text,int,int");
+static Scripting::Place evShootAtPlace      ("oCNpc::EV_ShootAt",       "int,npc,text,int,int");
+static Scripting::Place evCastSpellPlace    ("oCNpc::EV_CastSpell",     "int,npc,text,int,int");
+static Scripting::Place evPlayAniPlace      ("oCNpc::EV_PlayAni",       "int,npc,text,int,int");
+static Scripting::Place evStandUpPlace      ("oCNpc::EV_StandUp",       "int,npc,text,int,int");
+static Scripting::Place evGotoVobPlace      ("oCNpc::EV_GotoVob",       "int,npc,text,int,int");
+static Scripting::Place evUseItemToStatePlace("oCNpc::EV_UseItemToState","int,npc,text,int,int");
+// the parts of oCNpc::OnDamage: {the attacker, the 8 damages, the spell, do not kill, the kinds of the damage}
+static Scripting::Place onDamageScriptPlace ("oCNpc::OnDamage_Script",  "npc,int,int,int,int,int,int,int,int,int,int,int");
+static Scripting::Place onDamageHitPlace    ("oCNpc::OnDamage_Hit",     "npc,int,int,int,int,int,int,int,int,int,int,int");
+static Scripting::Place onDamageAnimPlace   ("oCNpc::OnDamage_Anim",    "npc,int,int,int,int,int,int,int,int,int,int,int");
+static Scripting::Place onDamageEventsPlace ("oCNpc::OnDamage_Events",  "npc,int,int,int,int,int,int,int,int,int,int,int");
+// knocked out (the time, the one who has done it), the damage of a fall (the speed)
+static Scripting::Place dropUnconsciousPlace("oCNpc::DropUnconscious",  "float,npc");
+static Scripting::Place fallDamagePlace     ("oCNpc::CreateFallDamage", "float");
+// the spell of the caster: {the spell, the target, the level, the invested mana}
+static Scripting::Place spellInvestPlace    ("oCSpell::Invest",         "int,npc,int,int");
+static Scripting::Place spellCastPlace      ("oCSpell::Cast",           "int,npc,int,int");
+
+// the subtypes of the messages of the original (oNpcMessages.h)
+enum : int32_t { EV_DRAWWEAPON=0, EV_REMOVEWEAPON=3, EV_ATTACKFORWARD=0, EV_ATTACKLEFT=1, EV_ATTACKRIGHT=2, EV_ATTACKRUN=3, EV_PARADE=5,
+                 EV_SHOOTAT=7, EV_CAST=4, EV_PLAYANI=1, EV_STANDUP=11, EV_GOTOVOB=2, EV_USEITEMTOSTATE=15 };
+
+/// a message of the AI at its place: `work` does it (true: done)
+template<class F>
+static bool aiMessage(Scripting::Place& place, Npc& self, int32_t subtype, Npc* target, std::string_view text, int32_t i0, int32_t i1, F&& work) {
+  if(!place.isWrapped())
+    return work();
+  bool ran = false, done = false;
+  const int32_t r = place(self,{subtype,target,std::string(text),i0,i1},[&] { ran = true; done = work(); return int32_t(done); });
+  return ran ? done : r!=0;
+  }
+
+/// the damage descriptor of the original, as arguments
+static std::vector<Scripting::Place::Arg> damageArgs(Npc& attacker, const DamageCalculator::Damage& dmg, int32_t spell, bool dontKill, int32_t kinds) {
+  std::vector<Scripting::Place::Arg> a;
+  a.reserve(12);
+  a.push_back(&attacker);
+  for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
+    a.push_back(dmg.val[i]);
+  a.push_back(spell);
+  a.push_back(int32_t(dontKill));
+  a.push_back(kinds);
+  return a;
+  }
 
 /// the calls of a trace in one line of the log (see DaedalusVm::trace)
 static std::string traceLine(const std::vector<std::string>& calls) {
@@ -808,7 +861,8 @@ bool Npc::checkHealth(bool onChange, bool allowUnconscious) {
 
 void Npc::onNoHealth(bool death, HitSound sndMask) {
   if(!death) {
-    implNoHealth(false,sndMask);
+    // oCNpc::DropUnconscious(time, the one who has done it) of the original
+    dropUnconsciousPlace(*this,{0.f,lastHit},[&] { implNoHealth(false,sndMask); return 0; });
     return;
     }
   // oCNpc::DoDie(killer) of the original: a hook that does not call it keeps the character from dying
@@ -2792,9 +2846,16 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
     }
 
   if(!isSpell || splCat==SpellCategory::SPELL_BAD) {
-    perceptionProcess(other,this,0,PERC_ASSESSDAMAGE);
-    fghAlgo.onTakeHit();
-    implFaiWait(0);
+    // oCNpc::OnDamage_Script of the original: the perception of the damage
+    auto work = [&] {
+      perceptionProcess(other,this,0,PERC_ASSESSDAMAGE);
+      fghAlgo.onTakeHit();
+      implFaiWait(0);
+      return 0;
+      };
+    if(onDamageScriptPlace.isWrapped())
+      onDamageScriptPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType),work); else
+      work();
     }
 
   // mods of Ikarus and LeGo hook oCNpc::OnDamage: they take the armor into account and may forbid to kill
@@ -2807,9 +2868,22 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
   dontKill       = dmaDamage.dontKill;
   if(isSpell)
     dmg = dmaDamage.damage;
-  hitResult = DamageCalculator::damageValue(other,*this,b,isSpell,dmg,bMask,b==nullptr && !isSpell ? other.hitScale : 1.f);
+  // oCNpc::OnDamage_Hit of the original: a hook may change the damages and whether it kills before the original
+  bool hookKeeps = false;
+  if(onDamageHitPlace.isWrapped()) {
+    onDamageHitPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType),[&](const std::vector<Scripting::Place::Arg>& a) {
+      for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
+        dmg[i] = Scripting::Place::intOf(a,1+i,dmg[i]);
+      hookKeeps = Scripting::Place::intOf(a,1+zenkit::DamageType::NUM+1,int32_t(dontKill))!=0 && !dontKill;
+      dontKill  = dontKill || hookKeeps;
+      hitResult = DamageCalculator::damageValue(other,*this,b,isSpell,dmg,bMask,b==nullptr && !isSpell ? other.hitScale : 1.f);
+      return hitResult.value;
+      });
+    } else {
+    hitResult = DamageCalculator::damageValue(other,*this,b,isSpell,dmg,bMask,b==nullptr && !isSpell ? other.hitScale : 1.f);
+    }
   owner.script().dmaDamageEnd(*this,dmaDamage);
-  dontKill = dmaDamage.dontKill;
+  dontKill = dmaDamage.dontKill || hookKeeps;
   if(!isSpell && !isDown() && hitResult.hasHit)
     owner.addWeaponHitEffect(other,b,*this).play();
 
@@ -2818,6 +2892,8 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
   if(isDown())
     return;
 
+  // oCNpc::OnDamage_Anim of the original: the stumble and the flight
+  auto anim = [&] {
   if(hitResult.hasHit) {
     auto state = bodyStateMasked();
     if(interactive()==nullptr && ((state&BS_FLAG_INTERRUPTABLE)!=BS_NONE || state==BS_RUN || state==BS_NONE)) {
@@ -2838,6 +2914,11 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
   if(hitResult.hasHit && (damageType & (1<<zenkit::DamageType::FLY))) {
     mvAlgo.accessDamFly(x-other.x, z-other.z, lastHitType);
     }
+  return 0;
+  };
+  if(onDamageAnimPlace.isWrapped())
+    onDamageAnimPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType),anim); else
+    anim();
 
   if(hitResult.hasHit && (!isSpell || splCat==SpellCategory::SPELL_BAD))
     Scripting::game::onDamage(other,*this,isImmortal() ? 0 : hitResult.value,damageType,hitResult.critical);
@@ -2847,6 +2928,8 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
     CombatFx::inst().onHit(*this,other,hitResult.value);
     changeAttribute(ATR_HITPOINTS,-hitResult.value,dontKill,&other);
 
+    // oCNpc::OnDamage_Events of the original: the others see it
+    auto events = [&] {
     if(bMask&(COLL_APPLYVICTIMSTATE|COLL_DOEVERYTHING)) {
       owner.sendPassivePerc(*this,other,*this,PERC_ASSESSOTHERSDAMAGE);
       if(isUnconscious()){
@@ -2861,10 +2944,20 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
           }
         }
       }
+    return 0;
+    };
+    if(onDamageEventsPlace.isWrapped())
+      onDamageEventsPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType),events); else
+      events();
     }
   }
 
 void Npc::takeFallDamage(const Vec3& fallSpeed) {
+  // oCNpc::CreateFallDamage of the original
+  fallDamagePlace(*this,{std::abs(fallSpeed.y)},[&] { implFallDamage(fallSpeed); return 0; });
+  }
+
+void Npc::implFallDamage(const Vec3& fallSpeed) {
   owner.script().dmaFallDamage(*this);
   if(bodyStateMasked()==BS_FALL) {
     if(!isFallingDeep()) {
@@ -3467,6 +3560,34 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
   if(queue.size()==0)
     return;
   auto act = queue.pop();
+  // the messages of the AI of the original that the hooks of the plugins know: the game does the action when they call the original
+  Scripting::Place* place   = nullptr;
+  int32_t           subtype = 0;
+  switch(act.act) {
+    case AI_PlayAnim:
+    case AI_PlayAnimBs:     place = &evPlayAniPlace;        subtype = EV_PLAYANI;        break;
+    case AI_StandUp:
+    case AI_StandUpQuick:   place = &evStandUpPlace;        subtype = EV_STANDUP;        break;
+    case AI_GoToNpc:        place = &evGotoVobPlace;        subtype = EV_GOTOVOB;        break;
+    case AI_UseItemToState: place = &evUseItemToStatePlace; subtype = EV_USEITEMTOSTATE; break;
+    default: break;
+    }
+  if(place==nullptr || !place->isWrapped()) {
+    implAiAction(queue,std::move(act),dt);
+    return;
+    }
+  const size_t before = queue.size();
+  bool         ran    = false;
+  const int32_t r = (*place)(*this,{subtype,act.target,act.s0,act.i0,act.i1},[&] {
+    ran = true;
+    implAiAction(queue,std::move(act),dt);
+    return int32_t(queue.size()<=before);
+    });
+  if(!ran && r==0)
+    queue.pushFront(std::move(act));          // not done yet: again in the next frame
+  }
+
+void Npc::implAiAction(AiQueue& queue, AiQueue::AiAction&& act, uint64_t dt) {
   switch(act.act) {
     case AI_None: break;
     case AI_LookAtNpc:{
@@ -4589,6 +4710,29 @@ void Npc::commitSpell() {
   auto active = invent.getItem(currentSpellCast);
   if(active==nullptr || !active->isSpellOrRune())
     return;
+  const int32_t level = int32_t(castLevel)>=int32_t(CS_Emit_0) ? int32_t(castLevel)-int32_t(CS_Emit_0)+1 : 1;
+  const int32_t spell = active->spellId();
+  // oCNpc::EV_CastSpell, and in it oCSpell::Cast of the original
+  aiMessage(evCastSpellPlace,*this,EV_CAST,currentTarget,"",level,manaInvested,[&] {
+    spellCastPlace(*this,{spell,currentTarget,level,manaInvested},[&] { implCommitSpell(); return 1; });
+    return true;
+    });
+  }
+
+int32_t Npc::investSpell() {
+  // oCSpell::Invest of the original: the scripts are asked for the mana (Spell_ProcessMana)
+  auto*         active = currentSpellCast!=size_t(-1) ? invent.getItem(currentSpellCast) : nullptr;
+  const int32_t spell  = active!=nullptr ? active->spellId() : 0;
+  const int32_t level  = int32_t(castLevel)>=int32_t(CS_Invest_0) ? int32_t(castLevel)-int32_t(CS_Invest_0)+1 : 1;
+  return spellInvestPlace(*this,{spell,currentTarget,level,manaInvested},[&] {
+    return owner.script().invokeMana(*this,currentTarget,manaInvested);
+    });
+  }
+
+void Npc::implCommitSpell() {
+  auto active = invent.getItem(currentSpellCast);
+  if(active==nullptr || !active->isSpellOrRune())
+    return;
 
   const int32_t splId = active->spellId();
   const auto&   spl   = owner.script().spellDesc(splId);
@@ -5252,6 +5396,12 @@ bool Npc::canSwitchWeapon() const {
   }
 
 bool Npc::closeWeapon(bool noAnim) {
+  if(noAnim || weaponState()==WeaponState::NoWeapon)
+    return implCloseWeapon(noAnim);
+  return aiMessage(evRemoveWeaponPlace,*this,EV_REMOVEWEAPON,nullptr,"",0,0,[&] { return implCloseWeapon(false); });
+  }
+
+bool Npc::implCloseWeapon(bool noAnim) {
   auto weaponSt=weaponState();
   if(weaponSt==WeaponState::NoWeapon)
     return true;
@@ -5277,6 +5427,10 @@ bool Npc::closeWeapon(bool noAnim) {
   }
 
 bool Npc::drawWeaponFist() {
+  return aiMessage(evDrawWeaponPlace,*this,EV_DRAWWEAPON,nullptr,"",1,0,[&] { return implDrawWeaponFist(); });
+  }
+
+bool Npc::implDrawWeaponFist() {
   if(!canDrawWeapon())
     return false;
   auto weaponSt=weaponState();
@@ -5301,6 +5455,10 @@ bool Npc::drawWeaponFist() {
   }
 
 bool Npc::drawWeaponMelee() {
+  return aiMessage(evDrawWeaponPlace,*this,EV_DRAWWEAPON,nullptr,"",3,0,[&] { return implDrawWeaponMelee(); });
+  }
+
+bool Npc::implDrawWeaponMelee() {
   if(!canDrawWeapon())
     return false;
   auto weaponSt=weaponState();
@@ -5327,6 +5485,10 @@ bool Npc::drawWeaponMelee() {
   }
 
 bool Npc::drawWeaponBow() {
+  return aiMessage(evDrawWeaponPlace,*this,EV_DRAWWEAPON,nullptr,"",5,0,[&] { return implDrawWeaponBow(); });
+  }
+
+bool Npc::implDrawWeaponBow() {
   if(!canDrawWeapon())
     return false;
   auto weaponSt=weaponState();
@@ -5361,6 +5523,10 @@ bool Npc::drawMage(uint8_t slot) {
   }
 
 bool Npc::drawSpell(int32_t spell) {
+  return aiMessage(evDrawWeaponPlace,*this,EV_DRAWWEAPON,nullptr,"",7,spell,[&] { return implDrawSpell(spell); });
+  }
+
+bool Npc::implDrawSpell(int32_t spell) {
   if(mvAlgo.isFalling() || mvAlgo.isSwim() || bodyStateMasked()==BS_CASTING)
     return false;
   auto weaponSt=weaponState();
@@ -5400,6 +5566,23 @@ bool Npc::canFinish(Npc& oth) {
   }
 
 bool Npc::doAttack(Anim anim, BodyState bs) {
+  Scripting::Place* place   = nullptr;
+  int32_t           subtype = 0;
+  switch(anim) {
+    case Anim::Attack:
+      if(bodyStateMasked()==BS_RUN) { place = &evAttackRunPlace; subtype = EV_ATTACKRUN; } else { place = &evAttackForwardPlace; subtype = EV_ATTACKFORWARD; }
+      break;
+    case Anim::AttackL:     place = &evAttackLeftPlace;  subtype = EV_ATTACKLEFT;  break;
+    case Anim::AttackR:     place = &evAttackRightPlace; subtype = EV_ATTACKRIGHT; break;
+    case Anim::AttackBlock: place = &evParadePlace;      subtype = EV_PARADE;      break;
+    default: break;
+    }
+  if(place==nullptr)
+    return implDoAttack(anim,bs);
+  return aiMessage(*place,*this,subtype,currentTarget,"",int32_t(visual.comboLength()),0,[&] { return implDoAttack(anim,bs); });
+  }
+
+bool Npc::implDoAttack(Anim anim, BodyState bs) {
   auto weaponSt = weaponState();
   if(weaponSt==WeaponState::NoWeapon || weaponSt==WeaponState::Mage)
     return false;
@@ -5523,7 +5706,7 @@ Npc::BeginCastResult Npc::beginCastSpell() {
   hnpc->aivar[88]  = 0; // HACK: clear AIV_SpellLevel
   manaInvested     = 0;
 
-  const SpellCode code = SpellCode(owner.script().invokeMana(*this,currentTarget,manaInvested));
+  const SpellCode code = SpellCode(investSpell());
   switch(code) {
     case SPL_SENDSTOP:
     case SPL_DONTINVEST:
@@ -5611,7 +5794,7 @@ bool Npc::tickCast(uint64_t dt) {
   if(owner.tickCount()<castNextTime)
     return true;
 
-  const SpellCode code = SpellCode(owner.script().invokeMana(*this,currentTarget,manaInvested));
+  const SpellCode code = SpellCode(investSpell());
 
   if(owner.version().game==1) {
     changeAttribute(ATR_MANA,-1,false);
@@ -5702,6 +5885,10 @@ bool Npc::aimBow() {
   }
 
 bool Npc::shootBow(Interactive* focOverride) {
+  return aiMessage(evShootAtPlace,*this,EV_SHOOTAT,currentTarget,"",0,0,[&] { return implShootBow(focOverride); });
+  }
+
+bool Npc::implShootBow(Interactive* focOverride) {
   auto active=invent.activeWeapon();
   if(active==nullptr)
     return false;
