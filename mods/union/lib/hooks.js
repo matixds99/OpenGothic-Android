@@ -93,7 +93,7 @@ const CALLS = [
 /// `answers`: what the module answers for a function of the engine (address -> {how, fn}), the original of a hook when the game has
 /// not just done it. `watch(name, fn)` is scripts.watch, `wrap(name, fn)` places.wrap, false without them (an older APK).
 /// `guarded(place, value, fn)`: a place that fails is off
-function createHooks({ union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, watch, wrap = () => false, guarded, log }) {
+function createHooks({ union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log }) {
     const { functions, fields, objects: layouts = {} } = SITES[gothic] || { functions: {}, fields: {} };
     // a __fastcall (the object in ECX, the first argument in EDX) needs union.callFast
     const canFast = union.version >= 6 && typeof union.callFast === "function";
@@ -114,6 +114,9 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     const BUDGET = 6;                                        // ms of a frame for the questions, the scripts and the places that come often
     const answered = new Map();                              // a question -> the answer
     const lastOften = new Map();                             // a place that comes often and a character -> when the hooks let the game do it
+    const STUCK_MS = 2000;                                   // a hook that keeps the game from such a place so long: the game does it
+    const holding = new Map();                               // a place that comes often and a character -> since when the hooks keep the game from it
+    let keptCleared = 0;
     // the time: a clock of whole ms, the sum of many calls is right on the average
     const clock = () => Date.now();
     let depth = 0, spent = 0, cleared = 0, windowAt = 0, skipped = 0;
@@ -365,12 +368,23 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             often = `${s.address} ${self.serial === undefined ? self.id : self.serial}`;
             const at = lastOften.get(often);
             if (at !== undefined && clock() - at < OFTEN_MS) { ++skipped; return undefined; }
+            // a hook that says "not done" and keeps the game from it in every frame: it needs a part of the old engine that is not here
+            // (the animations of its model), the character would stay so. The game does it itself
+            const since = holding.get(often);
+            if (since !== undefined && clock() - since >= STUCK_MS) {
+                if (!s.stuckTold) { s.stuckTold = true; log(`the hook of ${s.name} keeps the game from it and does not end it (${STUCK_MS / 1000} s): the game does it itself`); }
+                ++skipped;
+                return undefined;
+            }
             const game = original;
             original = (...a) => { letGame = true; return game(...a); };
         }
         const r = timed(s, () => askPlace(s, self, args, original));
         if (question !== null && r !== undefined) answered.set(question, { r, at: clock() });
-        if (often !== null) { if (letGame) lastOften.set(often, clock()); else lastOften.delete(often); }
+        if (often !== null) {
+            if (letGame) { lastOften.set(often, clock()); holding.delete(often); }
+            else { lastOften.delete(often); if (r === 0) { if (!holding.has(often)) holding.set(often, clock()); } else holding.delete(often); }
+        }
         return r;
     }
 
@@ -411,11 +425,22 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             const call = { address: s.address, values: all, matches, ran: false, result: 0, run, parts: s.parts === undefined ? undefined : new Set(s.parts) };
             const before = pending;
             pending = call;
+            // the hero: what the hook does with the game's work is told in the log, with the functions of the engine that it calls
+            const tell = s.parts !== undefined && isCharacter(self) && self.isPlayer === true && (s.told || 0) < 6;
+            const traceBefore = trace.list;
+            if (tell) trace.list = [];
             let r;
             try {
                 r = callOf(s, thisPtr, values);
             } finally {
                 pending = before;
+                if (tell) {
+                    const asked = trace.list.filter(([at]) => at !== s.address).map(([at, v]) => `${engineName(at)}=${v | 0}`);
+                    trace.list = traceBefore;
+                    s.told = (s.told || 0) + 1;
+                    const thing = args.find(a => a !== null && typeof a === "object" && typeof a.instance === "string");
+                    log(`the hook of ${s.name} for the hero${thing ? ` (${thing.instance})` : ""}: ${call.ran ? "the game did it" : "the game did not do it"}${asked.length ? `; it called ${asked.slice(0, 16).join(", ")}` : ""}`);
+                }
             }
             for (const p of painted) objects.collectOf(p);
             ++s.used;
@@ -471,6 +496,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     function nextFrame() {
         const now = clock();
         if (now - cleared >= OWN_MS) { answered.clear(); lastOften.clear(); cleared = now; }
+        if (now - keptCleared >= 5 * STUCK_MS) { holding.clear(); keptCleared = now; }
         for (const s of sites) s.asked = 0;
         spent = 0;
         if (windowAt === 0) windowAt = now;

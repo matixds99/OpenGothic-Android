@@ -23,7 +23,10 @@ const weaponMode = who => who.weaponState < 2 ? who.weaponState : who.weaponStat
 function createRuntime({ union: process, engine, log, symbol, display, store, gothic, game: world, scripts, owner, failed, watch = () => false, wrap = () => false, exists = () => false }) {
     // what is answered for a function of the engine, by its address: lib/hooks.js gives it to a hook as the original
     const answers = new Map();
-    const union = Object.assign(Object.create(process), { define(address, how, fn) { answers.set(address, { how, fn }); return process.define(address, how, fn); } });
+    // the functions of the engine that the hooks call while `trace.list` is an array: [address, result] (lib/hooks.js tells them in the log)
+    const trace = { list: null };
+    const traced = (address, fn) => (...a) => { const r = fn(...a); if (trace.list !== null && trace.list.length < 64) trace.list.push([address, r]); return r; };
+    const union = Object.assign(Object.create(process), { define(address, how, fn) { answers.set(address, { how, fn }); return process.define(address, how, traced(address, fn)); } });
     // the hit with a weapon that runs now (attributeBonus)
     let attacker = null, attackerPtr = 0, victimPtr = 0, weaponPtr = 0, damagePtr = 0;
     // the hit of OnDamage: true when the original function was reached
@@ -58,7 +61,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const options = createOptions({ union, option: engine.option, text: zstring, makeText, store });
     objects.settings.find = options.find;
     const pointer = createPointer({ union, display, views });
-    const hooks = createHooks({ union, gothic, objects, views, makeText, setText, textOf: zstring, answers, watch, wrap, guarded: (place, value, fn) => guarded(place, value, fn), log });
+    const hooks = createHooks({ union, gothic, objects, views, makeText, setText, textOf: zstring, answers, trace, nameOf: address => nameOf(address) || `0x${address.toString(16).toUpperCase()}`, watch, wrap, guarded: (place, value, fn) => guarded(place, value, fn), log });
     const files = createFiles({ union, gothic, makeText, setText, textOf: zstring, exists, own: new Set((tables[gothic] || {}).own || []), log });
     const countFrame = objects.countFrame;
 

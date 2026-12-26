@@ -70,7 +70,7 @@ std::string fakeExe() {
   }
 
 enum Kind { CallSite, Function, Broken, Refuses, Endless, NoFriends, NeedsCore, Attitude, Loadscreen, CanUse, Equip, ChangeAttribute, Hostile, Damage, Trade,
-            EquipArmor, Unequip, RemoveWeapon };
+            EquipArmor, Unequip, RemoveWeapon, RemoveStuck };
 
 /// a plugin that adds 7 to an attribute
 std::string fakeDll(Kind kind) {
@@ -114,6 +114,10 @@ std::string fakeDll(Kind kind) {
   if(kind==RemoveWeapon) {                                 // a jump at the begin of oCNpc::EV_RemoveWeapon
     code(f,p,{0xC6,0x05,0x20,0xDB,0x74,0x00,0xE9}); p += 7;
     store(0x74DB21,0x100015D0-0x74DB25);
+    }
+  if(kind==RemoveStuck) {                                  // the same, to a hook that never ends the message
+    code(f,p,{0xC6,0x05,0x20,0xDB,0x74,0x00,0xE9}); p += 7;
+    store(0x74DB21,0x100015E0-0x74DB25);
     }
   if(kind==Hostile) {                                      // a jump at the begin of oCNpc::IsHostile
     code(f,p,{0xC6,0x05,0x70,0xF8,0x72,0x00,0xE9}); p += 7;
@@ -177,6 +181,8 @@ std::string fakeDll(Kind kind) {
   code(f,0x15C0,{0xC2,0x04,0x00});
   // EV_RemoveWeapon(message): the original, its result: push [esp+4]; mov eax,EV_RemoveWeapon+5; call eax; ret 4
   code(f,0x15D0,{0xFF,0x74,0x24,0x04, 0xB8,0x25,0xDB,0x74,0x00, 0xFF,0xD0, 0xC2,0x04,0x00});
+  // EV_RemoveWeapon(message): never done, the original is not called: xor eax,eax; ret 4
+  code(f,0x15E0,{0x31,0xC0, 0xC2,0x04,0x00});
   // the zSTRING of the picture: the text at +8
   put<uint32_t>(f,0x1408,0x10001420); put<uint32_t>(f,0x140C,18);
   std::memcpy(f.data()+0x1420,"LOADING_HOOKED.TGA",19);
@@ -968,6 +974,9 @@ int main(int argc, char** argv) {
   CHECK(logged("the hook of oCNpc::EquipArmor runs when the game does the same"));
   CHECK(evaluate("globalThis.puts = thing => { let ran = 0; return wrapped['oCNpc::EquipArmor'](testNpc(1,{}), [thing], () => { ++ran; return 1; }) + ' ' + ran; }; puts(armor)")=="1 1");
   CHECK(evaluate("puts(sword)")=="0 0");
+  // for the hero the log tells what the hook has done, with the functions of the engine that it has called
+  CHECK(evaluate("String(wrapped['oCNpc::EquipArmor'](testNpc(1,{}, { isPlayer: true }), [armor], () => 1))")=="1");
+  CHECK(logged("the hook of oCNpc::EquipArmor for the hero (ITAR_TEST): the game did it; it called oCNpc::CanUse=1, oCNpc::EquipItem=0"));
   // the plugin asks oCNpc::CanUse itself, outside of the place: the conditions of the item against the attributes of the character
   // (strength 50): an armor of strength 100 is not put on, as in the original engine
   CHECK(evaluate("puts(Object.assign({}, armor, { instanceId: 8, instance: 'ITAR_HEAVY', condAtr: [4, 0, 0], condValue: [100, 0, 0] }))")=="0 0");
@@ -981,6 +990,12 @@ int main(int argc, char** argv) {
   CHECK(evaluate("const nowOf = Date.now; let at = 1000, runs = 0; Date.now = () => at;"
                  "const rw = n => String(wrapped['oCNpc::EV_RemoveWeapon'](testNpc(n,{}), [3, null, '', 0, 0], () => { ++runs; return 0; }));"
                  "const order = [rw(5), rw(5), rw(6)]; at += 600; order.push(rw(5)); Date.now = nowOf; order.join(' ') + ' ' + runs")=="0 undefined 0 0 3");
+  // a hook that keeps the game from it and never ends it: after 2 s the game does it itself
+  restart({{"STUCK.DLL",fakeDll(RemoveStuck)}});
+  CHECK(evaluate("const nowOf2 = Date.now; let at2 = 1000, runs2 = 0; Date.now = () => at2;"
+                 "const rw2 = () => String(wrapped['oCNpc::EV_RemoveWeapon'](testNpc(5,{}), [3, null, '', 0, 0], () => { ++runs2; return 1; }));"
+                 "const order2 = [rw2(), rw2()]; at2 += 2100; order2.push(rw2()); Date.now = nowOf2; order2.join(' ') + ' ' + runs2")=="0 0 undefined 0");
+  CHECK(logged("the hook of oCNpc::EV_RemoveWeapon keeps the game from it and does not end it (2 s): the game does it itself"));
   // ChangeAttribute: the hook gives another value to the original, the game gets it
   restart({{"ATTRIBUTE.DLL",fakeDll(ChangeAttribute)}});
   CHECK(logged("the hook of oCNpc::ChangeAttribute runs when the game does the same"));

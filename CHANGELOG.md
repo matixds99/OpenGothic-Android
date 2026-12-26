@@ -5,6 +5,19 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.24: rozkazy AI, których hak nie kończy; log haka dla bohatera
+
+- Log 0.9.23 (New Balance): `EV_RemoveWeapon` dalej 1300 razy na sekundę. Hak wtyczki robi tę wiadomość sam (animacje modelu
+  starego silnika, których tu nie ma), nie oddaje jej grze i nie kończy: postać zostaje z bronią, a gra pyta w każdej klatce.
+- `lib/hooks.js`: miejsce, które wraca w każdej klatce (`often`), a hook przez 2 s mówi „nie skończone” i nie daje go grze: gra robi
+  je sama (co 10 s haki dostają je znowu). Log mówi o tym raz.
+- Bohater bez łachmanów dalej (zakładanie 107 razy w jednej klatce). Żeby zobaczyć, co hak robi: dla bohatera log mówi, czy hak
+  oddał grze zakładanie, i jakie funkcje silnika wołał z wynikami (`the hook of oCNpc::EquipArmor for the hero (ITAR_...): ...`).
+  `lib/runtime.js` zapisuje wywołania funkcji silnika, gdy hooks.js o to prosi.
+- Kroniki Myrtany: po krótkiej rozmowie z Aną (`ZS_Talk` z ważnym info) `ZS_TALK` czeka na `ZSTALKBUGFIX2`, którego nic nie
+  ustawia; bohater zostaje z `AIVAR[4]=1` i nikt więcej nie rozmawia. To skrypty Ikarusa (nie wtyczki Union); do sprawdzenia.
+- Testy (`tests/mods/union_test.cpp`): hak, który nie kończy rozkazu AI (po 2 s gra), log haka `EquipArmor` dla bohatera.
+
 ### 0.9.23: bohater zakłada pancerz z haka, rozkazy AI rzadziej
 
 - Log 0.9.22: bohater dalej bez łachmanów po rozmowie z Xardasem. Hak `EquipArmor` wtyczki sam pyta `oCNpc::CanUse(item)`, zanim
