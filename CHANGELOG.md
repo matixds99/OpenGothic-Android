@@ -5,6 +5,21 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.14: ekran wczytywania, pliki silnika, haki EquipItem, CanUse, AssessEnemy_S
+
+- **Naprawione**: hak `oCGame::OpenLoadscreen` dostawał przy nowej grze i wczytaniu zapisu `gameStart` = 1. W oryginale 1 jest tylko przy starcie
+  programu, a `UNION_ABI` New Balance wybiera obrazek tylko przy 0, więc ekran zostawał czarny. Teraz każde wczytanie w grze idzie z 0 (moduł i nowy APK).
+- **Nowe**: pliki silnika dla wtyczek (`mods/union/lib/files.js`): `zCObjectFactory::CreateZFile`, konstruktory i funkcje wirtualne `zFILE_VDFS`
+  i `zFILE_FILE` (`Exists`, nazwy, ścieżki). Plik istnieje, gdy gra ma plik tej nazwy w archiwach; tak `UNION_ABI` liczy obrazki
+  `LOADING_<świat>_NN-C.TEX`. Tablice funkcji obu gier w kolejności programu daje `tools/union/hook_sites.py` (gothic-api).
+- **Nowe miejsca haków** niezależnych od gry: `oCNpc::EquipItem` (zakładanie przedmiotu), `oCNpc::CanUse` (warunki przedmiotu),
+  `oCNpc::AssessEnemy_S` (postać zauważa wroga). Gra zakłada przedmiot tylko wtedy, gdy haki zawołają oryginał, jak na PC.
+- **Nowe w grze** (nowy APK): `places.wrap(name, fn)` i `places.list()`: mod jest pytany wokół miejsca gry, które robi to samo co funkcja
+  oryginalnego silnika (`common/scripting/engineplace.h`), i decyduje, czy gra wykona swoją pracę (`original()`).
+- **Diagnostyka** (nowy APK): log `[talk]` rozmowy, która się nie zaczęła, pisze także odczytane zmienne skryptów (`PC_HERO.AIVAR[6]=1`).
+  Kroniki Myrtany kończą rozmowę na `ISHEROINVISIBLE`; następny log pokaże dlaczego. Łatka `patches/zenkit-opengothic.patch` (`DaedalusVm::trace_read`).
+- Testy: `tests/js/union_files.test.js`, `tests/mods/union_test.cpp` (fałszywe wtyczki z hakami `CanUse` i `EquipItem`), `tests/mods/parser_test.cpp` (odczyty w śladzie).
+
 ### 0.9.13: haki niezależne od gry
 
 - **Nowe**: hak wtyczki na początku funkcji silnika działa, gdy OpenGothic robi to samo, dla każdej wtyczki i modyfikacji (`mods/union/lib/hooks.js`).

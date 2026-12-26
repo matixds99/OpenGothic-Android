@@ -46,6 +46,7 @@ void installInventory(JSContext* ctx);   // inventory, its categories and button
 void installCombat(JSContext* ctx);   // combat, numbers of damage and health in a fight, see game_combat.cpp
 void installRules (JSContext* ctx);   // rules, changes of the rules of the game, see game_rules.cpp
 void installScripts(JSContext* ctx);  // scripts, answers for functions that the scripts call, see game_scripts.cpp
+void installPlaces(JSContext* ctx);   // places, the places of the original engine in the game (engineplace.h), see game_places.cpp
 void installParser(JSContext* ctx);   // parser, a DAT while it is loaded (the scripts of the plugins of Union), see game_parser.cpp
 /// A DAT is loaded (name: GAME, MENU, SFX, PFX, VFX, CAMERA, MUSIC, FIGHT), its machine is not made yet: a running mod with a handler
 /// of the event "parser" may put new symbols and code into it. Without such a mod nothing happens.
@@ -54,8 +55,8 @@ void installFocus (JSContext* ctx);   // focus, what the player looks at, see ga
 void installUi    (JSContext* ctx);   // ui, the tabs of the menu of the mods, see game_ui.cpp
 void installDebug (JSContext* ctx);   // debug, for the developers: the log, the scripts, the triggers, see game_debug.cpp
 void installTts   (JSContext* ctx);   // tts, the speech synthesizer of the phone, see game_tts.cpp
-/// The event game:loading, when the screen of the loading opens: the mods may give another picture. `gameStart`: a new game or a
-/// savegame (the picture LOADING.TGA of the original), false: a change of the world. See game_union.cpp
+/// The event game:loading, when the screen of the loading opens: the mods may give another picture. `gameStart` as the original gives
+/// it: true only at the start of the program, false for a new game, a savegame and another world. See game_union.cpp
 std::string loadingPicture(std::string_view world, bool gameStart, std::string picture);
 
 // --- characters

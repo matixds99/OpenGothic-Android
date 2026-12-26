@@ -10,6 +10,7 @@
 #include "game/gamescript.h"
 #include "serialize.h"
 #include "scripting/gameapi.h"
+#include "scripting/engineplace.h"
 #include "gothic.h"
 
 using namespace Tempest;
@@ -26,6 +27,17 @@ static bool sameSlot(std::string_view a, std::string_view b) {
 static bool isWeapon(const Item& it) {
   return (uint32_t(it.mainFlag()) & (ITM_CAT_NF | ITM_CAT_FF))!=0;
   }
+
+/// an item that is put on (a weapon, armor, a rune, a ring...), not used up
+static bool isEquippable(const Item& it) {
+  const auto mainflag = uint32_t(it.handle().main_flag), flag = uint32_t(it.handle().flags);
+  return (mainflag & (ITM_CAT_NF | ITM_CAT_FF | ITM_CAT_RUNE | ITM_CAT_ARMOR))!=0 || (flag & (ITM_SHIELD | ITM_BELT | ITM_AMULET | ITM_RING))!=0;
+  }
+
+// The places of the original engine (scripting/engineplace.h): the mods may be asked around them, the module Union calls the hooks of
+// the plugins of these functions there
+static Scripting::Place equipItemPlace("oCNpc::EquipItem","item");   // an item is put on: the character, the item
+static Scripting::Place canUsePlace   ("oCNpc::CanUse",   "item");   // the conditions of an item (attributes, the circle of a rune)
 
 const Item& Inventory::Iterator::operator*() const {
   return *owner->items[at];
@@ -411,15 +423,20 @@ void Inventory::unequip(Item *it, Npc &owner) {
 bool Inventory::setSlot(Item *&slot, Item* next, Npc& owner, bool force) {
   GameScript& vm = owner.world().script();
 
-  if(next!=nullptr) {
+  if(next!=nullptr && !force) {
     int32_t atr=0,nValue=0,plMag=0,itMag=0;
-    if(!force && !next->checkCondUse(owner,atr,nValue)) {
-      vm.printCannotUseError(owner,atr,nValue);
-      return false;
-      }
-
-    if(!force && !next->checkCondRune(owner,plMag,itMag)) {
-      vm.printCannotCastError(owner,plMag,itMag);
+    bool    condUse=true, condRune=true;
+    // oCNpc::CanUse of the original: a mod may say yes or no without the conditions (then nothing is printed for a no)
+    const bool can = canUsePlace(owner,{next},[&] {
+      condUse  = next->checkCondUse(owner,atr,nValue);
+      condRune = condUse && next->checkCondRune(owner,plMag,itMag);
+      return int32_t(condUse && condRune);
+      })!=0;
+    if(!can) {
+      if(!condUse)
+        vm.printCannotUseError(owner,atr,nValue);
+      else if(!condRune)
+        vm.printCannotCastError(owner,plMag,itMag);
       return false;
       }
     }
@@ -907,7 +924,18 @@ bool Inventory::use(size_t cls, Npc &owner, uint8_t slotHint, bool force) {
   Item* it=findByClass(cls);
   if(it==nullptr)
     return false;
+  if(isEquippable(*it) && !it->isEquipped()) {
+    // oCNpc::EquipItem of the original. The item is found again: a mod may have changed the inventory before the game equips
+    return equipItemPlace(owner,{it},[&] {
+      Item* now = findByClass(cls);
+      return int32_t(now!=nullptr && implUse(now,owner,slotHint,force));
+      })!=0;
+    }
+  return implUse(it,owner,slotHint,force);
+  }
 
+bool Inventory::implUse(Item* it, Npc &owner, uint8_t slotHint, bool force) {
+  const size_t cls = it->clsId();
   auto& itData   = it->handle();
   auto  mainflag = ItmFlags(itData.main_flag);
   auto  flag     = ItmFlags(itData.flags);

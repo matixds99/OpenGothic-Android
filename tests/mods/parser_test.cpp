@@ -119,7 +119,8 @@ int main(int argc, char** argv) {
         func int Add(var int a, var int b) { return a + b; };
         func int Twice(var int x) { return Add(x, x); };
         func string Greet(var C_NPC slf) { return slf.name; };
-        func void Init_Global() { counter = 100; };`,
+        func void Init_Global() { counter = 100; };
+        func int Counted() { var int c; c = counter; return c + 1; };`,
       "SYSTEM/AUTORUN/B_HOOK.D": `META { Parser = Game; MergeMode = 1; After = A_BASE.D; };
         func int Add(var int x, var int y) { PrintI(x); return Add_Old(x, y) * 10; };
         instance PC_Hero(C_NPC) { PC_Hero_Old(); name = "Pepe"; };
@@ -193,6 +194,14 @@ int main(int argc, char** argv) {
   CHECK(vm.call_function<int>("VERSION")==2000);
   vm.call_function("INIT_GLOBAL");
   CHECK(vm.find_symbol_by_name("COUNTER")->get_int()==100 && vm.find_symbol_by_name("INITS")->get_int()==1);
+  {
+    // a variable that the scripts read is in the record with its value, a local one is not
+    std::vector<std::string> calls;
+    vm.trace = &calls;
+    CHECK(vm.call_function<int>("COUNTED")==101);
+    vm.trace = nullptr;
+    CHECK(calls.size()==1 && calls[0]=="COUNTER=100");
+  }
   auto hero = vm.init_opaque_instance(vm.find_symbol_by_name("PC_HERO"));
   CHECK(vm.find_symbol_by_name("C_NPC.NAME")->get_string(0,hero.get())=="Pepe");
   CHECK(vm.find_symbol_by_name("C_NPC.ATTRIBUTE")->get_int(0,hero.get())==10);

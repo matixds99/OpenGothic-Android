@@ -69,7 +69,7 @@ std::string fakeExe() {
   return f;
   }
 
-enum Kind { CallSite, Function, Broken, Refuses, Endless, NoFriends, NeedsCore, Attitude, Loadscreen };
+enum Kind { CallSite, Function, Broken, Refuses, Endless, NoFriends, NeedsCore, Attitude, Loadscreen, CanUse, Equip };
 
 /// a plugin that adds 7 to an attribute
 std::string fakeDll(Kind kind) {
@@ -94,6 +94,14 @@ std::string fakeDll(Kind kind) {
     code(f,p,{0xC6,0x05,0x90,0x26,0x6C,0x00,0xE9}); p += 7;
     store(0x6C2691,0x10001340-0x6C2695);
     }
+  if(kind==CanUse) {                                       // a jump at the begin of oCNpc::CanUse
+    code(f,p,{0xC6,0x05,0xB0,0x19,0x73,0x00,0xE9}); p += 7;
+    store(0x7319B1,0x10001460-0x7319B5);
+    }
+  if(kind==Equip) {                                        // a jump at the begin of oCNpc::EquipItem
+    code(f,p,{0xC6,0x05,0xC0,0x23,0x73,0x00,0xE9}); p += 7;
+    store(0x7323C1,0x10001480-0x7323C5);
+    }
   if(kind==Endless) { code(f,p,{0xEB,0xFE}); p += 2; }
   code(f,p,{0xB8,kind==Refuses ? 0 : 1,0,0,0, 0xC2,0x0C,0x00});
   // push [esp+4]; mov eax,GetAttribute; call eax; add eax,7; ret 4
@@ -115,6 +123,10 @@ std::string fakeDll(Kind kind) {
   code(f,0x1340,{0x51, 0xFF,0x74,0x24,0x1C, 0xFF,0x74,0x24,0x1C, 0xFF,0x74,0x24,0x1C, 0xFF,0x74,0x24,0x1C, 0xFF,0x74,0x24,0x1C, 0xFF,0x74,0x24,0x1C,
                  0x8B,0x4C,0x24,0x18, 0xB8,0x95,0x26,0x6C,0x00, 0xFF,0xD0, 0x59, 0x8B,0x81,0x80,0x00,0x00,0x00, 0x85,0xC0, 0x74,0x0E,
                  0x68,0x00,0x14,0x00,0x10, 0x89,0xC1, 0xB8,0x30,0x61,0x7A,0x00, 0xFF,0xD0, 0xC2,0x18,0x00});
+  // CanUse(item): the original, then every item can be used: push [esp+4]; mov eax,CanUse+5; call eax; mov eax,1; ret 4
+  code(f,0x1460,{0xFF,0x74,0x24,0x04, 0xB8,0xB5,0x19,0x73,0x00, 0xFF,0xD0, 0xB8,0x01,0x00,0x00,0x00, 0xC2,0x04,0x00});
+  // EquipItem(item): nothing is put on, the original is not called: ret 4
+  code(f,0x1480,{0xC2,0x04,0x00});
   // the zSTRING of the picture: the text at +8
   put<uint32_t>(f,0x1408,0x10001420); put<uint32_t>(f,0x140C,18);
   std::memcpy(f.data()+0x1420,"LOADING_HOOKED.TGA",19);
@@ -874,6 +886,32 @@ int main(int argc, char** argv) {
   CHECK(evaluate("String(watched.Npc_GetAttitude([null, testNpc(2,{})], 2))")=="undefined");
   restart({});
   CHECK(evaluate("Object.keys(watched).join()")=="");
+  host.binder = plain;
+  }
+
+  // a place of the game that does what the function does (places.wrap): the game does its work when the hook calls the original
+  {
+  const auto plain = host.binder;
+  host.binder = [&](JSContext* ctx, Scripting::Mod& m) {
+    plain(ctx,m);
+    const char* fake = "globalThis.wrapped = {}; globalThis.places = { wrap: (n, f) => { if (f === null) delete wrapped[n]; else wrapped[n] = f; }, list: () => [] };"
+                       "globalThis.sword = { instance: 'ITMW_SWORD', name: 'Sword', count: 1, category: 2, flags: 0, value: 10, equipped: false, condAtr: [4, 0, 0], condValue: [30, 0, 0], magCircle: 0 };"
+                       "globalThis.asked = (name, gives) => { let ran = 0; const r = wrapped[name](testNpc(1,{}), [sword], () => { ++ran; return gives; }); return r + ' ' + ran; };";
+    JS_FreeValue(ctx,JS_Eval(ctx,fake,std::strlen(fake),"places",JS_EVAL_TYPE_GLOBAL));
+    };
+  restart({{"CANUSE.DLL",fakeDll(CanUse)}});
+  CHECK(logged("CANUSE.DLL: works") && logged("the hook of oCNpc::CanUse runs when the game does the same"));
+  CHECK(evaluate("Object.keys(wrapped).join()")=="oCNpc::CanUse");
+  // the game says no (the conditions): it has checked them once, and the hook says yes
+  CHECK(evaluate("asked('oCNpc::CanUse', 0)")=="1 1");
+  // EquipItem: the hook does not call the original, nothing is put on
+  restart({{"EQUIP.DLL",fakeDll(Equip)}});
+  CHECK(evaluate("Object.keys(wrapped).join()")=="oCNpc::EquipItem");
+  CHECK(evaluate("asked('oCNpc::EquipItem', 1)")=="0 0");
+  // a character that is not there: the game does it as without the plugins
+  CHECK(evaluate("String(wrapped['oCNpc::EquipItem'](null, [sword], () => 1))")=="undefined");
+  restart({});
+  CHECK(evaluate("Object.keys(wrapped).join()")=="");
   host.binder = plain;
   }
 

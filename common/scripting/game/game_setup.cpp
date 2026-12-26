@@ -76,6 +76,7 @@ void game::setup() {
     installCombat(ctx);
     installRules(ctx);
     installScripts(ctx);
+    installPlaces(ctx);
     installParser(ctx);
     installFocus(ctx);
     installUi(ctx);

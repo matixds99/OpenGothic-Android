@@ -113,7 +113,7 @@ index 1b55f89..07401dc 100644
  	};
  } // namespace zenkit
 diff --git a/include/zenkit/DaedalusVm.hh b/include/zenkit/DaedalusVm.hh
-index 17a81ee..fc78ee0 100644
+index 17a81ee..02d9c53 100644
 --- a/include/zenkit/DaedalusVm.hh
 +++ b/include/zenkit/DaedalusVm.hh
 @@ -12,6 +12,7 @@
@@ -157,7 +157,7 @@ index 17a81ee..fc78ee0 100644
  		/// \brief Overrides a function in Daedalus code with an external definition.
  		///
  		/// Same as #override_function(std::string_view, std::function). This method is here to bypass a template
-@@ -638,8 +655,18 @@ namespace zenkit {
+@@ -638,8 +655,19 @@ namespace zenkit {
  		///
  		/// \param sym The symbol to unsafe_call.
  		ZKAPI void unsafe_call(DaedalusSymbol const* sym);
@@ -170,13 +170,14 @@ index 17a81ee..fc78ee0 100644
 +
 +		/// \brief OpenGothic: while it is set, the calls of the bytecode are written here, a function of the scripts as
 +		///        "NAME{" and "}=value" around what it called, an external or an override as "NAME=value" (the value of
-+		///        an int). For the log of a call that went wrong, e.g. a talk that did not start. At most trace_limit.
++		///        an int), a variable of int that it has read as "NAME=value" ("PC_HERO.AIVAR[6]=1" for a field of an
++		///        instance). For the log of a call that went wrong, e.g. a talk that did not start. At most trace_limit.
 +		std::vector<std::string>* trace {nullptr};
 +		static constexpr size_t trace_limit = 600;
  		ZKAPI void unsafe_set_gi(std::shared_ptr<DaedalusInstance> i);
  
  		/// \return the symbol referring to the global <tt>var C_NPC self</tt>.
-@@ -675,6 +702,16 @@ namespace zenkit {
+@@ -675,6 +703,16 @@ namespace zenkit {
  			return _m_pc;
  		}
  
@@ -193,18 +194,19 @@ index 17a81ee..fc78ee0 100644
  		[[nodiscard]] ZKAPI std::int32_t
  		get_int(std::shared_ptr<DaedalusInstance> const& context,
  		        std::variant<int32_t, float, DaedalusSymbol*, std::shared_ptr<DaedalusInstance>> const& value,
-@@ -990,6 +1027,10 @@ namespace zenkit {
+@@ -990,6 +1028,11 @@ namespace zenkit {
  			}
  		}
  
 +		/// OpenGothic: see trace
 +		void trace_enter(DaedalusSymbol const* sym);
 +		void trace_leave(DaedalusSymbol const* sym, bool function);
++		void trace_read(DaedalusStackFrame const& v, std::int32_t value);
 +
  		/// \brief Mark the temporary string at the given index as free.
  		void mark_free_string(uint32_t index);
  
-@@ -1003,6 +1044,16 @@ namespace zenkit {
+@@ -1003,6 +1046,16 @@ namespace zenkit {
  		std::vector<DaedalusCallStackFrame> _m_call_stack;
  		std::unordered_map<DaedalusSymbol*, std::function<void(DaedalusVm&)>> _m_externals;
  		std::unordered_map<uint32_t, std::function<void(DaedalusVm&)>> _m_function_overrides;
@@ -547,10 +549,10 @@ index f40ae33..0de5c84 100644
  		auto off = _m_text->tell();
  		_m_text->seek(0, Whence::END);
 diff --git a/src/DaedalusVm.cc b/src/DaedalusVm.cc
-index 0b4420e..0f64a8f 100644
+index 0b4420e..32c6f7f 100644
 --- a/src/DaedalusVm.cc
 +++ b/src/DaedalusVm.cc
-@@ -105,19 +105,84 @@ namespace zenkit {
+@@ -105,19 +105,105 @@ namespace zenkit {
  
  	void DaedalusVm::unsafe_call(DaedalusSymbol const* sym) {
  		push_call(sym);
@@ -591,6 +593,27 @@ index 0b4420e..0f64a8f 100644
 +				s += "=" + std::to_string(*v);
 +		}
 +		trace->push_back(std::move(s));
++	}
++
++	void DaedalusVm::trace_read(DaedalusStackFrame const& v, std::int32_t value) {
++		if (trace == nullptr || trace->size() >= trace_limit) return;
++		auto const* const* at = std::get_if<DaedalusSymbol*>(&v.value);
++		if (at == nullptr || *at == nullptr || (*at)->is_const()) return;
++		auto const* sym = *at;
++		std::string n;
++		if (sym->is_member()) {
++			// the field of the instance: PC_HERO.AIVAR, not C_NPC.AIVAR
++			auto const* inst = v.context == nullptr ? nullptr : find_symbol_by_index(v.context->symbol_index());
++			auto const  dot  = sym->name().find('.');
++			n = (inst == nullptr ? std::string("NULL") : inst->name()) + "." +
++			    (dot == std::string::npos ? sym->name() : sym->name().substr(dot + 1));
++		} else if (sym->name().find('.') != std::string::npos) {
++			return;  // a parameter or a local variable of a function: what it was given is written where it was read
++		} else {
++			n = sym->name();
++		}
++		if (sym->count() > 1) n += "[" + std::to_string(v.index) + "]";
++		trace->push_back(n + "=" + std::to_string(value));
 +	}
 +
  	void DaedalusVm::unsafe_jump(uint32_t address) {
@@ -640,7 +663,7 @@ index 0b4420e..0f64a8f 100644
  	std::shared_ptr<DaedalusInstance> DaedalusVm::unsafe_get_gi() {
  		return _m_instance;
  	}
-@@ -232,20 +297,50 @@ namespace zenkit {
+@@ -232,20 +318,50 @@ namespace zenkit {
  				return false;
  			case DaedalusOpcode::BL: {
  				// Check if the function is overridden and if it is, call the resulting external.
@@ -694,7 +717,7 @@ index 0b4420e..0f64a8f 100644
  				}
  
  				break;
-@@ -264,6 +359,7 @@ namespace zenkit {
+@@ -264,6 +380,7 @@ namespace zenkit {
  					if (_m_default_external.has_value()) {
  						(*_m_default_external)(*this, *sym);
  						guard.inhibit();
@@ -702,7 +725,7 @@ index 0b4420e..0f64a8f 100644
  						break;
  					}
  
-@@ -271,11 +367,25 @@ namespace zenkit {
+@@ -271,11 +388,25 @@ namespace zenkit {
  				}
  
  				push_call(sym);
@@ -729,7 +752,7 @@ index 0b4420e..0f64a8f 100644
  				break;
  			}
  			case DaedalusOpcode::PUSHI:
-@@ -330,7 +440,7 @@ namespace zenkit {
+@@ -330,7 +461,7 @@ namespace zenkit {
  					auto result = ref->get_int(idx, context.get()) + value;
  					ref->set_int(result, idx, context.get());
  				} else if (ref->is_member()) {
@@ -738,7 +761,7 @@ index 0b4420e..0f64a8f 100644
  				}
  
  				break;
-@@ -348,7 +458,7 @@ namespace zenkit {
+@@ -348,7 +479,7 @@ namespace zenkit {
  					auto result = ref->get_int(idx, context.get()) - value;
  					ref->set_int(result, idx, context.get());
  				} else if (ref->is_member()) {
@@ -747,7 +770,7 @@ index 0b4420e..0f64a8f 100644
  				}
  				break;
  			}
-@@ -365,7 +475,7 @@ namespace zenkit {
+@@ -365,7 +496,7 @@ namespace zenkit {
  					auto result = ref->get_int(idx, context.get()) * value;
  					ref->set_int(result, idx, context.get());
  				} else if (ref->is_member()) {
@@ -756,7 +779,7 @@ index 0b4420e..0f64a8f 100644
  				}
  
  				break;
-@@ -387,7 +497,7 @@ namespace zenkit {
+@@ -387,7 +518,7 @@ namespace zenkit {
  					auto result = ref->get_int(idx, context.get()) / value;
  					ref->set_int(result, idx, context.get());
  				} else if (ref->is_member()) {
@@ -765,7 +788,7 @@ index 0b4420e..0f64a8f 100644
  				}
  
  				break;
-@@ -514,7 +624,8 @@ namespace zenkit {
+@@ -514,7 +645,8 @@ namespace zenkit {
  		}
  
  		auto params = this->find_parameters_for_function(sym);
@@ -775,7 +798,7 @@ index 0b4420e..0f64a8f 100644
  
  		// estimate stack storage for local copy of variables
  		std::uint32_t locals_size = 0;
-@@ -548,8 +659,9 @@ namespace zenkit {
+@@ -548,8 +680,9 @@ namespace zenkit {
  		// Move function arguments further back, since we're currently at the call instruction and the
  		// arguments for the next call have already been pushed.
  		_m_stack_ptr -= params.size();
@@ -787,7 +810,7 @@ index 0b4420e..0f64a8f 100644
  		}
  
  		for (auto& l : locals) {
-@@ -602,7 +714,8 @@ namespace zenkit {
+@@ -602,7 +735,8 @@ namespace zenkit {
  			ret = std::move(_m_stack[--_m_stack_ptr]);
  		}
  
@@ -797,7 +820,7 @@ index 0b4420e..0f64a8f 100644
  		for (size_t i = locals.size(); i > 0;) {
  			--i;
  			auto& l = locals[i];
-@@ -656,7 +769,13 @@ namespace zenkit {
+@@ -656,7 +790,13 @@ namespace zenkit {
  			throw DaedalusVmException {"stack overflow"};
  		}
  
@@ -812,7 +835,17 @@ index 0b4420e..0f64a8f 100644
  	}
  
  	void DaedalusVm::push_string(std::string_view value) {
-@@ -699,6 +818,13 @@ namespace zenkit {
+@@ -692,13 +832,22 @@ namespace zenkit {
+ 		DaedalusStackFrame v = std::move(_m_stack[--_m_stack_ptr]);
+ 
+ 		if (v.reference) {
+-			return this->get_int(v.context, v.value, v.index);
++			auto const r = this->get_int(v.context, v.value, v.index);
++			if (trace != nullptr) trace_read(v, r);
++			return r;
+ 		}
+ 
+ 		if (std::holds_alternative<int32_t>(v.value)) {
  			return std::get<int32_t>(v.value);
  		}
  
@@ -826,7 +859,7 @@ index 0b4420e..0f64a8f 100644
  		throw DaedalusVmException {"tried to pop_int but frame does not contain a int."};
  	}
  
-@@ -787,7 +913,7 @@ namespace zenkit {
+@@ -787,7 +936,7 @@ namespace zenkit {
  				throw DaedalusNoContextError {s};
  			}
  
@@ -835,7 +868,7 @@ index 0b4420e..0f64a8f 100644
  			return empty;
  		}
  
-@@ -1070,7 +1196,7 @@ namespace zenkit {
+@@ -1070,7 +1219,7 @@ namespace zenkit {
  				throw DaedalusNoContextError {sym};
  			}
  
@@ -844,7 +877,7 @@ index 0b4420e..0f64a8f 100644
  			return 0;
  		}
  
-@@ -1090,7 +1216,7 @@ namespace zenkit {
+@@ -1090,7 +1239,7 @@ namespace zenkit {
  				throw DaedalusNoContextError {sym};
  			}
  
@@ -853,7 +886,7 @@ index 0b4420e..0f64a8f 100644
  			return 0;
  		}
  
-@@ -1109,7 +1235,7 @@ namespace zenkit {
+@@ -1109,7 +1258,7 @@ namespace zenkit {
  		    !(_m_flags & DaedalusVmExecutionFlag::ALLOW_NULL_INSTANCE_ACCESS)) {
  			ref->set_int(value, index, context.get());
  		} else if (ref->is_member()) {
@@ -862,7 +895,7 @@ index 0b4420e..0f64a8f 100644
  		}
  	}
  
-@@ -1125,7 +1251,7 @@ namespace zenkit {
+@@ -1125,7 +1274,7 @@ namespace zenkit {
  		    !(_m_flags & DaedalusVmExecutionFlag::ALLOW_NULL_INSTANCE_ACCESS)) {
  			ref->set_float(value, index, context.get());
  		} else if (ref->is_member()) {
@@ -871,7 +904,7 @@ index 0b4420e..0f64a8f 100644
  		}
  	}
  
-@@ -1141,7 +1267,7 @@ namespace zenkit {
+@@ -1141,7 +1290,7 @@ namespace zenkit {
  		    !(_m_flags & DaedalusVmExecutionFlag::ALLOW_NULL_INSTANCE_ACCESS)) {
  			ref->set_string(value, index, context.get());
  		} else if (ref->is_member()) {

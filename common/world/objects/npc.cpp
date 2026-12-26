@@ -25,6 +25,10 @@
 #include "camera.h"
 #include "gothic.h"
 #include "resources.h"
+#include "scripting/engineplace.h"
+
+// the place of the original engine where a character notices its enemy, see perceptionProcess
+static Scripting::Place assessEnemyPlace("oCNpc::AssessEnemy_S","npc");
 
 using namespace Tempest;
 
@@ -5713,8 +5717,9 @@ void Npc::startDialog(Npc& pl) {
     Log::d("[talk] ",displayName()," has no function for PERC_ASSESSTALK (Npc_PercEnable): it does not answer");
     return;
     }
-  // What the function of the talk (B_AssessTalk) has called, when it has not given the character ZS_Talk: the log tells where it
-  // has turned back (C_RefuseTalk=1, a condition of Ikarus...). The talk is a click of the player, so it is written each time.
+  // What the function of the talk (B_AssessTalk) has called and the variables that it has read (PC_HERO.AIVAR[6]=1), when it has not
+  // given the character ZS_Talk: the log tells where it has turned back (C_RefuseTalk=1, a condition of Ikarus...) and why. The talk
+  // is a click of the player, so it is written each time.
   std::vector<std::string> calls;
   talkAnswered = false;
   owner.script().traceCalls(&calls);
@@ -5762,7 +5767,8 @@ bool Npc::perceptionProcess(Npc &pl) {
   Npc* enem=hasPerc(PERC_ASSESSENEMY) ? updateNearestEnemy() : nullptr;
   if(enem!=nullptr){
     float dist=qDistTo(*enem);
-    if(perceptionProcess(*enem,nullptr,dist,PERC_ASSESSENEMY)){
+    // oCNpc::AssessEnemy_S of the original: the character notices its enemy (scripting/engineplace.h)
+    if(assessEnemyPlace(*this,{enem},[&] { return int32_t(perceptionProcess(*enem,nullptr,dist,PERC_ASSESSENEMY)); })!=0){
       ret          = true;
       } else {
       nearestEnemy = nullptr;

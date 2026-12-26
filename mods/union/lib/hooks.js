@@ -10,8 +10,10 @@ const SITES = require("./sites.js");
 /// How the game reaches a function of the engine:
 ///  external  the function of the scripts (scripts.watch); `self` is the place of the object among its arguments, `args` the arguments
 ///            of the engine in their order: "npc:N" the character at the place N, "int:N" the number there, "=V" the number V
+///  place     the place in the game that does what the function does (places.wrap, common/scripting/engineplace.h): the game does its
+///            work only when the hooks call the original; `args` as above, "item:N" an item
 ///  event     an event of the game (see `events` below)
-/// `result`: what it gives back, "int" or "bool"
+/// `result`: what it gives back, "int", "bool" or "void"
 const CALLS = [
     { name: "oCNpc::GetAttitude", external: "Npc_GetAttitude", self: 0, args: ["npc:1"], result: "int" },
     { name: "oCNpc::GetPermAttitude", external: "Npc_GetPermAttitude", self: 0, args: ["npc:1"], result: "int" },
@@ -19,18 +21,25 @@ const CALLS = [
     { name: "oCNpc::CanSee", external: "Npc_CanSeeNpc", self: 0, args: ["npc:1", "=0"], result: "bool" },
     { name: "oCNpc::GetTalentSkill", external: "Npc_GetTalentSkill", self: 0, args: ["int:1"], result: "int" },
     { name: "oCNpc::GetTrueGuild", external: "Npc_GetTrueGuild", self: 0, args: [], result: "int" },
+    { name: "oCNpc::EquipItem", place: "oCNpc::EquipItem", args: ["item:0"], result: "void" },
+    { name: "oCNpc::CanUse", place: "oCNpc::CanUse", args: ["item:0"], result: "bool" },
+    { name: "oCNpc::AssessEnemy_S", place: "oCNpc::AssessEnemy_S", args: ["npc:0"], result: "bool" },
     { name: "oCGame::OpenLoadscreen", event: "game:loading" },
 ];
 
 /// `answers`: what the module answers for a function of the engine (address -> {how, fn}), the original of a hook when the game has
-/// not just done it. `watch(name, fn)` is scripts.watch, false without it. `guarded(place, value, fn)`: a place that fails is off
-function createHooks({ union, gothic, objects, views, makeText, answers, watch, guarded, log }) {
+/// not just done it. `watch(name, fn)` is scripts.watch, `wrap(name, fn)` places.wrap, false without them (an older APK).
+/// `guarded(place, value, fn)`: a place that fails is off
+function createHooks({ union, gothic, objects, views, makeText, answers, watch, wrap = () => false, guarded, log }) {
     const { functions, fields } = SITES[gothic] || { functions: {}, fields: {} };
     const sites = CALLS.filter(c => functions[c.name] !== undefined)
         .map(c => ({ ...c, address: functions[c.name][0], places: functions[c.name][1], on: false, used: 0 }));
     const byName = new Map(sites.map(s => [s.name, s]));
-    // the call of the game that runs now in the process of the plugins: the original gives its result for the same arguments
+    // the call of the game that runs now in the process of the plugins: the original gives its result for the same arguments, `result`
+    // when the game has done it already, `run()` when the game does it now (a place)
     let pending = null;
+    // the game does the work of a place now: what it calls there is not given to the plugins again (no call into their process from it)
+    let busy = 0;
     let picture = "";                                        // of the loading that runs now
 
     /// before the plugins: their hooks call these answers as the original
@@ -39,8 +48,10 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
             const before = answers.get(s.address);
             const own = s.name === "oCGame::OpenLoadscreen" ? openLoadscreen : null;
             union.define(s.address, before ? before.how : { args: s.places }, (...a) => {
-                if (pending !== null && pending.address === s.address && pending.values.length === a.length && pending.values.every((v, i) => v === (a[i] >>> 0)))
+                if (pending !== null && pending.address === s.address && pending.values.length === a.length && pending.values.every((v, i) => v === (a[i] >>> 0))) {
+                    if (pending.run !== undefined && !pending.ran) { pending.ran = true; pending.result = pending.run() >>> 0; }
                     return pending.result;
+                }
                 if (own !== null) return own(...a);
                 return before ? before.fn(...a) : 0;
             });
@@ -60,8 +71,9 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
             const hooked = union.isPatched(s.address, 5);
             if (hooked === s.on) continue;
             if (s.external !== undefined && !watch(s.external, hooked ? (args, result) => fromScripts(s, args, result) : null)) continue;
+            if (s.place !== undefined && !wrap(s.place, hooked ? (self, args, original) => fromPlace(s, self, args, original) : null)) continue;
             s.on = hooked;
-            if (hooked) log(`the hook of ${s.name} runs when the game ${s.external ? `calls ${s.external}` : "opens the loading screen"}`);
+            if (hooked) log(`the hook of ${s.name} runs when the game ${s.external ? `calls ${s.external}` : s.place ? "does the same" : "opens the loading screen"}`);
         }
     }
 
@@ -69,7 +81,7 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
 
     /// a function of the scripts has run: the same function of the engine with the hooks of the plugins
     function fromScripts(s, args, result) {
-        if (!s.on || !isCharacter(args[s.self])) return undefined;
+        if (!s.on || busy > 0 || !isCharacter(args[s.self])) return undefined;
         return guarded(s.name, undefined, () => {
             const painted = [];
             const paint = c => { const p = objects.paint(c, false); painted.push(p); return p; };
@@ -96,6 +108,36 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
         });
     }
 
+    /// the game is at a place: the same function of the engine with the hooks of the plugins. The game does its work when they call the
+    /// original (`original()` of the place); a hook that does not call it keeps the game from doing it, and its result is given
+    function fromPlace(s, self, args, original) {
+        if (!s.on || busy > 0 || !isCharacter(self)) return undefined;
+        return guarded(s.name, undefined, () => {
+            const painted = [];
+            const paint = c => { const p = objects.paint(c, false); painted.push(p); return p; };
+            const selfPtr = paint(self);
+            const values = s.args.map(a => {
+                const [kind, at] = a.split(":"), v = args[Number(at)];
+                if (kind === "npc") return isCharacter(v) ? paint(v) : 0;
+                if (kind === "item") return v !== null && typeof v === "object" ? objects.itemObject(v, `npc ${self.id}`) : 0;
+                return (v | 0) >>> 0;
+            });
+            const call = { address: s.address, values: [selfPtr, ...values], ran: false, result: 0, run: () => { ++busy; try { return original() | 0; } finally { --busy; } } };
+            const before = pending;
+            pending = call;
+            let r;
+            try {
+                r = union.call(s.address, selfPtr, ...values);
+            } finally {
+                pending = before;
+            }
+            for (const p of painted) objects.collectOf(p);
+            ++s.used;
+            if (s.result === "void") return call.ran ? call.result | 0 : 0;
+            return s.result === "bool" ? (r !== 0 ? 1 : 0) : r | 0;
+        });
+    }
+
     /// game:loading {world, gameStart, picture}: the hooks of oCGame::OpenLoadscreen may put another picture into the window
     function loading(e) {
         const s = byName.get("oCGame::OpenLoadscreen");
@@ -109,7 +151,9 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
             picture = String(e.picture || "");
             union.u32(game + fields.oCGame_load_screen, 0);
             try {
-                union.call(s.address, game, e.gameStart ? 1 : 0, ...union.ints(text, 5));
+                // gameStart is 0: the original gives 1 only at the start of the program, before the menu, and a hook may do nothing
+                // then (UNION_ABI of New Balance). The loadings of OpenGothic are all in the game: a new game, a savegame, another world
+                union.call(s.address, game, 0, ...union.ints(text, 5));
             } finally {
                 union.free(text);
                 picture = "";
@@ -131,6 +175,7 @@ function createHooks({ union, gothic, objects, views, makeText, answers, watch, 
     function stop() {
         for (const s of sites) {
             if (s.on && s.external !== undefined) watch(s.external, null);
+            if (s.on && s.place !== undefined) wrap(s.place, null);
             s.on = false;
         }
     }

@@ -8,6 +8,7 @@ const { createObjects } = require("./objects.js");
 const { createExternals } = require("./externals.js");
 const { createSymbols } = require("./symbols.js");
 const { createHooks } = require("./hooks.js");
+const { createFiles } = require("./files.js");
 const tables = require("./tables.js");
 
 const ATR_STRENGTH = 4, ATR_DEXTERITY = 5;
@@ -16,8 +17,10 @@ const POINT = 64;                       // DAM_POINT
 /// npc.weaponState -> the weapon mode of the engine, which has a dagger at 2
 const weaponMode = who => who.weaponState < 2 ? who.weaponState : who.weaponState + 1;
 
-/// `symbol(name)` looks into the scripts of the game: {index, value} or null. `watch(name, fn)` is scripts.watch (false without it)
-function createRuntime({ union: process, engine, log, symbol, display, store, gothic, game: world, scripts, owner, failed, watch = () => false }) {
+/// `symbol(name)` looks into the scripts of the game: {index, value} or null. `watch(name, fn)` is scripts.watch, `wrap(name, fn)`
+/// places.wrap (false without them).
+/// `exists(name)`: the game has a file of the name, in its volumes or its folders (the files of the engine, lib/files.js)
+function createRuntime({ union: process, engine, log, symbol, display, store, gothic, game: world, scripts, owner, failed, watch = () => false, wrap = () => false, exists = () => false }) {
     // what is answered for a function of the engine, by its address: lib/hooks.js gives it to a hook as the original
     const answers = new Map();
     const union = Object.assign(Object.create(process), { define(address, how, fn) { answers.set(address, { how, fn }); return process.define(address, how, fn); } });
@@ -55,7 +58,8 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const options = createOptions({ union, option: engine.option, text: zstring, makeText, store });
     objects.settings.find = options.find;
     const pointer = createPointer({ union, display, views });
-    const hooks = createHooks({ union, gothic, objects, views, makeText, answers, watch, guarded: (place, value, fn) => guarded(place, value, fn), log });
+    const hooks = createHooks({ union, gothic, objects, views, makeText, answers, watch, wrap, guarded: (place, value, fn) => guarded(place, value, fn), log });
+    const files = createFiles({ union, gothic, makeText, setText, textOf: zstring, exists, own: new Set((tables[gothic] || {}).own || []), log });
     const countFrame = objects.countFrame;
 
     function define() {
@@ -63,6 +67,8 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         for (const address of engine.zstring.methods) union.allow(address);
         for (const [begin, end] of engine.ranges) union.allow(begin, end);
         objects.define();
+        // after the objects: the makers of the files are answered there as not done
+        files.define();
 
         union.define(npc.getAttribute, { args: 1 }, (self, id) => {
             const who = isAttacker(self) ? attacker : characters.get(self);

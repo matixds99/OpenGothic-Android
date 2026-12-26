@@ -1877,8 +1877,10 @@ Camera::Mode MainWindow::solveCameraMode() const {
   }
 
 void MainWindow::startGame(std::string_view slot) {
-  // before the old game is dropped: the scripts of the mod choose the picture
-  const std::string banner = Gothic::loadingBannerName(Gothic::inst().world()!=nullptr ? &Gothic::inst().world()->script() : nullptr,"LOADING.TGA",slot,true);
+  // before the old game is dropped: the scripts of the mod choose the picture. gameStart is false: the original opens the loading screen
+  // of a new game as oCGame::OpenLoadscreen(FALSE, "NEWWORLD.ZEN"), TRUE is the start of the program (UNION_ABI of New Balance puts its
+  // pictures in only then)
+  const std::string banner = Gothic::loadingBannerName(Gothic::inst().world()!=nullptr ? &Gothic::inst().world()->script() : nullptr,"LOADING.TGA",slot,false);
   // gothic.emitGlobalSound(gothic.loadSoundFx("NEWGAME"));
 
   if(Gothic::inst().checkLoading()==Gothic::LoadState::Idle){
@@ -1923,9 +1925,9 @@ static std::string savedWorld(std::string_view slot) {
   }
 
 void MainWindow::loadGame(std::string_view slot) {
-  // before the old game is dropped: the scripts of the mod choose the picture
+  // before the old game is dropped: the scripts of the mod choose the picture, the world of the savegame as a loading in the game
   const std::string banner = Gothic::loadingBannerName(Gothic::inst().world()!=nullptr ? &Gothic::inst().world()->script() : nullptr,"LOADING.TGA",
-                                                       savedWorld(slot),true);
+                                                       savedWorld(slot),false);
   if(auto* w = Gothic::inst().world(); w!=nullptr && w->script().dmaLoadDisabled()) {
     Log::i("The scripts of the mod do not allow loading now (ENABLELOADGAME)");
     return;

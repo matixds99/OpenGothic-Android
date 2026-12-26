@@ -82,6 +82,9 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         const found = s.get("index") === undefined ? symbol(i.instance) : null;
         if (s.get("index") === undefined) s.set("index", found === null ? -1 : found.index);
         for (const [at, v] of [[I.instanz, s.get("index")], [I.amount, count], [I.mainflag, i.category || 0], [I.flags, (i.flags || 0) | (i.equipped ? 1 << 30 : 0)], [I.value, i.value || 0]]) put(ptr, s, at, v);
+        // the conditions, when the game gives them (places.wrap: oCNpc::CanUse reads them)
+        if (Array.isArray(i.condAtr)) for (let k = 0; k < 3; ++k) { put(ptr, s, I.cond_atr + k * 4, i.condAtr[k] | 0); put(ptr, s, I.cond_value + k * 4, (i.condValue || [])[k] | 0); }
+        if (typeof i.magCircle === "number") put(ptr, s, I.mag_circle, i.magCircle);
         putText(ptr, s, I.objectName, i.instance);
         putText(ptr, s, I.name, i.name);
         putText(ptr, s, I.description, i.description || i.name);

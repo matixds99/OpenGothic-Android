@@ -203,10 +203,17 @@ oryginał, który hak woła na końcu, oddaje to, co policzyła gra.
 | Funkcja silnika | Kiedy gra pyta |
 |---|---|
 | `oCNpc::GetAttitude`, `GetPermAttitude`, `IsDead`, `CanSee`, `GetTalentSkill`, `GetTrueGuild` | skrypt woła `Npc_GetAttitude`, `Npc_GetPermAttitude`, `Npc_IsDead`, `Npc_CanSeeNpc`, `Npc_GetTalentSkill`, `Npc_GetTrueGuild` (w oryginale te externale wołają właśnie tę funkcję) |
-| `oCGame::OpenLoadscreen` | otwiera się ekran wczytywania; obrazek, który hak włoży do okna, jest pokazany |
+| `oCNpc::EquipItem` | postać zakłada przedmiot (broń, zbroję, runę, pierścień...): gra zakłada go tylko wtedy, gdy haki zawołają oryginał |
+| `oCNpc::CanUse` | warunki przedmiotu przy zakładaniu (siła, zręczność, krąg runy): hak może powiedzieć tak albo nie |
+| `oCNpc::AssessEnemy_S` | postać zauważa wroga (percepcja `PERC_ASSESSENEMY`) |
+| `oCGame::OpenLoadscreen` | otwiera się ekran wczytywania (`gameStart` = 0 jak w oryginale przy każdym wczytaniu w grze); obrazek, który hak włoży do okna, jest pokazany |
 | `oCNpc::OnDamage`, atrybuty w `OnDamage_Hit` | cios (`combat:hit`, `combat:attributes`) |
 
 Haki bez miejsca w grze stan wtyczki wymienia z nazwami funkcji (`missing: oCNpc::EquipArmor, ...`). Kolejne miejsce to jeden wiersz w `lib/hooks.js`.
+Miejsca gry, w których praca gry zależy od haka (`EquipItem`, `CanUse`, `AssessEnemy_S`), wskazuje gra przez `places.wrap` (`common/scripting/engineplace.h`).
+
+**Pliki silnika** (`lib/files.js`). Wtyczka tworzy plik silnika (`zfactory->CreateZFile`, `zFILE_VDFS`, `zFILE_FILE`) i pyta, czy istnieje, albo rozbiera
+nazwę świata. Moduł odpowiada na funkcje obu klas według tablic z `sites.js`; plik istnieje, gdy gra ma plik tej nazwy w archiwach. Zawartość nie jest czytana.
 
 Sam oryginalny silnik nie działa. Wyjątkiem są proste funkcje, które tylko czytają lub liczą coś na obiektach: te wykonują się wprost z pliku exe gracza
 (ponad 900 w Gothicu 2, ponad 600 w Gothicu 1).
@@ -385,9 +392,10 @@ Osobny silnik New Balance (`nb/`) to inny projekt. Union go nie używa i nie zmi
 | Biały ekran wczytywania nowej gry | `LOADING.TGA` wczytuje się (512x512); nowy APK rysuje go z przezroczystością na czarnym tle | |
 | Czarny ekran w rozmowie z Xardasem (New Balance) | kamera `EVT_START_CAM` bez punktów celu miała kąty NaN; działa na telefonie | APK 25.12 |
 | Wywrotka przy `Wld_InsertNpc` → `B_RefreshAtInsert` → funkcja z DLL (`SIGSEGV`, adres `0x18`) | gra padała przy zapisie błędu skryptu do logu; nowy APK zapisuje błąd bez wykonywania kodu moda, a `crash.log` podaje linię `in a mod:` | |
-| Czarny ekran wczytywania | `LOADING.TGA` New Balance jest pusty (biały i cały przezroczysty): obrazek daje `UNION_ABI` w haku `oCGame::OpenLoadscreen`. Ogólny hak (0.9.13) woła go przy każdym ekranie wczytywania; jak na PC, wtyczka wybiera obrazek tylko przy zmianie świata. Log: `the picture of the loading of ... from the hooks of oCGame::OpenLoadscreen` | 0.9.13 |
+| Czarny ekran wczytywania | `LOADING.TGA` New Balance jest pusty (biały i cały przezroczysty): obrazek daje `UNION_ABI` w haku `oCGame::OpenLoadscreen`. W 0.9.13 hak dostawał `gameStart` = 1 i od razu kończył (wtyczka wybiera obrazek tylko przy 0, w oryginale 1 jest tylko przy starcie programu). 0.9.14 podaje 0, a hak liczy obrazki `LOADING_<świat>_NN-C.TEX` przez pliki silnika (`lib/files.js`). Log: `the picture of the loading of ... from the hooks of oCGame::OpenLoadscreen` | 0.9.14 |
 | Przyspieszenie (spadki do 15 kl./s) | każdy krok świata to 20–65 ms postaci; przy 3x było coraz więcej kroków na klatkę i gra szła wolniej niż bez niego. Nowy APK: najwyżej dwa kroki po 75 ms | |
-| Wilk nie atakuje, bohater nie zakłada łachmanów, okna alchemii i demonologii | `UNION_ABI` ma 240 nazwanych haków silnika (`oCNpc::GetAttitude`, `AssessEnemy_S`, `CanUse`, `EquipArmor`, `oCMobInter::*`...). Od 0.9.13 działają te z listy haków niezależnych od gry (np. `GetAttitude`); log pokaże resztę z nazwami. Alchemia czeka na `crash.log` | |
+| Wilk nie atakuje, bohater nie zakłada łachmanów, okna alchemii i demonologii | `UNION_ABI` ma 240 nazwanych haków silnika (`oCNpc::GetAttitude`, `AssessEnemy_S`, `CanUse`, `EquipArmor`, `oCMobInter::*`...). Od 0.9.13 działają te z listy haków niezależnych od gry (np. `GetAttitude`), od 0.9.14 (nowy APK) także `EquipItem`, `CanUse` i `AssessEnemy_S`; log pokaże resztę z nazwami. Alchemia czeka na `crash.log` | |
+| Kroniki Myrtany: nikt nie rozmawia | log 0.9.13: rozmowa zaczęta przez bohatera kończy się na `ISHEROINVISIBLE{ NPC_ISPLAYER=1}=1`, skrypty uznają bohatera za niewidzialnego. Nowy APK zapisuje w `[talk]` także odczytane zmienne (`PC_HERO.AIVAR[..]=1`), więc następny log pokaże, która zmienna to sprawia | |
 | Kroniki Myrtany: `OCNPC.INVENTORY2_OCITEMCONTAINER_CONTENTS` przy starcie | Ikarus nie miał listy przedmiotów postaci; naprawione w nowym APK | |
 | Mody z Ikarusem o 53–74 tys. symboli nie startowały (`std::bad_alloc`) | blok symboli zajmował adresy programu gry; naprawione w nowym APK | |
 | Skrypty `System/Autorun` (`BLANK.D`, `BassMusicController`) | nie wchodziły przez brak pamięci; naprawione, czeka na telefon | 0.9.8 |
@@ -422,6 +430,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 26.12.2026 | 0.9.14 | ekran wczytywania: `gameStart` = 0 jak w oryginale, pliki silnika dla wtyczek (`lib/files.js`); nowe miejsca haków `EquipItem`, `CanUse`, `AssessEnemy_S`; nowy APK: `places.wrap`, odczytane zmienne w logu `[talk]` | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.13 | haki niezależne od gry (`lib/hooks.js`): `GetAttitude`, `GetPermAttitude`, `IsDead`, `CanSee`, `GetTalentSkill`, `GetTrueGuild`, `OpenLoadscreen`; brakujące haki z nazwami; nowy APK: `scripts.watch`, `game:loading`; usunięty wzór obrazka pod `UNION_ABI` | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.12 | obrazek wczytywania New Balance (`LOADING_<świat>_NN`); nowy APK: droga `B_AssessTalk` w logu, przyspieszenie bez spadku klatek, mniej linii w logu | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.11 | komunikat w silniku New Balance (bez Uniona) wskazuje kafelek Gothic II; nowy APK: błąd skryptu moda nie wywraca gry | czeka na sprawdzenie |
@@ -448,7 +457,8 @@ Starsze wersje: [CHANGELOG.md](CHANGELOG.md).
 5. Zapisywać zmienne postaci z New Balance razem z zapisem gry.
 6. Dodać przyciski dla klawiszy New Balance.
 7. Odtwarzać funkcje silnika, które log wymienia jako `not done here`, zaczynając od walki i ekwipunku.
-8. Dodawać miejsca haków niezależnych od gry (`lib/hooks.js`) według nazw z `missing: ...`: zakładanie (`oCNpc::EquipItem`, `CanUse`), percepcje (`AssessEnemy_S`), obiekty (`oCMobInter::*`).
+8. Dodawać miejsca haków niezależnych od gry (`lib/hooks.js`) według nazw z `missing: ...`: zbroja (`oCNpc::EquipArmor`), inne percepcje (`AssessPlayer_S`, `AssessBody_S`), obiekty (`oCMobInter::*`).
+9. Kroniki Myrtany: według logu `[talk]` z odczytanymi zmiennymi ustalić, dlaczego `ISHEROINVISIBLE` daje 1.
 
 ## Zgłaszanie błędów
 

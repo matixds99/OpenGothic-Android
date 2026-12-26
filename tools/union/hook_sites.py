@@ -4,7 +4,9 @@
     python3 -I tools/union/hook_sites.py <gothic-api> <out: sites.js>
 
 functions  name: [address, the places of 4 bytes on the stack, the arguments]
-fields     the places of the fields that the answers of the original write
+fields     the places of the fields that the answers of the original write, and the sizes of the classes (Class_size)
+files      the files of the engine (lib/files.js): the functions that make them, and the tables of the virtual functions of
+           zFILE_VDFS and zFILE_FILE in the order of the program: [name(arguments), address, places on the stack, what it gives]
 Only numbers are taken from the headers of gothic-api (Names.txt and the offsets in the comments of the classes), no code."""
 import os, re, sys
 
@@ -13,9 +15,14 @@ GAMES = {"G2": "Gothic_II_Addon", "G1": "Gothic_I_Classic"}
 SITES = {
     "oCGame::OpenLoadscreen": "",
     "oCNpc::GetAttitude": "", "oCNpc::GetPermAttitude": "", "oCNpc::IsDead": "", "oCNpc::CanSee": "", "oCNpc::GetTalentSkill": "",
-    "oCNpc::GetTrueGuild": "",
+    "oCNpc::GetTrueGuild": "", "oCNpc::EquipItem": "", "oCNpc::CanUse": "", "oCNpc::AssessEnemy_S": "",
 }
-FIELDS = {"oCGame": "load_screen"}
+FIELDS = {"oCGame": "load_screen", "zFILE_FILE": "dir drive filename ext complete_path complete_directory error file_handle file_mode",
+          "zFILE_VDFS": "vdfHandle"}
+SIZES = ("zFILE_FILE", "zFILE_VDFS")
+# the functions that make a file of the engine (Names.txt) and the classes whose table of virtual functions is written, most derived first
+MAKE = ("zCObjectFactory::CreateZFile", "zFILE_VDFS::zFILE_VDFS", "zFILE_FILE::zFILE_FILE", "zFILE_VDFS::~zFILE_VDFS", "zFILE_FILE::~zFILE_FILE")
+VTABLES = {"zFILE_VDFS": ("zFILE_VDFS", "zFILE_FILE", "zFILE"), "zFILE_FILE": ("zFILE_FILE", "zFILE")}
 
 
 def api_args(sig):
@@ -35,6 +42,70 @@ def api_args(sig):
         p = p.strip()
         n += 5 if p.endswith("zSTRING") else 3 if re.search(r"zCArray<.*>$", p) else 3 if p.endswith("zVEC3") else 2 if p in ("double", "__int64") else 1
     return n
+
+
+def clean(sig):
+    """the arguments of Names.txt as the headers write them: (zSTRING const&)"""
+    args = sig[sig.index("(")+1:sig.rindex(")")].replace("class ", "").replace("struct ", "").replace("enum ", "")
+    return "(" + ",".join(" ".join(a.replace("&", " &").replace("*", " *").split()).replace(" &", "&").replace(" *", "*")
+                          for a in args.split(",") if a.strip() not in ("", "void")) + ")"
+
+
+def class_body(here, cls):
+    """the text of the class in its header, from { to its }"""
+    for f in sorted(os.listdir(os.path.join(here, "API"))):
+        text = open(os.path.join(here, "API", f), encoding="latin1").read()
+        m = re.search(r"\bclass " + cls + r"\b[^;{]*\{", text)
+        if m is None:
+            continue
+        depth, at = 1, m.end()
+        while depth > 0:
+            depth += {"{": 1, "}": -1}.get(text[at], 0)
+            at += 1
+        return text[m.end():at]
+    raise SystemExit(f"{cls} is not found in the headers")
+
+
+def virtuals(body):
+    """the virtual functions of a class as it declares them: [(name, (args), what it gives, address or 0)]"""
+    out = []
+    for m in re.finditer(r"virtual\s+([^;(]*?)\s*(~?\w+)\s*\(([^)]*)\)\s*(?:const\s*)?(?:zCall\(\s*0x([0-9A-Fa-f]+)\s*\)|zPureCall)?", body):
+        args = "(" + ",".join(" ".join(a.split()) for a in m.group(3).split(",") if a.strip() not in ("", "void")) + ")"
+        out.append((m.group(2), args, " ".join(m.group(1).split()), int(m.group(4), 16) if m.group(4) else 0))
+    return out
+
+
+def vtable(here, chain, sigs):
+    """The slots of the table: the virtual functions of the base, then the new ones of each class. MSVC puts the functions of one name
+    together, where the first one is declared, in the opposite order (Exists(zSTRING const&) before Exists())"""
+    slots = []
+    for cls in reversed(chain):
+        new = [v for v in virtuals(class_body(here, cls)) if not v[0].startswith("~") and all(s[:2] != v[:2] for s in slots)]
+        if not slots:
+            slots.append(("~", "(unsigned int)", "void*", 0))
+        order = []
+        for v in new:
+            if v[0] not in order:
+                order.append(v[0])
+        for name in order:
+            slots += reversed([v for v in new if v[0] == name])
+    table = []
+    for name, args, gives, _ in slots:
+        address = 0
+        for cls in chain:
+            if name == "~":
+                found = [a for a, s in sigs if re.search(re.escape(cls) + r"::`(scalar|vector) deleting destructor'", s)]
+                address = found[0] if found else 0
+            else:
+                found = [v[3] for v in virtuals(class_body(here, cls)) if v[0] == name and v[1] == args and v[3]]
+                address = found[0] if found else 0
+            if address:
+                break
+        if not address:
+            raise SystemExit(f"{chain[0]}::{name}{args} has no function")
+        places = api_args(args) + (1 if gives == "zSTRING" else 0) if name != "~" else 1
+        table.append(f'["{name}{args}", 0x{address:X}, {places}, "{gives}"]')
+    return table
 
 
 def main():
@@ -68,7 +139,22 @@ def main():
                 if m is None:
                     raise SystemExit(f"{key}: {cls}::{n} is not found")
                 fields.append(f"{cls}_{n}: 0x{int(m.group(1), 16):X}")
-        text.append("    fields: { " + ", ".join(fields) + " }")
+        for cls in SIZES:
+            ends = [int(o, 16) + int(z, 16) for z, o in re.findall(r"//\s*sizeof (\w+)h\s+offset (\w+)h", class_body(here, cls))]
+            fields.append(f"{cls}_size: 0x{max(ends):X}")
+        text.append("    fields: { " + ", ".join(fields) + " },")
+        text.append("    files: {")
+        made = []
+        for name in MAKE:
+            found = [(a, s) for a, s in sigs if re.search(r"[ *]" + re.escape(name) + r"\(", s)]
+            if not found:
+                raise SystemExit(f"{key}: {name} is not found")
+            for a, s in found:
+                made.append(f'"{name}{clean(s)}": [0x{a:X}, {api_args(s)}]')
+        text.append("        make: { " + ", ".join(made) + " },")
+        for cls, chain in VTABLES.items():
+            text.append(f"        {cls}: [" + ", ".join(vtable(here, chain, sigs)) + "],")
+        text.append("    }")
         text.append("};")
         text.append("")
     open(out, "w", encoding="utf-8").write("\n".join(text))

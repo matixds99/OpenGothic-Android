@@ -86,6 +86,8 @@ const hex = v => "0x" + v.toString(16).toUpperCase();
 
 /// scripts.watch of the game (lib/hooks.js); false in an older APK
 const watchScripts = (name, fn) => typeof scripts !== "undefined" && typeof scripts.watch === "function" ? (scripts.watch(name, fn), true) : false;
+/// places.wrap(name, fn): the game asks around a place of the original engine (an older APK has none: false)
+const wrapPlace = (name, fn) => typeof places !== "undefined" && typeof places.wrap === "function" ? (places.wrap(name, fn), true) : false;
 /// the name of a function of the engine at the address, for the log
 const placeName = address => (runtime !== null && runtime.nameOf(address)) || hex(address);
 
@@ -421,7 +423,7 @@ function start() {
             return;
         }
         const r = createRuntime({
-            scripts: scriptsOf(), owner: () => asking, watch: watchScripts, failed: (plugin, name, why) => console.warn(`${plugin}: the function ${name} of the scripts is off: ${why}`),
+            scripts: scriptsOf(), owner: () => asking, watch: watchScripts, wrap: wrapPlace, exists: name => typeof screen !== "undefined" && typeof screen.hasImage === "function" && screen.hasImage(name), failed: (plugin, name, why) => console.warn(`${plugin}: the function ${name} of the scripts is off: ${why}`),
             union, engine, symbol, display, gothic: GothicJS.game, log: t => console.warn(t),
             // the objects of the game, they come with the first world
             game: {

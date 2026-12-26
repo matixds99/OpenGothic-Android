@@ -40,7 +40,8 @@ They are only read, and they are never a part of this repository.
 | `common/union/streams.cpp` | the streams of the C++ library (`std::stringstream`) |
 | `mods/union/lib/runtime.js` | the answers for the functions of the engine, the places that OpenGothic runs |
 | `mods/union/lib/hooks.js` | the functions of the engine that the game asks when it does the same (a function of the scripts, an event), whichever plugin has hooked them |
-| `mods/union/lib/sites.js` | their addresses for both games, made by `tools/union/hook_sites.py` from gothic-api |
+| `mods/union/lib/sites.js` | their addresses for both games, made by `tools/union/hook_sites.py` from gothic-api, and the tables of the files of the engine |
+| `mods/union/lib/files.js` | the files of the engine (`zFILE_VDFS`, `zFILE_FILE`): a plugin asks whether a file is in the volumes and what its name is |
 
 A plugin hooks the engine by writing to its code: a jump at the begin of a function, another address in a `CALL` in the
 middle of a function, other bytes. So the code of the original is not replaced by a table of hooks:
@@ -60,14 +61,28 @@ the same. When a plugin has hooked one of them (`union.isPatched` at its begin),
 | The function of the engine | When the game asks |
 |---|---|
 | `oCNpc::GetAttitude`, `GetPermAttitude`, `IsDead`, `CanSee`, `GetTalentSkill`, `GetTrueGuild` | the scripts call `Npc_GetAttitude`, `Npc_GetPermAttitude`, `Npc_IsDead`, `Npc_CanSeeNpc`, `Npc_GetTalentSkill`, `Npc_GetTrueGuild`: the original answers these with the function of the engine (`scripts.watch`) |
-| `oCGame::OpenLoadscreen` | the loading screen opens (`game:loading`): a new game and a savegame give `gameStart`, a change of the world does not. The picture that a hook puts into `load_screen` is shown |
+| `oCNpc::EquipItem` | an item is put on (`Inventory::use`: a weapon, armor, a rune, a ring...): the game puts it on only when the hooks call the original (`places.wrap`) |
+| `oCNpc::CanUse` | the conditions of an item when it is put on (`Inventory::setSlot`): a hook may say yes or no |
+| `oCNpc::AssessEnemy_S` | a character notices its enemy (the perception `PERC_ASSESSENEMY`, `Npc::perceptionProcess`) |
+| `oCGame::OpenLoadscreen` | the loading screen opens (`game:loading`): `gameStart` is 0 as in the original for every loading in the game (a new game, a savegame, another world), it is 1 only at the start of the program. The picture that a hook puts into `load_screen` is shown |
 | `oCNpc::OnDamage`, the attributes in `oCNpc::OnDamage_Hit` | a hit (`combat:hit`, `combat:attributes`), see above |
 
 The function is called in the process of the plugins with the objects of the game: the hooks of all the plugins run, in the order that
 they have hooked it, as on a PC. The original, which a hook calls in the end, gives what the game has computed for the same arguments,
-and the answer of the module (`runtime.js`, `objects.js`) for other ones. What the hook gives back goes to the game, what it has changed in
+and the answer of the module (`runtime.js`, `objects.js`) for other ones. At a place of the game (`places.wrap`) the game does its work
+only when the original is called: a hook that does not call it keeps the game from doing it, as on a PC. What the game calls while it
+does that work is not given to the plugins again. What the hook gives back goes to the game, what it has changed in
 the characters too. A new place is a line in `CALLS` of `lib/hooks.js` and the name in `tools/union/hook_sites.py`. The hooks that the game
 does not ask yet are in the state of a plugin with the names of their functions (`missing: oCNpc::EquipArmor, ...`).
+
+### The files of the engine
+
+A plugin makes a file of the engine (`zfactory->CreateZFile(name)`, `new zFILE_VDFS(name)`, a `zFILE_FILE` on its stack) and asks
+whether it is there, or takes the name of a world apart: `UNION_ABI` of New Balance counts the pictures of the loading
+(`/_work/data/textures/_compiled/LOADING_NEWWORLD_01-C.TEX` ...) so. `lib/files.js` answers the makers and the virtual functions of
+both classes, with the tables in the order of the program (`sites.js`; MSVC puts the functions of one name together, the last one
+first: `Exists(zSTRING const&)` before `Exists()`). A file is there when the game has one of its name in its volumes or folders
+(`screen.hasImage`). What is in a file is not read: `Open` fails.
 
 A plugin of Union 1.0 is loaded with the real `Shw32.dll`, which places its hooks. It gives a list of functions to the core
 (`Game_Entry`, `Game_Init`, `Game_Loop`, ...): `union.event(name, number)` calls one of them. The mod does it when the game starts,
