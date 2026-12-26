@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.26: haki tylko dla postaci blisko bohatera, rzadziej
+
+- Log 0.9.25 (New Balance): 55–70 ms na klatkę, postacie 70–85 ms. `EV_RemoveWeapon` i `IsMonster` szły do haków dla setek
+  postaci w całym świecie.
+- `lib/hooks.js`: oryginalny silnik prowadzi AI tylko postaci blisko bohatera (resztę menedżer wyjmuje ze świata przy 50 m).
+  Pytania, funkcje skryptów i rozkazy AI postaci dalej niż 45 m gra robi sama, bez haków. Ta sama postać wraca do haków z tym samym
+  rozkazem AI co 1 s (było 0,5 s), a haki tego rodzaju mają 3 ms klatki (było 6 ms).
+- Log haków dla bohatera obejmuje też zdejmowanie i efekty przedmiotów (`UnequipItem`, `AddItemEffects`, `RemoveItemEffects`), do 12
+  wpisów na hak: ma pokazać, co zdejmuje ubranie bohaterowi.
+- Test (`tests/mods/union_test.cpp`): postać dalej niż 45 m nie idzie do haków.
+
 ### 0.9.25: kamera rozmowy, rozkazy AI zawsze w grze
 
 - Log 0.9.24 (New Balance): łachmany są (hak `EquipArmor` dla bohatera oddaje zakładanie grze), ale kamera w rozmowie z Xardasem

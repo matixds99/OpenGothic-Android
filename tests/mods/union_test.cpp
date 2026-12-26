@@ -984,18 +984,20 @@ int main(int argc, char** argv) {
   // UnequipItem: the slots and the effects are the game's, the hook cannot keep the item on
   restart({{"UNEQUIP.DLL",fakeDll(Unequip)}});
   CHECK(evaluate("let takes = 0; wrapped['oCNpc::UnequipItem'](testNpc(1,{}), [armor], () => { ++takes; return 0; }) + ' ' + takes")=="0 1");
-  // a message of the AI that goes on in every frame: the hook has let the game do it, the same character comes to it again after 500 ms
+  // a message of the AI that goes on in every frame: the hook has let the game do it, the same character comes to it again after 1 s
   restart({{"REMOVE.DLL",fakeDll(RemoveWeapon)}});
   CHECK(logged("the hook of oCNpc::EV_RemoveWeapon runs when the game does the same"));
   CHECK(evaluate("const nowOf = Date.now; let at = 1000, runs = 0; Date.now = () => at;"
                  "const rw = n => String(wrapped['oCNpc::EV_RemoveWeapon'](testNpc(n,{}), [3, null, '', 0, 0], () => { ++runs; return 0; }));"
-                 "const order = [rw(5), rw(5), rw(6)]; at += 600; order.push(rw(5)); Date.now = nowOf; order.join(' ') + ' ' + runs")=="0 undefined 0 0 3");
+                 "const order = [rw(5), rw(5), rw(6)]; at += 1100; order.push(rw(5)); Date.now = nowOf; order.join(' ') + ' ' + runs")=="0 undefined 0 0 3");
+  // a character farther than 45 m from the hero: the game does its messages of the AI itself, as the original engine runs only the near ones
+  CHECK(evaluate("let farRuns = 0; Object.assign(player, { x: 0, y: 0, z: 0 }); String(wrapped['oCNpc::EV_RemoveWeapon'](testNpc(7,{}, { x: 9000, y: 0, z: 0 }), [3, null, '', 0, 0], () => { ++farRuns; return 0; })) + ' ' + farRuns + ' ' + String(delete player.x && delete player.y && delete player.z)")=="undefined 0 true");
   // a hook that does the message itself and never ends it (it needs the animations of the old engine): the game does it, its result
-  // tells whether the message is over; then the same character comes to the hook after 500 ms
+  // tells whether the message is over; then the same character comes to the hook after 1 s
   restart({{"STUCK.DLL",fakeDll(RemoveStuck)}});
   CHECK(evaluate("const nowOf2 = Date.now; let at2 = 1000, runs2 = 0; Date.now = () => at2;"
                  "const rw2 = () => String(wrapped['oCNpc::EV_RemoveWeapon'](testNpc(5,{}), [3, null, '', 0, 0], () => { ++runs2; return 1; }));"
-                 "const order2 = [rw2(), rw2()]; at2 += 600; order2.push(rw2()); Date.now = nowOf2; order2.join(' ') + ' ' + runs2")=="1 undefined 1 2");
+                 "const order2 = [rw2(), rw2()]; at2 += 1100; order2.push(rw2()); Date.now = nowOf2; order2.join(' ') + ' ' + runs2")=="1 undefined 1 2");
   // ChangeAttribute: the hook gives another value to the original, the game gets it
   restart({{"ATTRIBUTE.DLL",fakeDll(ChangeAttribute)}});
   CHECK(logged("the hook of oCNpc::ChangeAttribute runs when the game does the same"));

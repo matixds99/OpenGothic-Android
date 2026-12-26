@@ -110,10 +110,20 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     const QUESTIONS = 120;                                  // in a frame, for each place
     const QUESTION_MS = 250;                                 // how long an answer to a question holds
     const OWN_MS = 2000;                                     // the same for a question about the character alone (IsMonster)
-    const OFTEN_MS = 500;                                    // a place that comes often: the same character asks the hooks so often
-    const BUDGET = 6;                                        // ms of a frame for the questions, the scripts and the places that come often
+    const OFTEN_MS = 1000;                                   // a place that comes often: the same character asks the hooks so often
+    const BUDGET = 3;                                        // ms of a frame for the questions, the scripts and the places that come often
     const answered = new Map();                              // a question -> the answer
     const lastOften = new Map();                             // a place that comes often and a character -> when the hooks let the game do it
+    // the original engine runs the AI only of the characters near the hero (the spawn manager takes the others out of the world at
+    // 50 m): the questions and the messages of the AI of the ones farther away the game answers itself
+    const ACTIVE = 4500;
+    const far = c => {
+        if (!isCharacter(c) || c.isPlayer === true || typeof c.x !== "number") return false;
+        const h = objects.player ? objects.player() : null;
+        if (h === null || typeof h.x !== "number") return false;
+        const dx = c.x - h.x, dy = c.y - h.y, dz = c.z - h.z;
+        return dx * dx + dy * dy + dz * dz > ACTIVE * ACTIVE;
+    };
     // the time: a clock of whole ms, the sum of many calls is right on the average
     const clock = () => Date.now();
     let depth = 0, spent = 0, cleared = 0, windowAt = 0, skipped = 0;
@@ -349,6 +359,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     /// original (`original()` of the place); a hook that does not call it keeps the game from doing it, and its result is given
     function fromPlace(s, self, args, original) {
         if (!s.on || running.has(s) || running.size >= DEEPEST || (needsCharacter(s) && !isCharacter(self))) return undefined;
+        if (canWait(s) && far(self)) { ++skipped; return undefined; }
         let question = null;
         if (s.question) {
             const who = c => isCharacter(c) ? (c.serial === undefined ? c.id : c.serial) : "-";
@@ -412,7 +423,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             const before = pending;
             pending = call;
             // the hero: what the hook does with the game's work is told in the log, with the functions of the engine that it calls
-            const tell = s.parts !== undefined && isCharacter(self) && self.isPlayer === true && (s.told || 0) < 6;
+            const tell = (s.parts !== undefined || s.must === true) && isCharacter(self) && self.isPlayer === true && (s.told || 0) < 12;
             const traceBefore = trace.list;
             if (tell) trace.list = [];
             let r;

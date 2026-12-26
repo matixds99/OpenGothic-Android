@@ -710,7 +710,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
         later: ptr => collectLater.add(ptr),
         /// a plugin has another factory now: true when the characters have to be made again
         renewed: () => { const now = madeBy(), other = now !== lastMade; lastMade = now; return other; }, acts: () => acts,
-        character, gamePtr: () => gamePtr, infoPtr: () => infoPtr,
+        character, gamePtr: () => gamePtr, infoPtr: () => infoPtr, player: () => game.player || null,
         /// the objects of the engine that a hook gets as `this`: the game, its manager, the manager of the savegames, the dialog, the
         /// window of its choices, the documents (0 when there is none yet)
         engineObject(name) {
