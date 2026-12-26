@@ -64,10 +64,12 @@ std::string fakeExe() {
   call(0x66AE60);
   code(f,0x26AE65,{0x8B,0x4F,0x08, 0x6A,0x05});            // mov ecx,[edi+8]; push 5
   call(0x66AE7C);
+  // zSTRING::zSTRING(char const*): the text stays where it is, at +8 (mov eax,[esp+4]; mov [ecx+8],eax; mov eax,ecx; ret 4)
+  code(f,0x10C0,{0x8B,0x44,0x24,0x04, 0x89,0x41,0x08, 0x89,0xC8, 0xC2,0x04,0x00});
   return f;
   }
 
-enum Kind { CallSite, Function, Broken, Refuses, Endless, NoFriends, NeedsCore };
+enum Kind { CallSite, Function, Broken, Refuses, Endless, NoFriends, NeedsCore, Attitude, Loadscreen };
 
 /// a plugin that adds 7 to an attribute
 std::string fakeDll(Kind kind) {
@@ -84,6 +86,14 @@ std::string fakeDll(Kind kind) {
     }
   if(kind==NoFriends)                                      // another function in the table of oCNpc
     store(0x83D7DC,0x10001240);
+  if(kind==Attitude) {                                     // a jump at the begin of oCNpc::GetAttitude
+    code(f,p,{0xC6,0x05,0xB0,0xFA,0x72,0x00,0xE9}); p += 7;
+    store(0x72FAB1,0x10001300-0x72FAB5);
+    }
+  if(kind==Loadscreen) {                                   // a jump at the begin of oCGame::OpenLoadscreen
+    code(f,p,{0xC6,0x05,0x90,0x26,0x6C,0x00,0xE9}); p += 7;
+    store(0x6C2691,0x10001340-0x6C2695);
+    }
   if(kind==Endless) { code(f,p,{0xEB,0xFE}); p += 2; }
   code(f,p,{0xB8,kind==Refuses ? 0 : 1,0,0,0, 0xC2,0x0C,0x00});
   // push [esp+4]; mov eax,GetAttribute; call eax; add eax,7; ret 4
@@ -96,6 +106,18 @@ std::string fakeDll(Kind kind) {
   code(f,0x1240,{0x8B,0x44,0x24,0x04, 0x51, 0x51, 0x8B,0x48,0x08, 0xB8,0xB0,0xFA,0x72,0x00, 0xFF,0xD0, 0x59, 0x83,0xF8,0x03, 0x74,0x07,
                  0xB8,0xE0,0x60,0x66,0x00, 0xFF,0xE0, 0xC2,0x04,0x00});
   code(f,0x1200,{0xB8,0x00,0x20,0x40,0x00, 0xFF,0xD0, 0xC2,0x04,0x00});
+  // GetAttitude(other): the original, then a neutral one is hostile:
+  // push [esp+4]; mov eax,GetAttitude+5; call eax; cmp eax,2; jne end; xor eax,eax; end: ret 4
+  code(f,0x1300,{0xFF,0x74,0x24,0x04, 0xB8,0xB5,0xFA,0x72,0x00, 0xFF,0xD0, 0x83,0xF8,0x02, 0x75,0x02, 0x31,0xC0, 0xC2,0x04,0x00});
+  // OpenLoadscreen(gameStart, world): the original with the same arguments, then its own picture in load_screen:
+  // push ecx; 6 x push [esp+1C]; mov ecx,[esp+18]; mov eax,OpenLoadscreen+5; call eax; pop ecx; mov eax,[ecx+80]; test eax,eax; jz end;
+  // push picture; mov ecx,eax; mov eax,zCView::InsertBack; call eax; end: ret 18
+  code(f,0x1340,{0x51, 0xFF,0x74,0x24,0x1C, 0xFF,0x74,0x24,0x1C, 0xFF,0x74,0x24,0x1C, 0xFF,0x74,0x24,0x1C, 0xFF,0x74,0x24,0x1C, 0xFF,0x74,0x24,0x1C,
+                 0x8B,0x4C,0x24,0x18, 0xB8,0x95,0x26,0x6C,0x00, 0xFF,0xD0, 0x59, 0x8B,0x81,0x80,0x00,0x00,0x00, 0x85,0xC0, 0x74,0x0E,
+                 0x68,0x00,0x14,0x00,0x10, 0x89,0xC1, 0xB8,0x30,0x61,0x7A,0x00, 0xFF,0xD0, 0xC2,0x18,0x00});
+  // the zSTRING of the picture: the text at +8
+  put<uint32_t>(f,0x1408,0x10001420); put<uint32_t>(f,0x140C,18);
+  std::memcpy(f.data()+0x1420,"LOADING_HOOKED.TGA",19);
   return f;
   }
 
@@ -134,7 +156,7 @@ int bonus(const Hit& h) {
 
 /// a character for the script: the fields that the mod reads
 const char* const npcScript = R"js(
-globalThis.testNpc = (id, attitudes, extra) => Object.assign({ id, attitudes, isPlayer: false, strength: 50, dexterity: 20, health: 10, maxHealth: 10,
+globalThis.testNpc = (id, attitudes, extra) => Object.assign({ id, attitudes, isPlayer: false, strength: 50, dexterity: 20, health: 10, maxHealth: 10, mana: 0, maxMana: 0,
   weaponState: 0, instanceId: 100 + id, target: null, aiVar: i => 0, attitude(o) { return o.id in this.attitudes ? this.attitudes[o.id] : 2; } }, extra);
 globalThis.player = testNpc(0, {}, { isPlayer: true });
 Object.assign(player, { level: 7, experience: 15200, experienceNext: 18000, learningPoints: 10, mana: 5, maxMana: 5, talking: false });
@@ -142,8 +164,7 @@ globalThis.drawn = [];
 globalThis.screen = {
   size: () => ({ width: 2400, height: 1080, gap: { x: 3400, y: 6500, width: 1392, height: 260 } }),
   textSize: (text, font) => ({ width: text.length * 55, height: 230 }),
-  hasImage: () => false, print: () => {}, draw: items => { drawn = items; if (globalThis.onDraw) onDraw(items); },
-  loadingPicture: p => { globalThis.loadingPicture = p; }
+  hasImage: () => false, print: () => {}, draw: items => { drawn = items; if (globalThis.onDraw) onDraw(items); }
 };
 globalThis.input = { isDown: () => false };
 globalThis.effects = { particles: () => true, add: () => 0, move: () => false, remove: () => false };
@@ -831,11 +852,46 @@ int main(int argc, char** argv) {
   restart({{"SITE.DLL",fakeDll(CallSite)}});
   CHECK(logged("SITE.DLL: works (1/1 hooks)"));
   CHECK(bonus({})==57);
-  CHECK(evaluate("String(loadingPicture)")=="null");
 
-  // UNION_ABI of New Balance chooses the picture of the loading of a world, its hook of oCGame::OpenLoadscreen does not run here
-  restart({{"UNION_ABI.DLL",fakeDll(CallSite)}});
-  CHECK(evaluate("loadingPicture")=="LOADING_{WORLD}_{NN}.TGA");
+  // The hooks of the functions of the engine that the game runs too, whatever the modification is. A function of the scripts that the
+  // original answers with the function of the engine (scripts.watch): the hook gets what the game has given as its original
+  {
+  const auto plain = host.binder;
+  host.binder = [&](JSContext* ctx, Scripting::Mod& m) {
+    plain(ctx,m);
+    const char* fake = "globalThis.watched = {}; globalThis.scripts = { watch: (n, f) => { if (f === null) delete watched[n]; else watched[n] = f; }, define: () => {}, "
+                       "symbol: () => null, text: () => null, instance: () => null, call: () => undefined };";
+    JS_FreeValue(ctx,JS_Eval(ctx,fake,std::strlen(fake),"scripts",JS_EVAL_TYPE_GLOBAL));
+    };
+  restart({{"SITE.DLL",fakeDll(CallSite)}});
+  CHECK(evaluate("Object.keys(watched).join()")=="");                       // nothing is hooked: the game is not asked
+  restart({{"ATTITUDE.DLL",fakeDll(Attitude)}});
+  CHECK(logged("ATTITUDE.DLL: works") && logged("the hook of oCNpc::GetAttitude runs when the game calls Npc_GetAttitude"));
+  CHECK(evaluate("Object.keys(watched).join()")=="Npc_GetAttitude");
+  // neutral (2) in the game: the hook makes it hostile; friendly (3) stays, though the answer of the module alone would be neutral
+  CHECK(evaluate("watched.Npc_GetAttitude([testNpc(1,{}), testNpc(2,{})], 2)")=="0");
+  CHECK(evaluate("String(watched.Npc_GetAttitude([testNpc(1,{}), testNpc(2,{})], 3))")=="undefined");
+  CHECK(evaluate("String(watched.Npc_GetAttitude([null, testNpc(2,{})], 2))")=="undefined");
+  restart({});
+  CHECK(evaluate("Object.keys(watched).join()")=="");
+  host.binder = plain;
+  }
+
+  // an event of the game: the hook of oCGame::OpenLoadscreen puts its picture into the window of the loading
+  restart({{"LOADING.DLL",fakeDll(Loadscreen)}});
+  CHECK(logged("LOADING.DLL: works"));
+  {
+  std::string picture = "LOADING_NEWWORLD.TGA";
+  host.filter("game:loading",[](JSContext* ctx) {
+    JSValue o = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx,o,"world",JS_NewString(ctx,"NEWWORLD.ZEN"));
+    JS_SetPropertyStr(ctx,o,"gameStart",JS_FALSE);
+    JS_SetPropertyStr(ctx,o,"picture",JS_NewString(ctx,"LOADING_NEWWORLD.TGA"));
+    return o;
+    },
+    [&](JSContext* ctx, JSValueConst o) { JSValue v = JS_GetPropertyStr(ctx,o,"picture"); const char* t = JS_ToCString(ctx,v); picture = t ? t : ""; JS_FreeCString(ctx,t); JS_FreeValue(ctx,v); });
+  CHECK(picture=="LOADING_HOOKED.TGA");
+  }
 
   // a hook at the begin of a function
   restart({{"FUNCTION.DLL",fakeDll(Function)}});

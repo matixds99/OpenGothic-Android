@@ -237,6 +237,37 @@ void game::setupUnion(ModHost& host) {
     };
   }
 
+std::string game::loadingPicture(std::string_view world, bool gameStart, std::string picture) {
+  auto& host = ModHost::inst();
+  if(!host.hasHandlers("game:loading"))
+    return picture;
+  // the file of the world without its folder, in capitals, as the original gives it: NEWWORLD.ZEN
+  std::string w(world);
+  if(auto s = w.find_last_of("\\/"); s!=std::string::npos)
+    w = w.substr(s+1);
+  w = upper(w);
+  if(!w.empty() && w.find('.')==std::string::npos)
+    w += ".ZEN";
+  host.filter("game:loading",[&](JSContext* ctx) {
+    JSValue o = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx,o,"world",    JS_NewString(ctx,w.c_str()));
+    JS_SetPropertyStr(ctx,o,"gameStart",JS_NewBool(ctx,gameStart));
+    JS_SetPropertyStr(ctx,o,"picture",  JS_NewString(ctx,picture.c_str()));
+    return o;
+    },
+    [&](JSContext* ctx, JSValueConst o) {
+      JSValue v = JS_GetPropertyStr(ctx,o,"picture");
+      if(JS_IsString(v)) {
+        auto p = upper(js::str(ctx,v));
+        // a picture that the game has, otherwise the one before stays
+        if(!p.empty() && (Resources::hasTexture(p) || Resources::hasFile(p)))
+          picture = std::move(p);
+        }
+      JS_FreeValue(ctx,v);
+      });
+  return picture;
+  }
+
 bool game::canDamage(Npc& attacker, Npc& victim, int32_t damageType) {
   auto& host = ModHost::inst();
   if(!host.hasHandlers("combat:hit"))

@@ -7,6 +7,8 @@ const { createPointer, LEFT } = require("./pointer.js");
 const { createObjects } = require("./objects.js");
 const { createExternals } = require("./externals.js");
 const { createSymbols } = require("./symbols.js");
+const { createHooks } = require("./hooks.js");
+const tables = require("./tables.js");
 
 const ATR_STRENGTH = 4, ATR_DEXTERITY = 5;
 const POINT = 64;                       // DAM_POINT
@@ -14,8 +16,11 @@ const POINT = 64;                       // DAM_POINT
 /// npc.weaponState -> the weapon mode of the engine, which has a dagger at 2
 const weaponMode = who => who.weaponState < 2 ? who.weaponState : who.weaponState + 1;
 
-/// `symbol(name)` looks into the scripts of the game: {index, value} or null
-function createRuntime({ union, engine, log, symbol, display, store, gothic, game: world, scripts, owner, failed }) {
+/// `symbol(name)` looks into the scripts of the game: {index, value} or null. `watch(name, fn)` is scripts.watch (false without it)
+function createRuntime({ union: process, engine, log, symbol, display, store, gothic, game: world, scripts, owner, failed, watch = () => false }) {
+    // what is answered for a function of the engine, by its address: lib/hooks.js gives it to a hook as the original
+    const answers = new Map();
+    const union = Object.assign(Object.create(process), { define(address, how, fn) { answers.set(address, { how, fn }); return process.define(address, how, fn); } });
     // the hit with a weapon that runs now (attributeBonus)
     let attacker = null, attackerPtr = 0, victimPtr = 0, weaponPtr = 0, damagePtr = 0;
     // the hit of OnDamage: true when the original function was reached
@@ -50,6 +55,7 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
     const options = createOptions({ union, option: engine.option, text: zstring, makeText, store });
     objects.settings.find = options.find;
     const pointer = createPointer({ union, display, views });
+    const hooks = createHooks({ union, gothic, objects, views, makeText, answers, watch, guarded: (place, value, fn) => guarded(place, value, fn), log });
     const countFrame = objects.countFrame;
 
     function define() {
@@ -104,11 +110,25 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
         damagePtr = union.alloc(engine.damage.size);
         union.u32(attackerPtr, npc.vtable);
         union.u32(victimPtr, npc.vtable);
+        // the last ones: the places that the game asks take the answers above as their original
+        hooks.define();
     }
 
     /// the program of the player is the one that the plugins and the table of the addresses know
     const matches = () => engine.attributes.calls.every(a => union.u8(a) === 0xE8 && ((a + 5 + union.i32(a + 1)) >>> 0) === engine.npc.getAttribute) &&
         union.u32(engine.npc.vtable + engine.npc.onDamageSlot) === engine.npc.onDamage;
+
+    /// the name of the function of the engine that begins at the address, null when it is not known
+    let names = null;
+    function nameOf(address) {
+        if (names === null) {
+            names = new Map();
+            const t = tables[gothic] || { functions: {}, empty: [] };
+            for (const [name, all] of Object.entries(t.functions)) for (const [a] of all) names.set(a, name);
+            for (const [a, , name] of t.empty) names.set(a, name);
+        }
+        return hooks.nameOf(address) || names.get(address) || null;
+    }
 
     /// a plugin works at the places that OpenGothic runs (then it has an effect in the game)
     const onDamageEntry = engine.npc.vtable + engine.npc.onDamageSlot;
@@ -118,7 +138,7 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
         [onDamageEntry, onDamageEntry + 4],
         [engine.npc.onDamage, engine.npc.onDamage + 5]
     ];
-    const isServed = ([address, size]) => served.some(([b, e]) => address < e && address + size > b);
+    const isServed = ([address, size]) => served.some(([b, e]) => address < e && address + size > b) || hooks.isServed([address, size]);
 
     /// what the plugins find in the memory in this frame
     function refresh(dt, who) {
@@ -207,7 +227,7 @@ function createRuntime({ union, engine, log, symbol, display, store, gothic, gam
         });
     }
 
-    return { pointer, countFrame, define, matches, isServed, attributeBonus, isHitAllowed, leave, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, setGame, views, options, externals, symbols };
+    return { pointer, countFrame, define, matches, isServed, attributeBonus, isHitAllowed, leave, hooks, nameOf, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, setGame, views, options, externals, symbols };
 }
 
 exports.createRuntime = createRuntime;

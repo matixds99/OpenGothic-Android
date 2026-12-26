@@ -154,6 +154,7 @@ class Mod final {
     GameRules                                  rules;                  // rules.configure(...)
     std::map<std::string,JSValue>              externals;              // scripts.define(...), the names in lower case
     std::map<std::string,int>                  externalErrors;
+    std::map<std::string,JSValue>              watches;                // scripts.watch(...), the names in lower case
     std::vector<TouchButton>                   buttons;                // touch.buttons(...)
     std::vector<std::string>                   hideVisuals;            // world.setHiddenVisuals(...)
   };
@@ -279,6 +280,8 @@ class ModHost final {
     const GameRules& gameRules() const;
     /// The running mod that answers for this function of the scripts of the game, nullptr without one
     Mod* externalOf(std::string_view name) const;
+    /// The running mods that watch this function of the scripts (scripts.watch), in their order
+    std::vector<Mod*> watchersOf(std::string_view name) const;
     /// The buttons of all running mods on the screen of a phone, at most MaxTouchButtons
     std::vector<TouchButton> touchButtons() const;
     static constexpr size_t  MaxTouchButtons = 4;

@@ -5,6 +5,19 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.13: haki niezależne od gry
+
+- **Nowe**: hak wtyczki na początku funkcji silnika działa, gdy OpenGothic robi to samo, dla każdej wtyczki i modyfikacji (`mods/union/lib/hooks.js`).
+  Moduł woła wtedy funkcję w maszynie x86: haki działają po kolei jak na PC, a oryginał oddaje to, co policzyła gra. Pierwsze miejsca:
+  `oCNpc::GetAttitude`, `GetPermAttitude`, `IsDead`, `CanSee`, `GetTalentSkill`, `GetTrueGuild` (przy externalach skryptów, które w oryginale je wołają)
+  i `oCGame::OpenLoadscreen` (ekran wczytywania). Adresy obu gier: `mods/union/lib/sites.js` z `tools/union/hook_sites.py` (gothic-api).
+- **Nowe w grze** (nowy APK): `scripts.watch(name, fn)`. Mod widzi wynik dowolnej funkcji skryptów, którą gra obsługuje sama, i może podać inny.
+  Bez obserwującego moda kosztuje tylko odczyt znacznika (`common/scripting/scriptwatch.h`, `GameScript::bindExternal`). Zdarzenie `game:loading`
+  `{world, gameStart, picture}` przy otwarciu ekranu wczytywania.
+- **Usunięte**: `screen.loadingPicture` i wzór obrazka pod `UNION_ABI.DLL` z 0.9.12. Zastępuje je ogólny hak `oCGame::OpenLoadscreen`.
+- Stan wtyczki wymienia brakujące haki z nazwami funkcji silnika zamiast adresów.
+- Testy: `tests/mods/union_test.cpp` (fałszywe wtyczki z hakami `GetAttitude` i `OpenLoadscreen`), `tests/mods/parser_test.cpp` (wartości `scripts.watch`).
+
 ### 0.9.12: obrazek wczytywania New Balance, rozmowy w logu, przyspieszenie (nowy APK)
 
 - **Naprawione**: czarny ekran wczytywania New Balance. Jego `LOADING.TGA` jest pusty, a obrazek daje `UNION_ABI` w haku

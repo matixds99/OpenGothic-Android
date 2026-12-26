@@ -411,7 +411,7 @@ void GameSession::tick(uint64_t dt) {
 
     if(Resources::hasFile(w)) {
       string_frm name("LOADING_",wname,".TGA"); // format load-screen name, like "LOADING_OLDWORLD.TGA"
-      const std::string banner = Gothic::loadingBannerName(vm.get(),name,wname);
+      const std::string banner = Gothic::loadingBannerName(vm.get(),name,chWorld.zen,false);
 
       Gothic::inst().startLoad(banner,[this](std::unique_ptr<GameSession>&& game){
         auto ret = implChangeWorld(std::move(game),chWorld.zen,chWorld.wp);

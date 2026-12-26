@@ -19,6 +19,7 @@
 #include "game/aistate.h"
 #include "game/questlog.h"
 #include "game/damagecalculator.h"
+#include "scripting/scriptwatch.h"
 
 namespace zenkit { struct SaveState; }
 
@@ -325,10 +326,28 @@ class GameScript final {
       GameScript& owner;
       };
 
+    /// A function of the scripts that the game answers. A mod may watch it (scripts.watch): it sees the arguments and the result after
+    /// the call and may give another result. Without such a mod it costs the reading of a flag
     template <class F>
     void bindExternal(const std::string& name, F function) {
+      auto* watched = &Scripting::watchFlag(name);
       vm.register_external(name, std::function<typename DetermineSignature<F>::signature> (
-                                   [this, function](auto ... v) { return (this->*function)(v...); }));
+                                   [this, function, watched, name](auto ... v) {
+        using R = decltype((this->*function)(v...));
+        if constexpr(std::is_void_v<R>) {
+          (this->*function)(v...);
+          if(watched->load(std::memory_order_relaxed)!=0)
+            Scripting::watchResult(name,{Scripting::toScriptValue(v)...},std::monostate());
+          }
+        else {
+          R r = (this->*function)(v...);
+          if(watched->load(std::memory_order_relaxed)!=0) {
+            if(auto changed = Scripting::watchResult(name,{Scripting::toScriptValue(v)...},Scripting::toScriptValue(r)))
+              r = Scripting::fromScriptValue<R>(*changed,r);
+            }
+          return r;
+          }
+        }));
       }
 
     void  initCommon();

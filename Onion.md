@@ -62,6 +62,9 @@ To stała zasada tej gałęzi. **Gdy skrypt Union nie działa, podstawka Gothica
    Kompilator Daedalus, `META`, hooki `_OLD`, Ninja i łatki `.patch` są napisane w JS. Silnika, `GOTHIC.DAT` ani ZenKit nie przerabiamy pod żadną modyfikację.
    Silnik daje modułowi tylko **cienki most**: obiekt `parser` (symbole i kod DAT w chwili wczytania) i odczyt plików wtyczek (`union.text`). Bez działającego
    modułu most nic nie robi i gra wczytuje skrypty jak dotąd.
+7. **Budujemy Uniona, nie poprawki pod jedną modyfikację.** Hak wtyczki działa wtedy, gdy OpenGothic robi to samo co zahaczona funkcja silnika, niezależnie od
+   gry i modyfikacji. Moduł nie zawiera wpisów pod konkretną wtyczkę: ma listę funkcji silnika i miejsc gry, które robią to samo (`lib/hooks.js`). Każda
+   wtyczka, która zahaczy taką funkcję, działa od razu.
 
 **Dozwolone zmiany w samym silniku**, które działają też bez skryptu, to poprawki błędów, szybkość, launcher, zapisy i log. Nie mogą zmieniać mechaniki ani skryptów podstawki.
 Do tego dochodzą mosty dla modułu Union, takie jak `parser`. Są nieaktywne, dopóki moduł z nich nie skorzysta, a cała logika zostaje w JavaScript.
@@ -192,6 +195,18 @@ na kopii `Gothic2.exe` w pamięci.
 2. Hook wtyczki nadpisuje początek funkcji tak jak w oryginale, a jego droga powrotna trafia w pułapkę.
 3. Gdy w OpenGothic coś się dzieje, np. pada cios, mod sprawdza, czy jakaś wtyczka zmieniła to miejsce w kodzie. Jeśli tak, uruchamia zmieniony fragment.
 4. Wynik wraca do gry.
+
+**Haki niezależne od gry** (`lib/hooks.js`). Moduł zna funkcje silnika, które OpenGothic też wykonuje, i miejsca gry, w których to robi. Gdy którakolwiek wtyczka zahaczy
+taką funkcję, gra od tej chwili pyta przy każdym takim miejscu. Moduł woła wtedy funkcję w maszynie x86, haki wszystkich wtyczek działają po kolei jak na PC, a
+oryginał, który hak woła na końcu, oddaje to, co policzyła gra.
+
+| Funkcja silnika | Kiedy gra pyta |
+|---|---|
+| `oCNpc::GetAttitude`, `GetPermAttitude`, `IsDead`, `CanSee`, `GetTalentSkill`, `GetTrueGuild` | skrypt woła `Npc_GetAttitude`, `Npc_GetPermAttitude`, `Npc_IsDead`, `Npc_CanSeeNpc`, `Npc_GetTalentSkill`, `Npc_GetTrueGuild` (w oryginale te externale wołają właśnie tę funkcję) |
+| `oCGame::OpenLoadscreen` | otwiera się ekran wczytywania; obrazek, który hak włoży do okna, jest pokazany |
+| `oCNpc::OnDamage`, atrybuty w `OnDamage_Hit` | cios (`combat:hit`, `combat:attributes`) |
+
+Haki bez miejsca w grze stan wtyczki wymienia z nazwami funkcji (`missing: oCNpc::EquipArmor, ...`). Kolejne miejsce to jeden wiersz w `lib/hooks.js`.
 
 Sam oryginalny silnik nie działa. Wyjątkiem są proste funkcje, które tylko czytają lub liczą coś na obiektach: te wykonują się wprost z pliku exe gracza
 (ponad 900 w Gothicu 2, ponad 600 w Gothicu 1).
@@ -370,9 +385,9 @@ Osobny silnik New Balance (`nb/`) to inny projekt. Union go nie używa i nie zmi
 | Biały ekran wczytywania nowej gry | `LOADING.TGA` wczytuje się (512x512); nowy APK rysuje go z przezroczystością na czarnym tle | |
 | Czarny ekran w rozmowie z Xardasem (New Balance) | kamera `EVT_START_CAM` bez punktów celu miała kąty NaN; działa na telefonie | APK 25.12 |
 | Wywrotka przy `Wld_InsertNpc` → `B_RefreshAtInsert` → funkcja z DLL (`SIGSEGV`, adres `0x18`) | gra padała przy zapisie błędu skryptu do logu; nowy APK zapisuje błąd bez wykonywania kodu moda, a `crash.log` podaje linię `in a mod:` | |
-| Czarny ekran wczytywania | `LOADING.TGA` New Balance jest pusty (biały i cały przezroczysty): obrazek daje `UNION_ABI` w haku `oCGame::OpenLoadscreen`, losowy `LOADING_<świat>_NN`. Moduł podaje ten wzór, nowy APK go używa (także przy nowej grze i wczytaniu zapisu); log: `the pictures of the loading of NEWWORLD ...: N` | 0.9.12 |
+| Czarny ekran wczytywania | `LOADING.TGA` New Balance jest pusty (biały i cały przezroczysty): obrazek daje `UNION_ABI` w haku `oCGame::OpenLoadscreen`. Ogólny hak (0.9.13) woła go przy każdym ekranie wczytywania; jak na PC, wtyczka wybiera obrazek tylko przy zmianie świata. Log: `the picture of the loading of ... from the hooks of oCGame::OpenLoadscreen` | 0.9.13 |
 | Przyspieszenie (spadki do 15 kl./s) | każdy krok świata to 20–65 ms postaci; przy 3x było coraz więcej kroków na klatkę i gra szła wolniej niż bez niego. Nowy APK: najwyżej dwa kroki po 75 ms | |
-| Wilk nie atakuje, bohater nie zakłada łachmanów, okna alchemii i demonologii | `UNION_ABI` ma 240 nazwanych haków silnika (`oCNpc::GetAttitude`, `AssessEnemy_S`, `CanUse`, `EquipArmor`, `oCMobInter::*`...), OpenGothic wywołuje z nich 1 (`OnDamage`). To kolejne prace; alchemia czeka na `crash.log` | |
+| Wilk nie atakuje, bohater nie zakłada łachmanów, okna alchemii i demonologii | `UNION_ABI` ma 240 nazwanych haków silnika (`oCNpc::GetAttitude`, `AssessEnemy_S`, `CanUse`, `EquipArmor`, `oCMobInter::*`...). Od 0.9.13 działają te z listy haków niezależnych od gry (np. `GetAttitude`); log pokaże resztę z nazwami. Alchemia czeka na `crash.log` | |
 | Kroniki Myrtany: `OCNPC.INVENTORY2_OCITEMCONTAINER_CONTENTS` przy starcie | Ikarus nie miał listy przedmiotów postaci; naprawione w nowym APK | |
 | Mody z Ikarusem o 53–74 tys. symboli nie startowały (`std::bad_alloc`) | blok symboli zajmował adresy programu gry; naprawione w nowym APK | |
 | Skrypty `System/Autorun` (`BLANK.D`, `BassMusicController`) | nie wchodziły przez brak pamięci; naprawione, czeka na telefon | 0.9.8 |
@@ -407,6 +422,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 26.12.2026 | 0.9.13 | haki niezależne od gry (`lib/hooks.js`): `GetAttitude`, `GetPermAttitude`, `IsDead`, `CanSee`, `GetTalentSkill`, `GetTrueGuild`, `OpenLoadscreen`; brakujące haki z nazwami; nowy APK: `scripts.watch`, `game:loading`; usunięty wzór obrazka pod `UNION_ABI` | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.12 | obrazek wczytywania New Balance (`LOADING_<świat>_NN`); nowy APK: droga `B_AssessTalk` w logu, przyspieszenie bez spadku klatek, mniej linii w logu | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.11 | komunikat w silniku New Balance (bez Uniona) wskazuje kafelek Gothic II; nowy APK: błąd skryptu moda nie wywraca gry | czeka na sprawdzenie |
 | 26.12.2026 | 0.9.10 | wspólna pamięć Ikarusa i Uniona (nowy APK), obiekt postaci jest jej wskaźnikiem dla obu stron | czeka na sprawdzenie |
@@ -432,6 +448,7 @@ Starsze wersje: [CHANGELOG.md](CHANGELOG.md).
 5. Zapisywać zmienne postaci z New Balance razem z zapisem gry.
 6. Dodać przyciski dla klawiszy New Balance.
 7. Odtwarzać funkcje silnika, które log wymienia jako `not done here`, zaczynając od walki i ekwipunku.
+8. Dodawać miejsca haków niezależnych od gry (`lib/hooks.js`) według nazw z `missing: ...`: zakładanie (`oCNpc::EquipItem`, `CanUse`), percepcje (`AssessEnemy_S`), obiekty (`oCMobInter::*`).
 
 ## Zgłaszanie błędów
 
@@ -486,7 +503,8 @@ Czego szukać w `log.txt`:
 ### Jak dodać brakującą funkcję silnika
 
 1. Znajdź jej adres: jest w logu albo w zakładce Union, a nazwa w [docs/union/union_api.csv](docs/union/union_api.csv).
-2. Dopisz odpowiedź w `objects.js` (`answer("oCNpc::...", ...)`) albo w `runtime.js`.
+2. Dopisz odpowiedź w `objects.js` (`answer("oCNpc::...", ...)`) albo w `runtime.js`. Gdy wtyczki **hakują** funkcję, którą OpenGothic też wykonuje, dopisz
+   wiersz w `CALLS` (`lib/hooks.js`) i nazwę w `tools/union/hook_sites.py`, potem `python3 -I tools/union/hook_sites.py <gothic-api> mods/union/lib/sites.js`.
 3. Uruchom test z prawdziwą wtyczką.
 
 ### Testy

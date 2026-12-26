@@ -260,6 +260,18 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
 
     return {
         define,
+        /// a window of the whole screen with a picture, as the engine makes one (oCGame::OpenLoadscreen): it is not drawn
+        make(back) {
+            const ptr = union.alloc(view.size);
+            init(ptr, 0, 0, VIRTUAL, VIRTUAL);
+            const v = state(ptr);
+            v.back = String(back).trim().toUpperCase();
+            v.backAt = v.back === "" ? 0 : textures === null ? 1 : textures.of(v.back);
+            set(ptr, "texture", v.backAt);
+            return ptr;
+        },
+        /// the picture of a window (zCView::InsertBack), "" without one
+        backOf: ptr => views.has(ptr) ? state(ptr).back : "",
         /// the frame begins: the engine clears the texts of the screen
         begin() {
             items = [];

@@ -10,6 +10,7 @@
 #endif
 
 #include "modjs.h"
+#include "watchflag.h"
 #include "modutil.h"
 #include "utils/frameclock.h"
 
@@ -696,6 +697,30 @@ const GameRules& ModHost::gameRules() const {
   return vanilla;
   }
 
+std::vector<Mod*> ModHost::watchersOf(std::string_view name) const {
+  std::vector<Mod*> ret;
+  std::string       key;
+  for(const auto& m:list) {
+    if(!m->isRunning() || m->watches.empty())
+      continue;
+    if(key.empty())
+      key = lowerCase(std::string(name));
+    if(m->watches.find(key)!=m->watches.end())
+      ret.push_back(m.get());
+    }
+  return ret;
+  }
+
+std::atomic<uint32_t>& Scripting::watchFlag(std::string_view name) {
+  // the nodes of a map stay where they are: GameScript keeps the address
+  static std::mutex                                            sync;
+  static auto*                                                 all = new std::map<std::string,std::atomic<uint32_t>,std::less<>>();
+  std::lock_guard<std::mutex>                                  guard(sync);
+  if(auto it = all->find(name); it!=all->end())
+    return it->second;
+  return all->try_emplace(std::string(name),0u).first->second;
+  }
+
 Mod* ModHost::externalOf(std::string_view name) const {
   std::string key;
   for(const auto& m:list) {
@@ -763,6 +788,11 @@ void ModHost::release(Mod& mod) {
     JS_FreeValue(ctx,e.second);
   mod.externals.clear();
   mod.externalErrors.clear();
+  for(auto& e:mod.watches) {
+    JS_FreeValue(ctx,e.second);
+    watchFlag(e.first).fetch_sub(1);
+    }
+  mod.watches.clear();
 
   for(auto& t:mod.timers) {
     JS_FreeValue(ctx,t.fn);

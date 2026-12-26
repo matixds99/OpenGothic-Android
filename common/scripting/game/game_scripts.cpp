@@ -13,6 +13,7 @@
 #include "gothic.h"
 #include "scripting/modjs.h"
 #include "scripting/modutil.h"
+#include "scripting/scriptwatch.h"
 #include "utils/frameclock.h"
 #include "world/objects/item.h"
 #include "world/objects/npc.h"
@@ -60,6 +61,25 @@ JSValue define(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     }
   if(!JS_IsNull(argv[1]))
     all[name] = JS_DupValue(ctx,argv[1]);
+  return JS_UNDEFINED;
+  }
+
+/// scripts.watch(name, fn): the mod sees a function of the scripts that the game answers, after it has run: fn(args, result) → another
+/// result, undefined keeps it. null instead of a function takes it away
+JSValue watch(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  if(argc<2 || !JS_IsString(argv[0]) || !(JS_IsFunction(ctx,argv[1]) || JS_IsNull(argv[1])))
+    return JS_ThrowTypeError(ctx,"scripts.watch(name, function)");
+  auto&      all  = js::mod(ctx).watches;
+  const auto name = lowerCase(js::str(ctx,argv[0]));
+  if(auto it=all.find(name); it!=all.end()) {
+    JS_FreeValue(ctx,it->second);
+    all.erase(it);
+    watchFlag(name).fetch_sub(1);
+    }
+  if(!JS_IsNull(argv[1])) {
+    all[name] = JS_DupValue(ctx,argv[1]);
+    watchFlag(name).fetch_add(1);
+    }
   return JS_UNDEFINED;
   }
 
@@ -296,6 +316,90 @@ bool game::scriptCall(zenkit::DaedalusVm& vm, zenkit::DaedalusSymbol& sym) {
   return answered;
   }
 
+namespace {
+
+JSValue toJs(JSContext* ctx, const ScriptValue& v) {
+  if(auto* i = std::get_if<int32_t>(&v))     return JS_NewInt32(ctx,*i);
+  if(auto* f = std::get_if<float>(&v))       return JS_NewFloat64(ctx,double(*f));
+  if(auto* s = std::get_if<std::string>(&v)) return JS_NewString(ctx,gameToUtf8(*s).c_str());
+  if(auto* p = std::get_if<std::shared_ptr<zenkit::DaedalusInstance>>(&v))
+    return wrapInstance(ctx,p->get());
+  return JS_NULL;
+  }
+
+/// the answer of a mod as a value of the same kind as `like`: nullopt when it is not one (an item of the mod: the item stays)
+std::optional<ScriptValue> fromJs(JSContext* ctx, JSValueConst r, const ScriptValue& like) {
+  double d = 0;
+  if(std::holds_alternative<int32_t>(like) && (JS_IsNumber(r) || JS_IsBool(r)) && JS_ToFloat64(ctx,&d,r)==0)
+    return ScriptValue(whole(d));
+  if(std::holds_alternative<float>(like) && JS_IsNumber(r) && JS_ToFloat64(ctx,&d,r)==0 && std::isfinite(d))
+    return ScriptValue(float(d));
+  if(std::holds_alternative<std::string>(like) && JS_IsString(r))
+    return ScriptValue(utf8ToGame(js::str(ctx,r)));
+  const bool object = std::holds_alternative<std::monostate>(like) || std::holds_alternative<std::shared_ptr<zenkit::DaedalusInstance>>(like);
+  if(object && JS_IsNull(r))
+    return ScriptValue(std::monostate());
+  if(object && JS_IsObject(r)) {
+    if(Npc* npc = game::resolveNpc(ctx,r))
+      return ScriptValue(std::static_pointer_cast<zenkit::DaedalusInstance>(npc->handlePtr()));
+    }
+  return std::nullopt;
+  }
+
+}
+
+std::optional<ScriptValue> Scripting::watchResult(std::string_view name, const std::vector<ScriptValue>& args, const ScriptValue& result) {
+  auto&         host = ModHost::inst();
+  ModHost::Lock lock(host);           // a world is loaded in a thread of its own
+  const auto    mods = host.watchersOf(name);
+  if(mods.empty())
+    return std::nullopt;
+  const auto key = lowerCase(std::string(name));
+  FrameClock::Scope          part(FrameClock::Scripts);
+  game::NpcScope             scope;
+  std::optional<ScriptValue> ret;
+  ScriptValue                now = result;
+  for(Mod* mod:mods) {
+    auto found = mod->watches.find(key);
+    if(!mod->isRunning() || found==mod->watches.end())
+      continue;
+    JSContext* ctx = mod->ctx;
+    JSValue    arr = JS_NewArray(ctx);
+    for(size_t i=0; i<args.size(); ++i)
+      JS_SetPropertyUint32(ctx,arr,uint32_t(i),toJs(ctx,args[i]));
+    JSValue a[2] = {arr, toJs(ctx,now)};
+    JSValue fn   = JS_DupValue(ctx,found->second);
+    JSValue r    = host.invoke(*mod,fn,JS_UNDEFINED,2,a,name);
+    if(mod->ctx!=ctx) {
+      // the mod has stopped in its call: its values are gone with it
+      host.log(ModHost::LogLine::Warn,mod->manifest.id,"the mod has stopped while it watched "+std::string(name));
+      continue;
+      }
+    if(JS_IsException(r)) {
+      // as for scripts.define: an error comes again at every call, a few are enough to know it
+      if(++mod->externalErrors[key]>=3) {
+        if(auto it=mod->watches.find(key); it!=mod->watches.end()) {
+          JS_FreeValue(ctx,it->second);
+          mod->watches.erase(it);
+          watchFlag(key).fetch_sub(1);
+          }
+        host.log(ModHost::LogLine::Warn,mod->manifest.id,"the function "+std::string(name)+" is not watched any more, the mod has failed three times");
+        }
+      }
+    else if(!JS_IsUndefined(r)) {
+      if(auto v = fromJs(ctx,r,now)) {
+        now = *v;
+        ret = now;
+        }
+      }
+    JS_FreeValue(ctx,r);
+    JS_FreeValue(ctx,fn);
+    JS_FreeValue(ctx,a[0]);
+    JS_FreeValue(ctx,a[1]);
+    }
+  return ret;
+  }
+
 /// scripts: the functions of the scripts of the game (Daedalus) that a mod answers for
 void game::installScripts(JSContext* ctx) {
   JSValue global  = JS_GetGlobalObject(ctx);
@@ -305,6 +409,7 @@ void game::installScripts(JSContext* ctx) {
   js::fn(ctx,scripts,"text",    text,    2);
   js::fn(ctx,scripts,"instance",instance,1);
   js::fn(ctx,scripts,"call",    call,    1);
+  js::fn(ctx,scripts,"watch",   watch,   2);
   JS_SetPropertyStr(ctx,global,"scripts",scripts);
   JS_FreeValue(ctx,global);
   }

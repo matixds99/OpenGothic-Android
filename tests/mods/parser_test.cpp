@@ -7,6 +7,9 @@
 
 #include <zenkit/DaedalusScript.hh>
 #include <zenkit/DaedalusVm.hh>
+#include <zenkit/addon/daedalus.hh>
+
+#include "scripting/scriptwatch.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -61,7 +64,28 @@ zenkit::DaedalusScript emptyDat() {
 
 }
 
+/// scripts.watch: the values of the functions of the game for the mods and back (GameScript::bindExternal)
+void watchValues() {
+  using namespace Scripting;
+  CHECK(std::get<int32_t>(toScriptValue(7))==7 && std::get<int32_t>(toScriptValue(true))==1 && std::get<float>(toScriptValue(1.5f))==1.5f);
+  CHECK(std::get<std::string>(toScriptValue(std::string_view("ab")))=="ab");
+  auto npc = std::make_shared<zenkit::INpc>();
+  CHECK(std::get<std::shared_ptr<zenkit::DaedalusInstance>>(toScriptValue(npc)).get()==npc.get());
+  struct Function {};                                      // what the mods are not given
+  CHECK(std::holds_alternative<std::monostate>(toScriptValue(Function{})));
+  CHECK(fromScriptValue<int>(ScriptValue(int32_t(3)),9)==3 && fromScriptValue<int>(ScriptValue(2.7f),9)==2 && fromScriptValue<int>(ScriptValue(std::string("x")),9)==9);
+  CHECK(fromScriptValue<bool>(ScriptValue(int32_t(0)),true)==false && fromScriptValue<float>(ScriptValue(int32_t(4)),0.f)==4.f);
+  CHECK(fromScriptValue<std::string>(ScriptValue(std::string("t")),"k")=="t" && fromScriptValue<std::string>(ScriptValue(int32_t(1)),"k")=="k");
+  // a character: another one, none (null), or an item where a character is: the one before stays
+  auto other = std::make_shared<zenkit::INpc>();
+  using P = std::shared_ptr<zenkit::INpc>;
+  CHECK(fromScriptValue<P>(ScriptValue(std::static_pointer_cast<zenkit::DaedalusInstance>(other)),npc)==other);
+  CHECK(fromScriptValue<P>(ScriptValue(std::monostate()),npc)==nullptr);
+  CHECK(fromScriptValue<P>(ScriptValue(std::static_pointer_cast<zenkit::DaedalusInstance>(std::make_shared<zenkit::IItem>())),npc)==npc);
+  }
+
 int main(int argc, char** argv) {
+  watchValues();
   const fs::path repo = argc>1 ? fs::path(argv[1]) : fs::current_path();
   const fs::path root = fs::temp_directory_path()/"og-parser-test";
   std::error_code ec;

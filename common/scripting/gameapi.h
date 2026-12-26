@@ -54,8 +54,9 @@ void installFocus (JSContext* ctx);   // focus, what the player looks at, see ga
 void installUi    (JSContext* ctx);   // ui, the tabs of the menu of the mods, see game_ui.cpp
 void installDebug (JSContext* ctx);   // debug, for the developers: the log, the scripts, the triggers, see game_debug.cpp
 void installTts   (JSContext* ctx);   // tts, the speech synthesizer of the phone, see game_tts.cpp
-/// The picture of the loading of a world that a running mod gives (screen.loadingPicture), "" when none, see game_screen.cpp
-std::string loadingPictureOf(std::string_view world);
+/// The event game:loading, when the screen of the loading opens: the mods may give another picture. `gameStart`: a new game or a
+/// savegame (the picture LOADING.TGA of the original), false: a change of the world. See game_union.cpp
+std::string loadingPicture(std::string_view world, bool gameStart, std::string picture);
 
 // --- characters
 constexpr uint32_t PlayerId = 0xFFFFFFFEu;

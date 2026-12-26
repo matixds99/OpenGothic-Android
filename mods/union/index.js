@@ -84,15 +84,10 @@ const speedButton = () => { if (typeof touch !== "undefined") touch.fastForward(
 
 const hex = v => "0x" + v.toString(16).toUpperCase();
 
-// UNION_ABI of New Balance puts a picture of its own on the loading screen in its hook of oCGame::OpenLoadscreen, which OpenGothic does
-// not call: LOADING_<world>_NN, one of those that are there at random. Its LOADING.TGA is empty (white, all transparent), a black
-// screen without it. The game takes the picture also for a new game and a savegame, see screen.loadingPicture
-const LOADING_PICTURES = { "UNION_ABI.DLL": "LOADING_{WORLD}_{NN}.TGA" };
-function loadingPictures() {
-    if (typeof screen === "undefined" || typeof screen.loadingPicture !== "function") return;
-    const p = plugins.find(x => x.loaded && x.name.toUpperCase() in LOADING_PICTURES);
-    screen.loadingPicture(p === undefined ? null : LOADING_PICTURES[p.name.toUpperCase()]);
-}
+/// scripts.watch of the game (lib/hooks.js); false in an older APK
+const watchScripts = (name, fn) => typeof scripts !== "undefined" && typeof scripts.watch === "function" ? (scripts.watch(name, fn), true) : false;
+/// the name of a function of the engine at the address, for the log
+const placeName = address => (runtime !== null && runtime.nameOf(address)) || hex(address);
 
 // what the plugins of Union 1.0 give to its core, the numbers are the places in the table of the core, see union.event
 const GAME_ENTRY = 0, GAME_INIT = 1, GAME_LOOP = 3, NEW_GAME_BEGIN = 6, NEW_GAME_END = 7, LOAD_GAME_BEGIN = 8, LOAD_GAME_END = 9, LEVEL_BEGIN = 10, LEVEL_END = 11, DEFINE_EXTERNALS = 16, PRE_LOOP = 17, POST_LOOP = 18, APPLY_OPTIONS = 20;
@@ -111,7 +106,7 @@ function judge(p) {
     const functions = gives === 0 ? "" : `, ${gives} functions for the scripts of the game, ${asked} of them were called`;
     if (p.draws || p.acts) { p.state = p.error || p.parts ? "part" : "works"; p.detail = (p.draws ? "draws on the screen" : "changes the game") + functions + off + (p.error ? `\n${p.error}` : ""); return; }
     p.state = p.patches.length === 0 ? "idle" : missing.length === 0 ? "works" : works > 0 || asked > 0 ? "part" : "loaded";
-    p.detail = `${works}/${p.patches.length} hooks` + functions + (missing.length > 0 ? ", missing: " + missing.slice(0, 8).map(x => hex(x[0])).join(" ") : "") +
+    p.detail = `${works}/${p.patches.length} hooks` + functions + (missing.length > 0 ? ", missing: " + missing.slice(0, 8).map(x => placeName(x[0])).join(", ") : "") +
         off + (p.error ? `\n${p.error}` : "");
 }
 
@@ -145,7 +140,7 @@ function send(id) {
             if (!p.draws && runtime.views.count > drawn) { p.draws = true; judge(p); report(); }
             if (!p.acts && runtime.acts() > acts) { p.acts = true; judge(p); report(); }
             if (patches === null) { p.silent.add(id); continue; }
-            if (patches.length > 0) { p.patches.push(...patches); judge(p); }
+            if (patches.length > 0) { p.patches.push(...patches); runtime.hooks.refresh(); judge(p); }
         } catch (e) {
             runtime.symbols.restore();
             p.silent.add(id);
@@ -392,11 +387,11 @@ function showButtons() {
 const scriptsOf = () => typeof scripts === "undefined" ? { symbol: () => null, text: () => null, instance: () => null, call: () => undefined } : scripts;
 
 function start() {
+    if (runtime !== null) runtime.hooks.stop();
     runtime = null;
     message = "";
     if (typeof union === "undefined") { message = "This build of the game has no Union. The tile New Balance starts the engine of the mod, which has none: start the tile Gothic II with the folder of New Balance and the mod GothicII.ini, in the APK of the branch Onion."; return; }
     plugins = union.list().map(p => ({ ...p, state: "off", detail: "", patches: [], loaded: false, silent: new Set(), error: "" }));
-    loadingPictures();
     startWisp();
     startTools();
     startXpBar();
@@ -426,7 +421,7 @@ function start() {
             return;
         }
         const r = createRuntime({
-            scripts: scriptsOf(), owner: () => asking, failed: (plugin, name, why) => console.warn(`${plugin}: the function ${name} of the scripts is off: ${why}`),
+            scripts: scriptsOf(), owner: () => asking, watch: watchScripts, failed: (plugin, name, why) => console.warn(`${plugin}: the function ${name} of the scripts is off: ${why}`),
             union, engine, symbol, display, gothic: GothicJS.game, log: t => console.warn(t),
             // the objects of the game, they come with the first world
             game: {
@@ -465,8 +460,9 @@ function start() {
     // the scripts of the game may use the functions of the plugins from their first line
     send(DEFINE_EXTERNALS);
     if (typeof scripts !== "undefined") for (const { name, types } of runtime.externals.list()) scripts.define(name, (...args) => scriptCall(name, args), types);
+    // the places of the engine that the plugins have hooked: the game asks them from now on
+    runtime.hooks.refresh();
     for (const p of plugins) if (p.loaded) judge(p);
-    loadingPictures();
     time("their start");
     console.log(`the plugins that run as DLL have started in ${Date.now() - begin} ms: ${times.join(", ")}`);
 }
@@ -511,8 +507,8 @@ function refresh(dt) {
         message = `The plugins that run as DLL have stopped: ${e.message}`;
         for (const p of plugins) if (p.loaded) { p.loaded = false; p.state = "failed"; p.detail = e.message; }
         console.warn(message);
+        runtime.hooks.stop();
         runtime = null;
-        loadingPictures();
         return false;
     }
 }
@@ -599,6 +595,11 @@ events.on("combat:attributes", e => {
         if (bonus !== null) e.bonus = bonus;
     }
     if (!isOff(SCRIPTS)) patchRules.attributes(e);
+});
+
+// the loading screen opens: the hooks of oCGame::OpenLoadscreen may put another picture into it
+events.on("game:loading", e => {
+    if (runtime !== null) runtime.hooks.loading(e);
 });
 
 // a hit before it hurts: the plugins may stop it (friendly fire)

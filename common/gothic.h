@@ -159,9 +159,9 @@ class Gothic final {
     /// why the last loading or saving failed; valid after checkLoading() returned FailedLoad or FailedSave
     const std::string& loadError() const { return loadFailure; }
     bool         finishLoading();
-    /// The picture of a loading screen: the one that the scripts of the mod choose (CoM) if the game has it, otherwise `fallback`
-    /// The picture of the loading: the one of the scripts (Ikarus), of a mod for the world that is loaded (screen.loadingPicture) or fallback
-    static std::string loadingBannerName(GameScript* script, std::string_view fallback, std::string_view world = {});
+    /// The picture of a loading screen: the one that the scripts of the mod choose (CoM) if the game has it, otherwise `fallback`; then
+    /// the mods may change it (the event game:loading). `gameStart`: a new game or a savegame, false: a change of the world
+    static std::string loadingBannerName(GameScript* script, std::string_view fallback, std::string_view world, bool gameStart);
     void         startLoad(std::string_view banner, const std::function<std::unique_ptr<GameSession>(std::unique_ptr<GameSession>&&)> f);
     void         startSave(Tempest::Texture2d&& tex, const std::function<std::unique_ptr<GameSession>(std::unique_ptr<GameSession>&&)> f);
     void         cancelLoading();

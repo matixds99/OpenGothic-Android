@@ -10,8 +10,8 @@ so it is tested alone. Seven programs:
 | `builtin_test.cpp` | mods that come with the program, replaced by a mod of the same id in a folder, `net.localAddresses` |
 | `coop_test.cpp` | the co-op mod (mods/coop): a host and a guest, the characters of the host in the game of the guest, the players see each other, hits, deaths, a new world, leaving, bad messages |
 | `devtools_test.cpp` | the developer tools (mods/devtools): the tab Debug on a pretended `ui` and a pretended `debug` (`fakedebug.js`): the log and its filter, calling a function of the scripts, variables, teleports, triggers, spawns, the report for Ikarus |
-| `parser_test.cpp` | the scripts of the plugins of Union: the bridge `parser` (`common/scripting/game/game_parser.cpp`), the compiler and the loader of mods/union in QuickJS (zParserExtender with META, hooks, namespaces and `while`, a patch of Ninja, a broken file) and the machine of ZenKit that runs the result; without a mod the DAT stays as it is. It is built with the sources of ZenKit, see below |
-| `union_test.cpp` | the plugins of Union (mods/union): a pretended Gothic2.exe and plugins, hooks of a CALL, of a function and of a virtual function, broken files, the page of the plugins in the options, the wisp and the rules of zUtilities in a pretended world. With `Gothic2.exe` or `GothicMod.exe` and DLL files as arguments it tries them too (with the `Shw32.dll` next to the exe) |
+| `parser_test.cpp` | the scripts of the plugins of Union: the bridge `parser` (`common/scripting/game/game_parser.cpp`), the compiler and the loader of mods/union in QuickJS (zParserExtender with META, hooks, namespaces and `while`, a patch of Ninja, a broken file) and the machine of ZenKit that runs the result; without a mod the DAT stays as it is. Also the values of `scripts.watch` (`common/scripting/scriptwatch.h`). It is built with the sources of ZenKit, see below |
+| `union_test.cpp` | the plugins of Union (mods/union): a pretended Gothic2.exe and plugins, hooks of a CALL, of a function and of a virtual function, the hooks of the places that the game asks (`lib/hooks.js`: a function of the scripts and the loading screen), broken files, the page of the plugins in the options, the wisp and the rules of zUtilities in a pretended world. With `Gothic2.exe` or `GothicMod.exe` and DLL files as arguments it tries them too (with the `Shw32.dll` next to the exe) |
 
 `coop_test` also draws the tab of the menu on a pretended `ui` (`fakeui.js`) and presses its buttons: a game is hosted and joined that way.
 
@@ -32,7 +32,7 @@ done
 $OUT/modhost_test && $OUT/net_test && $OUT/builtin_test && $OUT/coop_test . && $OUT/devtools_test . && $OUT/union_test .
 Z=lib/ZenKit
 g++ -std=c++20 -Wall -Werror -DZK_STATIC -Icommon -I$Q -Ilib/miniz -I$Z/include tests/mods/parser_test.cpp $SRC common/scripting/game/game_parser.cpp \
-  $Z/src/DaedalusScript.cc $Z/src/DaedalusVm.cc $Z/src/Stream.cc $Z/src/Logger.cc $Z/src/Error.cc $OUT/*.o -lws2_32 -o $OUT/parser_test && $OUT/parser_test .
+  $Z/src/DaedalusScript.cc $Z/src/DaedalusVm.cc $Z/src/Stream.cc $Z/src/Logger.cc $Z/src/Error.cc $Z/src/addon/daedalus.cc $OUT/*.o -lws2_32 -o $OUT/parser_test && $OUT/parser_test .
 ```
 
 The JavaScript of the mods without the game: `node --test tests/js/*.test.js`.

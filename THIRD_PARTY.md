@@ -16,6 +16,7 @@ the fields of the classes), no code:
 | File | Made by |
 |---|---|
 | `mods/union/lib/tables.js` (a part of the program, the built-in module Union) | `tools/union/engine_tables.py` |
+| `mods/union/lib/sites.js` (the same) | `tools/union/hook_sites.py` |
 | `docs/union/union_api.csv`, `docs/union/UNION_API.md` | `tools/union/api_list.py` |
 
 The license of gothic-api, as it is in its repository:

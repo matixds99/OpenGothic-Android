@@ -542,20 +542,19 @@ void Gothic::startSave(Tempest::Texture2d&& tex,
   implStartLoadSave("",false,f);
   }
 
-std::string Gothic::loadingBannerName(GameScript* script, std::string_view fallback, std::string_view world) {
+std::string Gothic::loadingBannerName(GameScript* script, std::string_view fallback, std::string_view world, bool gameStart) {
   std::string alt = script==nullptr ? std::string() : script->dmaLoadingTexture();
   for(auto& c:alt)
     c = char(std::toupper(static_cast<unsigned char>(c)));
+  std::string picture(fallback);
   if(alt.size()>4 && alt.compare(alt.size()-4,4,".TGA")==0) {
     // the pictures of the mods are compiled textures
     const std::string tex = alt.substr(0,alt.size()-4)+"-C.TEX";
     if(Resources::hasFile(tex) || Resources::hasFile(alt))
-      return alt;
+      picture = alt;
     }
-  // a plugin of Union chooses the picture of the world (UNION_ABI of New Balance: LOADING_NEWWORLD_07), the module Union tells it
-  if(auto pic = Scripting::game::loadingPictureOf(world); !pic.empty())
-    return pic;
-  return std::string(fallback);
+  // the mods may give another one (the hooks of the plugins of Union in oCGame::OpenLoadscreen)
+  return Scripting::game::loadingPicture(world,gameStart,std::move(picture));
   }
 
 void Gothic::startLoad(std::string_view banner,
