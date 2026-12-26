@@ -124,6 +124,7 @@ class Npc final {
     auto       processPolicy() const -> NpcProcessPolicy { return aiPolicy; }
     /// a quiet state of an animal (ZS_MM_Rtn_Roam, ZS_MM_Rtn_Rest, ...): its loop plays the random animations
     bool       isAmbientAnimalState() const;
+    uint64_t   farTime = 0;     ///< the time of a character far from the player that has not gone on yet (world.setFarTicks)
 
     bool       isPlayer() const;
 
@@ -398,8 +399,6 @@ class Npc final {
     bool      isDown() const;
     bool      isAttack() const;
     bool      isTalk() const;
-    /// the time that a character far from the player has not been ticked yet (WorldObjects::tick, with the plugins of Union)
-    uint64_t  farTime = 0;
 
     bool      isAttackAnim() const;
     bool      isPrehit() const;

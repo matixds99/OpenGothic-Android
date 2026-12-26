@@ -93,6 +93,23 @@ const CALLS = [
 /// `answers`: what the module answers for a function of the engine (address -> {how, fn}), the original of a hook when the game has
 /// not just done it. `watch(name, fn)` is scripts.watch, `wrap(name, fn)` places.wrap, false without them (an older APK).
 /// `guarded(place, value, fn)`: a place that fails is off
+/// oCNpc::CanUse: the game said no, but only for a condition on a number that is no attribute of the engine (New Balance: 89..92,
+/// its own values of a character in AIVARs, AIVRX_NPC_ATR_STAMINA on its armors). The engine has nothing to compare there and
+/// took the clothes off the hero at every wound; the plugin judges those numbers in its own hook. The attributes are checked here
+const ATTRIBUTES = ["health", "maxHealth", "mana", "maxMana", "strength", "dexterity"];
+function onlyOwnConditions(npc, item) {
+    if (npc === null || typeof npc !== "object" || item === null || typeof item !== "object" || !Array.isArray(item.condAtr)) return false;
+    let own = false;
+    for (let i = 0; i < item.condAtr.length; ++i) {
+        const atr = item.condAtr[i] | 0, need = Array.isArray(item.condValue) ? item.condValue[i] | 0 : 0;
+        if (need === 0) continue;
+        if (atr < 0 || atr >= 8) { own = true; continue; }
+        if (atr >= ATTRIBUTES.length || typeof npc[ATTRIBUTES[atr]] !== "number") return false;     // the regeneration: not known here
+        if (npc[ATTRIBUTES[atr]] < need) return false;
+    }
+    return own;
+}
+
 const SAVES = new Set(["CGameManager::Write_Savegame", "oCSavegameManager::SetAndWriteSavegame"]);
 
 function createHooks({ union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {} }) {
@@ -388,6 +405,12 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     /// the game is at a place: the same function of the engine with the hooks of the plugins. The game does its work when they call the
     /// original (`original()` of the place); a hook that does not call it keeps the game from doing it, and its result is given
     function fromPlace(s, self, args, original) {
+        const r = fromPlaceOf(s, self, args, original);
+        // the game answers oCNpc::CanUse itself (no hook, or the hooks are skipped): a no only for the numbers of a mod is a yes
+        if (r === undefined && s.name === "oCNpc::CanUse" && onlyOwnConditions(self, args[0]) && (original(Array.from(args)) | 0) === 0) return 1;
+        return r;
+    }
+    function fromPlaceOf(s, self, args, original) {
         if (!s.on || running.has(s) || running.size >= DEEPEST || (needsCharacter(s) && !isCharacter(self))) return undefined;
         if (canWait(s) && far(self)) { ++skipped; return undefined; }
         let question = null;
@@ -443,7 +466,8 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
                 for (const back of backs) back(given);
                 running.add(s);
                 try {
-                    const r = original(given) | 0;
+                    let r = original(given) | 0;
+                    if (r === 0 && s.name === "oCNpc::CanUse") r = onlyOwnConditions(self, given[0]) ? 1 : 0;
                     if (backs.after) backs.after(r);
                     return r;
                 } finally {

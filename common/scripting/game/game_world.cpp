@@ -1,3 +1,4 @@
+#include "world/worldobjects.h"
 #include "scripting/gameapi.h"
 
 #include <algorithm>
@@ -168,6 +169,19 @@ JSValue setHiddenVisuals(JSContext* ctx, JSValueConst, int argc, JSValueConst* a
   return JS_NewInt32(ctx,hidden);
   }
 
+/// world.setFarTicks(range, step): the characters farther than `range` cm from the player go on every `step` ms, with all the time
+/// that has gone by, a part of them in every frame (the partner of a talk and the targets always in every frame). 0, 0: every frame
+JSValue setFarTicks(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  double range = 0, step = 0;
+  if(argc>=2) {
+    JS_ToFloat64(ctx,&range,argv[0]);
+    JS_ToFloat64(ctx,&step,argv[1]);
+    }
+  WorldObjects::farRange = float(std::clamp(range,0.0,100000.0));
+  WorldObjects::farStep  = uint64_t(std::clamp(step,0.0,2000.0));
+  return JS_UNDEFINED;
+  }
+
 /// world.visuals(filter, max): the visuals of the static objects of this world, to find the words for setHiddenVisuals:
 /// [[name, count, hidden], ...], the most frequent first. `filter` is a part of the name.
 JSValue visuals(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
@@ -227,6 +241,7 @@ void game::installWorld(JSContext* ctx) {
   js::fn(ctx,world,"shoot",   shoot,7);
   js::fn(ctx,world,"setHiddenVisuals",setHiddenVisuals,1);
   js::fn(ctx,world,"visuals", visuals,2);
+  js::fn(ctx,world,"setFarTicks",setFarTicks,2);
   JS_SetPropertyStr(ctx,global,"world",world);
   JS_FreeValue(ctx,global);
   }

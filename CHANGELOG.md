@@ -5,6 +5,28 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.36 + APK: poprawki silnika przeniesione do JavaScriptu
+
+Onion działa tylko w JavaScripcie (`mods/union`), a silnik daje mu jedynie most. Wcześniejsze poprawki w C++ są cofnięte. To, co
+dało się zrobić, jest teraz w JS:
+
+- **Zbroja i głowa**: cofnięte w C++ `Mdl_SetVisualBody` (`gamescript.cpp`). `index.js` patrzy przez `scripts.watch` na
+  `Mdl_SetVisualBody(bohater, ..., NO_ARMOR)`. To robi `RX_APPLYHEROHEAD` New Balance po każdej rozmowie. Bohater od razu
+  zakłada z powrotem tę zbroję, którą miał, jak w oryginale.
+- **Warunek zbroi na liczbie, która nie jest atrybutem** (NB: 92, wytrzymałość w AIVAR):
+  - cofnięte w C++ `Item::checkCondUse`;
+  - `lib/hooks.js` przy `oCNpc::CanUse`: gdy gra mówi „nie” tylko przez taki warunek, a atrybuty silnika się zgadzają, odpowiedź
+    to „tak”. Ocenia to wtyczka w swoim haku.
+  - W silniku zostaje tylko most: sprawdzenie po spadku atrybutu pyta to samo miejsce `oCNpc::CanUse`.
+- **Dalekie postacie (FPS)**:
+  - cofnięte w C++ `Camera::unionRuns` w `worldobjects.cpp`;
+  - silnik daje JS jedno ustawienie `world.setFarTicks(zasięg, krok)` (docs/MODS.md);
+  - `index.js` włącza je razem z wtyczkami: postacie dalej niż 45 m co 250 ms. Bez wtyczek jest jak w podstawce.
+- **Kamera scenek i kamera rozmowy**: cofnięte (`cscamera.cpp`, `camera.cpp`, `dialogmenu.cpp`, `mainwindow.cpp`) razem z logami
+  kamery i zdejmowania zbroi. JavaScript nie ma dostępu do kamery, więc tej poprawki teraz nie ma. Zostaje stara poprawka
+  podstawki: kamera bez punktów celu nie daje czarnego obrazu.
+- Most haków w rozmowie (`onChoicePlace`) zostaje.
+
 ### 0.9.35: zapis zablokowany przez wtyczkę jest widoczny (w JavaScripcie)
 
 - Cofnięte: poprawki walki potworów i zapisu w C++ (`npc.cpp`, `mainwindow.cpp`) — Onion działa tylko w JavaScripcie.

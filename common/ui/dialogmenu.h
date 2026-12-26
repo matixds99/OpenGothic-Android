@@ -28,8 +28,6 @@ class DialogMenu : public Tempest::Widget {
 
     bool isMobsiDialog() const;
     void dialogCamera(Camera& camera);
-    /// where the two of the dialog are, for the log
-    std::string describeCamera() const;
 
     void openPipe(Npc &player, Npc& npc, AiOuputPipe*& out);
     /// a character that speaks in the dialog besides the two of it (a trialog of the mods)
@@ -190,7 +188,6 @@ class DialogMenu : public Tempest::Widget {
     bool                                ttsLine = false;   // the line is read by the synthesizer of the phone (a mod, dialog:line)
     uint64_t                            ttsHold = 0;       // how long it has been read (ms)
     bool                                curentIsPl=false;
-    const Npc*                          farTold=nullptr;   // the partner whose distance the camera of the dialog has told
     std::string                         subtitleName;
     uint32_t                            subtitleColor=0xFFFFFFFF;
     bool                                dlgTrade=false;

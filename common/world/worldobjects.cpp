@@ -17,7 +17,6 @@
 #include "utils/fileext.h"
 #include "gothic.h"
 #include "utils/frameclock.h"
-#include "camera.h"
 
 #include <Tempest/Painter>
 #include <Tempest/Application>
@@ -59,6 +58,9 @@ void WorldObjects::MobStates::load(Serialize& fin) {
 WorldObjects::SearchOpt::SearchOpt(float rangeMin, float rangeMax, float azi, TargetCollect collectAlgo, TargetType collectType, WorldObjects::SearchFlg flags)
   :rangeMin(rangeMin),rangeMax(rangeMax),azi(azi),collectAlgo(collectAlgo),collectType(collectType),flags(flags) {
   }
+
+float    WorldObjects::farRange = 0.f;
+uint64_t WorldObjects::farStep  = 0;
 
 WorldObjects::WorldObjects(World& owner):owner(owner){
   npcNear.reserve(512);
@@ -201,13 +203,8 @@ void WorldObjects::tick(uint64_t dt, uint64_t dtPlayer) {
   const auto pl      = owner.player();
   {
   FrameClock::Scope part(FrameClock::Npcs);
-  // As the original engine (its spawn manager takes the characters farther than 45..50 m out of the world), with the plugins of Union
-  // the characters far from the player go on less often: every FAR_STEP ms, with all the time that has gone by, a part of them in
-  // every frame. New Balance puts hundreds of characters into the world; all of them in every frame took 33..62 ms of a frame
-  static constexpr float    FAR_RANGE = 4500.f;
-  static constexpr uint64_t FAR_STEP  = 250;
-  const bool  farSlow = pl!=nullptr && Camera::unionRuns();
-  const auto  plPos   = pl!=nullptr ? pl->position() : Tempest::Vec3();
+  const bool farSlow = pl!=nullptr && farStep>0 && farRange>0.f;
+  const auto plPos   = pl!=nullptr ? pl->position() : Tempest::Vec3();
   static uint32_t frame = 0;
   ++frame;
   for(size_t i=0; i<npcArr.size(); ++i) {
@@ -216,11 +213,10 @@ void WorldObjects::tick(uint64_t dt, uint64_t dtPlayer) {
     if(freeCam && pl==&npc)
       continue;
     if(farSlow && pl!=&npc && !npc.isTalk() && npc.target()!=pl && pl->target()!=&npc &&
-       (npc.position()-plPos).quadLength()>FAR_RANGE*FAR_RANGE) {
+       (npc.position()-plPos).quadLength()>farRange*farRange) {
       npc.farTime += d;
-      // a few in every frame, not all of them in the same one
-      if(npc.farTime<FAR_STEP || (npc.farTime<FAR_STEP*2 && (i+frame)%4!=0))
-        continue;
+      if(npc.farTime<farStep || (npc.farTime<farStep*2 && (i+frame)%4!=0))
+        continue;                       // a part of them in every frame
       d = npc.farTime;
       }
     npc.farTime = 0;

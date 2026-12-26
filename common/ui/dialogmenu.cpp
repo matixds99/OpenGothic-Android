@@ -1,6 +1,5 @@
 #include "dialogmenu.h"
 #include "readingfont.h"
-#include "camera.h"
 #include "ui/cursorshape.h"
 
 #include <Tempest/Painter>
@@ -326,32 +325,8 @@ void DialogMenu::dialogCamera(Camera& camera) {
     Npc* partner = other;
     if(speaker!=nullptr && speaker!=pl && std::find(guests.begin(),guests.end(),speaker)!=guests.end())
       partner = speaker;
-    // the point of the camera of a character: its model; a character whose model is not where it stands (no skeleton yet,
-    // hidden or moved by a mod) has its bones at the origin of the world, then where it stands
-    auto pointOf = [](const Npc& n) {
-      const Vec3 bone = n.cameraBone(), at = n.position();
-      if(Camera::unionRuns() && (bone-at).length()>400.f)
-        return at + Vec3(0,90,0);
-      return bone;
-      };
-    auto p0 = pointOf(*pl);
-    auto p1 = pointOf(*partner);
-    const bool unionRuns = Camera::unionRuns();
-    const bool far = unionRuns && pl!=other && (p0-p1).length()>1500.f;
-    if(farTold!=partner) {
-      farTold = partner;
-      const Vec3 b = partner->cameraBone(), at = partner->position();
-      Tempest::Log::d("[talk] the camera of the dialog: ",partner->displayName()," is ",int((p0-p1).length())," cm away (its model ",
-                      int((b-at).length())," cm from where it stands)",far ? ", it looks at the player" : "");
-      }
-    if(far) {
-      // someone speaks from far away (a voice, a character that a mod keeps elsewhere): the middle of the two would put the
-      // camera at the walls, it looks at the face of the player
-      camera.setTarget(p0 + Vec3(0,50,0));
-      camera.setDialogDistance(220.f);
-      camera.setSpin(PointF(0,pl->rotation()+180.f+(curentIsPl ? -30.f : 30.f)));
-      return;
-      }
+    auto p0 = pl     ->cameraBone();
+    auto p1 = partner->cameraBone();
     camera.setTarget((p0+p1)*0.5f + Vec3(0,50,0));
     p0 -= p1;
 
@@ -361,32 +336,16 @@ void DialogMenu::dialogCamera(Camera& camera) {
       } else {
       float l = p0.length();
       float a = 0;
-      // the direction from one to the other, not where they look: a character that a mod does not turn to the other (or that
-      // stands aside, as Xardas of New Balance) would put the camera at a wall. When they face each other it is the same angle
-      const float toPl    = 180.f*std::atan2( p0.z, p0.x)/float(M_PI);   // the partner faces the player so
-      const float toOther = 180.f*std::atan2(-p0.z,-p0.x)/float(M_PI);   // the player faces the partner so
-      if(!unionRuns || (p0.x==0.f && p0.z==0.f)) {
-        // the game without the plugins of Union keeps its camera: from where the two look
-        a = curentIsPl ? other->rotation()-45 : pl->rotation()+45;
-        }
-      else if(curentIsPl) {
-        a = toPl-45;
+      if(curentIsPl) {
+        a = other->rotation()-45;
         } else {
-        a = toOther+45;
+        a = pl->rotation()+45;
         }
 
       camera.setDialogDistance(l);
       camera.setSpin(PointF(0,a));
       }
     }
-  }
-
-std::string DialogMenu::describeCamera() const {
-  if(pl==nullptr || other==nullptr)
-    return "";
-  auto v = [](const Vec3& p) { return "("+std::to_string(int(p.x))+" "+std::to_string(int(p.y))+" "+std::to_string(int(p.z))+")"; };
-  return "; the player at "+v(pl->position())+" looks "+std::to_string(int(pl->rotation()))+", "+std::string(other->displayName())+" at "+
-         v(other->position())+" looks "+std::to_string(int(other->rotation()))+(curentIsPl ? ", the player speaks" : "");
   }
 
 void DialogMenu::openPipe(Npc &player, Npc &npc, AiOuputPipe *&out) {

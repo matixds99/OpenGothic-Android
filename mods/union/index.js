@@ -401,9 +401,17 @@ function showButtons() {
 /// the scripts of the game; without a world there are none
 const scriptsOf = () => typeof scripts === "undefined" ? { symbol: () => null, text: () => null, instance: () => null, call: () => undefined } : scripts;
 
+/// The original engine takes the characters farther than 45..50 m out of the world (its spawn manager). New Balance puts hundreds of
+/// them into the world, and all of them in every frame took 33..62 ms of a frame: with the plugins those farther than 45 m go on
+/// every 250 ms (world.setFarTicks of the game, without it in an older APK every frame)
+function farTicks(on) {
+    if (typeof world !== "undefined" && typeof world.setFarTicks === "function") world.setFarTicks(on ? 4500 : 0, on ? 250 : 0);
+}
+
 function start() {
     if (runtime !== null) runtime.hooks.stop();
     runtime = null;
+    farTicks(false);
     message = "";
     if (typeof union === "undefined") { message = "This build of the game has no Union. The tile New Balance starts the engine of the mod, which has none: start the tile Gothic II with the folder of New Balance and the mod GothicII.ini, in the APK of the branch Onion."; return; }
     plugins = union.list().map(p => ({ ...p, state: "off", detail: "", patches: [], loaded: false, silent: new Set(), error: "" }));
@@ -448,6 +456,7 @@ function start() {
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
         r.define();
         runtime = r;
+        farTicks(true);
         // the .patch files of Union, before the plugins start, as on the PC
         if (autorun !== null) patchFiles(true);
         time("the program of the game");
@@ -524,6 +533,7 @@ function refresh(dt) {
         console.warn(message);
         runtime.hooks.stop();
         runtime = null;
+        farTicks(false);
         return false;
     }
 }
@@ -533,8 +543,25 @@ let cost = 0, told = false;             // ms that one of their frames takes, ab
 let inGame = -1, owed = 0, lastPicture = [];
 
 /// what the plugins draw in this frame
+/// Mdl_SetVisualBody(npc, ..., NO_ARMOR) changes only the body in the original engine: New Balance gives the hero another head
+/// (RX_APPLYHEROHEAD) after every dialog and in its menu, and he keeps his armor. OpenGothic takes the armor off with NO_ARMOR (for a
+/// scene of CoM), so with the plugins the armor of the hero is put back on
+let heroArmor = "", keepsArmor = false;
+function keepArmor() {
+    if (keepsArmor) return;
+    keepsArmor = watchScripts("Mdl_SetVisualBody", args => {
+        const npc = args[0], armor = args[7];
+        if (runtime === null || npc === null || typeof npc !== "object" || npc.isPlayer !== true || (armor | 0) >= 0) return undefined;
+        if (heroArmor !== "" && npc.armor === "" && typeof npc.useItem === "function" && npc.useItem(heroArmor))
+            console.log(`the hero keeps his armor ${heroArmor}: Mdl_SetVisualBody with NO_ARMOR changes only the body, as in the original`);
+        return undefined;
+    });
+}
+
 function frame(dt) {
     if (runtime === null || typeof world === "undefined") return [];
+    keepArmor();
+    { const h = hero(); if (h !== null && typeof h.armor === "string") heroArmor = h.armor; }
     // the questions of the game to the hooks (IsHostile, CanSense...) are asked again in every frame
     runtime.hooks.nextFrame();
     const name = world.name();

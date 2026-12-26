@@ -151,8 +151,6 @@ class MainWindow : public Tempest::Window {
     void     tickCamera(uint64_t dt);
     void     requestDialogCamera();
     bool     dialogCameraReset = false;
-    int      dialogCameraLog   = 0;      // ms of a dialog since its camera was told in the log
-    int      dialogCameraTold  = 0;
     void     isDialogClosed(bool& ret);
 
     template<Tempest::KeyEvent::KeyType k>

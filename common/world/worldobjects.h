@@ -30,6 +30,11 @@ class WorldObjects final {
     WorldObjects(World &owner);
     ~WorldObjects();
 
+    /// world.setFarTicks(range, step) of a mod: the characters farther than `range` cm from the player go on every `step` ms, with
+    /// all the time that has gone by (0: every frame, as without mods)
+    static float    farRange;
+    static uint64_t farStep;
+
     enum SearchFlg : uint8_t {
       NoFlg         = 0,
       NoDeath       = 1,

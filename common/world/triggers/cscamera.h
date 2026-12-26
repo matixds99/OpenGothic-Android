@@ -51,9 +51,5 @@ class CsCamera : public AbstractTrigger {
     uint64_t timeTrigger   = 0;
 
     bool     playerMovable = false;
-    // no keys of a target and all keys of the camera look the same way (they have no turn of their own): the camera goes round
-    // something, it looks at the middle of its way (at the player when he stands there)
-    bool       lookAtMiddle  = false;
-    Tempest::Vec3 wayMin, wayMax;
     bool     autoUntrigger = false;
   };
