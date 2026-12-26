@@ -764,7 +764,7 @@ function createObjects({ union, gothic, engine, game, makeText, textOf, symbol, 
             const c = character(self), i = items.get(item);
             if (c === undefined || i === undefined || !c.useItem) return 0;
             const active = (u32(item + I.flags) & ITEM_ACTIVE) !== 0, on = wears(c, i.instance);
-            if (c === game.player && equips < 20) { ++equips; log(`oCNpc::Equip by a plugin for the hero: ${i.instance}, active for the plugin: ${active ? "yes" : "no"}, worn: ${on ? "yes" : "no"}: ${on !== active ? "nothing to do" : active ? "taken off" : "put on"}`); }
+            if (c.isPlayer === true && equips < 20) { ++equips; log(`oCNpc::Equip by a plugin for the hero: ${i.instance}, active for the plugin: ${active ? "yes" : "no"}, worn: ${on ? "yes" : "no"}: ${on !== active ? "nothing to do" : active ? "taken off" : "put on"}`); }
             if (on !== active) return 0;
             ++acts;
             c.useItem(i.instance);

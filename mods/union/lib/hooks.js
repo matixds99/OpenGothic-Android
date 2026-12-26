@@ -6,6 +6,7 @@
 "use strict";
 
 const SITES = require("./sites.js");
+const { createArmor } = require("./armor.js");
 
 /// How the game reaches a function of the engine:
 ///  external  the function of the scripts (scripts.watch); `self` is the place of the object among its arguments, `args` the arguments
@@ -181,7 +182,8 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     };
     // the time: a clock of whole ms, the sum of many calls is right on the average
     const clock = () => Date.now();
-    let depth = 0, spent = 0, cleared = 0, windowAt = 0, skipped = 0, heroArmorBefore = null;
+    let depth = 0, spent = 0, cleared = 0, windowAt = 0, skipped = 0;
+    const armor = createArmor();
     const canWait = s => s.question === true || s.often === true || s.external !== undefined;
     /// the hooks of the place, the time they take is counted; undefined when the game does it itself
     function timed(s, fn) {
@@ -542,14 +544,14 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
                 } finally {
                     running.delete(s);
                     // what the game has put on for the hero (EquipArmor), for a script that takes it off later in this frame
-                    if (isCharacter(self) && self.isPlayer === true && typeof self.armor === "string" && self.armor !== "") heroArmorBefore = self.armor;
+                    if (isCharacter(self) && self.isPlayer === true) armor.seen(self);
                     for (const c of characters) if (isCharacter(c)) (objects.repaint || objects.paint)(c, c.isPlayer === true);
                 }
             };
             const call = { address: s.address, values: all, matches, ran: false, result: 0, run, parts: s.parts === undefined ? undefined : new Set(s.parts) };
             // the armor of the hero before a hook of him: a script that takes the armor off in this frame (Mdl_SetVisualBody with
             // NO_ARMOR) gets back the one he had then, not the one of the start of the frame
-            if (isCharacter(self) && self.isPlayer === true && typeof self.armor === "string") heroArmorBefore = self.armor;
+            if (isCharacter(self) && self.isPlayer === true) armor.seen(self);
             const before = pending;
             pending = call;
             // the hero: what the hook does with the game's work is told in the log, with the functions of the engine that it calls
@@ -663,7 +665,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
         if (now - cleared >= OWN_MS) { answered.clear(); lastOften.clear(); cleared = now; }
         for (const s of sites) s.asked = 0;
         spent = 0;
-        heroArmorBefore = null;
+        armor.nextFrame();
         if (windowAt === 0) windowAt = now;
         if (now - windowAt < 5000) return;
         const busy = sites.filter(s => s.ms > 0).sort((a, b) => b.ms - a.ms);
@@ -678,8 +680,8 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
 
     return {
         define, refresh, stop, isServed, loading, key, nextFrame,
-        /// the armor of the hero before the last hook of him in this frame, null: none ran
-        heroArmorBefore: () => heroArmorBefore,
+        /// the armor that the hero wears, for Mdl_SetVisualBody (lib/armor.js)
+        armor,
         /// {name, on, used} of every place
         list: () => sites.map(({ name, on, used, external, event }) => ({ name, on, used, by: external || event })),
         nameOf: address => { const s = sites.find(x => x.address === address); return s === undefined ? null : s.name; }

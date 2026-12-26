@@ -461,6 +461,7 @@ function start() {
                 get player() { return hero(); }, get npcs() { return typeof npcs === "undefined" ? null : npcs; },
                 get focus() { return typeof focus === "undefined" ? null : focus; }, get world() { return typeof world === "undefined" ? null : world; }
             },
+            touch: GothicJS.platform === "android",
             store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], set: (id, v) => { storage.set("settings", { ...settings(), [sameId(settings(), id)]: v }); storage.save(); }, seen: (id, normal) => { if (!askedBy.has(id)) askedBy.set(id, asking); seen(id, normal); } }
         });
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
@@ -564,12 +565,13 @@ function keepArmor() {
     keepsArmor = watchScripts("Mdl_SetVisualBody", args => {
         const npc = args[0], armor = args[7];
         if (runtime === null || npc === null || typeof npc !== "object" || npc.isPlayer !== true || (armor | 0) >= 0) return undefined;
-        // the armor that he wore before the script: a hook of the hero in this frame knows it (a dialog may put on another armor in the
-        // same frame, Xardas at the start of New Balance gives ITAR_HER_M), else the one of the start of the frame
-        const before = runtime.hooks.heroArmorBefore ? runtime.hooks.heroArmorBefore() : null;
-        const was = before !== null && before !== "" ? before : heroArmor;
-        if (was !== "" && npc.armor === "" && typeof npc.useItem === "function" && npc.useItem(was))
+        // the armor that he wore before the script: a plugin may put on another one in the same frame and call the script at once (New Balance:
+        // AI_EquipArmor, then RX_ApplyHeroHead)
+        const was = runtime.hooks.armor.back(npc, heroArmor);
+        if (was !== "")
             console.log(`the hero keeps his armor ${was}: Mdl_SetVisualBody with NO_ARMOR changes only the body, as in the original`);
+        else if (npc.armor === "" && (runtime.hooks.armor.known() || heroArmor) !== "")
+            console.warn(`the armor ${runtime.hooks.armor.known() || heroArmor} of the hero is not put back on after Mdl_SetVisualBody: the game did not let it`);
         return undefined;
     });
 }

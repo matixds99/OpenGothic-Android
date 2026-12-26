@@ -4,10 +4,13 @@
 
 // what OpenGothic itself reads: a plugin gets back what it has written there, the file stays as it is
 const OURS = new Set(["GAME", "VIDEO", "SOUND", "KEYS", "ENGINE", "INTERNAL", "PERFORMANCE", "OPTIONS", "SKY_OUTDOOR", "RENDERER_D3D", "MOBILE"]);
+// on a touch screen a window that only takes clicks at its own cursor cannot be used without it. These come before Gothic.ini (a copy from a PC may
+// have them off), the choice of the player in the tab Union comes first
+const FOR_TOUCH = new Map([["AST.BTOGGLECRAFTMOUSE", "1"]]);
 const DIR_SYSTEM = 0, DIR_SAVEGAMES = 2;
 
 /// `store` keeps {"SECTION.key": value} and what the plugins take without one (seen)
-function createOptions({ union, option, text, makeText, store, log = null }) {
+function createOptions({ union, option, text, makeText, store, log = null, touch = false }) {
     const known = new Map();            // "SECTION.key" -> {section, key, kind, normal, value}
     const bits = new DataView(new ArrayBuffer(4));
     const toFloat = v => { bits.setUint32(0, v); return bits.getFloat32(0); };
@@ -20,9 +23,12 @@ function createOptions({ union, option, text, makeText, store, log = null }) {
         if (own !== undefined) return own;
         const set = store.get(`${section.toUpperCase()}.${key}`);
         if (set !== undefined) return set === true ? "1" : set === false ? "0" : String(set);
+        if (forced(section, key)) return FOR_TOUCH.get(nameOf(section, key));
         const file = union.setting ? union.setting(section, key) : null;
         return file === null ? undefined : file;
     }
+    /// the touch screen decides, not the file
+    const forced = (section, key) => touch && FOR_TOUCH.has(nameOf(section, key)) && store.get(`${section.toUpperCase()}.${key}`) === undefined;
     const YES = /^\s*(true|yes|on)\s*$/i;
     const number = t => YES.test(t) ? 1 : parseFloat(t) || 0;
     function read(kind, section, key, normal) {
@@ -31,7 +37,7 @@ function createOptions({ union, option, text, makeText, store, log = null }) {
         const value = set === undefined ? normal : kind === "text" ? set : kind === "bool" ? number(set) !== 0 : kind === "int" ? Math.trunc(number(set)) : number(set);
         store.seen(id, normal);
         // for the log: the settings of the mouse of the plugins (the menus of crafting of New Balance want bToggleCraftMouse)
-        if (!known.has(id) && /mouse|cursor/i.test(key) && log) log(`the setting [${section}] ${key} of a plugin: ${value} (${set === undefined ? "not set, what the plugin takes" : "set"})`);
+        if (!known.has(id) && /mouse|cursor/i.test(key) && log) log(`the setting [${section}] ${key} of a plugin: ${value} (${set === undefined ? "not set, what the plugin takes" : forced(section, key) ? "for the touch screen" : store.get(id) !== undefined ? "the tab Union" : "Gothic.ini"})`);
         known.set(id, { id, section, key, kind, normal, value });
         show(section, key, kind, value);
         return value;
@@ -47,7 +53,7 @@ function createOptions({ union, option, text, makeText, store, log = null }) {
         shown.add(id);
         const t = kind === "bool" ? (value ? "1" : "0") : String(value);
         const file = union.setting ? union.setting(section, key) : null;
-        if (file === null || (store.has && store.has(`${section.toUpperCase()}.${key}`) && file !== t)) waiting.set(id, [section, key, t]);
+        if (file === null || (store.has && store.has(`${section.toUpperCase()}.${key}`) && file !== t) || (forced(section, key) && file !== t)) waiting.set(id, [section, key, t]);
     }
 
     function write(section, key, value, temporary) {

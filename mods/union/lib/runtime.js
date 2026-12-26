@@ -20,7 +20,7 @@ const weaponMode = who => who.weaponState < 2 ? who.weaponState : who.weaponStat
 /// `symbol(name)` looks into the scripts of the game: {index, value} or null. `watch(name, fn)` is scripts.watch, `wrap(name, fn)`
 /// places.wrap (false without them).
 /// `exists(name)`: the game has a file of the name, in its volumes or its folders (the files of the engine, lib/files.js)
-function createRuntime({ union: process, engine, log, symbol, display, store, gothic, game: world, scripts, owner, failed, watch = () => false, wrap = () => false, exists = () => false }) {
+function createRuntime({ union: process, engine, log, symbol, display, store, gothic, game: world, scripts, owner, failed, watch = () => false, wrap = () => false, exists = () => false, touch = false }) {
     // what is answered for a function of the engine, by its address: lib/hooks.js gives it to a hook as the original
     const answers = new Map();
     // the functions of the engine that the hooks call while `trace.list` is an array: [address, result] (lib/hooks.js tells them in the log)
@@ -58,7 +58,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const characters = { get: ptr => objects.character(ptr), has: ptr => objects.character(ptr) !== undefined };
     const symbols = createSymbols({ union, scripts, answer: objects.answer, objects, makeText, setText, textOf: zstring, parserPtr: engine.parser.object, callFunc: engine.parser.callFunc });
     const externals = createExternals({ union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed });
-    const options = createOptions({ union, option: engine.option, text: zstring, makeText, store, log });
+    const options = createOptions({ union, option: engine.option, text: zstring, makeText, store, log, touch });
     objects.settings.find = options.find;
     const pointer = createPointer({ union, display, views, busy: () => objects.heroUsesMob() });
     const hooks = createHooks({ union, gothic, objects, views, makeText, setText, textOf: zstring, answers, trace, nameOf: address => nameOf(address) || `0x${address.toString(16).toUpperCase()}`, watch, wrap, guarded: (place, value, fn) => guarded(place, value, fn), log,

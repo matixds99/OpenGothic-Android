@@ -5,6 +5,15 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### 0.9.48: zbroja bohatera i dotyk w oknach rzemiosła
+
+- Zbroja: wtyczka New Balance zakłada `ITAR_HER_M` i od razu woła `RX_ApplyHeroHead` (nowa głowa), a ta `Mdl_SetVisualBody(..., NO_ARMOR)`.
+  OpenGothic zdejmuje wtedy zbroję. Ochrona z 0.9.47 gubiła jej nazwę: hak `oCNpc::RemoveItemEffects` działa w środku
+  `oCNpc::UnequipItem`, gdy miejsce na zbroję jest już puste. Teraz puste miejsce nie kasuje nazwy (`lib/armor.js`, z testem).
+- Dotyk: okna rzemiosła czytają miejsce kliknięcia tylko ze swojego kursora, a ten jest przy `[AST] bToggleCraftMouse = 1`. Na ekranie
+  dotykowym Union daje 1 także wtedy, gdy w Gothic.ini jest 0. Wybór w zakładce Union jest ważniejszy.
+- Log: skąd jest ustawienie myszy (zakładka Union, Gothic.ini, ekran dotykowy) i czy gra nie dała założyć zbroi z powrotem.
+
 ### 0.9.47: ustawienia wtyczek i zbroja po głowie New Balance
 
 - Zakładka Union pokazywała wartość domyślną wtyczki, nie tę, którą wtyczka czyta. New Balance czytał `[AST] bToggleCraftMouse = 0`
