@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 26.12.2026
 
+### APK: kamera sceny, która krąży bez celu
+
+- Log: łachmany zostają. Kamera przy kwestiach bohatera to nie kamera rozmowy, tylko kamera sceny (`mode Cutscene`) New Balance:
+  krąży wokół bohatera (środek jej drogi to miejsce, gdzie on stoi), jej klucze nie mają celu ani obrotu, a OpenGothic patrzył przez
+  cały czas w jedną stronę (`angles (0 90 0)`), w ściany. Kamera sceny bez kluczy celu, której wszystkie klucze patrzą tak samo, a
+  droga ma ponad 1 m, patrzy teraz w środek swojej drogi, na bohatera, gdy stoi w środku (`common/world/triggers/cscamera.cpp`).
+  Tylko z wtyczkami Uniona.
+- Klatki: haki wtyczek biorą 2–55 ms na 5 s (gra robi 200 tysięcy wywołań sama). Klatka 46–52 ms to w większości postacie
+  OpenGothic (33–62 ms), nie Union.
+
 ### APK po 0.9.27: ubranie zostaje przy zmianie głowy, kamera rozmowy zawsze w swoim trybie
 
 - Log 0.9.27 pokazał, kto zdejmuje ubranie: `RX_APPLYHEROHEAD` New Balance (z `HERO_POISONED` → `B_CHECKMENUOPTION`, po każdej

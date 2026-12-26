@@ -5,6 +5,8 @@
 #include "game/definitions/cameradefinitions.h"
 #include "utils/dbgpainter.h"
 #include "gothic.h"
+#include "camera.h"
+#include "world/objects/npc.h"
 
 using namespace Tempest;
 
@@ -136,6 +138,23 @@ CsCamera::CsCamera(Vob* parent, World& world, const zenkit::VCutsceneCamera& cam
 
   posSpline    = KbSpline(cam.trajectory_frames, cam.total_duration, cam.vob_name);
   targetSpline = KbSpline(cam.target_frames, cam.total_duration, cam.vob_name);
+
+  // the start of New Balance (the tower of Xardas): the camera goes round the hero, its keys have no target and no turn. It looked one
+  // way all the time, at the walls, and the hero and Xardas were not seen
+  if(targetSpline.size()==0 && posSpline.size()>2) {
+    const auto& k0 = posSpline.keyframe[0];
+    bool same = true;
+    wayMin = wayMax = k0.c[3];
+    for(auto& k:posSpline.keyframe) {
+      same = same && (k.at-k0.at).length()<0.001f;
+      wayMin = Vec3(std::min(wayMin.x,k.c[3].x),std::min(wayMin.y,k.c[3].y),std::min(wayMin.z,k.c[3].z));
+      wayMax = Vec3(std::max(wayMax.x,k.c[3].x),std::max(wayMax.y,k.c[3].y),std::max(wayMax.z,k.c[3].z));
+      }
+    const Vec3 size = wayMax-wayMin;
+    lookAtMiddle = same && std::max(size.x,size.z)>100.f;
+    if(lookAtMiddle)
+      Log::d("CsCamera: \"",cam.vob_name,"\" goes round without a target, it looks at the middle of its way");
+    }
   }
 
 bool CsCamera::isPlayerMovable() const {
@@ -245,7 +264,17 @@ Vec3 CsCamera::position() {
 
 PointF CsCamera::spin(Tempest::Vec3& d) {
   const uint64_t now = std::min(world.tickCount() - timeTrigger, duration);
-  if(targetSpline.size()==0) {
+  if(lookAtMiddle && Camera::unionRuns()) {
+    Vec3 at = (wayMin+wayMax)*0.5f;
+    at.y = wayMin.y-150.f;
+    if(auto pl = Gothic::inst().player()) {
+      const Vec3 p = pl->position();
+      if(p.x>=wayMin.x && p.x<=wayMax.x && p.z>=wayMin.z && p.z<=wayMax.z)
+        at = pl->cameraBone();
+      }
+    d = at - d;
+    }
+  else if(targetSpline.size()==0) {
     // no keys of a target: the camera looks as its keys look, as in the original. The camera stands at the position already, so the
     // difference was 0, asin(0/0) NaN, and the picture black (the camera of the start of New Balance)
     const Vec3 at = posSpline.direction(now);
