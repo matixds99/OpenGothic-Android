@@ -21,6 +21,7 @@ const { itemScript } = require("./lib/itemdata.js");
 const { effectScript } = require("./lib/scriptfx.js");
 const { callScript, createScriptCalls } = require("./lib/scriptcalls.js");
 const { createAttitudes } = require("./lib/attitudes.js");
+const { createHeroName } = require("./lib/heroname.js");
 const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
 const { createCamera } = require("./lib/camera.js");
@@ -659,6 +660,8 @@ const attitudes = typeof npcs === "undefined" || typeof scripts === "undefined" 
     byId: id => npcs.byId(id), around: radius => npcs.nearby(radius), hero, call: createScriptCalls({ scripts, log: t => console.warn(t) }),
     humans: () => { const n = number("GIL_SEPERATOR_HUM"); return n === null ? 16 : n; }, saved: savegame, log: t => console.log(t)
 });
+/// a hero without a name is "player" (lib/heroname.js)
+const heroName = typeof scripts === "undefined" ? null : createHeroName({ hero, call: createScriptCalls({ scripts, log: t => console.warn(t) }), log: t => console.log(t) });
 let watchesAttitudes = false;
 function watchAttitudes() {
     if (watchesAttitudes || attitudes === null) return;
@@ -680,6 +683,7 @@ function frame(dt) {
     if (runtime === null || typeof world === "undefined") return [];
     keepArmor();
     if (watchesAttitudes && world.name() !== "") attitudes.frame();
+    if (heroName !== null) heroName.frame();
     freeFists();
     if (pluginCamera !== null) pluginCamera.frame();
     { const h = hero(); if (h !== null && typeof h.armor === "string") heroArmor = h.armor; }
@@ -691,6 +695,7 @@ function frame(dt) {
         const another = session.number !== inGame || inWorld === "", first = inGame === -1;
         inWorld = name;
         if (watchesAttitudes && name !== "") attitudes.enter(name);
+        if (heroName !== null) heroName.enter();
         runtime.leave(name !== "");
         runtime.setGame(true);
         if (name !== "") {

@@ -24,6 +24,7 @@ const CALLS = {
         ["CONCATSTRINGS", "INTTOSTRING", "NPC_GETTRUEGUILD", "C_NPC.HITCHANCE"]],
     // a character has no attitude of its own any more: the game asks its guild (-1 is ATT_NULL of OpenGothic), see lib/attitudes.js
     UNION_GUILD_ATTITUDE: ["void", "var C_NPC a", "Npc_SetAttitude(a, -1); Npc_SetTempAttitude(a, -1);", ["NPC_SETATTITUDE", "NPC_SETTEMPATTITUDE"]],
+    UNION_HERO_NAME: ["void", "var C_NPC a, var string text", "a.name = text;", ["C_NPC.NAME"]],
     UNION_TALENT_VALUE: ["void", "var C_NPC a, var int talent, var int value", "Npc_SetTalentValue(a, talent, value);", ["NPC_SETTALENTVALUE"]]
 };
 

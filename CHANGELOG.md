@@ -5,6 +5,13 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.78: bohater nazywa się "player"
+
+Wystarczy zip.
+
+- **Nazwa bohatera**: New Balance daje mu pustą nazwę, więc w logu nie było widać, o kogo chodzi. Teraz skrypty, wtyczki i log widzą `player`.
+  Bohater, który ma nazwę (podstawka, inne modyfikacje), zachowuje swoją.
+
 ### 0.9.77: combo klika oba przyciski naraz
 
 Wystarczy zip (na apce z przyciskiem COMBO).
