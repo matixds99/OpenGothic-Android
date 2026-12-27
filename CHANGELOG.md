@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.82: bohater z gildii New Balance nie ślizga się
+
+Wystarczy zip.
+
+- **Gildie ludzi** są brane ze skryptów modyfikacji. New Balance ma ich 21, a silnik znał 16. Bohater z gildii 19 był dla gry potworem z zerowymi
+  ustawieniami ruchu, więc zsuwał się z każdego podłoża. Teraz gildie 15–19 mają te same ustawienia co zwykły człowiek.
+- **Zbroja przy imporcie zapisu z PC**: gdy gra tworzy bohatera, założone rzeczy zostają na nim. Wcześniej zamiana jednego amuletu na drugi zdejmowała zbroję.
+
 ### 0.9.81: COMBO trzyma krok w lewo przez 200 ms
 
 Wystarczy zip (na apce z przyciskiem COMBO).

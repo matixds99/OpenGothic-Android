@@ -22,6 +22,8 @@ const { effectScript } = require("./lib/scriptfx.js");
 const { callScript, createScriptCalls } = require("./lib/scriptcalls.js");
 const { createAttitudes } = require("./lib/attitudes.js");
 const { createHeroName } = require("./lib/heroname.js");
+const { createHumans } = require("./lib/humans.js");
+const { createPlaces } = require("./lib/places.js");
 const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
 const { createCamera } = require("./lib/camera.js");
@@ -101,14 +103,8 @@ const hex = v => "0x" + v.toString(16).toUpperCase();
 /// scripts.watch of the game (lib/hooks.js); false in an older APK
 const watchScripts = (name, fn) => typeof scripts !== "undefined" && typeof scripts.watch === "function" ? (scripts.watch(name, fn), true) : false;
 /// places.wrap(name, fn): the game asks around a place of the original engine (an older APK has none, or not this one: false)
-let placeNames = null;
-function wrapPlace(name, fn) {
-    if (typeof places === "undefined" || typeof places.wrap !== "function") return false;
-    if (placeNames === null) placeNames = new Set(typeof places.list === "function" ? places.list().map(p => String(p.name).toLowerCase()) : []);
-    if (!placeNames.has(name.toLowerCase())) return false;
-    places.wrap(name, fn);
-    return true;
-}
+/// The hooks of the plugins and what the mod itself has to say there share a place (lib/places.js)
+const atPlace = createPlaces(typeof places === "undefined" ? null : places);
 /// the name of a function of the engine at the address, for the log
 const placeName = address => (runtime !== null && runtime.nameOf(address)) || hex(address);
 
@@ -254,7 +250,7 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => { if (e.name !== "GAME") return ""; watchAttitudes(); return [itemScript(sc), effectScript(sc), callScript(sc)]; } });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => { if (e.name !== "GAME") return ""; watchAttitudes(); return [itemScript(sc), effectScript(sc), callScript(sc), humanGuilds(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) { autorun = null; return; }
     plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
@@ -529,7 +525,7 @@ function start() {
             return;
         }
         const r = createRuntime({
-            scripts: scriptsOf(), owner: () => asking, watch: watchScripts, wrap: wrapPlace, exists: name => typeof screen !== "undefined" && typeof screen.hasImage === "function" && screen.hasImage(name), failed: (plugin, name, why) => console.warn(`${plugin}: the function ${name} of the scripts is off: ${why}`),
+            scripts: scriptsOf(), owner: () => asking, watch: watchScripts, wrap: atPlace.hook, exists: name => typeof screen !== "undefined" && typeof screen.hasImage === "function" && screen.hasImage(name), failed: (plugin, name, why) => console.warn(`${plugin}: the function ${name} of the scripts is off: ${why}`),
             union, engine, symbol, display, gothic: GothicJS.game, log: t => console.warn(t),
             // the objects of the game, they come with the first world
             game: {
@@ -669,6 +665,36 @@ function watchAttitudes() {
     for (const name of ["Npc_SetAttitude", "Npc_SetTempAttitude"]) watchScripts(name, args => { attitudes.set(args[0]); return undefined; });
 }
 
+/// the guilds above 15 that are human in the scripts (lib/humans.js)
+const humans = typeof scripts === "undefined" ? null : createHumans({ call: createScriptCalls({ scripts, log: t => console.warn(t) }), log: t => console.log(t) });
+let asksHumans = false, keepsWorn = false;
+function humanGuilds(sc) {
+    keepWorn();
+    if (humans === null) return "";
+    const text = humans.script(sc);
+    if (humans.more() && !asksHumans) {
+        asksHumans = true;
+        atPlace.own("oCNpc::IsHuman", self => humans.isHuman(self));
+        atPlace.own("oCNpc::IsMonster", self => humans.isMonster(self));
+    }
+    return text;
+}
+
+/// While a game is made (a new one, a savegame, a save of the original) the hero gets his things one after the other and his attributes last. The
+/// game takes off what he may not wear every time when an attribute falls: an amulet that is changed for another one took the armor of an imported
+/// save away. What is on stays on until he is in the world
+let kept = "";
+const isGameMade = () => inWorld === "" || (typeof savegame.game === "function" && savegame.game().number !== inGame);
+function keepWorn() {
+    if (keepsWorn) return;
+    keepsWorn = atPlace.first("oCNpc::CanUse", (self, args) => {
+        const item = args[0];
+        if (runtime === null || self === null || self.isPlayer !== true || item === null || typeof item !== "object" || item.equipped !== true || !isGameMade()) return undefined;
+        if (kept !== item.instance) { kept = item.instance; console.log(`the game is being made: ${item.instance} of the hero stays on`); }
+        return 1;
+    });
+}
+
 /// AI_RemoveWeapon of a monster that has only its fists up: they are away at once, there is no animation for it (lib/beasts.js)
 let freesFists = false, tellsFights = false;
 function freeFists() {
@@ -696,6 +722,7 @@ function frame(dt) {
         inWorld = name;
         if (watchesAttitudes && name !== "") attitudes.enter(name);
         if (heroName !== null) heroName.enter();
+        if (humans !== null && name !== "") humans.enter();
         runtime.leave(name !== "");
         runtime.setGame(true);
         if (name !== "") {

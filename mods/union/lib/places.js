@@ -1,0 +1,45 @@
+// places.wrap of the game holds one function of the mod for a place. The hooks of the plugins (lib/hooks.js) come and go with their code, and the
+// mod has something of its own to say at a few places: both go into one function here.
+"use strict";
+
+/// `places`: the object of the game, null in an older APK
+function createPlaces(places) {
+    let names = null;
+    const hooks = new Map(), own = new Map(), first = new Map();
+    const able = places !== null && typeof places.wrap === "function";
+    function has(name) {
+        if (!able) return false;
+        if (names === null) names = new Set(typeof places.list === "function" ? places.list().map(p => String(p.name).toLowerCase()) : []);
+        return names.has(name.toLowerCase());
+    }
+    function put(name) {
+        const key = name.toLowerCase(), h = hooks.get(key), o = own.get(key), f = first.get(key);
+        if (o === undefined && f === undefined) { places.wrap(name, h === undefined ? null : h); return true; }
+        places.wrap(name, (self, args, original) => {
+            const before = f === undefined ? undefined : f(self, args);
+            if (before !== undefined) return before;
+            if (h !== undefined) {
+                // the original of a hook is the game as the mod makes it
+                const r = h(self, args, o === undefined ? original : values => { const v = o(self, args); return v === undefined ? original(values) : v; });
+                if (r !== undefined) return r;
+            }
+            return o === undefined ? undefined : o(self, args);
+        });
+        return true;
+    }
+    const into = map => (name, fn) => {
+        if (!has(name)) return false;
+        if (fn === null) map.delete(name.toLowerCase()); else map.set(name.toLowerCase(), fn);
+        return put(name);
+    };
+    return {
+        /// the hooks of the plugins: fn(self, args, original), null takes them away. false when the game does not have the place
+        hook: into(hooks),
+        /// what the game does there, under the hooks: fn(self, args) gives the result, undefined for the game itself
+        own: into(own),
+        /// before the hooks: fn(self, args), undefined goes on
+        first: into(first)
+    };
+}
+
+exports.createPlaces = createPlaces;

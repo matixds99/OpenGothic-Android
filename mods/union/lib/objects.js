@@ -1008,7 +1008,9 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCNpc::BeamTo", "", (self, point) => { const c = character(self); return bool(c && c.teleport && ++acts && c.teleport(textOf(point))); });
         answer("oCNpc::IsHostile", "", (self, other) => bool(character(self) && character(other) && character(self).attitude(character(other)) === 0));
         answer("oCNpc::GetPermAttitude", "", (self, other) => { const a = character(self), b = character(other); return a && b && a.permAttitude ? a.permAttitude(b) : 2; });
-        answer("oCNpc::IsMonster", "", self => bool(character(self) && character(self).guild > 16));
+        // the border of the human guilds is the one of the scripts, when they have more of them than the engine (lib/humans.js)
+        const lastHuman = () => { const s = symbol("GIL_SEPERATOR_HUM"); return s !== null && s !== undefined && s.value > 16 ? s.value : 16; };
+        answer("oCNpc::IsMonster", "", self => bool(character(self) && character(self).guild > lastHuman()));
         answer("oCNpc::IsDead", "", self => bool(character(self) && character(self).dead));
         answer("oCNpc::IsUnconscious", "", self => bool(character(self) && character(self).unconscious));
         answer("oCNpc::GetBodyState", "", self => { const c = character(self); return c && c.dead ? BODY.dead : c && c.unconscious ? BODY.unconscious : BODY.stand; });
