@@ -12,7 +12,9 @@ const AIV_SUMMONED = 91;                // aivar of a summoned creature: RX_SUMM
 const NOT_COMMANDED = /^(WISP_DETECTOR|NIXDOG|PET_JINA|HERO_TOTEM_VOB)/;    // they follow the hero, the commands are not for them
 const PATIENCE = 300;                   // ms that a plugin has for a command before the button does it itself
 const CALL_AGAIN = 30, CALL_SOONER = 15;        // s between two calls of the creatures, the second one with the talent of the necromancer
-const COMBO = { every: 500, press: 100 };       // ms: a blow every half a second, how long the two buttons are down
+// ms: how long the step is awaited (the end of the blow before it does not let it begin), how long it lasts at least when the app does not
+// say what the hero plays, how long the button of the blow is down; how often a blow that has not begun is pressed again
+const COMBO = { wait: 1200, step: 80, press: 100, tries: 4 };
 const NEAR = 600, PLACE = 180;          // cm: a creature that has come, how far from the hero it is put
 const LEAST = 520, TEXT_PART = 0.5;     // of 8192: the least height of a row for a finger, how much of it the letters take
 
@@ -52,7 +54,7 @@ const SUMMONS = [["attack", "KEY_ATTACK_SUMMONS"], ["mode", "KEY_SUMMON_CHANGEMO
 /// `hold(control, on)`: holds a control of the game down (input.hold), null: an older app cannot. `attack(creature, target)`: the creature begins to fight. `wanted(name)`: the player has not turned the button off
 function createHotkeys({ setting, press, call, has, variable, hero, around, focus, attack, screen, language, say, hold = null, phone = false, wanted = () => true, log = () => { } }) {
     const t = key => (TEXTS[language()] || TEXTS.en)[key];
-    let list = [], since = Infinity, panel = null, shape = null, told = 0, clock = 0, callAt = 0, later = [], combo = -1, blow = -1, nextBlow = 0;
+    let list = [], since = Infinity, panel = null, shape = null, told = 0, clock = 0, callAt = 0, later = [], combo = null;
 
     const textOf = name => { const own = setting(name); return own === undefined || own === null ? NORMAL[name] : own; };
     const keysOf = name => combinationOf(textOf(name), phone);
@@ -72,22 +74,36 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
     }
     const kindsOf = kind => AMMO[kind].kinds.map(([item, constant]) => ({ item, type: variable(constant), count: hero().itemCount(item) })).filter(k => k.type !== null);
 
-    /// The combo: the step to the left and the blow are pressed together every half a second and let go together, so the hero stands again
-    /// before the next one. Until the button is pressed again or the weapon is gone. `combo`: how long it runs, `blow`: when the two went
-    /// down, -1: they are up
+    /// The combo: one press of the button is one step to the left and a blow out of it. The order matters: a blow that begins in the step is
+    /// the one of a running hero, a step pressed after the blow (or with it) comes too late. So the step is held until the hero makes it,
+    /// then the blow is pressed until it begins, then both are let go. A press while it runs is remembered: one more after it.
     const armed = h => alive(h) && h.weaponState >= 1 && h.weaponState <= 3;
-    const both = on => { hold("stepLeft", on); hold("action", on); };
+    /// what the hero plays, null: an older app does not say
+    const plays = () => { const h = hero(); return typeof h.animation === "function" ? h.animation().map(l => String(l[0]).toUpperCase()) : null; };
     function endCombo() {
-        if (combo < 0) return;
-        combo = -1; blow = -1; since = Infinity;
-        both(false);
+        if (combo === null) return;
+        combo = null; since = Infinity;
+        hold("stepLeft", false); hold("action", false);
     }
+    function startCombo() { combo = { phase: "step", at: 0, frames: 0, tries: 0, again: false }; hold("stepLeft", true); }
     function runCombo(dt) {
-        if (combo < 0) return;
+        if (combo === null) return;
         if (!armed(hero())) { endCombo(); return; }
-        combo += dt;
-        if (blow >= 0) { if (combo - blow >= COMBO.press) { blow = -1; both(false); } }
-        else if (combo >= nextBlow) { blow = combo; nextBlow = combo + COMBO.every; both(true); }
+        const c = combo, now = plays(), seen = what => now !== null && now.some(n => n.includes(what)), go = phase => { c.phase = phase; c.at = 0; c.frames = 0; };
+        c.at += dt; ++c.frames;
+        if (c.phase === "step") {
+            // two frames: the game reads the controls between them
+            const ready = now === null ? c.at >= COMBO.step : seen("STRAFE") || c.at >= COMBO.wait;
+            if (c.frames >= 2 && ready) { c.from = now; go("blow"); hold("action", true); }
+        } else if (c.phase === "blow") {
+            const begun = seen("ATTACK");
+            if (!begun && c.at < COMBO.press || c.frames < 2) return;
+            if (!begun && now !== null && ++c.tries < COMBO.tries) { go("up"); hold("action", false); return; }
+            if (now !== null) note(`the combo: ${(c.from || []).join("+")} -> ${now.join("+")}${c.tries > 0 ? `, the blow was pressed ${c.tries + (begun ? 1 : 0)} times` : ""}`);
+            const again = c.again;
+            endCombo();
+            if (again) startCombo();
+        } else if (c.frames >= 2) { go("blow"); hold("action", true); }
     }
 
     function look() {
@@ -98,7 +114,7 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
             if (kind !== null) out.push({ slot: 1, id: "ammo", text: t(kind), on: panel !== null && panel.id === "ammo" });
             if (wanted("summons") && SUMMONS.some(([, key]) => keysOf(key) !== null) && creatures().length > 0) out.push({ slot: 2, id: "summons", text: t("summons"), on: panel !== null && panel.id === "summons" });
         }
-        if (hold !== null && wanted("combo") && armed(h)) out.push({ slot: 3, id: "combo", text: t("combo"), on: combo >= 0 });
+        if (hold !== null && wanted("combo") && armed(h)) out.push({ slot: 3, id: "combo", text: t("combo"), on: combo !== null });
         else endCombo();
         list = out;
         if (panel !== null && !out.some(b => b.id === panel.id)) panel = null;
@@ -220,7 +236,7 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
         buttons: () => list,
         press(id) {
             if (id === "sprint") sprint();
-            else if (id === "combo") { if (combo >= 0) endCombo(); else if (hold !== null && armed(hero())) combo = nextBlow = 0; }
+            else if (id === "combo") { if (combo !== null) combo.again = true; else if (hold !== null && armed(hero())) startCombo(); }
             else if (id === "ammo" || id === "summons") { panel = panel !== null && panel.id === id ? null : { id, down: -1 }; shape = null; }
             since = Infinity;
         },

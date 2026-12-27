@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.79: jedno kliknięcie COMBO to krok w lewo i cios
+
+Wystarczy zip (na apce z przyciskiem COMBO).
+
+- **COMBO** nie powtarza się już samo. Jedno kliknięcie: krok w lewo, a gdy bohater go zacznie, cios z tego kroku; potem oba przyciski są puszczone.
+- Kliknięcie w trakcie zapamiętuje jeden następny raz. Gdy poprzedni cios jeszcze trwa, krok czeka na jego koniec.
+- W logu jest linijka `[button] the combo: …` z animacją kroku i ciosu.
+
 ### 0.9.78: bohater nazywa się "player"
 
 Wystarczy zip.
