@@ -11,6 +11,7 @@ Potrzebny jest nowy APK (`common/utils/androidinput.cpp`), moduł zostaje w wers
 
 - **Szukanie w `Union_Adv_Inventory`**: klawisze ekranowej klawiatury miały ikonę „użyj” zamiast liter, bo gra rysowała je jak przyciski ekwipunku.
   Teraz wyglądają tak samo jak w menu. Bez wtyczki ekwipunek nie ma szukania, więc podstawka się nie zmienia.
+- **Budowanie APK**: 0.9.86 nie kompilowało się (`modeffects.cpp`: brak nagłówka `npc.h`), poprawione.
 
 ### 0.9.86: 0.9.85 zgodnie z zasadami gałęzi
 

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "world/objects/npc.h"
 #include "world/world.h"
 #include "gothic.h"
 
