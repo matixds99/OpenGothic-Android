@@ -12,7 +12,7 @@ const AIV_SUMMONED = 91;                // aivar of a summoned creature: RX_SUMM
 const NOT_COMMANDED = /^(WISP_DETECTOR|NIXDOG|PET_JINA|HERO_TOTEM_VOB)/;    // they follow the hero, the commands are not for them
 const PATIENCE = 300;                   // ms that a plugin has for a command before the button does it itself
 const CALL_AGAIN = 30, CALL_SOONER = 15;        // s between two calls of the creatures, the second one with the talent of the necromancer
-const COMBO = { every: 500, press: 100 };       // ms: a blow every half a second, how long its button is down
+const COMBO = { every: 500, press: 100 };       // ms: a blow every half a second, how long the two buttons are down
 const NEAR = 600, PLACE = 180;          // cm: a creature that has come, how far from the hero it is put
 const LEAST = 520, TEXT_PART = 0.5;     // of 8192: the least height of a row for a finger, how much of it the letters take
 
@@ -72,20 +72,22 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
     }
     const kindsOf = kind => AMMO[kind].kinds.map(([item, constant]) => ({ item, type: variable(constant), count: hero().itemCount(item) })).filter(k => k.type !== null);
 
-    /// The combo: the step to the left is held and a blow is pressed every half a second, until the button is pressed again or the weapon
-    /// is gone. `combo`: how long it runs, `blow`: when the button of the blow went down, -1: not
+    /// The combo: the step to the left and the blow are pressed together every half a second and let go together, so the hero stands again
+    /// before the next one. Until the button is pressed again or the weapon is gone. `combo`: how long it runs, `blow`: when the two went
+    /// down, -1: they are up
     const armed = h => alive(h) && h.weaponState >= 1 && h.weaponState <= 3;
+    const both = on => { hold("stepLeft", on); hold("action", on); };
     function endCombo() {
         if (combo < 0) return;
         combo = -1; blow = -1; since = Infinity;
-        hold("stepLeft", false); hold("action", false);
+        both(false);
     }
     function runCombo(dt) {
         if (combo < 0) return;
         if (!armed(hero())) { endCombo(); return; }
         combo += dt;
-        if (blow >= 0) { if (combo - blow >= COMBO.press) { blow = -1; hold("action", false); } }
-        else if (combo >= nextBlow) { blow = combo; nextBlow = combo + COMBO.every; hold("action", true); }
+        if (blow >= 0) { if (combo - blow >= COMBO.press) { blow = -1; both(false); } }
+        else if (combo >= nextBlow) { blow = combo; nextBlow = combo + COMBO.every; both(true); }
     }
 
     function look() {
@@ -218,7 +220,7 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
         buttons: () => list,
         press(id) {
             if (id === "sprint") sprint();
-            else if (id === "combo") { if (combo >= 0) endCombo(); else if (hold !== null && armed(hero())) { combo = nextBlow = 0; hold("stepLeft", true); } }
+            else if (id === "combo") { if (combo >= 0) endCombo(); else if (hold !== null && armed(hero())) combo = nextBlow = 0; }
             else if (id === "ammo" || id === "summons") { panel = panel !== null && panel.id === id ? null : { id, down: -1 }; shape = null; }
             since = Infinity;
         },

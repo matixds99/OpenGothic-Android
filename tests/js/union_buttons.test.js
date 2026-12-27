@@ -200,20 +200,22 @@ test("the attack in the scripts: a human and a monster, the target is OTHER for 
     assert.deepEqual([got[1].slice(1), got[3][2], got[7][2]], [[a, b], sc.find("ZS_ATTACK").index, sc.find("ZS_MM_ATTACK").index]);
 });
 
-test("the combo: the step to the left is held, a blow every half a second, until the button is pressed again or something stops it", () => {
+test("the combo: the step to the left and the blow together every half a second, until the button is pressed again or something stops it", () => {
     assert.deepEqual((g => { g.hero.weaponState = 2; return g.ids(); })(game()), ["sprint"], "an older app cannot hold a control");
     // two blows and what is held after them
     const start = () => {
         const g = game(), held = new Set(); let at = 0;
-        const make = createHotkeysWith(g, (c, on) => { on ? held.add(c) : held.delete(c); if (c === "action") g.blows.push([at, on]); });
-        Object.assign(g, { blows: [], held, h: make, run(ms, step = 20, free = true) { for (let t = 0; t < ms; t += step) { at += step; g.h.tick(step, free); } } });
+        const make = createHotkeysWith(g, (c, on) => { on ? held.add(c) : held.delete(c); (c === "action" ? g.blows : g.steps).push([at, on]); });
+        Object.assign(g, { blows: [], steps: [], held, h: make, run(ms, step = 20, free = true) { for (let t = 0; t < ms; t += step) { at += step; g.h.tick(step, free); } } });
         g.hero.weaponState = 2; g.run(400);
         return g;
     };
     const g = start(), of = x => x.h.buttons().find(b => b.id === "combo");
     assert.deepEqual([of(g).slot, of(g).on, g.held.size], [3, false, 0]);
-    g.h.press("combo"); g.run(1600);
-    assert.ok(g.held.has("stepLeft") && of(g).on);
+    g.h.press("combo"); g.run(1800);          // the fourth blow is over, the fifth has not begun
+    assert.ok(of(g).on);
+    assert.deepEqual(g.steps, g.blows, "the two go down and up together");
+    assert.equal(g.held.size, 0, "and are up between the blows");
     const downs = g.blows.filter(b => b[1]).map(b => b[0]);
     assert.deepEqual(downs.map((t, i) => t - downs[0]), [0, 500, 1000, 1500]);
     for (let i = 0; i + 1 < g.blows.length; i += 2) assert.equal(g.blows[i + 1][0] - g.blows[i][0], 100);

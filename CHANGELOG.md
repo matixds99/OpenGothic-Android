@@ -5,6 +5,13 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.77: combo klika oba przyciski naraz
+
+Wystarczy zip (na apce z przyciskiem COMBO).
+
+- **COMBO** naciska krok w lewo i atak jednocześnie co pół sekundy i oba puszcza, więc pozycja bohatera wraca do normy przed następnym ciosem.
+  Wcześniej krok w lewo był trzymany cały czas.
+
 ### 0.9.76: wrogowie z New Balance atakują sami
 
 Wystarczy zip. Sprawdzone w testach, w grze jeszcze nie.
