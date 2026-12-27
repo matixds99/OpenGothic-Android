@@ -9,6 +9,7 @@ const { createItemData } = require("./itemdata.js");
 const { createExternals } = require("./externals.js");
 const { createSymbols } = require("./symbols.js");
 const { createHooks } = require("./hooks.js");
+const { createEffects } = require("./scriptfx.js");
 const { createFiles } = require("./files.js");
 const tables = require("./tables.js");
 
@@ -59,7 +60,8 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const views = createViews({ union, view: engine.view, text: zstring, makeText, display, textures: { of: name => objects.textures.of(name), name: at => objects.textures.name(at) }, fonts: { of: name => objects.fonts.of(name), name: at => objects.fonts.name(at) } });
     // the characters, their things and the world: a character keeps its address, because the plugins remember it
     const itemData = createItemData({ scripts, hero: () => world.player && world.player.valid !== false ? world.player : null, log });
-    const objects = createObjects({ itemData, setText, union, gothic, engine, game: world, makeText, textOf: zstring, symbol, weaponMode, log, nameOf: index => { const s = scripts.symbol(index); return s === null ? "" : s.name; }, sound: typeof effects !== "undefined" && effects.sound ? name => effects.sound(name) : null });
+    const played = createEffects({ scripts, log });
+    const objects = createObjects({ effect: played.play, itemData, setText, union, gothic, engine, game: world, makeText, textOf: zstring, symbol, weaponMode, log, nameOf: index => { const s = scripts.symbol(index); return s === null ? "" : s.name; }, sound: typeof effects !== "undefined" && effects.sound ? name => effects.sound(name) : null });
     const characters = { get: ptr => objects.character(ptr), has: ptr => objects.character(ptr) !== undefined };
     const symbols = createSymbols({ union, scripts, answer: objects.answer, objects, makeText, setText, textOf: zstring, parserPtr: engine.parser.object, callFunc: engine.parser.callFunc, bases: classBases(gothic) });
     const externals = createExternals({ union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed });
@@ -76,6 +78,8 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         say: text => { if (typeof screen !== "undefined" && typeof screen.print === "function") screen.print(text); } });
     const files = createFiles({ union, gothic, makeText, setText, textOf: zstring, exists, own: new Set((tables[gothic] || {}).own || []), log });
     const countFrame = objects.countFrame;
+    /// the characters near the hero have their turn (oCNpc::ProcessNpc), [Union] iProcessNpcMs: 0 turns it off
+    const turns = () => { played.nextFrame(); hooks.turns(options.own("Union", "iProcessNpcMs", 100)); };
 
     function define() {
         const { npc, game } = engine;
@@ -191,6 +195,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     /// another world, `there`: it is loaded. The hero is found again in the next frame
     function leave(there) {
         objects.leave(there);
+        played.forget();
         hero = null;
         union.u32(engine.npc.player, 0);
     }
@@ -259,7 +264,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         });
     }
 
-    return { pointer, countFrame, define, matches, isServed, attributeBonus, isHitAllowed, leave, hooks, nameOf, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, setGame, views, options, externals, symbols };
+    return { pointer, countFrame, turns, define, matches, isServed, attributeBonus, isHitAllowed, leave, hooks, nameOf, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, setGame, views, options, externals, symbols };
 }
 
 exports.createRuntime = createRuntime;

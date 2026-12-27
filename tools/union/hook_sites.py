@@ -30,7 +30,7 @@ SITES = {
     "zCViewDialogChoice::AddChoice": "", "oCInformationManager::OnChoice": "(class oCInfoChoice *)", "oCInformationManager::OnTradeBegin": "",
     "oCDocumentManager::Show": "", "oCSpawnManager::SummonNpc": "",
     "oCNpc::DoDropVob": "", "oCNpc::RemoveOverlay": "", "oCNpc::IsHuman": "", "oCNpc::BeamTo": "", "oCNpc::EquipBestWeapon": "",
-    "oCNpc::CanBeTalkedTo": "", "oCNpc::OpenDeadNpc": "", "oCGame::Pause": "", "oCGame::Unpause": "", "oCGame::CloseLoadscreen": "",
+    "oCNpc::CanBeTalkedTo": "", "oCNpc::OpenDeadNpc": "", "oCNpc::ProcessNpc": "", "oCGame::Pause": "", "oCGame::Unpause": "", "oCGame::CloseLoadscreen": "",
     "oCMobInter::CanInteractWith": "", "oCMobInter::StartInteraction": "", "oCMobInter::StopInteraction": "",
     "oCMobInter::CallOnStateFunc": "", "oCMobInter::CanChangeState": "", "oCMobInter::HasUseWithItem": "",
     "oCMobLockable::PickLock": "", "oCMobContainer::Open": "",

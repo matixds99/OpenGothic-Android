@@ -6,6 +6,7 @@
 "use strict";
 
 const tables = require("./tables.js");
+const LAYOUTS = Object.fromEntries(Object.entries(require("./sites.js")).map(([game, s]) => [game, s.objects || {}]));
 const { defineVobSearch } = require("./worldsearch.js");
 
 // zTVobType
@@ -17,8 +18,8 @@ const BODY = { stand: 0, unconscious: 24, dead: 23 };        // BS_* without the
 const NEAR = 3000, SOME = 4, EVERY = 500;                    // cm around the hero; characters in a frame; ms between two looks around
 
 /// `game` has the objects of the game: {player, npcs, focus}. `makeText(ptr, text)` makes a zSTRING, `textOf(ptr)` reads one,
-/// `symbol(name)` looks into the scripts, `weaponMode(who)` is oCNpc::fmode
-function createObjects({ itemData = null, setText = null, union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log, sound, nameOf }) {
+/// `symbol(name)` looks into the scripts, `weaponMode(who)` is oCNpc::fmode, `effect(name, from, to)` lets the game play an effect (lib/scriptfx.js)
+function createObjects({ itemData = null, setText = null, union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log, sound, nameOf, effect = () => false }) {
     const { fields, vtables, classes, functions, own, variables, silent, empty, animations } = tables[gothic];
     const N = fields.oCNpc, I = fields.oCItem, G = fields.oCGame, W = fields.oCWorld, V = fields.oCNpcInventory, M = fields.oCMobInter;
     const u32 = union.u32, f32 = union.f32;
@@ -509,6 +510,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCNpc::GetNextEnemy", "", self => character(self) && character(self).target ? npcObject(character(self).target) : 0);
         answer("oCNpc::GetInteractMob", "", () => 0);
         const models = new Map(), managers = new Map();      // of a character -> address
+        const hosts = new Map();                             // the manager of the messages -> its character
         const owners = new Map(), aniNames = new Map();      // a model -> its character, an animation -> its name
         answer("oCNpc::GetModel", "", self => {
             withNumbers(self);
@@ -556,7 +558,27 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         for (const n of ["oCNpc_States::StartAIState", "zCVob::SetVisual"]) answer(n, "", () => 0);
         for (const n of ["oCNpc::AssessQuietSound_S", "oCNpc::AssessFightSound_S"]) answer(n, "", () => 0);
         answer("zCVob::SetPositionWorld", "", (self, at) => { [0xC, 0x1C, 0x2C].forEach((o, i) => u32(self + N.trafoObjToWorld + o, u32(at + i * 4))); return 0; });
-        answer("zCVob::GetEM", "", self => { if (!managers.has(self)) managers.set(self, make("zCEventManager", 0x80)); return managers.get(self); });
+        answer("zCVob::GetEM", "", self => { if (!managers.has(self)) { const em = make("zCEventManager", 0x80); managers.set(self, em); hosts.set(em, self); } return managers.get(self); });
+        // a message of a plugin for a character: the game plays the animation of EV_PLAYANI, it has its own AI for the others
+        const layouts = LAYOUTS[gothic], SAY = layouts.oCMsgConversation, EV_PLAYANI = 1;
+        answer("zCEventManager::OnMessage", "", (self, message) => {
+            const c = character(hosts.get(self));
+            if (message === 0 || !c || !c.play || c.valid === false || u32(message) !== SAY.vtable) return 0;
+            if ((u32(message + layouts.zCEventMessage.subType) & 0xFFFF) !== EV_PLAYANI) return 0;
+            const name = textOf(message + SAY.name);
+            if (name !== "") { ++acts; c.play(name); }
+            return 0;
+        });
+        // the place of a node of the model (a hand, a weapon): the character, the model of the original engine is not here
+        answer("zCVob::GetTrafoModelNodeToWorld", "", (self, at) => { for (let i = 0; i < 64; i += 4) u32(at + i, u32(self + N.trafoObjToWorld + i)); return at; });
+        // the numbers of a damage; the name of its effect is a text with its own memory
+        const D = layouts.oSDamageDescriptor, FX = gothic === "G1" ? 0x68 : 0x6C, TEXT = 0x14;
+        answer("oCNpc::oSDamageDescriptor::operator=", "", (self, from) => {
+            if (self === from) return self;
+            for (let i = 0; i < D.size; i += 4) if (i < FX || i >= FX + TEXT) u32(self + i, u32(from + i));
+            (setText || makeText)(self + FX, textOf(from + FX));
+            return self;
+        });
         const has = (c, mds) => c !== undefined && (c.overlays || []).some(o => o.toUpperCase().replace(/\.MDS$/, "") === mds.toUpperCase().replace(/\.MDS$/, ""));
         answer("zCModel::HasAppliedModelProtoOverlay", "", (self, name) => bool(has(character(owners.get(self)), textOf(name))));
         answer("zCModel::IsAnimationActive", "", (self, name) => { const c = character(owners.get(self)); return bool(c && c.animation && (c.animation() || []).some(a => String(a[0]).toUpperCase() === textOf(name).toUpperCase())); });
@@ -699,8 +721,11 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCRtnManager::SetDailyRoutinePos", "", () => 0);
         // the game does these by itself, or there is no such thing here (the effect, the collision, the sprite of a body)
         for (const n of ["oCNpcInventory::Close", "zCVob::SetCollDet", "zCVob::SetCollDetStat", "zCVob::SetCollDetDyn", "zCWorld::TraceRayNearestHit", "oCAniCtrl_Human::InitAnimations", "oCAniCtrl_Human::Reset", "oCNpc::CheckModelOverlays",
-            "oCNpc::ClearFocusVob", "oCNpc::SetBodyState", "oCNpc::RemoveEffect", "oCNpcMessage::SetHighPriority", "oCVisualFX::CreateAndPlay", "zCParticleFX::SearchParticleEmitter"]) answer(n, "", () => 0);
+            "oCNpc::ClearFocusVob", "oCNpc::SetBodyState", "oCNpc::RemoveEffect", "oCNpcMessage::SetHighPriority", "zCParticleFX::SearchParticleEmitter"]) answer(n, "", () => 0);
         answer("zCModel::StartAni", "(int,", () => 0);
+        // an effect on a character: the game plays it. The plugin gets no object of it (0, as when there is no such effect)
+        answer("oCVisualFX::CreateAndPlay", "", () => 0);
+        answer("oCVisualFX::CreateAndPlay", "(zSTRING const &,zCVob", (name, from, to) => { if (effect(textOf(name), character(from), character(to))) ++acts; return 0; });
         answer("oCNpc::SetEnemy", "", (self, other) => { u32(self + N.enemy, other); return 0; });
         answer("oCNpc::CanSense", "", () => 1);
         answer("oCNpc::GetAngles", "", (self, vob, turn, up) => {
@@ -856,6 +881,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         later: ptr => collectLater.add(ptr),
         /// a plugin has another factory now: true when the characters have to be made again
         renewed: () => { const now = madeBy(), other = now !== lastMade; lastMade = now; return other; }, acts: () => acts,
+        /// the characters that the plugins have whole in this frame, the hero first: [address]
+        inFrame: () => [...collectLater],
         character, hasHero: () => heroPtr !== 0, gamePtr: () => gamePtr, infoPtr: () => infoPtr, player: () => game.player || null,
         /// the objects of the engine that a hook gets as `this`: the game, its manager, the manager of the savegames, the dialog, the
         /// window of its choices, the documents (0 when there is none yet)

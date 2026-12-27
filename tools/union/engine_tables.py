@@ -65,7 +65,7 @@ WANTED = {
     "zCParser::GetSymbol": "", "zCParser::GetSymbolInfo": "class zCPar_Symbol *", "zCParser::GetIndex": "", "zCParser::GetParser": "", "zCParser::GetInstance": "(int,int)", "zCParser::GetBaseClass": "",
     "zCPar_Symbol::GetValue": "zSTRING", "zCPar_Symbol::SetValue": "zSTRING",
     "zCClassDef::zCClassDef": "zSTRING const &,class zSTRING const &,", "zCClassDef::~zCClassDef": "",
-    "zCVob::GetEM": "", "zCVob::SetPositionWorld": "", "zCVob::GetHomeWorld": "",
+    "zCVob::GetEM": "", "zCEventManager::OnMessage": "", "zCVob::GetTrafoModelNodeToWorld": "", "oCNpc::oSDamageDescriptor::operator=": "", "zCVob::SetPositionWorld": "", "zCVob::GetHomeWorld": "",
     "oCNpc::GetModel": "", "oCNpc::GetFocusNpc": "", "oCNpc::GetFocusVob": "", "oCNpc::GetNextEnemy": "", "oCNpc::GetEquippedArmor": "", "oCNpc::GetSlotItem": "", "oCNpc::GetRightHand": "", "oCNpc::GetLeftHand": "",
     "oCNpc::IsInInv": "", "oCNpc::RemoveFromInv": "", "oCNpc::PutInInv": "", "oCNpc::CreateItems": "", "oCNpc::ApplyOverlay": "", "oCNpc::RemoveOverlay": "", "oCNpc::ApplyTimedOverlayMds": "",
     "oCNpc::ChangeAttribute": "", "oCNpc::SetAttribute": "", "oCNpc::GetTalentSkill": "", "oCNpc::IsHostile": "", "oCNpc::IsMonster": "", "oCNpc::IsDead": "", "oCNpc::IsUnconscious": "", "oCNpc::GetInstanceName": "",

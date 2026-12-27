@@ -17,6 +17,7 @@ const { createArmor } = require("./armor.js");
 ///            work only when the hooks call the original; `args` as above, "item:N" an item. The numbers that the hooks give to the
 ///            original go to the game (a hook of ChangeAttribute changes the value)
 ///  event     an event of the game (see `events` below)
+///  tick      the hooks are called in the frames of the plugins, for the characters near the hero in turns
 /// `result`: what it gives back, "int", "bool" or "void". `question`: it only answers (the game asks it many times in a frame): the same
 /// question in QUESTION_MS (OWN_MS when it is about the character alone) gets the same answer without the plugins, and after QUESTIONS of them in a frame the game answers itself.
 /// `often`: the game comes there in every frame while it lasts (a message of the AI runs until it is done). The questions, the functions
@@ -124,6 +125,9 @@ const CALLS = [
     { name: "oCNpc::EV_DestroyInteractItem", place: "oCNpc::EV_DestroyInteractItem", args: ["msg:oCMsgManipulate"], result: "int" },
     { name: "oCNpc::EV_EquipItem", place: "oCNpc::EV_EquipItem", args: ["msg:oCMsgManipulate"], result: "int" },
     { name: "oCMobInter::InterruptInteraction", place: "oCMobInter::InterruptInteraction", this: "mob", args: ["self"], result: "void", must: true },
+    // the work of a character in every frame of the original (the poisons, the bleeding, the frost, the regeneration of New Balance): the
+    // game does its own, the hooks come in turns (`tick`, see turns())
+    { name: "oCNpc::ProcessNpc", tick: true },
     { name: "oCSpawnManager::DeleteNpc", place: "oCSpawnManager::DeleteNpc", this: "spawnManager", args: ["npc:0"], result: "void", must: true },
 ];
 
@@ -436,7 +440,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             if (s.external !== undefined && !watch(s.external, hooked ? (args, result) => fromScripts(s, args, result) : null)) continue;
             if (s.place !== undefined && !wrap(s.place, hooked ? (self, args, original) => fromPlace(s, self, args, original) : null)) continue;
             s.on = hooked;
-            if (hooked) log(`the hook of ${s.name} runs when the game ${s.external ? `calls ${s.external}` : s.place ? "does the same" : s.event === "key:down" ? "gets a key" : "opens the loading screen"}`);
+            if (hooked) log(`the hook of ${s.name} runs ${s.tick ? "for the characters near the hero" : `when the game ${s.external ? `calls ${s.external}` : s.place ? "does the same" : s.event === "key:down" ? "gets a key" : "opens the loading screen"}`}`);
         }
     }
 
@@ -627,6 +631,43 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
         return false;
     }
 
+    /// In every frame of the plugins, after they have run: the hooks of oCNpc::ProcessNpc for the hero and the characters around him. The
+    /// original does it for each of them in every frame; here one of them has its turn after HERO_MS or OTHER_MS, and no more begin when
+    /// TICK_MS of the frame are over (the hero is always the first). `every` ms for the hero, 0: not at all
+    const HERO_MS = 100, OTHER_MS = 300, TICK_MS = 4, FAULTS = 3;
+    const turnAt = new Map();                                // a character -> its last turn
+    let faults = 0, tickOwed = 0;
+    function turns(every = HERO_MS) {
+        const s = byName.get("oCNpc::ProcessNpc");
+        if (s === undefined || !s.on || every <= 0 || !objects.inFrame || objects.hasHero && !objects.hasHero()) return;
+        const begin = clock();
+        // a turn that has taken long is paid back in the next frames
+        if (tickOwed > 0) { tickOwed -= TICK_MS; return; }
+        for (const ptr of objects.inFrame()) {
+            const c = objects.character(ptr);
+            if (!isCharacter(c) || c.dead === true || c.health <= 0) continue;
+            const key = c.serial === undefined ? c.id : c.serial, last = turnAt.get(key), hero = c.isPlayer === true;
+            if (last !== undefined && begin - last < (hero ? every : Math.max(OTHER_MS, every))) continue;
+            if (clock() - begin >= TICK_MS) break;
+            turnAt.set(key, begin);
+            const at = clock();
+            guarded(s.name, undefined, () => {
+                try {
+                    union.call(s.address, ptr);
+                } catch (e) {
+                    // one character may be in a state that is not here; the same again and again is a function that does not work
+                    if (++faults >= FAULTS || /too long/i.test(e.message)) throw e;
+                    log(`the hook of ${s.name} for ${c.name || c.instance || "a character"} has stopped: ${e.message}`);
+                }
+            });
+            ++s.used;
+            s.calls = (s.calls || 0) + 1;
+            s.ms = (s.ms || 0) + clock() - at;
+        }
+        tickOwed = Math.max(0, clock() - begin - TICK_MS);
+        if (turnAt.size > 300) for (const [k, t] of turnAt) if (begin - t > 5000) turnAt.delete(k);
+    }
+
     /// game:loading {world, gameStart, picture}: the hooks of oCGame::OpenLoadscreen may put another picture into the window
     function loading(e) {
         const s = byName.get("oCGame::OpenLoadscreen");
@@ -689,7 +730,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     }
 
     return {
-        define, refresh, stop, isServed, loading, key, nextFrame,
+        define, refresh, stop, isServed, loading, key, nextFrame, turns,
         /// the armor that the hero wears, for Mdl_SetVisualBody (lib/armor.js)
         armor,
         /// {name, on, used} of every place

@@ -101,6 +101,7 @@ the same. When a plugin has hooked one of them (`union.isPatched` at its begin),
 | `oCNpc::ChangeAttribute` | an attribute changes (a hit, `Npc_ChangeAttribute`, a trap...; `Npc::changeAttribute`): a hook may give another value to the original. The changes of the mods themselves (`setHealth`, `heal`, the network) are not given to it |
 | `oCNpc::AssessEnemy_S` | a character notices its enemy (the perception `PERC_ASSESSENEMY`, `Npc::perceptionProcess`) |
 | `oCGame::OpenLoadscreen` | the loading screen opens (`game:loading`): `gameStart` is 0 as in the original for every loading in the game (a new game, a savegame, another world), it is 1 only at the start of the program. The picture that a hook puts into `load_screen` is shown |
+| `oCNpc::ProcessNpc` | the work of a character in every frame of the original. Here the hooks are called in the frames of the plugins, in turns: the hero every 100 ms, the living characters near it (30 m) every 300 ms, about 4 ms of a frame at most (a longer turn is paid back in the next frames). New Balance does its poisons, burning, frost, stuns and regeneration there. `[Union] iProcessNpcMs` is the time for the hero in ms, 0 turns it off |
 | `oCNpc::OnDamage`, the attributes in `oCNpc::OnDamage_Hit` | a hit (`combat:hit`, `combat:attributes`), see above |
 
 The questions (`IsHostile`, `CanSense`, `FreeLineOfSight`, `IsMonster`), the functions of the scripts and the places that the game comes to in every frame while they last (the messages of the AI, `EV_*`) get 3 ms of a frame together, and only for the characters within 45 m of the hero (the original engine runs the AI only of the near ones); after that the game does them itself in that frame, as without the plugins. An answer to the same question holds 250 ms, 2 s when it is about the character alone (`IsMonster`). The fields of an item that the plugins get are written in every call: a plugin changes its flags itself. When the hooks have let the game do a message of the AI, the same character comes to them again after 1 s. The game does a message of the AI also when a hook has done it itself (the hook needs the animations of the model of the old engine, which are not here); its result tells whether the message is over. For the hero the log tells what a hook of putting on did with the work of the game and which functions of the engine it called. A hook that asks `oCNpc::CanUse` itself (outside of the place of the game) gets the answer of the original engine: the conditions of the item against the attributes, the circle of a rune against the magic. Every 5 s the log tells how long the hooks took (`the hooks of the plugins took ...`) when it was much.
@@ -118,6 +119,14 @@ the game does not have (a message of the AI, a spell, a damage descriptor, an in
 the fields of the original (`objects` of `lib/sites.js`, from the headers of gothic-api), with the table of the virtual functions of their class.
 A place of the game itself (a savegame, a dialog) has no character: the object of the function is the one of the engine (the game, its manager). The hooks that the game
 does not ask yet are in the state of a plugin with the names of their functions (`missing: oCNpc::EV_DrawWeapon, ...`), the log has all of them once.
+
+### Effects and animations of the plugins
+
+`oCVisualFX::CreateAndPlay` with a character as the origin: the game plays the effect with `Wld_PlayEffect` (`lib/scriptfx.js`). A mod can call
+only functions of the scripts, so two small ones are compiled into the scripts of the game when they are loaded. The same effect of a character
+is not begun again within a second, at most 4 begin in a frame, and all of them with a name are stopped 15 s after the last one has begun. The plugin gets 0
+instead of an object. An effect at a place without a character is not played. `zCEventManager::OnMessage` plays the animation of an
+`oCMsgConversation` with `EV_PLAYANI`; the other messages of the plugins are dropped, as the game has its own AI.
 
 ### The files of the engine
 

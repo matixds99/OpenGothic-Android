@@ -27,6 +27,7 @@ function machine(sc, externals = {}) {
     const ref = (s, at) => ({ s, at, inst: (syms[s].flags & F.MEMBER) ? current : null });
     const load = (e) => {
         if (!("s" in e)) return e.v;
+        if (e.s === -1) return e.held;                        // an instance that call() has got
         const s = syms[e.s];
         if (s.flags & F.MEMBER) {
             if (e.inst === null) throw new Error(`no instance for ${s.name}`);
@@ -46,7 +47,7 @@ function machine(sc, externals = {}) {
     const pop = () => { if (!stack.length) throw new Error("the stack is empty"); return stack.pop(); };
     const popInt = () => {
         const e = pop();
-        if ("s" in e && syms[e.s].type === T.FLOAT && !(syms[e.s].flags & F.MEMBER)) return values[e.s][e.at];
+        if ("s" in e && e.s !== -1 && syms[e.s].type === T.FLOAT && !(syms[e.s].flags & F.MEMBER)) return values[e.s][e.at];
         return num(e);
     };
     let steps = 0;

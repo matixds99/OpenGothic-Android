@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.52: trucizny, podpalenie i zamrożenie z New Balance
+
+Samo JS, bez nowego APK.
+
+- Hak `oCNpc::ProcessNpc`: w oryginale działa dla każdej postaci w każdej klatce i tam New Balance liczy trucizny, krwawienie, podpalenie,
+  zamrożenie, ogłuszenie i regenerację. Teraz wtyczki są pytane po kolei: bohater co 100 ms, żywe postacie w pobliżu co 300 ms, najwyżej
+  około 4 ms w klatce. `[Union] iProcessNpcMs` zmienia czas dla bohatera, 0 wyłącza hak.
+- Efekty wtyczek na postaciach (`oCVisualFX::CreateAndPlay`) odtwarza gra przez `Wld_PlayEffect`.
+- Animacje, które wtyczka wysyła postaci (`zCEventManager::OnMessage` z `EV_PLAYANI`), są odtwarzane.
+- Odpowiedzi dla `zCVob::GetTrafoModelNodeToWorld` i kopiowania `oSDamageDescriptor`.
+- Jeszcze nie działa: spowolnienie samych animacji przez zamrożenie (prędkość modelu wymaga nowego APK).
+
 ### 0.9.51: nazwy i obrazki przedmiotów w oknach New Balance
 
 - Nazwy: pola klas skryptów (`C_ITEM.NAME`, `C_NPC.ID`...) mają po wczytaniu gry miejsca z klas OpenGothic, a nie z oryginalnego silnika.
