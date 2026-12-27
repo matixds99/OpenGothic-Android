@@ -154,7 +154,7 @@ function onlyOwnConditions(npc, item) {
 
 const SAVES = new Set(["CGameManager::Write_Savegame", "oCSavegameManager::SetAndWriteSavegame"]);
 
-function createHooks({ union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false }) {
+function createHooks({ union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, beasts = null }) {
     const { functions, fields, objects: layouts = {} } = SITES[gothic] || { functions: {}, fields: {} };
     // a __fastcall (the object in ECX, the first argument in EDX) needs union.callFast
     const canFast = union.version >= 6 && typeof union.callFast === "function";
@@ -486,6 +486,9 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
         const r = fromPlaceOf(s, self, args, original);
         // the game answers oCNpc::CanUse itself (no hook, or the hooks are skipped): a no only for the numbers of a mod is a yes
         if (r === undefined && s.name === "oCNpc::CanUse" && onlyOwnConditions(self, args[0]) && (original(Array.from(args)) | 0) === 0) return 1;
+        // a monster that the game could not let put its fists away, or take its club (lib/beasts.js)
+        const failed = beasts === null ? undefined : s.name === "oCNpc::EV_RemoveWeapon" ? beasts.removeFailed : s.name === "oCNpc::EV_DrawWeapon" ? beasts.drawFailed : undefined;
+        if (failed !== undefined && beasts.isBeast(self) && ((r === undefined ? original(Array.from(args)) : r) | 0) === 0 && failed(self)) return 1;
         return r;
     }
     function fromPlaceOf(s, self, args, original) {

@@ -1,0 +1,34 @@
+// The functions of the engine that the game does for a mod only through its scripts (Npc_CanSeeNpc, AI_StandUpQuick...). A mod cannot call
+// a function of the engine by its name, so small functions of Daedalus are put into the scripts of the game when they are loaded
+// (lib/autorun.js, as the ones of lib/scriptfx.js), and JavaScript calls them.
+"use strict";
+
+// name -> [what it gives, its parameters, its code, the functions of the engine that it needs]
+const CALLS = {
+    UNION_CAN_SEE: ["int", "var C_NPC a, var C_NPC b", "return Npc_CanSeeNpc(a, b);", ["NPC_CANSEENPC"]],
+    UNION_FREE_LOS: ["int", "var C_NPC a, var C_NPC b", "return Npc_CanSeeNpcFreeLOS(a, b);", ["NPC_CANSEENPCFREELOS"]],
+    UNION_STAND_UP: ["void", "var C_NPC a", "AI_StandUpQuick(a);", ["AI_STANDUPQUICK"]],
+    UNION_SEND_PERC: ["void", "var C_NPC a, var int perc, var C_NPC b, var C_NPC c", "Npc_SendPassivePerc(a, perc, b, c);", ["NPC_SENDPASSIVEPERC"]],
+    UNION_TALENT_VALUE: ["void", "var C_NPC a, var int talent, var int value", "Npc_SetTalentValue(a, talent, value);", ["NPC_SETTALENTVALUE"]]
+};
+
+/// the functions for the scripts that are being loaded, "" for the ones that they cannot have. `sc`: the Script of compiler.js
+function callScript(sc) {
+    if (sc.find("C_NPC") === null) return "";
+    return Object.entries(CALLS).filter(([name, [, , , needs]]) => sc.find(name) === null && needs.every(n => sc.find(n) !== null))
+        .map(([name, [type, args, code]]) => `func ${type} ${name}(${args}) { ${code} };`).join("\n");
+}
+
+function createScriptCalls({ scripts, log }) {
+    const broken = new Set();
+    /// what the function gives, undefined when the scripts do not have it
+    return function call(name, ...args) {
+        if (broken.has(name) || typeof scripts.call !== "function") return undefined;
+        if (scripts.symbol(name) === null) return undefined;
+        try { const r = scripts.call(name, ...args); return r === undefined ? null : r; }
+        catch (e) { broken.add(name); log(`${name} is not called any more: ${e.message}`); return undefined; }
+    };
+}
+
+exports.callScript = callScript;
+exports.createScriptCalls = createScriptCalls;

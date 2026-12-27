@@ -5,6 +5,20 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.54: wilki i inne potwory z New Balance walczą
+
+Samo JS, bez nowego APK. W grze jeszcze niesprawdzone.
+
+- Potwory zaczynają w New Balance z podniesionymi łapami (`Npc_SetToFistMode`), a ich pierwszy stan (`ZS_MM_AllScheduler`) zaczyna się od
+  `AI_RemoveWeapon`. Zwierzę nie ma animacji chowania łap, więc OpenGothic czekał na nią bez końca: stan wilka się nie zaczynał, wilk nic
+  nie widział i nie oddawał ciosów. Teraz potwór opuszcza łapy od razu, jak w oryginale (`lib/beasts.js`). Działa też w starych zapisach.
+- Hak `EV_RemoveWeapon` nie jest już pytany bez przerwy dla każdego stojącego tak zwierzęcia (do 219 ms na 5 s w jednym z logów).
+- W logu są linie `[monster]`: kto ma cel i kto atakuje, w jakim stanie i z jaką bronią.
+- Nowe odpowiedzi silnika dla wtyczek: `oCNpc::CanSee`, `StandUp`, `CreatePassivePerception`, `SetTalentValue`, `HasInHand`, `Equip`,
+  `EquipItem`, `EquipWeapon`, `EquipArmor`, `UnequipItem`, `oCAniCtrl_Human::IsStanding`, `GetWeaponString` oraz `SummonNpc`, `SpawnNpc`
+  i `DeleteNpc` menedżera postaci (przywołania). Zbroi bohatera wtyczka tą drogą nie zdejmie.
+- `lib/scriptcalls.js`: małe funkcje Daedalusa, przez które JS woła funkcje gry dostępne tylko dla skryptów.
+
 ### 0.9.53: obrazki w oknie alchemii i run
 
 Samo JS. Obrazki wymagają APK z 0.9.51 lub nowszego.

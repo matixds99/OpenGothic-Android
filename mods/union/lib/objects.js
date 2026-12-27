@@ -19,7 +19,7 @@ const NEAR = 3000, SOME = 4, EVERY = 500;                    // cm around the he
 
 /// `game` has the objects of the game: {player, npcs, focus}. `makeText(ptr, text)` makes a zSTRING, `textOf(ptr)` reads one,
 /// `symbol(name)` looks into the scripts, `weaponMode(who)` is oCNpc::fmode, `effect(name, from, to)` lets the game play an effect (lib/scriptfx.js)
-function createObjects({ itemData = null, setText = null, union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log, sound, nameOf, effect = () => false }) {
+function createObjects({ itemData = null, setText = null, union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log, sound, nameOf, effect = () => false, script = () => undefined, spawn = () => null }) {
     const { fields, vtables, classes, functions, own, variables, silent, empty, animations } = tables[gothic];
     const N = fields.oCNpc, I = fields.oCItem, G = fields.oCGame, W = fields.oCWorld, V = fields.oCNpcInventory, M = fields.oCMobInter;
     const u32 = union.u32, f32 = union.f32;
@@ -72,6 +72,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     }
 
     // --- the things
+    // the animations of a character that stands, with any weapon and way of walking
+    const STANDING = /^S_(FIST|1H|2H|BOW|CBOW|MAG)?(RUN|WALK|SNEAK)$/i;
     const TALENT_MAGE = 7, ITM_CAT_ARMOR = 1 << 4, WEAR_TORSO = 1, ITEM_ACTIVE = 1 << 30;
     const bags = new Map();                                  // "owner instance" -> {ptr, item, owner}
     const items = new Map();                                 // address -> {instance, owner, count}
@@ -737,6 +739,78 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         });
         answer("oCNpc_States::GetStateInfo", "", (self, at) => { const c = character(self - N.state); return give(at, c && c.state || ""); });
         // the character uses a mob (the game tells its scheme)
+        // --- 0.9.54: what a character does and sees, through the scripts of the game (lib/scriptcalls.js) and the functions of a character
+        const stands = c => c.dead !== true && c.unconscious !== true && (!c.animation || (c.animation() || []).some(a => STANDING.test(String(a[0]))));
+        answer("oCAniCtrl_Human::IsStanding", "", self => { const c = character(u32(self + fields.oCAniCtrl_Human.npc)); return bool(c && stands(c)); });
+        // NPC_WEAPON_NONE, FIST, DAG, 1HS, 2HS, BOW, CBOW, MAG
+        answer("oCAniCtrl_Human::GetWeaponString", "", (at, mode) => give(at, ["", "FIST", "DAG", "1H", "2H", "BOW", "CBOW", "MAG"][mode] || ""));
+        answer("oCNpc::CanSee", "", (self, vob, anywhere) => {
+            const a = character(self), b = character(vob);
+            if (!a || !b) return bool(a);                    // a thing: the game has no question for it
+            const r = script(anywhere !== 0 ? "UNION_FREE_LOS" : "UNION_CAN_SEE", a, b);
+            return r === undefined ? 1 : bool(r);
+        });
+        const stoodUp = new Map();
+        answer("oCNpc::StandUp", "", self => {
+            // the hooks of EV_StandUp may call it again: only a character that does not stand, and not again at once
+            const c = character(self), now = Date.now();
+            if (!c || c.dead === true || c.unconscious === true || stands(c) || usesMob(c) || now - (stoodUp.get(self) || 0) < 1000) return 0;
+            stoodUp.set(self, now);
+            ++acts;
+            script("UNION_STAND_UP", c);
+            return 0;
+        });
+        answer("oCNpc::CreatePassivePerception", "", (self, perception, other, victim) => {
+            const c = character(self);
+            if (c && perception > 0 && perception < 33) script("UNION_SEND_PERC", c, perception | 0, character(other) || c, character(victim) || c);
+            return 0;
+        });
+        answer("oCNpc::SetTalentValue", "", (self, talent, value) => { const c = character(self); if (c && ++acts) script("UNION_TALENT_VALUE", c, talent | 0, value | 0); return 0; });
+        const inHand = (c, name) => name !== "" && (c.weaponState === 2 || c.weaponState === 3 ? sameName({ instance: c.weaponItem || "" }, name) : c.weaponState === 4 || c.weaponState === 5 ? sameName({ instance: c.rangedItem || "" }, name) : false);
+        answer("oCNpc::HasInHand", "(int)", (self, index) => { const c = character(self); return bool(c && inHand(c, nameOf(index | 0))); });
+        answer("oCNpc::HasInHand", "zCVob", (self, vob) => { const c = character(self), i = items.get(vob); return bool(c && i !== undefined && inHand(c, i.instance)); });
+        // a thing is put on when it is not worn, and taken off when it is active. The armor of the hero is never taken off here: the scripts
+        // of a mod do it with their own functions, a plugin only puts it on again after (his clothes were gone so once)
+        const putOn = (self, item) => {
+            const c = character(self), i = items.get(item);
+            if (c && i !== undefined && c.useItem && !wears(c, i.instance) && ++acts) c.useItem(i.instance);
+            return 0;
+        };
+        const takeOff = (self, item) => {
+            const c = character(self), i = items.get(item);
+            if (c && i !== undefined && c.useItem && wears(c, i.instance) && !(c.isPlayer === true && sameName({ instance: c.armor || "" }, i.instance)) && ++acts) c.useItem(i.instance);
+            return 0;
+        };
+        const active = item => (u32(item + I.flags) & ITEM_ACTIVE) !== 0;
+        answer("oCNpc::EquipItem", "", putOn);
+        answer("oCNpc::UnequipItem", "", takeOff);
+        for (const n of ["oCNpc::Equip", "oCNpc::EquipWeapon", "oCNpc::EquipArmor"]) answer(n, "", (self, item) => active(item) ? takeOff(self, item) : putOn(self, item));
+        // the characters that a plugin calls into the world (the summoned ones of a spell) and sends away
+        let calls = 0, callsAt = 0;
+        const summon = (index, x, y, z) => {
+            const name = nameOf(index | 0), now = Date.now();
+            if (now - callsAt > 10000) { callsAt = now; calls = 0; }
+            if (name === "" || ![x, y, z].every(Number.isFinite) || ++calls > 40) return null;
+            const c = spawn(name, x, y, z, 0);
+            if (c === null || c === undefined) { log(`${name} is not called into the world: the game does not know it`); return null; }
+            ++acts;
+            log(`a plugin calls ${name} into the world`);
+            return c;
+        };
+        const summoned = c => { if (c === null) return 0; const p = npcObject(c); paint(c, true); collectLater.add(p); return p; };
+        answer("oCSpawnManager::SummonNpc", "", (self, index, at) => at === 0 ? 0 : summoned(summon(index, f32(at), f32(at + 4), f32(at + 8))));
+        answer("oCSpawnManager::SpawnNpc", "(int", (self, index, point) => {
+            const h = character(heroPtr), wp = textOf(point), c = h ? summon(index, h.x, h.y, h.z) : null;
+            if (c !== null && wp !== "" && c.teleport) c.teleport(wp);
+            return summoned(c);
+        });
+        // a character that is in the world already is put to another place
+        answer("oCSpawnManager::SpawnNpc", "(oCNpc *", (self, who, at) => {
+            const c = character(who);
+            if (c && at !== 0 && c.isPlayer !== true && c.setPosition && ++acts) c.setPosition(f32(at), f32(at + 4), f32(at + 8));
+            return 0;
+        });
+        answer("oCSpawnManager::DeleteNpc", "", (self, who) => { const c = character(who); if (c && c.isPlayer !== true && c.remove && ++acts) c.remove(); return 0; });
         answer("oCNpc::InMobInteraction", "", self => bool(usesMob(character(self))));
         // is the mob free for the character: the game asks the hooks of a mob (lib/hooks.js `this: "mob"`) only when it has found a free
         // place on it for the character, or when the character is on it already (the tables of alchemy of New Balance ask it in

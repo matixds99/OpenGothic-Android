@@ -79,6 +79,7 @@ WANTED = {
     "oCNpc::SetTalentSkill": "", "oCNpc::RemoveFromSlot": "zSTRING", "oCNpc::PutInSlot": "zSTRING", "oCNpc::CanUse": "", "oCNpc::TurnToEnemy": "", "oCNpc::StopFaceAni": "", "oCNpc::BeamTo": "", "zCModel::GetAniFromAniID": "", "zCModel::IsAniActive": "", "zCWorld::GetActiveSkyControler": "", "CGameManager::MenuEnabled": "", "vidGetFPSRate": "", "oCNpc::AssessQuietSound_S": "", "oCNpc::AssessFightSound_S": "", "oCItemContainer::GetContents": "", "zCVob::SetSleeping": "", "oCViewStatusBar::oCViewStatusBar": "(void)", "oCViewStatusBar::Init": "", "oCZoneMusic::GetHerostatus": "",
     "zCInput_Win32::GetMouseButtonPressedLeft": "", "zCInput_Win32::GetMousePos": "", "zCInput_Win32::GetMouseButtonPressedRight": "", "oCNpc_States::StartAIState": "", "zCVob::SetVisual": "zCVisual *",
     "zCBspLeaf::zCBspLeaf": "",
+    "oCNpc::Equip": "", "oCNpc::EquipItem": "", "oCNpc::EquipWeapon": "", "oCNpc::EquipArmor": "", "oCNpc::UnequipItem": "", "oCNpc::StandUp": "", "oCNpc::CanSee": "", "oCNpc::CreatePassivePerception": "", "oCNpc::HasInHand": "", "oCNpc::SetTalentValue": "", "oCAniCtrl_Human::IsStanding": "", "oCAniCtrl_Human::GetWeaponString": "", "oCSpawnManager::SummonNpc": "", "oCSpawnManager::SpawnNpc": "", "oCSpawnManager::DeleteNpc": "",
     "oCWorldTimer::GetTimeString": "", "oCWorldTimer::GetDay": "", "oCWorldTimer::GetTime": "", "zCParser::CallFunc": "", "zCParser::SetInstance": "", "oCInformationManager::GetInformationManager": "", "oCInformationManager::HasFinished": "",
 }
 

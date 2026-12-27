@@ -18,6 +18,7 @@ const { createSettings, rowsOf, valueOf } = require("./lib/addons/common.js");
 const { createAutorun } = require("./lib/autorun.js");
 const { itemScript } = require("./lib/itemdata.js");
 const { effectScript } = require("./lib/scriptfx.js");
+const { callScript } = require("./lib/scriptcalls.js");
 const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
 const { createCamera } = require("./lib/camera.js");
@@ -245,7 +246,7 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => e.name === "GAME" ? [itemScript(sc), effectScript(sc)] : "" });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => e.name === "GAME" ? [itemScript(sc), effectScript(sc), callScript(sc)] : "" });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) { autorun = null; return; }
     plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
@@ -587,9 +588,20 @@ function keepArmor() {
     });
 }
 
+/// AI_RemoveWeapon of a monster that has only its fists up: they are away at once, there is no animation for it (lib/beasts.js)
+let freesFists = false, tellsFights = false;
+function freeFists() {
+    if (!freesFists) freesFists = watchScripts("AI_RemoveWeapon", args => { if (runtime !== null) runtime.beasts.ordered(args[0]); return undefined; });
+    if (!tellsFights) {
+        tellsFights = watchScripts("Npc_SetTarget", args => { if (runtime !== null) runtime.beasts.fights("has a target", args[0], args[1]); return undefined; }) &&
+            watchScripts("AI_Attack", args => { if (runtime !== null) runtime.beasts.fights("attacks", args[0]); return undefined; });
+    }
+}
+
 function frame(dt) {
     if (runtime === null || typeof world === "undefined") return [];
     keepArmor();
+    freeFists();
     if (pluginCamera !== null) pluginCamera.frame();
     { const h = hero(); if (h !== null && typeof h.armor === "string") heroArmor = h.armor; }
     // the questions of the game to the hooks (IsHostile, CanSense...) are asked again in every frame

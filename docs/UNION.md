@@ -128,6 +128,13 @@ is not begun again within a second, at most 4 begin in a frame, and all of them 
 instead of an object. An effect at a place without a character is not played. `zCEventManager::OnMessage` plays the animation of an
 `oCMsgConversation` with `EV_PLAYANI`; the other messages of the plugins are dropped, as the game has its own AI.
 
+The other functions of the engine that only the scripts can call go the same way (`lib/scriptcalls.js`): `oCNpc::CanSee`, `StandUp`,
+`CreatePassivePerception`, `SetTalentValue`. `SummonNpc`, `SpawnNpc` and `DeleteNpc` use `npcs.spawn` and `remove()` of a character.
+
+A monster of a mod begins with `Npc_SetToFistMode` and may be told to put its weapon away (`AI_RemoveWeapon`). Its model has no animation
+for it, and the game would wait for ever, so `lib/beasts.js` takes the fists down at once, as the original engine does. The queue of its AI
+is emptied by that (`setPuppet`); what the script orders after `AI_RemoveWeapon` stays. `[monster]` in the log tells the targets and fights.
+
 ### The files of the engine
 
 A plugin makes a file of the engine (`zfactory->CreateZFile(name)`, `new zFILE_VDFS(name)`, a `zFILE_FILE` on its stack) and asks
