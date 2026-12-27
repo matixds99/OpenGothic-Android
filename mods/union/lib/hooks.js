@@ -9,6 +9,7 @@ const ESCAPE = 0x01;                                      // DIK_ESCAPE
 
 const SITES = require("./sites.js");
 const { createArmor } = require("./armor.js");
+const { entryOf } = require("./calls.js");
 
 /// How the game reaches a function of the engine:
 ///  external  the function of the scripts (scripts.watch); `self` is the place of the object among its arguments, `args` the arguments
@@ -45,6 +46,10 @@ const CALLS = [
     { name: "oCNpc::EquipItem", place: "oCNpc::EquipItem", args: ["item:0"], result: "void" },
     { name: "oCNpc::CanUse", place: "oCNpc::CanUse", args: ["item:0"], result: "bool" },
     { name: "oCNpc::AssessEnemy_S", place: "oCNpc::AssessEnemy_S", args: ["npc:0"], result: "bool" },
+    { name: "oCNpc::AssessPlayer_S", place: "oCNpc::AssessPlayer_S", args: ["npc:0"], result: "bool" },
+    { name: "oCNpc::AssessBody_S", place: "oCNpc::AssessBody_S", args: ["npc:0"], result: "bool" },
+    // a blow lands: is the target in front of the one who strikes
+    { name: "oCNpc::IsInFightFocus", place: "oCNpc::IsInFightFocus", args: ["npc:0"], result: "bool" },
     { name: "oCNpc::Equip", place: "oCNpc::Equip", args: ["item:0"], result: "void", parts: ["oCNpc::EquipItem", "oCNpc::UnequipItem"] },
     { name: "oCNpc::EquipArmor", place: "oCNpc::EquipArmor", args: ["item:0"], result: "void", parts: ["oCNpc::EquipItem"] },
     { name: "oCNpc::EquipWeapon", place: "oCNpc::EquipWeapon", args: ["item:0"], result: "void", parts: ["oCNpc::EquipItem"] },
@@ -154,10 +159,11 @@ function onlyOwnConditions(npc, item) {
 
 // what the game does for a plugin that knocks out or kills a character itself
 const FALLS = new Set(["oCNpc::ChangeAttribute", "oCNpc::DropUnconscious", "oCNpc::DoDie"]);
+const REACH = "oCNpc::GetFightRange", FIGHT_RANGE = "oCNpc::SetFightRange";
 const SAVES = new Set(["CGameManager::Write_Savegame", "oCSavegameManager::SetAndWriteSavegame"]);
 
-function createHooks({ union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, beasts = null }) {
-    const { functions, fields, objects: layouts = {} } = SITES[gothic] || { functions: {}, fields: {} };
+function createHooks({ union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null }) {
+    const { functions, fields, calls = {}, objects: layouts = {} } = SITES[gothic] || { functions: {}, fields: {} };
     // a __fastcall (the object in ECX, the first argument in EDX) needs union.callFast
     const canFast = union.version >= 6 && typeof union.callFast === "function";
     const sites = CALLS.filter(c => functions[c.name] !== undefined && (functions[c.name][3] !== 1 || canFast))
@@ -397,7 +403,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     }
 
     /// a call of a function of the engine: a __fastcall has its first argument in EDX
-    const callOf = (s, self, values) => s.fast ? union.callFast(s.address, self, values.length > 0 ? values[0] : 0, ...values.slice(1)) : union.call(s.address, self, ...values);
+    const callOf = (s, self, values) => s.fast ? union.callFast(s.entry || s.address, self, values.length > 0 ? values[0] : 0, ...values.slice(1)) : union.call(s.entry || s.address, self, ...values);
     /// the places of 4 bytes on the stack, and what the answer of the original gets: (this, EDX, ...) for a __fastcall
     const howOf = s => s.fast ? { args: Math.max(0, s.places - 1), fastcall: true } : { args: s.places };
     const givenOf = (s, a) => s.fast && s.places === 0 ? a.slice(0, 1) : a;
@@ -440,8 +446,10 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
 
     /// The places that a plugin has hooked now: the game asks them. Again after every change of the code of the plugins
     function refresh() {
+        if (!reaching && gothic === "G2" && objects.reachOf && originalReach()) reaching = wrap(REACH, fightRange);
         for (const s of sites) {
-            const hooked = union.isPatched(s.address, 5);
+            s.entry = entryOf(union, gothic, s.name, s.address);
+            const hooked = s.entry !== s.address || union.isPatched(s.address, 5);
             if (hooked === s.on) continue;
             if (s.external !== undefined && !watch(s.external, hooked ? (args, result) => fromScripts(s, args, result) : null)) continue;
             if (s.place !== undefined && !wrap(s.place, hooked ? (self, args, original) => fromPlace(s, self, args, original) : null)) continue;
@@ -451,6 +459,22 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     }
 
     const isCharacter = c => c !== null && typeof c === "object" && c.valid !== false;
+
+    /// oCNpc::GetFightRange, a place of the game itself: how far a blow of the character reaches. The game adds FIGHT_RANGE_BASE of both
+    /// characters; the original counts to the box of the target, and a plugin may change the ranges of a character (objects.reachOf)
+    let reaching = false;
+    const reaches = new Set();
+    function fightRange(self, [target, def, walking]) {
+        if (!isCharacter(self) || !isCharacter(target)) return undefined;
+        const reach = guarded(REACH, undefined, () => objects.reachOf(self, target, walking !== 0));
+        if (reach === undefined) return undefined;
+        if (walking === 0 && reaches.size < 24 && (self.isPlayer === true || target.isPlayer === true)) {
+            const name = c => c.isPlayer === true ? "the hero" : c.name || c.instance, weapon = self.weaponState === 2 || self.weaponState === 3 ? self.weaponItem : "the fists";
+            const key = `${name(self)} ${weapon} ${name(target)}`;
+            if (!reaches.has(key)) { reaches.add(key); log(`[range] ${name(self)} (${weapon}) reaches ${name(target)} at ${reach} cm, as in the original engine (the game: ${def})`); }
+        }
+        return reach;
+    }
 
     /// the original of a call: the same arguments
     const same = values => a => values.every((v, i) => v === (a[i] >>> 0));
@@ -742,10 +766,12 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     }
 
     /// a change of the code of a plugin at a place that the game asks
-    const isServed = ([address, size]) => sites.some(s => s.on && address < s.address + 5 && address + size > s.address);
+    const isServed = ([address, size]) => sites.some(s => s.on && address < s.address + 5 && address + size > s.address) || Object.keys(calls).some(name => address < calls[name] + 5 && address + size > calls[name] && (reaching && name.startsWith(FIGHT_RANGE) || sites.some(s => s.on && s.name === name)));
 
     /// the process of the plugins has stopped: the game does not ask any more
     function stop() {
+        if (reaching) wrap(REACH, null);
+        reaching = false;
         for (const s of sites) {
             if (s.on && s.external !== undefined) watch(s.external, null);
             if (s.on && s.place !== undefined) wrap(s.place, null);

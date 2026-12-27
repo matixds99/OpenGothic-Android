@@ -16,6 +16,7 @@ SITES = {
     "oCGame::OpenLoadscreen": "",
     "oCNpc::GetAttitude": "", "oCNpc::GetPermAttitude": "", "oCNpc::IsDead": "", "oCNpc::CanSee": "", "oCNpc::GetTalentSkill": "",
     "oCNpc::GetTrueGuild": "", "oCNpc::EquipItem": "", "oCNpc::CanUse": "", "oCNpc::AssessEnemy_S": "",
+    "oCNpc::AssessPlayer_S": "", "oCNpc::AssessBody_S": "", "oCNpc::IsInFightFocus": "",
     "oCNpc::Equip": "", "oCNpc::EquipArmor": "", "oCNpc::EquipWeapon": "", "oCNpc::EquipFarWeapon": "", "oCNpc::UnequipItem": "",
     "oCNpc::AddItemEffects": "", "oCNpc::RemoveItemEffects": "", "oCNpc::ChangeAttribute": "",
     "oCNpc::IsHostile": "", "oCNpc::CanSense": "", "oCNpc::FreeLineOfSight": "(class zCVob *)", "oCNpc::IsMonster": "",
@@ -38,6 +39,10 @@ SITES = {
     "oCNpc::EV_EquipItem": "", "oCMobInter::InterruptInteraction": "", "oCSpawnManager::DeleteNpc": "",
     "CGameManager::HandleEvent": "", "oCGame::HandleEvent": "", "oCGame::CallScriptStartup": "",
 }
+# Union can change the calls of a function in the program instead of its begin (Hook_CallPatch, all of them): one CALL of the program for each
+# function that is hooked so, found with `objdump -d` of Gothic2.exe 2.6 (fix). None for Gothic 1 yet
+CALLS = {"G2": {"oCNpc::AssessPlayer_S": 0x75E13D, "oCNpc::AssessEnemy_S": 0x75E151, "oCNpc::AssessBody_S": 0x75E177,
+                "oCNpc::SetFightRangeBase": 0x6A5528, "oCNpc::SetFightRangeFist": 0x6AAB48, "oCNpc::SetFightRangeG": 0x6A554D}, "G1": {}}
 # the objects that are made for the hooks (lib/hooks.js): the fields of the class itself, its size and its table of virtual functions.
 # The fields of the base zCEventMessage (subType) are in its own row
 OBJECTS = {
@@ -171,6 +176,8 @@ def main():
             fast = ", 1" if "__fastcall" in s else ""
             text.append(f'        "{name}": [0x{a:X}, {api_args(s)}, "{args}"{fast}],')
         text.append("    },")
+        text.append("    // a CALL of the function in the program: a plugin may change the calls and not the begin of the function")
+        text.append("    calls: { " + ", ".join(f'"{n}": 0x{a:X}' for n, a in CALLS[key].items()) + " },")
         fields = []
         for cls, names in FIELDS.items():
             header = open(next(os.path.join(here, "API", f) for f in os.listdir(os.path.join(here, "API"))

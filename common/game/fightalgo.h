@@ -66,6 +66,11 @@ class FightAlgo final {
 
     static bool   angleTest(const Npc& npc, const Npc& tg, float cosMax);
     static float  weaponRange(GameScript &owner,const Npc &npc);
+    float         reachOf(const Npc& npc, const Npc& tg, float reach, int g) const;
+
+    // what the mods have said about the reach (reachOf): asked again after a moment, the AI asks many times in a frame
+    struct Reach { const Npc* tg = nullptr; int ws = 0, asked = 0, reach = 0; uint64_t time = 0; };
+    mutable Reach       reach[2];
 
     zenkit::FightAiMove queueId = zenkit::FightAiMove::NOP;
     Action              tr   [MV_MAX]={};

@@ -5,8 +5,12 @@
 #include "game/definitions/fightaidefinitions.h"
 #include "world/objects/npc.h"
 #include "world/objects/item.h"
+#include "world/world.h"
+#include "scripting/engineplace.h"
 #include "gothic.h"
 #include "serialize.h"
+
+static Scripting::Place fightRangePlace("oCNpc::GetFightRange","npc,int,int");
 
 // According to Gothic1 scripts:
 // W  - Weapon Range (FIGHT_RANGE_FIST * 3)
@@ -258,7 +262,25 @@ float FightAlgo::prefferedAttackDistance(const Npc& npc, const Npc& tg,  GameScr
   auto&  gv      = owner.guildVal();
   float  baseTg  = float(gv.fight_range_base[tg.guild()]);
   float  baseNpc = float(gv.fight_range_base[npc.guild()]);
-  return baseTg + baseNpc + weaponRange(owner,npc);
+  return reachOf(npc,tg,baseTg + baseNpc + weaponRange(owner,npc),0);
+  }
+
+/// The reach of a blow from the middle of one body to the middle of the other one. The original engine measures to the box of the target
+/// (oCNpc::IsInFightRange), a mod may count it that way: Scripting::Place `oCNpc::GetFightRange`. `g`: FIGHT_RANGE_G, 0 without it
+float FightAlgo::reachOf(const Npc& npc, const Npc& tg, float def, int g) const {
+  const auto ws = npc.weaponState();
+  if(!fightRangePlace.isWrapped() || ws==WeaponState::Bow || ws==WeaponState::CBow || ws==WeaponState::Mage)
+    return def;
+  auto&          r   = reach[g!=0 ? 1 : 0];
+  const uint64_t now = const_cast<Npc&>(npc).world().tickCount();
+  if(r.tg!=&tg || r.ws!=int(ws) || r.asked!=int(def) || now<r.time || now-r.time>=100) {
+    r.reach = fightRangePlace(const_cast<Npc&>(npc),{const_cast<Npc*>(&tg),int32_t(def),int32_t(g)},[&] { return int32_t(def); });
+    r.tg    = &tg;
+    r.ws    = int(ws);
+    r.asked = int(def);
+    r.time  = now;
+    }
+  return r.reach==int(def) ? def : float(r.reach);
   }
 
 float FightAlgo::prefferedGDistance(const Npc& npc, const Npc& tg, GameScript &owner) const {
@@ -272,7 +294,8 @@ float FightAlgo::prefferedGDistance(const Npc& npc, const Npc& tg, GameScript &o
     // G1 has no FIGHT_RANGE_G: the G range is 3 times the weapon range (oCNpc::FindNextFightAction of Gothic 1)
     return baseTg + baseNpc + 3.f*weaponRange(owner,npc);
     }
-  return float(baseTg + baseNpc + float(gv.fight_range_g[gl])) + weaponRange(owner,npc);
+  const int g = gv.fight_range_g[gl];
+  return reachOf(npc,tg,baseTg + baseNpc + float(g) + weaponRange(owner,npc),g);
   }
 
 float FightAlgo::attackFinishDistance(GameScript &owner) const {

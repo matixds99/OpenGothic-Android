@@ -59,7 +59,8 @@ middle of a function, other bytes. So the code of the original is not replaced b
 
 A hook at the begin of a function of the engine works when OpenGothic does what that function does, at its own place. Nothing in the
 module knows a plugin or a modification: `lib/hooks.js` has a list of functions of the engine and of the places of the game that do
-the same. When a plugin has hooked one of them (`union.isPatched` at its begin), the game asks it from then on:
+the same. When a plugin has hooked one of them (`union.isPatched` at its begin, or at a CALL of it: Union can change all the calls of a function
+in the program and leave the function as it is, `Hook_CallPatch`, see `lib/calls.js` and `calls` in `lib/sites.js`), the game asks it from then on:
 
 | The function of the engine | When the game asks |
 |---|---|
@@ -99,7 +100,9 @@ the same. When a plugin has hooked one of them (`union.isPatched` at its begin),
 | `oCInformationManager::CollectChoices`, `zCViewDialogChoice::AddChoice`, `oCInformationManager::OnChoice`, `OnTradeBegin` | the infos of a dialog and each line of its choices (the text that a hook writes is shown), a choice of `Info_AddChoice`, the trade (`__fastcall`, `union.callFast`) |
 | `oCDocumentManager::Show` | the scripts call `Doc_Show` |
 | `oCNpc::ChangeAttribute` | an attribute changes (a hit, `Npc_ChangeAttribute`, a trap...; `Npc::changeAttribute`): a hook may give another value to the original. The changes of the mods themselves (`setHealth`, `heal`, the network) are not given to it |
-| `oCNpc::AssessEnemy_S` | a character notices its enemy (the perception `PERC_ASSESSENEMY`, `Npc::perceptionProcess`) |
+| `oCNpc::AssessEnemy_S`, `oCNpc::AssessPlayer_S`, `oCNpc::AssessBody_S` | a character notices its enemy, the player, a body (the perceptions `PERC_ASSESSENEMY`, `PERC_ASSESSPLAYER`, `PERC_ASSESSBODY`, `Npc::perceptionProcess`) |
+| `oCNpc::IsInFightFocus` | a blow lands: is the target in front of the one who strikes (`Npc::commitDamage`). New Balance takes wider angles for big and for small monsters |
+| `oCNpc::GetFightRange` | how far a blow reaches (`FightAlgo::prefferedAttackDistance`, `prefferedGDistance`). Not a hook: the mod answers it itself while a plugin runs (Gothic 2, `[Union] bOriginalReach=0` leaves it to the game). The game adds `FIGHT_RANGE_BASE` of both characters. The original counts from the middle of the attacker to the box of the target: `FIGHT_RANGE_BASE` and the range of the weapon, or of the fists, of the attacker. The ranges go through `oCNpc::SetFightRangeBase`, `SetFightRangeFist` and `SetFightRangeG`, so a plugin can change them (New Balance: more for a bigger monster) |
 | `oCGame::OpenLoadscreen` | the loading screen opens (`game:loading`): `gameStart` is 0 as in the original for every loading in the game (a new game, a savegame, another world), it is 1 only at the start of the program. The picture that a hook puts into `load_screen` is shown |
 | `oCNpc::ProcessNpc` | the work of a character in every frame of the original. Here the hooks are called in the frames of the plugins, in turns: the hero every 100 ms, the living characters near it (30 m) every 300 ms, about 4 ms of a frame at most (a longer turn is paid back in the next frames). New Balance does its poisons, burning, frost, stuns and regeneration there. `[Union] iProcessNpcMs` is the time for the hero in ms, 0 turns it off |
 | `oCNpc::OnDamage`, the attributes in `oCNpc::OnDamage_Hit` | a hit (`combat:hit`, `combat:attributes`), see above |

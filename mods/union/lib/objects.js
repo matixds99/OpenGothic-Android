@@ -8,6 +8,7 @@
 const tables = require("./tables.js");
 const LAYOUTS = Object.fromEntries(Object.entries(require("./sites.js")).map(([game, s]) => [game, s.objects || {}]));
 const { defineVobSearch } = require("./worldsearch.js");
+const { entryOf } = require("./calls.js");
 
 // zTVobType
 const VOB = { npc: 130, item: 129, mob: 133, inter: 134, door: 137, container: 136 };
@@ -62,11 +63,14 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         return w;
     }
 
-    function place(ptr, s, F, x, y, z, degrees, size, height) {
+    /// `half`: the half of the sizes of the body to its sides and to its front, the same `size` without it
+    function place(ptr, s, F, x, y, z, degrees, size, height, half = null) {
         const a = degrees * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), at = F.trafoObjToWorld, box = F.bbox3D;
         // rows of a matrix: right, up, front, and the place in the last column
         [c, 0, n, x, 0, 1, 0, y, -n, 0, c, z, 0, 0, 0, 1].forEach((v, i) => putFloat(ptr, s, at + i * 4, v));
-        [x - size, y, z - size, x + size, y + height, z + size].forEach((v, i) => putFloat(ptr, s, box + i * 4, v));
+        // the box is along the axes of the world, whatever the direction of the body is
+        const wide = half === null ? size : Math.abs(c) * half[0] + Math.abs(n) * half[1], long = half === null ? size : Math.abs(n) * half[0] + Math.abs(c) * half[1];
+        [x - wide, y, z - long, x + wide, y + height, z + long].forEach((v, i) => putFloat(ptr, s, box + i * 4, v));
         if (F.bsphere3D !== undefined) [x, y + height / 2, z, height / 2].forEach((v, i) => putFloat(ptr, s, F.bsphere3D + i * 4, v));
         put(ptr, s, F.homeWorld, worldPtr);
     }
@@ -217,6 +221,78 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         return ptr;
     }
 
+    // --- the body of a character (npc.body of the game, a new APK): its model, its size, and the ranges of the fight (oCNpc::fightRange*).
+    // They are given to the object with the functions of the engine (oCNpc::SetFightRangeBase...), so a plugin that changes them there
+    // (New Balance: more for a bigger model) has its say
+    const bodies = new Map();                                // address -> {at, key, visual, half, height, weaponRange}, null: the game does not tell
+    const BODY_MS = 1000, HUGE = 1500;
+    function bodyOf(ptr, c) {
+        const now = Date.now(), before = bodies.get(ptr), hand = `${c.weaponState} ${c.weaponItem}`;
+        if (before === null || before !== undefined && now - before.at < BODY_MS && before.hand === hand) return before;
+        const b = c.body;
+        if (b === undefined || b === null || N.fightRangeBase === undefined) { bodies.set(ptr, null); return null; }
+        // The box of the whole model; the arms of a man, the wings of a dragon are not its body: the sides are no more than its length
+        const size = v => [Math.max(Math.abs(v[0]), Math.abs(v[3])), Math.max(Math.abs(v[2]), Math.abs(v[5])), v[4] - Math.min(0, v[1])];
+        const col = size(b.box), all = size(b.bounds), fits = all.every(v => v > 0 && v < HUGE);
+        const [wide, long, height] = fits ? all : col;
+        const next = { at: now, hand, key: [b.visual, ...b.scale, ...b.fightRange].join(" "), visual: String(b.visual).toUpperCase().replace(/\.[A-Z]+$/, ""),
+            half: [Math.max(col[0], Math.min(wide, long)) * b.scale[0], Math.max(col[1], long) * b.scale[2]], height: Math.max(1, height * b.scale[1]), weaponRange: b.weaponRange };
+        bodies.set(ptr, next);
+        if (before === undefined || before.key !== next.key) {
+            const s = shadowOf(ptr);
+            b.scale.forEach((v, i) => putFloat(ptr, s, N.model_scale + i * 4, v));
+            putText(ptr, s, N.mds_name, `${next.visual}.MDS`);
+            ["oCNpc::SetFightRangeBase", "oCNpc::SetFightRangeFist", "oCNpc::SetFightRangeG"].forEach((name, i) => {
+                const at = [N.fightRangeBase, N.fightRangeFist, N.fightRangeG][i], set = engine.npc.fight && engine.npc.fight[i];
+                if (at === undefined) return;
+                try { if (!set) throw null; union.call(entryOf(union, gothic, name, set), ptr, b.fightRange[i]); }
+                catch (e) { if (e !== null) log(`${name} of a plugin has stopped: ${e.message}`); u32(ptr + at, b.fightRange[i]); }
+            });
+        }
+        return next;
+    }
+    /// the weapon in the hand (oCNpc::GetWeapon) with the data of its instance, 0 without one
+    const hands = new Map();
+    function weaponOf(ptr) {
+        const c = who.get(ptr);
+        if (c === undefined || c.valid === false) return 0;
+        const name = c.weaponState === 2 || c.weaponState === 3 ? c.weaponItem : c.weaponState === 4 || c.weaponState === 5 ? c.rangedItem : "";
+        if (typeof name !== "string" || name === "") return 0;
+        const key = `${c.isPlayer === true ? "hero" : "npc"} ${name}`;
+        let item = hands.get(key);
+        if (item === undefined) {
+            const s = symbol(name);
+            if (s === null || s === undefined) return 0;
+            hands.set(key, item = make("oCItem"));
+            u32(item + I.type, VOB.item);
+            fillItem(item, s.index, 1);
+        }
+        items.set(item, { instance: name, owner: c.isPlayer === true ? "hero" : `npc ${c.id}`, count: 1 });
+        u32(item + I.flags, u32(item + I.flags) | ITEM_ACTIVE);
+        const b = bodyOf(ptr, c);
+        if (b !== null && b.weaponRange > 0) u32(item + I.range, b.weaponRange);
+        return item;
+    }
+    /// how far the box of a character goes from its middle on the way to the place x, z (oCNpc::IsInFightRange: the way ends at the box)
+    function depthOf(ptr, x, z) {
+        const m = N.trafoObjToWorld, cx = f32(ptr + m + 0xC), cz = f32(ptr + m + 0x2C), dx = x - cx, dz = z - cz, far = Math.hypot(dx, dz);
+        if (far < 1) return 0;
+        const side = (d, min, max, c) => Math.abs(d) < 1e-3 ? Infinity : ((d > 0 ? f32(max) : f32(min)) - c) / d;
+        const t = Math.min(side(dx, ptr + N.bbox3D, ptr + N.bbox3D + 0xC, cx), side(dz, ptr + N.bbox3D + 8, ptr + N.bbox3D + 0x14, cz));
+        return Math.min(far, Math.max(0, t) * far);
+    }
+    /// The reach of a blow of `a` at `b` between the middles of both, undefined: not known. In the original engine it ends at the box of the
+    /// target: FIGHT_RANGE_BASE and the range of the weapon (or of the fists) of the one who strikes, nothing of the other one
+    function reachOf(a, b, walking) {
+        if (!engine.npc.fight) return undefined;
+        const ptr = paint(a, a.isPlayer === true), target = paint(b, b.isPlayer === true);
+        const own = bodyOf(ptr, a);
+        if (own === null || bodyOf(target, b) === null) return undefined;
+        const range = union.call(engine.npc.fight[3], ptr) | 0;       // oCNpc::GetFightRange
+        if (range <= 0 || union.i32(ptr + N.fightRangeBase) <= 0) return undefined;
+        return Math.round(range + (walking ? union.i32(ptr + N.fightRangeG) : 0) + depthOf(target, a.x || 0, a.z || 0));
+    }
+
     let gameMan = 0, docs = 0, spawns = 0;
     const settingsOf = { find: () => undefined };             // options.js
     const attributesOf = c => [c.health, c.maxHealth, c.mana, c.maxMana, c.strength, c.dexterity];
@@ -242,7 +318,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         }
         paintedAt.set(ptr, frameNo);
         // the game counts the direction from the axis X to Z, the matrix of the original from Z to X
-        place(ptr, s, N, c.x || 0, c.y || 0, c.z || 0, 90 - (c.rotation || 0), 40, 180);
+        const b = bodies.has(ptr) ? bodies.get(ptr) : bodyOf(ptr, c);
+        place(ptr, s, N, c.x || 0, c.y || 0, c.z || 0, 90 - (c.rotation || 0), 40, b === null ? 180 : b.height, b === null ? null : b.half);
         const attributes = attributesOf(c);
         attributes.forEach((v, i) => { u32(ptr + N.attribute + i * 4, v); });      // always: a plugin may have changed them
         written.set(ptr, attributes);
@@ -266,7 +343,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     const sameOne = (a, b) => a === b || (a && b && a.id === b.id && a.serial === b.serial);
     function fall(ptr, dies, by) {
         const c = who.get(ptr);
-        if (c === undefined || c.valid === false || c.dead === true) return 0;
+        if (c === undefined || c.valid === false || c.dead === true || (falling !== null && sameOne(falling, c))) return 0;
         const before = falls.get(ptr);
         falls.set(ptr, { dies: dies || (before !== undefined && before.dies), by: by || (before === undefined ? 0 : before.by) });
         return 0;
@@ -274,6 +351,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     function settle(ptr) {
         low.delete(ptr);
         const c = who.get(ptr);
+        // the game is doing it now: its scripts ask the plugins in the middle of the death (the hero was killed 40 times by one bite)
+        if (falling !== null && sameOne(falling, c)) return;
         // oCNpc::OnDamage_Condition of the original comes after the hit: no health is a death, or a knock-out when a man beats a man who is
         // not his enemy
         if (blow !== null && !falls.has(ptr) && sameOne(blow.victim, c) && written.has(ptr)) {
@@ -671,7 +750,9 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             (setText || makeText)(self + FX, textOf(from + FX));
             return self;
         });
-        const has = (c, mds) => c !== undefined && (c.overlays || []).some(o => o.toUpperCase().replace(/\.MDS$/, "") === mds.toUpperCase().replace(/\.MDS$/, ""));
+        // the model itself is the first of them (TROLL.MDS)
+        const isModel = (c, mds) => { const b = bodyOf(npcObject(c), c); return b !== null && b.visual === mds.toUpperCase().replace(/\.MDS$/, ""); };
+        const has = (c, mds) => c !== undefined && isModel(c, mds) || c !== undefined && (c.overlays || []).some(o => o.toUpperCase().replace(/\.MDS$/, "") === mds.toUpperCase().replace(/\.MDS$/, ""));
         answer("zCModel::HasAppliedModelProtoOverlay", "", (self, name) => bool(has(character(owners.get(self)), textOf(name))));
         answer("zCModel::IsAnimationActive", "", (self, name) => { const c = character(owners.get(self)); return bool(c && c.animation && (c.animation() || []).some(a => String(a[0]).toUpperCase() === textOf(name).toUpperCase())); });
         const mds = name => /\.MDS$/i.test(name) ? name : `${name}.MDS`;
@@ -821,6 +902,14 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCVisualFX::CreateAndPlay", "(zSTRING const &,zCVob", (name, from, to) => { if (effect(textOf(name), character(from), character(to))) ++acts; return 0; });
         answer("oCNpc::SetEnemy", "", (self, other) => { u32(self + N.enemy, other); return 0; });
         answer("oCNpc::CanSense", "", () => 1);
+        // the distance goes into the third argument: to the box of the other one, on the ground
+        answer("oCNpc::IsInFightRange", "", (self, vob, distance) => {
+            if (vob === 0 || !engine.npc.fight) return 0;
+            const m = N.trafoObjToWorld, x = f32(self + m + 0xC), z = f32(self + m + 0x2C);
+            const d = Math.hypot(f32(vob + m + 0xC) - x, f32(vob + m + 0x2C) - z) - depthOf(vob, x, z);
+            if (distance !== 0) f32(distance, d);
+            return bool(union.call(engine.npc.fight[4], self, vob) !== 0 && (union.call(engine.npc.fight[3], self) | 0) >= d);
+        });
         answer("oCNpc::GetAngles", "", (self, vob, turn, up) => {
             const m = N.trafoObjToWorld, at = p => [0xC, 0x1C, 0x2C].map(o => f32(p + m + o)), a = at(self), b = at(vob);
             const d = b.map((v, i) => v - a[i]), right = f32(self + m) * d[0] + f32(self + m + 0x20) * d[2], front = f32(self + m + 8) * d[0] + f32(self + m + 0x28) * d[2];
@@ -1039,7 +1128,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         heroUsesMob: () => usesMob(game.player),
         wears: (who, instance) => wears(typeof who === "number" ? character(who) : who, instance),
         ITM_CAT_ARMOR,
-        define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, paint, npcObject, itemObject, hit: b => { blow = b; }, collectOf: ptr => { settle(ptr); collect(ptr); }, settleAll, fall,
+        define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, paint, npcObject, itemObject, weaponOf, reachOf, hit: b => { blow = b; }, collectOf: ptr => { settle(ptr); collect(ptr); }, settleAll, fall,
         /// the game knocks this character out now for a plugin: its places do not ask the hooks again
         isFalling: c => falling !== null && sameOne(falling, c),
         /// the whole character again, also in a frame where it was painted: what the game has just done (a place of the hooks)

@@ -19,7 +19,8 @@ spec.loader.exec_module(api)
 FIELDS = {
     "oCNpc": "objectName refCtr globalVobTreeNode trafoObjToWorld bbox3D bsphere3D homeWorld type groundPoly visual idx name slot effect npcType variousFlags attribute hitChance protection damage damagetype guild level "
              "fighttactic fmode wounded mad startAIState aiscriptvars bodyStateInterruptableOverride noFocus experience_points experience_points_next_level learn_points parserEnd bloodEnabled talents invSlot tmpVobList "
-             "enemy instanz weaponmode anictrl human_ai mag_book inventory2 trader tradeNpc interactMob interactItem focus_vob activeOverlays timedOverlays state attitude tmp_attitude voice voiceIndex senses_range vobList talkOther",
+             "enemy instanz weaponmode anictrl human_ai mag_book inventory2 trader tradeNpc interactMob interactItem focus_vob activeOverlays timedOverlays state attitude tmp_attitude voice voiceIndex senses_range vobList talkOther "
+             "mds_name model_scale fightRangeBase fightRangeFist fightRangeG",
     "oCItem": "objectName refCtr trafoObjToWorld bbox3D bsphere3D homeWorld type idx name nameID hitp hp_max mainflag flags weight value damageTypes damageTotal damage wear protection nutrition cond_atr cond_value change_atr change_value "
               "magic on_equip on_unequip onState owner ownerGuild disguiseGuild visual visual_change effectName visual_skin scemeName material munition spell range mag_circle description text count instanz c_manipulation "
               "last_manipulation magic_value amount next",

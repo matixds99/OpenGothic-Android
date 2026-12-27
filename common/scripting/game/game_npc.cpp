@@ -23,7 +23,7 @@ namespace {
 enum Prop : int {
   Valid, Id, Name, Instance, Level, Health, MaxHealth, Mana, MaxMana, Strength, Dexterity, Experience, Dead, GuildOf,
   IsPlayer, X, Y, Z, Position, Rotation, Puppet, InstanceId, WeaponState_, WeaponItem, Overlays, Armor, RangedItem, Unconscious, Talking, RangedShots, CompatibilityState, Target, ExperienceNext, LearningPoints,
-  NpcType, State, Protections, BodyEmpty, DamageTypes, Ammo, Torch, Serial
+  NpcType, State, Protections, BodyEmpty, DamageTypes, Ammo, Torch, Serial, Body
   };
 
 constexpr const char* HiddenId    = "__id";
@@ -131,6 +131,28 @@ JSValue get(JSContext* ctx, JSValueConst obj, int prop) {
       for(uint32_t i=0; i<uint32_t(zenkit::DamageType::NUM); ++i)
         JS_SetPropertyUint32(ctx,arr,i,JS_NewInt32(ctx,npc->handle().protection[i]));
       return arr;
+      }
+    case Body: {
+      // {visual, scale, box, bounds, fightRange, weaponRange}, see Npc::BodyInfo
+      const auto b    = npc->bodyInfo();
+      const auto list = [ctx](std::initializer_list<double> v) {
+        JSValue  a = JS_NewArray(ctx);
+        uint32_t n = 0;
+        for(double i:v)
+          JS_SetPropertyUint32(ctx,a,n++,JS_NewFloat64(ctx,i));
+        return a;
+        };
+      const auto box = [&](const Tempest::Vec3 (&v)[2]) {
+        return list({double(v[0].x),double(v[0].y),double(v[0].z),double(v[1].x),double(v[1].y),double(v[1].z)});
+        };
+      JSValue o = JS_NewObject(ctx);
+      JS_SetPropertyStr(ctx,o,"visual",     JS_NewString(ctx,std::string(b.visual).c_str()));
+      JS_SetPropertyStr(ctx,o,"scale",      list({double(b.scale.x),double(b.scale.y),double(b.scale.z)}));
+      JS_SetPropertyStr(ctx,o,"box",        box(b.box));
+      JS_SetPropertyStr(ctx,o,"bounds",     box(b.bounds));
+      JS_SetPropertyStr(ctx,o,"fightRange", list({double(b.fightRange[0]),double(b.fightRange[1]),double(b.fightRange[2])}));
+      JS_SetPropertyStr(ctx,o,"weaponRange",JS_NewInt32(ctx,b.weaponRange));
+      return o;
       }
     case BodyEmpty:  return JS_NewBool(ctx,!npc->inventory().iterator(Inventory::T_Ransack).isValid());
     case DamageTypes: {
@@ -799,6 +821,7 @@ void game::installNpc(JSContext* ctx) {
   getter(ctx,proto,"z",         Z);
   getter(ctx,proto,"position",  Position);
   getter(ctx,proto,"rotation",  Rotation);
+  getter(ctx,proto,"body",      Body);
   getter(ctx,proto,"puppet",    Puppet);
   getter(ctx,proto,"instanceId",InstanceId);
   getter(ctx,proto,"weaponState",WeaponState_);

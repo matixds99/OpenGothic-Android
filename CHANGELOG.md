@@ -5,6 +5,22 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.56: długość broni i zasięg ciosów
+
+Potrzebny nowy APK (zasięg i trzy nowe haki). Na starszym APK działa reszta. Sprawdzone w testach i w emulatorze z prawdziwą wtyczką, w grze
+jeszcze nie.
+
+- Zasięg ciosu przy włączonej wtyczce (Gothic 2) liczy się jak w oryginale: od środka atakującego do ciała celu, z długością broni albo pięści
+  atakującego. Gra dodawała jeszcze `FIGHT_RANGE_BASE` celu, więc z wartościami New Balance ciosy sięgały za daleko. New Balance może ten zasięg
+  zmienić: większy potwór sięga dalej. `[Union] bOriginalReach=0` przywraca liczenie gry. Bez wtyczek nic się nie zmienia.
+- Haki wtyczek założone na wywołania funkcji, a nie na jej początek (`Hook_CallPatch` Uniona). Dotąd nie były widoczne, więc hak
+  `oCNpc::AssessEnemy_S` z New Balance nigdy nie działał (poprawka opisu z 0.9.14, że New Balance go nie zahacza, była błędna).
+- Nowe haki: `oCNpc::IsInFightFocus` (czy cel jest przed atakującym; New Balance daje szersze kąty dla dużych i małych potworów),
+  `oCNpc::AssessPlayer_S`, `oCNpc::AssessBody_S`.
+- Wtyczki dostają broń trzymaną w dłoni (`oCNpc::GetWeapon`), nazwę i wielkość modelu postaci oraz odpowiedź `oCNpc::IsInFightRange`.
+- Śmierć zadana przez wtyczkę wykonuje się raz. W logu ta sama śmierć bohatera powtarzała się około 40 razy.
+- W logu są linie `[range]`: kto kogo dosięga, czym i z jakiej odległości.
+
 ### 0.9.55: ciosy potworów ranią bohatera
 
 Samo JS, bez nowego APK. Sprawdzone w testach i w emulatorze z prawdziwą wtyczką, w grze jeszcze nie.

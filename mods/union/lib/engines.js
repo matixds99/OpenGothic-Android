@@ -15,6 +15,8 @@ exports.G2 = {
         getEquippedRanged: 0x737A40,
         getAttitude: 0x72FAB0,
         isAPlayer: 0x7425A0,
+        // oCNpc::SetFightRangeBase, SetFightRangeFist, SetFightRangeG, GetFightRange, IsSameHeight
+        fight: [0x67CDB0, 0x67CE10, 0x67CE20, 0x67CD80, 0x737BE0],
         attributes: 0x1B8, level: 0x234, experience: 0x42C, experienceNext: 0x430, learningPoints: 0x434,
         inventory: 0x668, inventoryVtable: 0x83C714, inventoryCreate: 0x82DF4B, create: 0x82DF20, isInventoryOpen: 0x709200, getInstance: 0x72E380
     },

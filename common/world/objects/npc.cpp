@@ -29,6 +29,10 @@
 
 // the place of the original engine where a character notices its enemy, see perceptionProcess
 static Scripting::Place assessEnemyPlace("oCNpc::AssessEnemy_S","npc");
+static Scripting::Place assessPlayerPlace("oCNpc::AssessPlayer_S","npc");
+static Scripting::Place assessBodyPlace  ("oCNpc::AssessBody_S",  "npc");
+// a blow lands only on a target in front of the character: whether it is there
+static Scripting::Place isInFightFocusPlace("oCNpc::IsInFightFocus","npc");
 // oCNpc::ChangeAttribute(attribute, value) of the original: a hook may change the value or not let it be done
 static Scripting::Place changeAttributePlace("oCNpc::ChangeAttribute","int,int");
 // the questions of the original that the game asks too: whether another one is an enemy, what it senses of another one, whether it sees
@@ -1102,6 +1106,26 @@ float Npc::fightDistanceToBox(const Npc& tg) const {
   const float dx   = std::max(std::max(bMin.x-p.x, p.x-bMax.x), 0.f);
   const float dz   = std::max(std::max(bMin.z-p.z, p.z-bMax.z), 0.f);
   return std::sqrt(dx*dx+dz*dz);
+  }
+
+Npc::BodyInfo Npc::bodyInfo() const {
+  BodyInfo b;
+  b.scale = Vec3{sz[0],sz[1],sz[2]};
+  if(auto sk = visual.visualSkeleton()) {
+    b.visual = sk->name();
+    for(int i=0; i<2; ++i) {
+      b.box   [i] = sk->bboxCol[i];
+      b.bounds[i] = sk->bbox[i];
+      }
+    }
+  const auto& gv = owner.script().guildVal();
+  const auto  gl = guild();
+  b.fightRange[0] = gv.fight_range_base[gl];
+  b.fightRange[1] = gv.fight_range_fist[gl];
+  b.fightRange[2] = gv.fight_range_g   [gl];
+  const auto* w = weaponState()==WeaponState::W1H || weaponState()==WeaponState::W2H ? invent.activeWeapon() : nullptr;
+  b.weaponRange = w!=nullptr ? w->swordLength() : 0;
+  return b;
   }
 
 std::string Npc::fightBodyInfo() const {
@@ -2754,7 +2778,7 @@ void Npc::commitDamage() {
     return;
     }
   const bool inRange = fghAlgo.isInAttackRange(*this,*currentTarget,owner.script());
-  const bool inAngle = fghAlgo.isInFocusAngle(*this,*currentTarget);
+  const bool inAngle = isInFightFocusPlace(*this,{currentTarget},[&] { return int32_t(fghAlgo.isInFocusAngle(*this,*currentTarget)); })!=0;
   if(heroInvolved) {
     // the distance of the fight is between the roots of both models (see fightDistanceTo): the height is the difference of the root heights
     const auto  d     = fightDistanceTo(*currentTarget);
@@ -6103,7 +6127,7 @@ bool Npc::perceptionProcess(Npc &pl) {
 
   const float quadDist = pl.qDistTo(*this);
   if(hasPerc(PERC_ASSESSPLAYER) && canSenseNpc(pl,false)!=SensesBit::SENSE_NONE) {
-    if(perceptionProcess(pl,nullptr,quadDist,PERC_ASSESSPLAYER)) {
+    if(assessPlayerPlace(*this,{&pl},[&] { return int32_t(perceptionProcess(pl,nullptr,quadDist,PERC_ASSESSPLAYER)); })!=0) {
       ret = true;
       }
     }
@@ -6122,7 +6146,7 @@ bool Npc::perceptionProcess(Npc &pl) {
   Npc* body=hasPerc(PERC_ASSESSBODY) ? updateNearestBody() : nullptr;
   if(body!=nullptr){
     float dist=qDistTo(*body);
-    if(perceptionProcess(*body,nullptr,dist,PERC_ASSESSBODY)) {
+    if(assessBodyPlace(*this,{body},[&] { return int32_t(perceptionProcess(*body,nullptr,dist,PERC_ASSESSBODY)); })!=0) {
       ret = true;
       }
     }

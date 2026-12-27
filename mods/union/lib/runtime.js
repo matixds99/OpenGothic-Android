@@ -78,6 +78,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const beasts = createBeasts({ symbol, log });
     const hooks = createHooks({ beasts, union, gothic, objects, views, makeText, setText, textOf: zstring, answers, trace, nameOf: address => nameOf(address) || `0x${address.toString(16).toUpperCase()}`, watch, wrap, guarded: (place, value, fn) => guarded(place, value, fn), log,
         withKey: (key, fn) => pointer.withKey(key, fn), strictSaves: () => options.own("Union", "bPluginMayStopSaving", 0) !== 0,
+        originalReach: () => options.own("Union", "bOriginalReach", 1) !== 0,
         say: text => { if (typeof screen !== "undefined" && typeof screen.print === "function") screen.print(text); } });
     const files = createFiles({ union, gothic, makeText, setText, textOf: zstring, exists, own: new Set((tables[gothic] || {}).own || []), log });
     const countFrame = objects.countFrame;
@@ -98,7 +99,8 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
             return isAttacker(self) ? (id === ATR_STRENGTH ? who.strength : id === ATR_DEXTERITY ? who.dexterity : 0) : attributesOf(who)[id] || 0;
         });
         union.define(npc.getWeaponMode, {}, self => isAttacker(self) ? attacker.weaponMode : characters.has(self) ? weaponMode(characters.get(self)) : 0);
-        for (const address of [npc.getWeapon, npc.getEquippedMelee, npc.getEquippedRanged])
+        union.define(npc.getWeapon, {}, self => isAttacker(self) ? (attacker.weapon ? weaponPtr : 0) : objects.weaponOf(self));
+        for (const address of [npc.getEquippedMelee, npc.getEquippedRanged])
             union.define(address, {}, self => isAttacker(self) && attacker.weapon ? weaponPtr : 0);
         union.define(npc.getAttitude, { args: 1 }, (self, other) => {
             const a = characters.get(self), b = characters.get(other);

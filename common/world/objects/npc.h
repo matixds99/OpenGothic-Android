@@ -213,6 +213,10 @@ class Npc final {
     // DIAGNOSTICS of the range of the fight: the distance from the fight point to the box of the collision of the other character (the plane XZ, 0 inside it)
     float      fightDistanceToBox(const Npc& npc) const;
     std::string fightBodyInfo() const;
+    /// for the mods: the model, its scale, its boxes (of the collision, of the whole model; from the origin of the model) and the ranges of
+    /// the fight of the scripts {FIGHT_RANGE_BASE, FIST, G}, the range of the melee weapon in the hand
+    struct BodyInfo { std::string_view visual; Tempest::Vec3 scale, box[2], bounds[2]; int32_t fightRange[3] = {}; int32_t weaponRange = 0; };
+    BodyInfo   bodyInfo() const;
 
     /// lod: the shortest time (ms) between two updates of the skeleton, 0 every frame (see WorldObjects::updateAnimation)
     void       updateAnimation(uint64_t dt, bool force = false, uint64_t lod = 0);

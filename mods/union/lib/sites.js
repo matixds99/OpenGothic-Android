@@ -14,6 +14,9 @@ exports.G2 = {
         "oCNpc::EquipItem": [0x7323C0, 1, "(oCItem *)"],
         "oCNpc::CanUse": [0x7319B0, 1, "(oCItem *)"],
         "oCNpc::AssessEnemy_S": [0x75A940, 1, "(oCNpc *)"],
+        "oCNpc::AssessPlayer_S": [0x75A740, 1, "(oCNpc *)"],
+        "oCNpc::AssessBody_S": [0x75AD40, 1, "(oCNpc *)"],
+        "oCNpc::IsInFightFocus": [0x735290, 1, "(zCVob *)"],
         "oCNpc::Equip": [0x739C90, 1, "(oCItem *)"],
         "oCNpc::EquipArmor": [0x73A490, 1, "(oCItem *)"],
         "oCNpc::EquipWeapon": [0x73A030, 1, "(oCItem *)"],
@@ -91,6 +94,8 @@ exports.G2 = {
         "oCGame::HandleEvent": [0x6FC170, 1, "(int)"],
         "oCGame::CallScriptStartup": [0x6C1C70, 0, "(void)"],
     },
+    // a CALL of the function in the program: a plugin may change the calls and not the begin of the function
+    calls: { "oCNpc::AssessPlayer_S": 0x75E13D, "oCNpc::AssessEnemy_S": 0x75E151, "oCNpc::AssessBody_S": 0x75E177, "oCNpc::SetFightRangeBase": 0x6A5528, "oCNpc::SetFightRangeFist": 0x6AAB48, "oCNpc::SetFightRangeG": 0x6A554D },
     fields: { oCGame_load_screen: 0x80, oCInformationManager_Info: 0x28, zFILE_FILE_dir: 0x10, zFILE_FILE_drive: 0x24, zFILE_FILE_filename: 0x38, zFILE_FILE_ext: 0x4C, zFILE_FILE_complete_path: 0x60, zFILE_FILE_complete_directory: 0x74, zFILE_FILE_error: 0x88, zFILE_FILE_file_handle: 0x8C, zFILE_FILE_file_mode: 0x90, zFILE_VDFS_vdfHandle: 0x2A0C, zFILE_FILE_size: 0x1BC, zFILE_VDFS_size: 0x2A34 },
     // class: {vtable, size, the places of the fields}
     objects: {
@@ -139,6 +144,9 @@ exports.G1 = {
         "oCNpc::EquipItem": [0x68F940, 1, "(oCItem *)"],
         "oCNpc::CanUse": [0x68EF00, 1, "(oCItem *)"],
         "oCNpc::AssessEnemy_S": [0x6B4090, 1, "(oCNpc *)"],
+        "oCNpc::AssessPlayer_S": [0x6B3E90, 1, "(oCNpc *)"],
+        "oCNpc::AssessBody_S": [0x6B4490, 1, "(oCNpc *)"],
+        "oCNpc::IsInFightFocus": [0x692010, 1, "(zCVob *)"],
         "oCNpc::Equip": [0x6968F0, 1, "(oCItem *)"],
         "oCNpc::EquipArmor": [0x697080, 1, "(oCItem *)"],
         "oCNpc::EquipWeapon": [0x696C20, 1, "(oCItem *)"],
@@ -216,6 +224,8 @@ exports.G1 = {
         "oCGame::HandleEvent": [0x65EEE0, 1, "(int)"],
         "oCGame::CallScriptStartup": [0x637C10, 0, "(void)"],
     },
+    // a CALL of the function in the program: a plugin may change the calls and not the begin of the function
+    calls: { },
     fields: { oCGame_load_screen: 0x80, oCInformationManager_Info: 0x28, zFILE_FILE_dir: 0x10, zFILE_FILE_drive: 0x24, zFILE_FILE_filename: 0x38, zFILE_FILE_ext: 0x4C, zFILE_FILE_complete_path: 0x60, zFILE_FILE_complete_directory: 0x74, zFILE_FILE_error: 0x88, zFILE_FILE_file_handle: 0x8C, zFILE_FILE_file_mode: 0x90, zFILE_VDFS_vdfHandle: 0x2A0C, zFILE_FILE_size: 0x1BC, zFILE_VDFS_size: 0x2A34 },
     // class: {vtable, size, the places of the fields}
     objects: {
