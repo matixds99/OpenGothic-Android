@@ -5,6 +5,30 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.86: 0.9.85 zgodnie z zasadami gałęzi
+
+Wystarczy zip, a dla wyglądu hełmu i trofeum potrzebny jest nowy APK.
+
+- **Zatrzymanie Uniona** zdejmuje z modeli to, co mod na nich pokazał (`npc.setDecor` należy do moda, jak jego efekty), a ognik nie zostaje pod kontrolą moda.
+- **Bez nazw z wtyczek**: zmiana świata idzie tylko przez funkcję silnika `oCGame::TriggerChangeLevel`, a „założone” (trofea ze skryptów) moduł
+  rozpoznaje po fladze `ITEM_ACTIVE` w obiekcie przedmiotu, którą zmieniła dowolna funkcja wtyczki.
+- **Ognik** działa tylko w modyfikacji, której skrypty mają talenty `WISPSKILL`. Ognika z podstawki (Noc Kruka) dalej prowadzą jej skrypty.
+- Rzeczy, które wtyczka zawiesza na bohaterze w trakcie wczytywania zapisu (`oCNpc::PutInSlot`), pojawiają się po wejściu do świata.
+
+### 0.9.85: teleport do innego świata, korony i trofea, miejsca przycisków, ognik zbiera
+
+Teleport, zakładanie, przyciski i ognik: wystarczy zip. Korona na głowie i trofeum przy pasie są **widoczne** dopiero z nowym APK (mały most `npc.setDecor`).
+
+- **Teleport do innego świata**: runy i kamienie wołają `Wld_ChangeLevel_AB`, a wtyczka `oCGame::TriggerChangeLevel`, na które moduł nie odpowiadał. Teraz
+  gra zmienia świat. Teleport w tym samym świecie (`AI_Teleport`): gdy hak `oCNpc::BeamTo` nie przeniesie postaci, robi to gra.
+- **Hełmy i korony** (zbroja z `WEAR_HEAD`): mają własne miejsce, zbroja zostaje na bohaterze. Działają skrypty przedmiotu, ochrona i premie (`CHANGE_ATR`, np. mana).
+- **Trofea i artefakty**: przedmioty magiczne z `ON_EQUIP`, dla których gra nie miała miejsca. Jedno trofeum naraz. Rzeczy z własną funkcją (`USE_...`) dają się użyć.
+  Założone są zaznaczone w ekwipunku i zapisują się w zapisie gry.
+- **Przyciski** COMBO, strzały i bełty, stwory, bieg: są teraz w edytorze *Układ przycisków*. Wcześniej w pauzie znikały, więc nie było czego przesunąć.
+- **Ognik wędrujący** (`WISP_DETECTOR`): lata po przedmioty i przynosi je według umiejętności `WISPSKILL0..9`, zasady z gałęzi `touch-ui` (`lib/summonedwisp.js`).
+  Płomyk z `Union_Ognik` nie zbierał, gdy bohater był w gildii ponad 16.
+- **Funkcje wtyczki wołane przy wczytywaniu**, zanim jest bohater (`Ext_PutInSlot`, `RX_DamageCalcRunes`, `Mdl_RemoveOverlayMds_NoUpdate`), nie wyłączają się już na całą grę.
+
 ### 0.9.84: chodzenie z łukiem, jeden przewrót, znaczki przedmiotów
 
 Potrzebny jest nowy APK. Cała logika jest w JS, w C++ są tylko małe mostki.

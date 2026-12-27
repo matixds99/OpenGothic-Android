@@ -13,6 +13,7 @@
 #include "world/objects/pfxemitter.h"
 
 class World;
+class Npc;
 
 /// The effects of the mods in a world: particles and a light that a script moves (world.effect). They are not in the savegames.
 class ModEffects final {
@@ -32,6 +33,9 @@ class ModEffects final {
     bool     place (const std::string& mod, uint32_t id, const Tempest::Matrix4x4& at);
     bool     move  (const std::string& mod, uint32_t id, const Tempest::Vec3& pos);
     bool     remove(const std::string& mod, uint32_t id);
+    /// a thing on a bone of the model of a character (Npc::setDecor), an empty mesh takes it away. false: there is none to take away
+    bool     decor (const std::string& mod, Npc& npc, std::string_view bone, MeshObjects::Mesh&& view);
+    /// the mod has stopped: its effects are gone, and what it has put on the characters
     void     clear (const std::string& mod);
     size_t   size() const { return items.size(); }
 
@@ -49,8 +53,14 @@ class ModEffects final {
       bool              loop = true;
       uint64_t          left = 0;
       };
+    struct Decor {
+      std::string mod;
+      uint32_t    npc = 0;
+      std::string bone;
+      };
     std::vector<Item>::iterator find(const std::string& mod, uint32_t id);
 
     World&            owner;
     std::vector<Item> items;
+    std::vector<Decor> decors;
   };

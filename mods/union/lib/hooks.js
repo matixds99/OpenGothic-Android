@@ -49,6 +49,8 @@ const { wayOf, isDeep } = require("./falls.js");
 /// `life`: the objects of the original that the hooks need there are made by lib/life.js
 /// `made`: what the function of the plugin does there is a file of this mod ({place(self, args, original), hooked(on)} of createHooks), it moves the
 /// model of the old engine or draws with its views. It works while a plugin has the function hooked
+/// a thing that is used and not worn: no weapon, armor, rune or magic thing, no shield, belt, amulet or ring
+const isUsed = i => i !== null && typeof i === "object" && typeof i.category === "number" && ((i.category >>> 0) & 0x80000216) === 0 && ((i.flags >>> 0) & 0x01440800) === 0;
 const HELD_MS = 500;
 const CALLS = [
     { name: "oCNpc::GetAttitude", external: "Npc_GetAttitude", self: 0, args: ["npc:1"], result: "int" },
@@ -975,6 +977,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
             const tell = ((s.parts !== undefined || s.must === true || s.name === "oCNpc::CanUse" || s.this === "mob") && isCharacter(self) && self.isPlayer === true || talk) && (s.told || 0) < (s.this === "mob" ? 40 : 12);
             const traceBefore = trace.list, posted = [];
             if (tell) trace.list = [];
+            const stood = s.name === "oCNpc::BeamTo" ? [self.x, self.y, self.z] : null;
             const toggles = s.name === "oCNpc::Equip" && objects.isActive !== undefined, wasActive = toggles && objects.isActive(values[0]);
             let r;
             try {
@@ -1013,7 +1016,15 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
                 if (tell) log(`${args[0].instance}: the plugin has ${wasActive ? "taken it off" : "put it on"} itself, the game does it too`);
                 call.ran = true; call.result = run(all) >>> 0;
             }
+            // The original comes to oCNpc::Equip only with things that are worn, the others are used (oCNpc::UseItem). The game comes here with
+            // all of them: a hook that knows nothing of such a thing does not keep the player from using it (a claw, a tusk with a function of its own)
+            if (toggles && !call.ran && isUsed(args[0])) { call.ran = true; call.result = run(all) >>> 0; }
             for (const p of painted) objects.collectOf(p);
+            // a hook that goes its own way in the world of the old engine and has not moved the character: the game does it
+            if (stood !== null && !call.ran && Math.hypot(self.x - stood[0], self.y - stood[1], self.z - stood[2]) < 50) {
+                log(`the hook of ${s.name} did not take ${self.name || self.instance} to ${args[0]}: the game does it`);
+                call.ran = true; call.result = run(all) >>> 0;
+            }
             ++s.used;
             if (s.life === true) return life.gives(s.name, call.ran, call.result | 0, args, r | 0, self, thisPtr);
             if ((s.must || refused && !strict) && !call.ran) { call.ran = true; call.result = run(all) >>> 0; }

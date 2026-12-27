@@ -94,7 +94,23 @@ bool ModEffects::remove(const std::string& mod, uint32_t id) {
   return true;
   }
 
+bool ModEffects::decor(const std::string& mod, Npc& npc, std::string_view bone, MeshObjects::Mesh&& view) {
+  const bool had = std::erase_if(decors,[&](const Decor& d) { return d.npc==npc.uid() && d.bone==bone; })>0;
+  if(view.isEmpty())
+    return npc.clearDecor(bone) || had;
+  npc.setDecor(std::move(view),bone);
+  decors.push_back({mod,npc.uid(),std::string(bone)});
+  return true;
+  }
+
 void ModEffects::clear(const std::string& mod) {
+  std::erase_if(decors,[&](const Decor& d) {
+    if(d.mod!=mod)
+      return false;
+    if(auto* npc = owner.npcByUid(d.npc))
+      npc->clearDecor(d.bone);
+    return true;
+    });
   std::erase_if(items,[&](const Item& i) { return i.mod==mod; });
   }
 

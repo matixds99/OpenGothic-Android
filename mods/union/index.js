@@ -27,7 +27,9 @@ const { createFalls } = require("./lib/falls.js");
 const { createAimWalk } = require("./lib/aimwalk.js");
 const { createSideSteps } = require("./lib/sidesteps.js");
 const { createItemSigns } = require("./lib/itemsigns.js");
-const { createPlaces } = require("./lib/places.js");
+const { createPlaces, PLAIN } = require("./lib/places.js");
+const { createWorn } = require("./lib/worn.js");
+const { createSummonedWisp } = require("./lib/summonedwisp.js");
 const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
 const { createCamera } = require("./lib/camera.js");
@@ -305,13 +307,46 @@ let addons = [];
 /// the player, null: there is no world
 const hero = () => typeof player !== "undefined" && player.valid !== false ? player : null;
 
+/// The pictures in the slots of the bags: the game keeps one list of a mod, here several parts of it have their own (inventory.icons)
+const bagPictures = new Map();
+const picturesFor = part => list => { bagPictures.set(part, list || []); inventory.icons([...bagPictures.values()].flat()); };
+const bagsFor = part => typeof inventory === "undefined" ? undefined : Object.create(inventory, { icons: { value: picturesFor(part) } });
+
+/// What the mod takes for the hero itself (a wisp brings it) is not the hero who bends down for a thing: the hooks of oCNpc::DoTakeVob are not asked
+let fetching = false, fetchPlace = false;
+function fetched(fn) {
+    if (!fetchPlace) { fetchPlace = true; atPlace.first("oCNpc::DoTakeVob", () => fetching ? PLAIN : undefined); }
+    const before = fetching;
+    fetching = true;
+    try { return fn(); } finally { fetching = before; }
+}
+const firstCreature = () => { const n = number("GIL_SEPERATOR_HUM"); return n === null ? 16 : n; };
+
+/// the helmet and the trophy of the hero (lib/worn.js), only with the plugins that run as DLL: the places of the game are as they were without them
+const worn = typeof scripts === "undefined" || typeof savegame === "undefined" ? null : createWorn({
+    hero, scripts, savegame, call: createScriptCalls({ scripts, log: t => console.warn(t) }), itemData: () => runtime === null ? null : runtime.itemData,
+    pictures: typeof inventory === "undefined" || typeof inventory.icons !== "function" ? undefined : picturesFor("worn"),
+    exists: name => typeof screen !== "undefined" && typeof screen.hasImage === "function" && screen.hasImage(name), trophy: () => number("ITEM_TROPHY"), settled: () => !isGameMade(), log: t => console.log(t)
+});
+let asksWorn = false;
+function keepsPlaces() {
+    if (asksWorn || worn === null) return;
+    asksWorn = true;
+    const ask = method => (self, args) => {
+        if (runtime === null) return undefined;
+        try { return !isGameMade() ? worn[method](self, args) : method === "equipItem" ? worn.making(self, args) : undefined; } catch (e) { console.warn(`what the hero wears: ${e.message}`); return undefined; }
+    };
+    atPlace.first("oCNpc::Equip", ask("equip"));
+    atPlace.first("oCNpc::EquipItem", ask("equipItem"));
+}
+
 /// what the hooks of the plugins do in the model and the views of the old engine, made here for this game (`made` of lib/hooks.js)
 const optionOf = (section, key, normal = 0) => runtime === null ? normal : Number(runtime.options.own(section, key, normal)) || 0;
 const picturesOfGame = name => typeof screen !== "undefined" && typeof screen.hasImage === "function" && screen.hasImage(name);
 const made = { aim: createAimWalk({ hero, rules: typeof rules === "undefined" ? null : rules, setting: optionOf, exists: picturesOfGame, log: t => console.warn(t) }),
     steps: createSideSteps({ hero, log: t => console.warn(t) }) };
 if (typeof hud !== "undefined" && typeof inventory !== "undefined" && typeof focus !== "undefined")
-    made.signs = createItemSigns({ game: { hud, inventory, savegame, screen, focus, get player() { return hero(); } }, setting: optionOf, others: () => ({ labels: tools !== null, frames: addons.some(a => a.file === "ZMARKITEMS.DLL") }), log: t => console.warn(t) });
+    made.signs = createItemSigns({ game: { hud, inventory: bagsFor("signs"), savegame, screen, focus, get player() { return hero(); } }, setting: optionOf, others: () => ({ labels: tools !== null, frames: addons.some(a => a.file === "ZMARKITEMS.DLL") }), log: t => console.warn(t) });
 if (made.signs !== undefined) {
     events.on("hud:label", made.signs.label);
     events.on("player:use", e => made.signs.used(e.function));
@@ -328,7 +363,7 @@ function startWisp() {
     if (typeof effects === "undefined") { p.state = "old"; return; }        // a newer zip of the mod in an older program
     p.state = "works";
     p.detail = "made by this mod with the settings and the scripts of the plugin";
-    wisp = createWisp({ game: { effects, items, screen, world, player }, value: settingOf, seen, sources, language: () => language, log: t => console.warn(t) });
+    wisp = createWisp({ game: { effects, items, screen, world, player }, value: settingOf, seen, sources, language: () => language, log: t => console.warn(t), humans: firstCreature, fetch: fetched });
 }
 
 function startTools() {
@@ -401,7 +436,7 @@ function startAddons() {
         if (!has[def.needs] || !has.rules) { p.state = "old"; continue; }
         try {
             const settings = createSettings({ defaults: def.defaults, value: settingOf, seen });
-            const game = { rules, focus, tts, effects, inventory, items, savegame, screen, world, player, input, touch };
+            const game = { rules, focus, tts, effects, inventory: bagsFor(def.file), items, savegame, screen, world, player, input, touch };
             const run = def.create({ game, gothic: GothicJS.game, settings, language: () => language, say: t => screen.print(t) });
             addons.push({ file: def.file, def, settings, run });
             p.state = "works";
@@ -479,7 +514,10 @@ function showButtons() {
     const places = [];
     for (const { file, run } of addons) for (const b of run.buttons ? run.buttons() : [])
         if (!places[b.slot]) places[b.slot] = { id: `${file} ${b.id}`, text: b.text, image: b.image && screen.hasImage(b.image) ? b.image : "", on: b.on };
-    for (const b of hotkeys !== null ? hotkeys.buttons() : []) {
+    // The game stands still: its menu may open the editor of the buttons, which shows the ones that are given now. All of them are given then, each
+    // in its place, or there was nothing to move
+    const still = hotkeys !== null && runtime !== null && inWorld !== "" && !!(world.isPaused && world.isPaused());
+    for (const b of still ? hotkeys.all() : hotkeys !== null ? hotkeys.buttons() : []) {
         const slot = [b.slot, 0, 1, 2, 3].find(i => i < PLACES && !places[i]);
         if (slot !== undefined) places[slot] = { id: `${HOTKEYS} ${b.id}`, text: b.text, image: "", on: b.on };
     }
@@ -508,6 +546,16 @@ function farTicks(on) {
     // the hero think ten times in a second (lib/looptime.js)
     if (typeof world !== "undefined") quickLoops(world, on, text => console.warn(text));
 }
+
+/// the things of the hero as the plugins see them: what he wears with lib/worn.js is worn (ITEM_ACTIVE)
+const wornFocus = typeof focus === "undefined" ? null : worn === null ? focus : Object.create(focus, {
+    items: { value: own => own !== true ? focus.items(own) : focus.items(true).map(i => !i.equipped && worn.isWorn(i.instance) ? { ...i, equipped: true } : i) } });
+
+/// the wisp of the scripts, which a plugin leads (lib/summonedwisp.js)
+const summonedWisp = typeof npcs === "undefined" || typeof items === "undefined" || typeof scripts === "undefined" ? null : createSummonedWisp({
+    game: { items, npcs }, hero, variable: number, humans: firstCreature, exists: name => scripts.symbol(name) !== null, say: t => screen.print(t), language: () => language, fetch: fetched, log: t => console.log(t) });
+const wispRows = name => summonedWisp === null || runtime === null || inWorld === "" || name.toUpperCase() !== "UNION_ABI.DLL" || !summonedWisp.known() ? [] :
+    [{ id: "summoned wisp", type: "switch", ...summonedWisp.row(), value: summonedWisp.isCalled(), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }];
 
 function start() {
     if (runtime !== null) runtime.hooks.stop();
@@ -551,7 +599,7 @@ function start() {
             // the objects of the game, they come with the first world
             game: {
                 get player() { return hero(); }, get npcs() { return typeof npcs === "undefined" ? null : npcs; },
-                get focus() { return typeof focus === "undefined" ? null : focus; }, get world() { return typeof world === "undefined" ? null : world; }
+                get focus() { return wornFocus; }, get world() { return typeof world === "undefined" ? null : world; }
             },
             touch: GothicJS.platform === "android", instead: statusBars.externals, opened: () => windows.isOpen(), falls, made,
             store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], set: (id, v) => { storage.set("settings", { ...settings(), [sameId(settings(), id)]: v }); storage.save(); }, seen: (id, normal) => { if (!askedBy.has(id)) askedBy.set(id, asking); seen(id, normal); } }
@@ -559,6 +607,7 @@ function start() {
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
         r.define();
         runtime = r;
+        if (worn !== null) { r.wears(worn); keepsPlaces(); }
         farTicks(true);
         cameraOn(true);
         // the .patch files of Union, before the plugins start, as on the PC
@@ -640,6 +689,7 @@ function refresh(dt) {
         console.warn(message);
         runtime.hooks.stop();
         runtime = null;
+        if (summonedWisp !== null) summonedWisp.stop();
         farTicks(false);
         cameraOn(false);
         return false;
@@ -746,6 +796,8 @@ function frame(dt) {
         if (humans !== null && name !== "") humans.enter();
         if (falls !== null) falls.enter();
         for (const m of Object.values(made)) { m.enter(); if (m.apply) m.apply(); }
+        if (worn !== null) worn.enter();
+        if (summonedWisp !== null) summonedWisp.enter();
         runtime.leave(name !== "");
         runtime.setGame(true);
         if (name !== "") {
@@ -759,6 +811,7 @@ function frame(dt) {
         }
     }
     if (name === "") { lastPicture = []; return []; }
+    { const still = !!(world.isPaused && world.isPaused()); if (worn !== null && !still) worn.tick(dt); if (summonedWisp !== null) summonedWisp.tick(dt, !still); }
     // The plugins are made for about 60 frames in a second. A phone with 90 or 120 would run them twice as often for nothing: the frames between
     // show the same picture again. A big plugin on a slow phone gets a third of the time and not all of it
     owed += dt;
@@ -866,11 +919,11 @@ events.on("combat:hit", e => {
     e.allowed = runtime.isHitAllowed(e, typeof player === "undefined" ? null : player);
 });
 
-if (wisp !== null) {
+if (wisp !== null || summonedWisp !== null) {
     console.registerCommand("ognik", ({ args }) => {
-        const a = String(args[0] || "").toLowerCase();
-        wisp.call(a === "on" || a === "1" ? true : a === "off" || a === "0" ? false : !wisp.isCalled());
-    }, "ognik [on|off] - the wisp of Union_Ognik");
+        const a = String(args[0] || "").toLowerCase(), one = wisp !== null ? wisp : runtime !== null && summonedWisp.known() ? summonedWisp : null;
+        if (one !== null) one.call(a === "on" || a === "1" ? true : a === "off" || a === "0" ? false : !one.isCalled());
+    }, "ognik [on|off] - the wisp of Union_Ognik, or the one of the amulet");
 }
 
 console.registerCommand("union", () => report(), "the plugins of Union and what works of them");
@@ -895,7 +948,7 @@ if (typeof menu !== "undefined") {
         isOff, setOff,
         value: settingOf,
         set: (section, key, value) => setSetting(`${section.toUpperCase()}.${key}`, value),
-        extra: name => name === SPEED ? [{ id: "", type: "text", label: language === "pl" ? "Prędkość" : "Speed", hint: language === "pl" ? "zmienisz ją w ustawieniach dotyku: Przyspieszenie. Na klawiaturze Z" : "it is in the settings of the touch interface: Fast forward. The key Z" }] : wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : tools !== null && name.toUpperCase() === TOOLS ? tools.rows() : [...addonRows(name), ...barRows(name), ...hotkeyRows(name)],
+        extra: name => name === SPEED ? [{ id: "", type: "text", label: language === "pl" ? "Prędkość" : "Speed", hint: language === "pl" ? "zmienisz ją w ustawieniach dotyku: Przyspieszenie. Na klawiaturze Z" : "it is in the settings of the touch interface: Fast forward. The key Z" }] : wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : tools !== null && name.toUpperCase() === TOOLS ? tools.rows() : [...addonRows(name), ...barRows(name), ...hotkeyRows(name), ...wispRows(name)],
         translate: (row, l) => {
             const small = ADDONS.reduce((r, d) => r === null || !d.translate ? r : d.translate(r, l), row), r = small === null ? null : translateInventory(small, l);
             return r === null ? null : translate(r, l);
@@ -908,6 +961,7 @@ if (typeof menu !== "undefined") {
             else if (id.startsWith("status ")) setSetting(`UNION.${BAR_SETTINGS[id.slice(7)]}`, now ? 1 : 0);
             else if (id.startsWith("hotkey ")) setSetting(`UNION.${HOTKEY_SETTINGS[id.slice(7)]}`, now ? 1 : 0);
             else if (id === "wisp call") wisp.call(!!now);
+            else if (id === "summoned wisp") summonedWisp.call(!!now);
             else if (id === "tools reminder") setSetting(`${TOOLS_SECTION.toUpperCase()}.SaveReminder`, tools.reminder(now));
             else if (id === "wisp light") setSetting(`${WISP_SECTION.toUpperCase()}.Light`, now ? 1 : 0);
         },

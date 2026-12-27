@@ -259,6 +259,7 @@ class Npc final {
     void       clearSlotItem (std::string_view slot);
     void       setDecor      (MeshObjects::Mesh&& itm, std::string_view slot);
     bool       clearDecor    (std::string_view slot);
+    bool       hasBone       (std::string_view slot) const;
     void       setPhysic     (DynamicWorld::NpcItem&& item);
     void       setFatness    (float f);
     void       setScale      (float x,float y,float z);

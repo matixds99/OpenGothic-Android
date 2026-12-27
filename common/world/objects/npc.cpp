@@ -1386,6 +1386,11 @@ void Npc::setDecor(MeshObjects::Mesh&& itm, std::string_view slot) {
   visual.setDecor(std::move(itm),slot);
   }
 
+bool Npc::hasBone(std::string_view slot) const {
+  auto* sk = visual.visualSkeleton();
+  return sk!=nullptr && !slot.empty() && sk->findNode(slot)!=size_t(-1);
+  }
+
 bool Npc::clearDecor(std::string_view slot) {
   return visual.clearDecor(slot);
   }

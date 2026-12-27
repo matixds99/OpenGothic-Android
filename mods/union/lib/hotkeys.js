@@ -225,6 +225,15 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
             return panel === null ? [] : draw();
         },
         buttons: () => list,
+        /// every button that this game can have, each in its place: the editor of the buttons shows them, also the ones that are not there now
+        all() {
+            const out = [];
+            if (wanted("sprint") && has("B_HOTKEY_SPRINT")) out.push({ slot: 0, id: "sprint", text: t("sprint"), on: true });
+            if (wanted("ammo") && Object.values(AMMO).some(a => has(a.equip))) out.push({ slot: 1, id: "ammo", text: t("arrows"), on: true });
+            if (wanted("summons") && variable("RX_SUMMON_ID") !== null) out.push({ slot: 2, id: "summons", text: t("summons"), on: true });
+            if (wanted("combo") && hold !== null) out.push({ slot: 3, id: "combo", text: t("combo"), on: true });
+            return out;
+        },
         press(id) {
             if (id === "sprint") sprint();
             else if (id === "combo") { if (combo !== null) combo.again = true; else if (hold !== null && armed(hero())) startCombo(); }

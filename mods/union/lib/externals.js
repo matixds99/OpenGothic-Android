@@ -10,13 +10,14 @@ const INSTEAD = {
     MDL_HASOVERLAYMDS: (who, mds) => who !== null && (who.overlays || []).some(o => plain(o) === plain(mds)) ? 1 : 0,
     RX_SETDEATHCOUNTER: () => 0                          // how often the hero has died, for the statistics of the plugin
 };
+const MISSES = 2000;                                     // calls for nobody before a function is off
 const MOST = 12;                                         // words of the arguments of DefineExternal that are read
 
 /// `setText(ptr, text)` puts a text into a zSTRING that is there, `failed(plugin, name, why)` hears of a function that does not work,
 /// `instead` are more functions that are not asked in the plugin (lib/statusbars.js)
-function createExternals({ instead = {}, union, parser, objects, symbols, textOf, setText, owner, failed }) {
+function createExternals({ instead = {}, union, parser, objects, symbols, textOf, setText, owner, failed, log = () => { } }) {
     const all = new Map();                               // NAME -> {name, fn, result, types, plugin}
-    const off = new Set();
+    const off = new Set(), missed = new Map();           // missed: NAME -> how often it was called for nobody
     let call = null;                                     // the call that runs now: {args, touched, result}
 
     const toFloat = new DataView(new ArrayBuffer(4));
@@ -26,7 +27,13 @@ function createExternals({ instead = {}, union, parser, objects, symbols, textOf
     function object(v) {
         if (v === null || typeof v !== "object") return 0;
         if (v.instance === undefined || v.valid === false) return 0;
-        if (typeof v.count === "number") return objects.itemObject(v, "scripts");
+        if (typeof v.count === "number") {
+            // whether it is worn (ITEM_ACTIVE) is in the object, before the call and after it: a function that changes it says that the thing of the
+            // hero is worn now, or not any more (lib/worn.js)
+            const worn = objects.settings && objects.settings.worn, ptr = objects.itemObject(worn ? { ...v, equipped: worn.isWorn(v.instance) } : v, "scripts");
+            if (worn) call.things.set(ptr, { instance: v.instance, active: objects.isActive(ptr) });
+            return ptr;
+        }
         const ptr = objects.paint(v, true);
         call.touched.add(ptr);
         objects.later(ptr);
@@ -66,17 +73,27 @@ function createExternals({ instead = {}, union, parser, objects, symbols, textOf
         const own = instead[name] || INSTEAD[name];
         if (own !== undefined) { ++e.used; return own(...args); }
         const before = call;
-        call = { args: args.slice(), touched: new Set(), result: undefined };
+        call = { args: args.slice(), touched: new Set(), things: new Map(), result: undefined };
         try {
             symbols.pull();
             union.call(e.fn, 0);
             symbols.push();
             for (const ptr of call.touched) objects.collectOf(ptr);
+            for (const [ptr, t] of call.things) if (objects.isActive(ptr) !== t.active) objects.settings.worn.mark(t.instance, !t.active);
             ++e.used;
             if (call.result !== undefined) return call.result;
             // a function without SetReturn: what it gives back itself is not the value of the script
             return e.result === TYPE.none ? 0 : e.result === TYPE.text ? "" : e.result === TYPE.instance ? null : 0;
         } catch (err) {
+            // a function that wants a character and got nobody (the scripts give SELF while a game is made and he is not there yet): it is this
+            // call that cannot be answered, the function works the next time (New Balance: Ext_PutInSlot, off for the whole game after a savegame)
+            const nobody = objects.hasHero && !objects.hasHero() || args.some((a, i) => a === null || e.types[i] === TYPE.instance && (typeof a !== "object" || a.valid === false));
+            if (nobody && (missed.get(name) || 0) < MISSES) {
+                if (!missed.has(name)) log(`${name} was called for nobody: ${err.message}`);
+                missed.set(name, (missed.get(name) || 0) + 1);
+                symbols.restore();
+                return undefined;
+            }
             off.add(name);
             symbols.restore();
             failed(e.plugin, name, err.message);

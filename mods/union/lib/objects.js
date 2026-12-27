@@ -18,6 +18,9 @@ const WEAPONS = ["", "FIST", "1H", "1H", "2H", "BOW", "CBOW", "MAG", "", ""];   
 const BODY = { stand: 0, unconscious: 24, dead: 23 };        // BS_* without the flags
 const NEAR = 3000, SOME = 4, EVERY = 500;                    // cm around the hero; characters in a frame; ms between two looks around
 
+/// oCGame::TriggerChangeLevel, not in the tables (no plugin calls it by its address)
+const CHANGE_LEVEL = { G1: 0x63D480, G2: 0x6C7AF0 };
+
 /// `game` has the objects of the game: {player, npcs, focus}. `makeText(ptr, text)` makes a zSTRING, `textOf(ptr)` reads one,
 /// `symbol(name)` looks into the scripts, `weaponMode(who)` is oCNpc::fmode, `effect(name, from, to)` lets the game play an effect (lib/scriptfx.js)
 function createObjects({ itemData = null, setText = null, union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log, sound, nameOf, effect = () => false, effectAt = () => false, particles = () => 0, script = () => undefined, spawn = () => null, faint = () => false }) {
@@ -531,6 +534,12 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     const byIndex = index => i => { const s = symbol(i.instance); return s !== null && s.index === (index | 0); };
 
     // --- a frame
+    function changeLevel(level, place) {
+        if (level === "" || !game.world || typeof game.world.changeLevel !== "function") { log(`the hero does not go to another world: ${level === "" ? "it has no name" : "the game cannot"}`); return false; }
+        ++acts;
+        log(`the hero goes to another world: ${level}, ${place || "its start"}`);
+        return game.world.changeLevel(level, place);
+    }
     let heroPtr = 0, around = [], next = 0, since = EVERY;
     const collectLater = new Set();
     function refresh(dt, world) {
@@ -1080,6 +1089,17 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCNpc::CreateItems", "", (self, index, n) => { const s = nameOf(index | 0); if (s !== "") add(self, s, n); return 0; });
         answer("oCNpcInventory::GetNumItemsInCategory", "", self => bagOf(self - N.inventory2).length);
         for (const n of ["oCNpc::GetSlotItem", "oCNpc::GetRightHand", "oCNpc::GetLeftHand"]) answer(n, "", () => 0);
+        // the helmet of the hero, and the things that a plugin puts on the bones of his model (lib/worn.js)
+        answer("oCNpc::GetSlotItem", "zSTRING", (self, slot) => {
+            const name = isHero(self) && settingsOf.worn && textOf(slot).toUpperCase() === "ZS_HELMET" ? settingsOf.worn.helmet() : "", i = name === "" ? undefined : find(self, i => sameName(i, name));
+            return i === undefined ? 0 : i.ptr;
+        });
+        const decor = (self, slot, instance) => {
+            const c = character(self);
+            if (isHero(self) && settingsOf.worn) settingsOf.worn.decor(slot, instance); else if (c && typeof c.setDecor === "function") c.setDecor(slot.toUpperCase(), instance);
+        };
+        answer("oCNpc::PutInSlot", "zSTRING", (self, slot, vob) => { if (items.has(vob)) decor(self, textOf(slot), items.get(vob).instance); return 0; });
+        answer("oCNpc::RemoveFromSlot", "zSTRING", (self, slot) => { decor(self, textOf(slot), ""); return 0; });
         // the worn things of the hero and of the one in the focus (the window of New Balance draws the weapons of the hero). They ran
         // in the program of the game on the objects of the plugins: what they gave was no item
         const ITM_CAT_NF = 1 << 1, ITM_CAT_FF = 1 << 2;
@@ -1125,6 +1145,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("zCInput::BindOption", "", () => 0);
         answer("Game_PlaySound", "", name => { if (settingsOf.playEverywhere !== undefined && settingsOf.playEverywhere(textOf(name))) return 0; if (sound) sound(textOf(name)); return 0; });
         answer("oCGame::GetHeroStatus", "", () => 0);
+        // oCGame::TriggerChangeLevel(world, place), a virtual function: a script of a mod sends the hero to another world with it
+        union.define(CHANGE_LEVEL[gothic], { args: 2 }, (self, level, place) => { changeLevel(textOf(level), textOf(place)); return 0; });
         answer("oCNpc::ClearVobList", "", self => { u32(self + N.vobList + 8, 0); return 0; });
         // who is around: {the array, the place in it, the count}
         const lists = new Map();

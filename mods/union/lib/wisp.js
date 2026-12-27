@@ -10,7 +10,6 @@ const SPEED = 0.9036;                   // cm in a ms
 const SEE = 2000, REACH = 200, NEAR = 200, FAR = 3500, BEHIND = 200, HEAD = 100;
 const SEARCH_EVERY = 250, CALL_EVERY = 1000, FORGET_AFTER = 10000;
 const LIGHT = 900;
-const HUMANS = 16;                      // GIL_SEPERATOR_HUM: the hero is a creature above it
 const FONT = "FONT_OLD_10_WHITE.TGA";
 
 // ITEM_KAT_*: keys, gold and torches are always taken
@@ -49,7 +48,9 @@ function readParticles(sources, log) {
 
 /// `value(section, key)` is a setting or null, `seen(id, normal)` keeps what is taken without one, `sources()` are the .D files.
 /// `game` are the objects of the game: {effects, items, screen, world, player}
-function createWisp({ game, value, seen, sources, language, log }) {
+/// `humans()`: GIL_SEPERATOR_HUM of the scripts, the hero is a creature from it on (New Balance has more guilds of humans than the original).
+/// `fetch(fn)`: runs `fn`, what it takes is not asked of the hooks of the plugins
+function createWisp({ game, value, seen, sources, language, log, humans = () => 17, fetch = fn => fn() }) {
     let called = false, ready = false, effect = 0, lit = false, unseen = false;
     let at = null, target = null, sinceSearch = 0, sinceCall = CALL_EVERY, clock = 0;
     const failed = new Map();           // what could not be taken -> when
@@ -121,11 +122,11 @@ function createWisp({ game, value, seen, sources, language, log }) {
         if (what.id !== undefined) {
             const body = game.items.corpses(REACH * 2, true, place).find(b => b.id === what.id);
             for (const i of body ? body.loot : [])
-                if (game.items.lootCorpse(what.id, i.instanceId, fetched)) { taken = true; bring(i.name, i.count); }
+                if (fetch(() => game.items.lootCorpse(what.id, i.instanceId, fetched))) { taken = true; bring(i.name, i.count); }
         } else {
             const item = game.items.nearby(REACH, place).find(i => i.instanceId === what.instanceId && distance(i, what) < 100);
             if (!item) return;          // somebody was faster
-            taken = game.items.pickup(item.index, fetched);
+            taken = fetch(() => game.items.pickup(item.index, fetched));
             if (taken) bring(item.name, item.count);
         }
         if (!taken) failed.set(mark(what), clock);
@@ -153,7 +154,7 @@ function createWisp({ game, value, seen, sources, language, log }) {
         const gone = effect !== 0 && at !== null && !game.effects.move(effect, at.x, at.y, at.z);
         if (at === null || gone || distance(at, home) > FAR) { at = behind(hero); target = null; }
 
-        if (hero.dead || hero.unconscious || hero.talking || hero.guild > HUMANS) target = null;
+        if (hero.dead || hero.unconscious || hero.talking || hero.guild >= humans()) target = null;
         else if (target === null && sinceSearch >= SEARCH_EVERY) { sinceSearch = 0; search(); }
 
         if (target !== null) {

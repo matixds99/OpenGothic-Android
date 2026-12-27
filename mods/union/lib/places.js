@@ -2,6 +2,9 @@
 // mod has something of its own to say at a few places: both go into one function here.
 "use strict";
 
+/// given by a function of `first`: the game does its work without the hooks
+const PLAIN = Symbol("the game alone");
+
 /// `places`: the object of the game, null in an older APK
 function createPlaces(places) {
     let names = null;
@@ -17,6 +20,7 @@ function createPlaces(places) {
         if (o === undefined && f === undefined) { places.wrap(name, h === undefined ? null : h); return true; }
         places.wrap(name, (self, args, original) => {
             const before = f === undefined ? undefined : f(self, args);
+            if (before === PLAIN) return undefined;
             if (before !== undefined) return before;
             if (h !== undefined) {
                 // the original of a hook is the game as the mod makes it
@@ -37,9 +41,10 @@ function createPlaces(places) {
         hook: into(hooks),
         /// what the game does there, under the hooks: fn(self, args) gives the result, undefined for the game itself
         own: into(own),
-        /// before the hooks: fn(self, args), undefined goes on
+        /// before the hooks: fn(self, args), undefined goes on, PLAIN: the game does it, the hooks are not asked
         first: into(first)
     };
 }
 
 exports.createPlaces = createPlaces;
+exports.PLAIN = PLAIN;
