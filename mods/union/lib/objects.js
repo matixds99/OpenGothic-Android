@@ -594,9 +594,10 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
 
     /// ztimer says `ms` for the last frame while `fn` runs: a hook that the game asks less often than in every frame
     function frameOf(ms, fn) {
-        const at = ticker + fields.zCTimer.frameTimeFloat, before = u32(at);
-        f32(at, ms);
-        try { return fn(); } finally { u32(at, before); }
+        const T = fields.zCTimer, places = [T.frameTimeFloat, T.frameTime, T.frameTimeFloatSecs].filter(at => at !== undefined).map(at => ticker + at), before = places.map(at => u32(at));
+        f32(places[0], ms); u32(places[1], Math.round(ms));
+        if (places.length > 2) f32(places[2], ms / 1000);
+        try { return fn(); } finally { places.forEach((at, i) => u32(at, before[i])); }
     }
 
     const HOUR = 250000;                                     // of the clock of the engine
@@ -691,6 +692,20 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         // oCNpcMessage::SetInUse/IsInUse (the hooks of the attacks of New Balance): hooks.js tells for each call whether the message
         // has been at work in the frames before
         answer("oCNpcMessage::SetInUse", "", (self, on) => { if (on) inUse.add(self); else inUse.delete(self); return 0; });
+        // a character feels a damage that a plugin has done with its own code (a spell, a poison): its scripts get PERC_ASSESSDAMAGE
+        answer("oCNpc::AssessDamage_S", "", (self, attacker) => { if (settingsOf.felt) settingsOf.felt(character(attacker), character(self)); return 0; });
+        // a damage that is sent to a character (a fall, a damage in every frame)
+        answer("oCMsgDamage::oCMsgDamage", "", (self, sub, damage) => {
+            const D = LAYOUTS[gothic].oCMsgDamage, size = LAYOUTS[gothic].oSDamageDescriptor.size;
+            for (let i = 0; i < D.descDamage; i += 4) u32(self + i, 0);
+            u32(self, D.vtable); u32(self + 4, 1);
+            u32(self + LAYOUTS[gothic].zCEventMessage.subType, sub & 0xFFFF);
+            for (let i = 0; i < size; i += 4) u32(self + D.descDamage + i, damage === 0 ? 0 : u32(damage + i));
+            // the name of its effect has its own memory
+            const fx = LAYOUTS[gothic].oSDamageDescriptor.strVisualFX;
+            makeText(self + D.descDamage + fx, damage === 0 || u32(damage + fx) === 0 ? "" : textOf(damage + fx));
+            return self;
+        });
         answer("oCNpcMessage::IsInUse", "", self => bool(inUse.has(self)));
         // a hook of oCNpc::CreateFallDamage (New Balance) makes an oSDamageDescriptor on its stack and ends it: nothing of the engine to free
         answer("oCNpc::oSDamageDescriptor::~oSDamageDescriptor", "", () => 0);
@@ -917,6 +932,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             if (message !== 0 && posts !== null && host === posts.ptr) { const m = moveOf(host, message); if (m !== undefined) posts.list.push(m); }
             if (message === 0 || !c || !c.play || c.valid === false) return 0;
             const kind = u32(message), sub = u32(message + layouts.zCEventMessage.subType) & 0xFFFF;
+            if (kind === layouts.oCMsgDamage.vtable) { if (settingsOf.damage) settingsOf.damage(host, message + layouts.oCMsgDamage.descDamage); return 0; }
             // a hook of a fight turns the character to its target before the animation of its own
             if (kind === layouts.oCMsgMovement.vtable && sub === EV_TURNTOVOB && posts === null) {
                 const vob = u32(message + layouts.oCMsgMovement.targetVob);
@@ -1397,6 +1413,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         /// the hooks have stopped: the normal speed for everybody
         normalSpeeds() { for (const ptr of speeds.keys()) { const c = who.get(ptr); try { if (c !== undefined && c.valid !== false) c.setModelSpeed(1); } catch (e) { } } speeds.clear(); },
         blowOf: (self, kind) => blowOf(self, kind),
+        /// oCNpc::fallDownHeight and fallDownDamage: the height (cm) that a character falls without harm, and the damage of a metre more
+        fallsFrom(ptr, height, damage) { if (N.fallDownHeight === undefined) return; const s = shadowOf(ptr); putFloat(ptr, s, N.fallDownHeight, height); put(ptr, s, N.fallDownDamage, damage); },
         posting: (ptr, list, fn) => { const outer = posts; posts = { ptr, list }; try { return fn(); } finally { posts = outer; } },
          inMessage: fn => { const outer = inMessage; inMessage = true; try { return fn(); } finally { inMessage = outer; } }, trafo: N.trafoObjToWorld,
         /// the item as it was made, for another thing of the same kind: the fields that the class of a plugin adds after the ones of the

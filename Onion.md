@@ -103,7 +103,7 @@ wiedza o tym, co robi New Balance.
 
 `UNION_ABI` (New Balance) zmienia silnik w 308 miejscach. 241 z nich to całe funkcje z nazwą, reszta to adresy w środku funkcji. Hak działa,
 gdy gra ma w tym miejscu `Scripting::Place` (most w C++) albo zdarzenie, a `lib/hooks.js` ma go w `CALLS`, z adresem w `lib/sites.js`.
-Stan 0.9.82 dla 241 funkcji z nazwą:
+Stan 0.9.83 dla 241 funkcji z nazwą:
 
 | Grupa | Ile | Co to jest |
 |---|---|---|
@@ -250,7 +250,7 @@ oryginał, który hak woła na końcu, oddaje to, co policzyła gra.
 | `oCNpc::EV_PlayAni`, `EV_StandUp`, `EV_GotoVob`, `EV_UseItemToState` | rozkazy AI `AI_PlayAni`, `AI_StandUp`, `AI_GotoNpc`, `AI_UseItemToState`; hak, który nie woła oryginału i daje 0, każe grze spróbować w następnej klatce |
 | `oCNpc::OnDamage` | cały cios, z częściami poniżej w środku: hak przed oryginałem mówi, kto kogo może zranić, a po nim widzi, co z tego wyszło |
 | `oCNpc::OnDamage_Script`, `OnDamage_Hit`, `OnDamage_Anim`, `OnDamage_Events` | części ciosu: percepcja, same obrażenia, zachwianie, to, co widzą inni. Obrażenia, które hak wpisze przed oryginałem, idą do gry |
-| `oCNpc::DropUnconscious`, `CreateFallDamage` | postać traci przytomność, postać spada |
+| `oCNpc::DropUnconscious`, `CreateFallDamage` | postać traci przytomność, postać spada (głęboki upadek, wysokość w cm: `lib/falls.js`) |
 | `oCGame::LoadGame`, `LoadSavegame`, `CGameManager::Write_Savegame`, `oCSavegameManager::SetAndWriteSavegame` | nowa gra, wczytanie i zapis gry (numer miejsca) |
 | `oCGame::CallScriptInit` | skrypty `STARTUP_` i `INIT_` świata |
 | `oCTriggerChangeLevel::TriggerTarget` | gracz przechodzi do innego świata: świat i miejsce, które hak wpisze, są brane |
@@ -530,6 +530,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 | 27.12.2026 | 0.9.67 | opisy statystyk z `System/AB_Translation.lbr` (gra daje go wtyczkom), kolumna opisów i komunikaty nie nachodzą na ramkę i na siebie (`lib/textfit.js`); SI: `oCNpc::FindNextFightAction`, `oCNpc::FightAttackMelee` (kombinacje bossów), pętla stanów 10 razy na sekundę (`world.setLoopTime`), rzadsze pytania o moby; wymaga nowego APK | w grze: panel statystyk działa, Cavalorn stanął w walce z goblinami |
 | 27.12.2026 | 0.9.68 | zasięg ciosu po ziemi jak w oryginale (`oCNpc::IsSameHeight`), postać, która stoi w walce 4 s, dostaje nowe rozkazy i wpis `[fight] … has stood` w logu (`lib/standoff.js`), miejsce `oCNpc::OnDamage` (cały cios), `IsInFightFocus`, przewijanie o połowę mniej czułe; C++: miejsce `OnDamage` i ruchy walki bez animacji | testy, w grze jeszcze nie; przyczyna postoju Cavalorna nie jest potwierdzona, czeka na log |
 | 27.12.2026 | 0.9.69 | małe haki zasad gry: pajęczyna trzyma postać (`TurnDegrees`, `EV_RobustTrace`, `RbtGotoFollowPosition`), łowiectwo (`PutInInv`), koniec przemiany (`EndTimedEffect`); spis haków: 98 z 241 działa, 68 zostało; C++: pięć miejsc w `npc.cpp` | testy i wtyczka poza grą, w grze jeszcze nie |
+| 27.12.2026 | 0.9.83 | `oCNpc::ProcessNpc` dostaje czas od swojej ostatniej tury (trucizny i czasy odnowienia trwały kilka razy za długo); `CreateFallDamage` z wysokością w cm (`lib/falls.js`), `oCMsgDamage`, `AssessDamage_S` | testy i emulator z prawdziwą wtyczką, w grze jeszcze nie |
 | 27.12.2026 | 0.9.82 | gildie ludzi ponad 15 brane ze skryptów (`lib/humans.js`): bohater z gildii 19 nie ślizga się i nie jest potworem; przy tworzeniu gry założone rzeczy zostają na bohaterze (`lib/places.js`) | testy i `Gil_Values` w maszynie skryptów z prawdziwym `GOTHIC.DAT`, w grze jeszcze nie |
 | 27.12.2026 | 0.9.81 | COMBO: krok w lewo 200 ms zamiast 1000 ms (czas podany przez gracza) | testy, w grze jeszcze nie |
 | 27.12.2026 | 0.9.80 | COMBO: krok w lewo trzymany 1000 ms, cios 100 ms, oba puszczone (kombinacja podana przez gracza; wersja 0.9.79 w grze nie działała) | testy, w grze jeszcze nie |

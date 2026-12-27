@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.83: upadki i czas trwania efektów New Balance
+
+Wystarczy zip.
+
+- **Trucizny, podpalenie, krwawienie, wzmocnienia i czasy odnowienia** trwają tyle, ile powinny. Hak `oCNpc::ProcessNpc` działa u nas co 100 ms
+  (bohater) albo co 300 ms (inni), a odejmował czas jednej klatki, więc efekty trwały kilka razy za długo. Tempo wytrzymałości się nie zmienia.
+- **Upadek z wysokości** znów rani. Hak `oCNpc::CreateFallDamage` dostawał prędkość zamiast wysokości i jego obrażenia ginęły. Teraz dostaje
+  wysokość w cm, wartości gildii ze skryptów (`Gil_Values`), a gra robi lądowanie. Liczy tylko głęboki upadek, jak oryginał.
+- **Reakcja na obrażenia**: postać zraniona przez samą wtyczkę (czar, efekt) dostaje `PERC_ASSESSDAMAGE`, więc reaguje na atakującego.
+
 ### 0.9.82: bohater z gildii New Balance nie ślizga się
 
 Wystarczy zip.

@@ -4,7 +4,7 @@
 
 exports.G2 = {
     fields: {
-        oCNpc: { objectName: 0x10, refCtr: 0x4, globalVobTreeNode: 0x24, trafoObjToWorld: 0x3C, bbox3D: 0x7C, bsphere3D: 0x94, homeWorld: 0xB8, type: 0xB0, groundPoly: 0xBC, visual: 0xC8, idx: 0x120, name: 0x124, slot: 0x188, effect: 0x19C, npcType: 0x1B0, variousFlags: 0x1B4, attribute: 0x1B8, hitChance: 0x1D8, protection: 0x1EC, damage: 0x20C, damagetype: 0x22C, guild: 0x230, level: 0x234, fighttactic: 0x24C, fmode: 0x250, startAIState: 0x264, aiscriptvars: 0x288, bodyStateInterruptableOverride: 0x438, noFocus: 0x43C, experience_points: 0x42C, experience_points_next_level: 0x430, learn_points: 0x434, parserEnd: 0x440, bloodEnabled: 0x444, talents: 0x568, invSlot: 0x9B0, enemy: 0x498, instanz: 0x770, anictrl: 0x980, human_ai: 0x97C, mag_book: 0x914, inventory2: 0x668, trader: 0x734, tradeNpc: 0x738, interactMob: 0x964, interactItem: 0x968, focus_vob: 0x9AC, activeOverlays: 0x928, timedOverlays: 0x560, state: 0x588, attitude: 0x7E4, tmp_attitude: 0x7E8, voice: 0x254, voiceIndex: 0x74C, senses_range: 0x284, vobList: 0x998, guildTrue: 0x766, talkOther: 0x944, mds_name: 0x774, model_scale: 0x7B0, fightRangeBase: 0x9D4, fightRangeFist: 0x9D8, fightRangeG: 0x9DC, size: 0xA04 },
+        oCNpc: { objectName: 0x10, refCtr: 0x4, globalVobTreeNode: 0x24, trafoObjToWorld: 0x3C, bbox3D: 0x7C, bsphere3D: 0x94, homeWorld: 0xB8, type: 0xB0, groundPoly: 0xBC, visual: 0xC8, idx: 0x120, name: 0x124, slot: 0x188, effect: 0x19C, npcType: 0x1B0, variousFlags: 0x1B4, attribute: 0x1B8, hitChance: 0x1D8, protection: 0x1EC, damage: 0x20C, damagetype: 0x22C, guild: 0x230, level: 0x234, fighttactic: 0x24C, fmode: 0x250, startAIState: 0x264, aiscriptvars: 0x288, bodyStateInterruptableOverride: 0x438, noFocus: 0x43C, experience_points: 0x42C, experience_points_next_level: 0x430, learn_points: 0x434, parserEnd: 0x440, bloodEnabled: 0x444, talents: 0x568, invSlot: 0x9B0, enemy: 0x498, instanz: 0x770, anictrl: 0x980, human_ai: 0x97C, mag_book: 0x914, inventory2: 0x668, trader: 0x734, tradeNpc: 0x738, interactMob: 0x964, interactItem: 0x968, focus_vob: 0x9AC, activeOverlays: 0x928, timedOverlays: 0x560, state: 0x588, attitude: 0x7E4, tmp_attitude: 0x7E8, voice: 0x254, voiceIndex: 0x74C, senses_range: 0x284, vobList: 0x998, guildTrue: 0x766, talkOther: 0x944, mds_name: 0x774, model_scale: 0x7B0, fightRangeBase: 0x9D4, fightRangeFist: 0x9D8, fightRangeG: 0x9DC, fallDownHeight: 0x90C, fallDownDamage: 0x910, size: 0xA04 },
         oCItem: { objectName: 0x10, refCtr: 0x4, trafoObjToWorld: 0x3C, bbox3D: 0x7C, bsphere3D: 0x94, homeWorld: 0xB8, type: 0xB0, idx: 0x120, name: 0x124, nameID: 0x138, hitp: 0x14C, mainflag: 0x154, flags: 0x158, weight: 0x15C, value: 0x160, damageTypes: 0x164, damageTotal: 0x168, damage: 0x16C, wear: 0x18C, protection: 0x190, nutrition: 0x1B0, cond_atr: 0x1B4, cond_value: 0x1C0, change_atr: 0x1CC, change_value: 0x1D8, magic: 0x1E4, on_equip: 0x1E8, on_unequip: 0x1EC, onState: 0x1F0, owner: 0x200, ownerGuild: 0x204, disguiseGuild: 0x208, visual: 0xC8, visual_change: 0x220, effectName: 0x234, visual_skin: 0x248, scemeName: 0x24C, munition: 0x264, spell: 0x268, range: 0x26C, mag_circle: 0x270, description: 0x274, text: 0x288, count: 0x300, instanz: 0x330, c_manipulation: 0x334, last_manipulation: 0x338, magic_value: 0x33C, amount: 0x32C, next: 0x344, size: 0x348 },
         oCNpcInventory: { contents: 0x4, titleText: 0xC, invMode: 0x20, selectedItem: 0x24, offset: 0x28, maxSlotsCol: 0x2C, maxSlotsColScr: 0x30, maxSlotsRow: 0x34, maxSlotsRowScr: 0x38, right: 0x4C, frame: 0x48, inventory: 0xA8, owner: 0xA0, packAbility: 0xA4, size: 0xCC },
         oCGame: { world: 0x8, camVob: 0x14, viewport: 0x18, singleStep: 0x11C, game_drawall: 0xA0, game_testmode: 0xB0, showPlayerStatus: 0x9C, hpBar: 0x8C, manaBar: 0x94, swimBar: 0x90, focusBar: 0x98, infoman: 0x124, wldTimer: 0x114, game_text: 0x7C, pause_screen: 0x88, array_view: 0x30, size: 0x18C },
@@ -74,6 +74,8 @@ exports.G2 = {
         "zCView::DefPrintwin": [[0x7AA730, 4, "(int,int,int,int)"]],
         "zSCtrlValue::~zSCtrlValue": [[0x4CFBB0, 0, "(void)"]],
         "oCNpcMessage::SetInUse": [[0x763110, 1, "(int)"]],
+        "oCNpc::AssessDamage_S": [[0x75C280, 2, "(oCNpc *,int)"]],
+        "oCMsgDamage::oCMsgDamage": [[0x7651E0, 2, "(oCMsgDamage::TDamageSubType,oCNpc::oSDamageDescriptor const &)"]],
         "oCNpcMessage::IsInUse": [[0x763130, 0, "(void)"]],
         "oCNpc::oSDamageDescriptor::~oSDamageDescriptor": [[0x4962F0, 0, "(void)"]],
         "zCObject::Release": [[0x40C310, 0, "(void)"]],
@@ -695,7 +697,6 @@ exports.G2 = {
         [0x75A940, 1, "oCNpc::AssessEnemy_S"],
         [0x75B140, 2, "oCNpc::SetNpcsToState"],
         [0x75C060, 1, "oCNpc::AssessThreat_S"],
-        [0x75C280, 2, "oCNpc::AssessDamage_S"],
         [0x75C440, 1, "oCNpc::AssessRemoveWeapon_S"],
         [0x75C6D0, 1, "oCNpc::AssessTheft_S"],
         [0x75D220, 0, "oCNpc::AssessFakeGuild_S"],
@@ -711,7 +712,6 @@ exports.G2 = {
         [0x762430, 0, "oCNpc::OpenSteal"],
         [0x762950, 0, "oCNpc::CloseSteal"],
         [0x762B40, 0, "oCNpc::CloseDeadNpc"],
-        [0x7651E0, 2, "oCMsgDamage::oCMsgDamage", 4],
         [0x767ED0, 1, "oCMsgState::`vector deleting destructor'"],
         [0x76BF90, 0, "oCNpc_States::ClearParserReferences"],
         [0x76C0F0, 2, "oCNpc_States::SetRoutine"],
@@ -878,7 +878,7 @@ exports.G2 = {
 };
 exports.G1 = {
     fields: {
-        oCNpc: { objectName: 0x10, refCtr: 0x4, globalVobTreeNode: 0x24, trafoObjToWorld: 0x3C, bbox3D: 0x7C, homeWorld: 0xA8, type: 0xA0, groundPoly: 0xAC, visual: 0xB8, idx: 0x100, name: 0x104, slot: 0x168, npcType: 0x17C, variousFlags: 0x180, attribute: 0x184, protection: 0x1A4, damage: 0x1C4, damagetype: 0x1E4, guild: 0x1E8, level: 0x1EC, fighttactic: 0x204, fmode: 0x208, startAIState: 0x21C, aiscriptvars: 0x240, experience_points: 0x31C, experience_points_next_level: 0x320, learn_points: 0x324, parserEnd: 0x328, bloodEnabled: 0x32C, talents: 0x44C, invSlot: 0x9E8, enemy: 0x37C, instanz: 0x7B0, anictrl: 0x9B8, human_ai: 0x9B4, mag_book: 0x954, inventory2: 0x550, trader: 0x780, tradeNpc: 0x784, interactMob: 0x99C, interactItem: 0x9A0, focus_vob: 0x9E4, activeOverlays: 0x960, timedOverlays: 0x444, state: 0x470, attitude: 0x824, tmp_attitude: 0x828, voice: 0x20C, voiceIndex: 0x798, senses_range: 0x23C, vobList: 0x9D0, talkOther: 0x97C, mds_name: 0x7B4, model_scale: 0x7F0, fightRangeBase: 0xA0C, fightRangeFist: 0xA10, size: 0xA38 },
+        oCNpc: { objectName: 0x10, refCtr: 0x4, globalVobTreeNode: 0x24, trafoObjToWorld: 0x3C, bbox3D: 0x7C, homeWorld: 0xA8, type: 0xA0, groundPoly: 0xAC, visual: 0xB8, idx: 0x100, name: 0x104, slot: 0x168, npcType: 0x17C, variousFlags: 0x180, attribute: 0x184, protection: 0x1A4, damage: 0x1C4, damagetype: 0x1E4, guild: 0x1E8, level: 0x1EC, fighttactic: 0x204, fmode: 0x208, startAIState: 0x21C, aiscriptvars: 0x240, experience_points: 0x31C, experience_points_next_level: 0x320, learn_points: 0x324, parserEnd: 0x328, bloodEnabled: 0x32C, talents: 0x44C, invSlot: 0x9E8, enemy: 0x37C, instanz: 0x7B0, anictrl: 0x9B8, human_ai: 0x9B4, mag_book: 0x954, inventory2: 0x550, trader: 0x780, tradeNpc: 0x784, interactMob: 0x99C, interactItem: 0x9A0, focus_vob: 0x9E4, activeOverlays: 0x960, timedOverlays: 0x444, state: 0x470, attitude: 0x824, tmp_attitude: 0x828, voice: 0x20C, voiceIndex: 0x798, senses_range: 0x23C, vobList: 0x9D0, talkOther: 0x97C, mds_name: 0x7B4, model_scale: 0x7F0, fightRangeBase: 0xA0C, fightRangeFist: 0xA10, fallDownHeight: 0x94C, fallDownDamage: 0x950, size: 0xA38 },
         oCItem: { objectName: 0x10, refCtr: 0x4, trafoObjToWorld: 0x3C, bbox3D: 0x7C, homeWorld: 0xA8, type: 0xA0, idx: 0x100, name: 0x104, nameID: 0x118, hitp: 0x12C, mainflag: 0x134, flags: 0x138, weight: 0x13C, value: 0x140, damageTypes: 0x144, damageTotal: 0x148, damage: 0x14C, wear: 0x16C, protection: 0x170, nutrition: 0x190, cond_atr: 0x194, cond_value: 0x1A0, change_atr: 0x1AC, change_value: 0x1B8, magic: 0x1C4, on_equip: 0x1C8, on_unequip: 0x1CC, onState: 0x1D0, owner: 0x1E0, ownerGuild: 0x1E4, disguiseGuild: 0x1E8, visual: 0xB8, visual_change: 0x200, visual_skin: 0x214, scemeName: 0x218, munition: 0x230, spell: 0x234, range: 0x238, mag_circle: 0x23C, description: 0x240, text: 0x254, count: 0x2CC, instanz: 0x2E8, c_manipulation: 0x2EC, last_manipulation: 0x2F0, magic_value: 0x2F4, amount: 0x2E4, next: 0x2F8, size: 0x2FC },
         oCNpcInventory: { contents: 0x4, selectedItem: 0xC, offset: 0x10, right: 0x20, frame: 0x1C, inventory: 0xA0, owner: 0x98, packAbility: 0x9C, size: 0x230 },
         oCGame: { world: 0x8, camVob: 0x14, viewport: 0x18, singleStep: 0x118, game_drawall: 0xA0, game_testmode: 0xB0, showPlayerStatus: 0x9C, hpBar: 0x8C, manaBar: 0x94, swimBar: 0x90, focusBar: 0x98, infoman: 0x120, wldTimer: 0x110, game_text: 0x7C, pause_screen: 0x88, array_view: 0x30, size: 0x180 },
@@ -930,6 +930,8 @@ exports.G1 = {
         "zCView::DefPrintwin": [[0x700B80, 4, "(int,int,int,int)"]],
         "zSCtrlValue::~zSCtrlValue": [[0x4C58E0, 0, "(void)"]],
         "oCNpcMessage::SetInUse": [[0x6BBEA0, 1, "(int)"]],
+        "oCNpc::AssessDamage_S": [[0x6B5960, 2, "(oCNpc *,int)"]],
+        "oCMsgDamage::oCMsgDamage": [[0x6BE040, 2, "(oCMsgDamage::TDamageSubType,oCNpc::oSDamageDescriptor const &)"]],
         "oCNpcMessage::IsInUse": [[0x6BBEC0, 0, "(void)"]],
         "oCNpc::oSDamageDescriptor::~oSDamageDescriptor": [[0x48D7C0, 0, "(void)"]],
         "zCObject::Release": [[0x42AC30, 0, "(void)"]],

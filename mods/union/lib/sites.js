@@ -144,6 +144,7 @@ exports.G2 = {
     // class: {vtable, size, the places of the fields}
     objects: {
         zCEventMessage: { vtable: 0x82E75C, size: 0x2C, subType: 0x24 },
+        oCMsgDamage: { vtable: 0x83DAFC, size: 0x118, descDamage: 0x44 },
         oCMsgWeapon: { vtable: 0x83DB6C, size: 0x50, targetMode: 0x44, ani: 0x4C },
         oCMsgAttack: { vtable: 0x83DC4C, size: 0x54, combo: 0x44, target: 0x48, hitAni: 0x4C },
         oCMsgMagic: { vtable: 0x83DE7C, size: 0x6C, what: 0x44, level: 0x48, manaInvested: 0x50, target: 0x58, activeSpell: 0x68 },
@@ -338,6 +339,7 @@ exports.G1 = {
     // class: {vtable, size, the places of the fields}
     objects: {
         zCEventMessage: { vtable: 0x7D0754, size: 0x2C, subType: 0x24 },
+        oCMsgDamage: { vtable: 0x7DE2F4, size: 0x110, descDamage: 0x44 },
         oCMsgWeapon: { vtable: 0x7DE35C, size: 0x50, targetMode: 0x44, ani: 0x4C },
         oCMsgAttack: { vtable: 0x7DE42C, size: 0x54, combo: 0x44, target: 0x48, hitAni: 0x4C },
         oCMsgMagic: { vtable: 0x7DE634, size: 0x6C, what: 0x44, level: 0x48, manaInvested: 0x50, target: 0x58, activeSpell: 0x68 },

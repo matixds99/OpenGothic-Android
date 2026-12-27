@@ -11,6 +11,7 @@ const SITES = require("./sites.js");
 const { createArmor } = require("./armor.js");
 const { entryOf } = require("./calls.js");
 const { createLife } = require("./life.js");
+const { wayOf, isDeep } = require("./falls.js");
 
 /// How the game reaches a function of the engine:
 ///  external  the function of the scripts (scripts.watch); `self` is the place of the object among its arguments, `args` the arguments
@@ -217,7 +218,7 @@ const FALLS = new Set(["oCNpc::ChangeAttribute", "oCNpc::DropUnconscious", "oCNp
 const REACH = "oCNpc::GetFightRange", FIGHT_RANGE = "oCNpc::SetFightRange";
 const SAVES = new Set(["CGameManager::Write_Savegame", "oCSavegameManager::SetAndWriteSavegame"]);
 
-function createHooks({ symbols = null, shots = null, union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null, slots = {} }) {
+function createHooks({ symbols = null, shots = null, union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null, falls = null, slots = {} }) {
     const { functions, fields, calls = {}, objects: layouts = {} } = SITES[gothic] || { functions: {}, fields: {} };
     // a __fastcall (the object in ECX, the first argument in EDX) needs union.callFast
     const canFast = union.version >= 6 && typeof union.callFast === "function";
@@ -634,6 +635,8 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
             const mine = (args[0] | 0) === 0 && (args[1] | 0) === -ownHit.value;
             if (mine) { ownHit = null; return 0; }
         }
+        if (s.name === "oCNpc::ChangeAttribute" && landing !== null && isCharacter(self) && self.id === landing.id && (args[0] | 0) === 0 && (args[1] | 0) < 0) return 0;
+        if (s.name === FALL) return fallPlace(s, self, args, original);
         if (s.name === WHOLE_HIT) return wholeHitPlace(s, self, args, original);
         if (s.name === "oCNpc::OnDamage_Hit") return hitPlace(s, self, args, original);
         if (s.others === true && isCharacter(self) && self.isPlayer === true) return undefined;
@@ -714,6 +717,44 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
         if (value > 0) ownHit = { id: self.id, value };
         return value;
     }
+    /// oCNpc::CreateFallDamage (lib/falls.js): the game gives the speed at the end of a fall, the original the way of it in cm, and only after a
+    /// deep fall. A hook that does it itself (New Balance) sends the damage to the character as a message. The game lands the character then (the
+    /// animation, the voice) and its own damage is left out
+    const FALL = "oCNpc::CreateFallDamage";
+    let landing = null, sent = null, toldFalls = 0;
+    function fallPlace(s, self, args, original) {
+        const change = byName.get("oCNpc::ChangeAttribute");
+        if (falls === null || !isCharacter(self) || self.dead === true || change === undefined || !change.on || !isDeep(self)) return undefined;
+        const values = falls.of(self.guild), way = wayOf(Number(args[0]) || 0), before = self.health;
+        if (values === null) return undefined;
+        objects.fallsFrom(objects.paint(self, true), values.height, values.damage);
+        const outer = sent, list = sent = [];
+        let ran = false, r;
+        try { r = fromPlaceOf(s, self, [way], () => { ran = true; return original(Array.from(args)); }); } finally { sent = outer; }
+        if (r === undefined) return undefined;
+        if (!ran) {
+            landing = self;
+            try { original(Array.from(args)); } finally { landing = null; }
+        }
+        for (const [ptr, damage] of list) takeDamage(ptr, damage);
+        if (toldFalls < 20) { ++toldFalls; log(`[hit] ${self.isPlayer === true ? "the hero" : self.name || self.instance} has fallen ${Math.round(way)} cm: health ${before} -> ${self.health}${ran ? " (the game takes it)" : ""}`); }
+        return r;
+    }
+    /// zCEventManager::OnMessage with an oCMsgDamage: oCNpc::OnDamage with its hooks. A damage that is only a sum belongs to its kind
+    function damaged(ptr, damage) { if (sent !== null) sent.push([ptr, damage]); else takeDamage(ptr, damage); }
+    function takeDamage(ptr, damage) {
+        const D = layouts.oSDamageDescriptor, c = objects.character(ptr);
+        if (D === undefined || !isCharacter(c) || c.dead === true) return;
+        const places = Array.from({ length: DAMAGES }, (_, i) => damage + D.aryDamage + i * 4);
+        if (places.every(p => union.i32(p) === 0)) {
+            const kind = union.u32(damage + D.enuModeDamage), total = Math.round(union.f32(damage + D.fDamageTotal));
+            if (!(total > 0)) return;
+            union.u32(places[Math.max(0, Math.min(DAMAGES - 1, 31 - Math.clz32(kind || 1)))], total);
+        }
+        const s = byName.get(WHOLE_HIT);
+        if (s !== undefined && s.on) guarded(s.name, 0, () => callOf(s, ptr, [damage])); else blow(ptr, damage);
+    }
+
     /// oCNpc::OnDamage called by a plugin: a blow of its own, the game knows nothing of it. The original takes the health in
     /// oCNpc::OnDamage_Hit (with its hooks), then the character falls or feels it
     let blows = 0, toldBlows = 0;
@@ -740,11 +781,20 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
             objects.hit(outer);
             --blows;
         }
-        if (c.health < before && isCharacter(by) && c.isPlayer !== true && c.dead !== true && c.unconscious !== true) objects.tell("UNION_SINGLE_PERC", by, c, PERC_DAMAGE);
+        if (c.health < before && isCharacter(by) && c.isPlayer !== true && c.dead !== true && c.unconscious !== true) feels(by, c);
         if (toldBlows < 40) { ++toldBlows; log(`[hit] a plugin hits ${c.isPlayer === true ? "the hero" : c.name || c.instance}: health ${before} -> ${c.health}${c.dead === true ? ", dead" : ""}`); }
         return 0;
     }
-    const PERC_DAMAGE = 8;                                   // PERC_ASSESSDAMAGE
+    const PERC_DAMAGE = 8, FEELS_MS = 200;                    // PERC_ASSESSDAMAGE; one damage may be told twice, by oCNpc::OnDamage and by the plugin
+    const feltAt = new Map();
+    function feels(by, c) {
+        if (!isCharacter(by) || !isCharacter(c) || c.isPlayer === true || c.dead === true || c.unconscious === true) return;
+        const key = c.serial === undefined ? c.id : c.serial, now = clock();
+        if (now - (feltAt.get(key) || -FEELS_MS) < FEELS_MS) return;
+        if (feltAt.size > 200) feltAt.clear();
+        feltAt.set(key, now);
+        objects.tell("UNION_SINGLE_PERC", by, c, PERC_DAMAGE);
+    }
     /// an effect of a plugin has met a character (lib/flights.js): oCNpc::OnDamage of the engine with its hooks. `kind` the bits of oEDamageType
     function hurt(victim, attacker, damage, kind, spell = 0) {
         const C = "oSDamageDescriptor", s = byName.get(WHOLE_HIT), size = (layouts[C] || {}).size;
@@ -997,7 +1047,7 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
     /// In every frame of the plugins, after they have run: the hooks of oCNpc::ProcessNpc for the hero and the characters around him. The
     /// original does it for each of them in every frame; here one of them has its turn after HERO_MS or OTHER_MS, and no more begin when
     /// TICK_MS of the frame are over (the hero is always the first). `every` ms for the hero, 0: not at all
-    const HERO_MS = 100, OTHER_MS = 300, TICK_MS = 4, FAULTS = 3;
+    const HERO_MS = 100, OTHER_MS = 300, TICK_MS = 4, FAULTS = 3, TURN_MOST = 1000;
     const turnAt = new Map();                                // a character -> its last turn
     let faults = 0, tickOwed = 0, hadTurns = false;
     function turns(every = HERO_MS) {
@@ -1020,7 +1070,9 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
             const at = clock();
             guarded(s.name, undefined, () => {
                 try {
-                    union.call(s.address, ptr);
+                    // it counts the time of its poisons, effects and pauses with the length of a frame: that is the time since its last turn here
+                    const turn = () => union.call(s.address, ptr);
+                    if (last !== undefined && objects.frameOf) objects.frameOf(Math.min(TURN_MOST, begin - last), turn); else turn();
                     if (objects.speedOf) objects.speedOf(ptr);
                 } catch (e) {
                     // one character may be in a state that is not here; the same again and again is a function that does not work
@@ -1102,7 +1154,7 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
     }
 
     return {
-        define, blow, hurt, moveOf: c => lastMoves.get(whoIs(c)), askedHit, isOn: name => byName.get(name) !== undefined && byName.get(name).on === true, refresh, stop, isServed, loading, key, menu, activeMenu: () => activeMenu ? menuPtr : 0, nextFrame, turns,
+        define, blow, hurt, damaged, feels, moveOf: c => lastMoves.get(whoIs(c)), askedHit, isOn: name => byName.get(name) !== undefined && byName.get(name).on === true, refresh, stop, isServed, loading, key, menu, activeMenu: () => activeMenu ? menuPtr : 0, nextFrame, turns,
         /// the armor that the hero wears, for Mdl_SetVisualBody (lib/armor.js)
         armor,
         /// {name, on, used} of every place

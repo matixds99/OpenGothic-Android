@@ -64,7 +64,7 @@ CALLS = {"G2": {"oCNpc::AssessPlayer_S": 0x75E13D, "oCNpc::AssessEnemy_S": 0x75E
 # the objects that are made for the hooks (lib/hooks.js): the fields of the class itself, its size and its table of virtual functions.
 # The fields of the base zCEventMessage (subType) are in its own row
 OBJECTS = {
-    "zCEventMessage": "subType", "oCMsgWeapon": "targetMode ani", "oCMsgAttack": "combo target hitAni",
+    "zCEventMessage": "subType", "oCMsgDamage": "descDamage", "oCMsgWeapon": "targetMode ani", "oCMsgAttack": "combo target hitAni",
     "oCMsgMagic": "what level manaInvested target activeSpell", "oCMsgConversation": "text name target ani",
     "oCMsgMovement": "targetName targetVob targetMode ani", "oCMsgState": "function", "oCMsgManipulate": "name slot targetVob flag",
     "oCSpell": "effect manaTimer spellInitDone spellEnergy manaInvestTime isMultiEffect spellCaster spellCasterNpc spellTarget spellTargetNpc saveNpc manaInvested spellLevel spellStatus spellID spellEnabled",

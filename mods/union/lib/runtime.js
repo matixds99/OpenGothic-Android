@@ -33,7 +33,7 @@ const weaponMode = who => who.weaponState < 2 ? who.weaponState : who.weaponStat
 /// `symbol(name)` looks into the scripts of the game: {index, value} or null. `watch(name, fn)` is scripts.watch, `wrap(name, fn)`
 /// places.wrap (false without them).
 /// `exists(name)`: the game has a file of the name, in its volumes or its folders (the files of the engine, lib/files.js)
-function createRuntime({ union: process, engine, log, symbol, display, store, gothic, game: world, scripts, owner, failed, watch = () => false, wrap = () => false, exists = () => false, touch = false, instead = {}, opened = () => false }) {
+function createRuntime({ union: process, engine, log, symbol, display, store, gothic, game: world, scripts, owner, failed, watch = () => false, wrap = () => false, exists = () => false, touch = false, instead = {}, opened = () => false, falls = null }) {
     // what is answered for a function of the engine, by its address: lib/hooks.js gives it to a hook as the original
     const answers = new Map();
     // the functions of the engine that the hooks call while `trace.list` is an array: [address, result] (lib/hooks.js tells them in the log)
@@ -94,6 +94,8 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const externals = createExternals({ instead, union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed });
     const options = createOptions({ union, option: engine.option, text: zstring, makeText, store, log, touch, size: () => display.size(), music: on => { if (typeof world3d.music === "function") world3d.music(on); } });
     objects.settings.find = options.find;
+    objects.settings.damage = (ptr, damage) => hooks.damaged(ptr, damage);
+    objects.settings.felt = (by, c) => hooks.feels(by, c);
     let toldModels = false;
     objects.settings.showItem = (view, item) => {
         if (display.models === true) return views.model(view, item);
@@ -104,7 +106,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const keyState = keysAt === 0 ? null : (key, value) => key < 0 || key > 0x240 ? 1 : value === undefined ? union.u8(keysAt + key) : union.u8(keysAt + key, value);
     const pointer = createPointer({ union, display, views, busy: () => objects.heroUsesMob(), opened, state: keyState });
     const beasts = createBeasts({ symbol, log });
-    const hooks = createHooks({ symbols, beasts, shots, union, gothic, slots: { "oCNpc::OnDamage": engine.npc.vtable + engine.npc.onDamageSlot }, objects, views, makeText, setText, textOf: zstring, answers, trace, nameOf: address => nameOf(address) || `0x${address.toString(16).toUpperCase()}`, watch, wrap, guarded: (place, value, fn) => guarded(place, value, fn), log,
+    const hooks = createHooks({ symbols, beasts, shots, union, gothic, falls, slots: { "oCNpc::OnDamage": engine.npc.vtable + engine.npc.onDamageSlot }, objects, views, makeText, setText, textOf: zstring, answers, trace, nameOf: address => nameOf(address) || `0x${address.toString(16).toUpperCase()}`, watch, wrap, guarded: (place, value, fn) => guarded(place, value, fn), log,
         withKey: (key, fn) => pointer.withKey(key, fn), strictSaves: () => options.own("Union", "bPluginMayStopSaving", 0) !== 0,
         originalReach: () => options.own("Union", "bOriginalReach", 1) !== 0,
         say: text => { if (typeof screen !== "undefined" && typeof screen.print === "function") screen.print(text); } });
