@@ -30,6 +30,7 @@ const { createItemSigns } = require("./lib/itemsigns.js");
 const { createPlaces, PLAIN } = require("./lib/places.js");
 const { createWorn } = require("./lib/worn.js");
 const { createSummonedWisp } = require("./lib/summonedwisp.js");
+const { createSummons, summonScript } = require("./lib/summons.js");
 const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
 const { followJournal } = require("./lib/journal.js");
@@ -261,7 +262,7 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => { if (e.name !== "GAME") return ""; watchAttitudes(); return [itemScript(sc), effectScript(sc), callScript(sc), humanGuilds(sc), falls === null ? "" : falls.script(sc)]; } });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => { if (e.name !== "GAME") return ""; watchAttitudes(); return [itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), humanGuilds(sc), falls === null ? "" : falls.script(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) { autorun = null; return; }
     plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
@@ -553,6 +554,9 @@ function farTicks(on) {
 const wornFocus = typeof focus === "undefined" ? null : worn === null ? focus : Object.create(focus, {
     items: { value: own => own !== true ? focus.items(own) : focus.items(true).map(i => !i.equipped && worn.isWorn(i.instance) ? { ...i, equipped: true } : i) } });
 
+/// the creatures that the hero has summoned (lib/summons.js)
+const summons = typeof npcs === "undefined" || typeof scripts === "undefined" ? null : createSummons({
+    around: radius => npcs.nearby(radius), variable: number, hero, humans: firstCreature, forget: pet => { try { if (scripts.symbol("UNION_NO_SUMMONS") !== null) scriptsOf().call("UNION_NO_SUMMONS", pet); } catch (e) { console.warn(`UNION_NO_SUMMONS: ${e.message}`); } }, log: t => console.log(t) });
 /// the wisp of the scripts, which a plugin leads (lib/summonedwisp.js)
 const summonedWisp = typeof npcs === "undefined" || typeof items === "undefined" || typeof scripts === "undefined" ? null : createSummonedWisp({
     game: { items, npcs }, hero, variable: number, humans: firstCreature, exists: name => scripts.symbol(name) !== null, say: t => screen.print(t), language: () => language, fetch: fetched, log: t => console.log(t) });
@@ -856,6 +860,7 @@ function frame(dt) {
         if (falls !== null) falls.enter();
         for (const m of Object.values(made)) { m.enter(); if (m.apply) m.apply(); }
         if (worn !== null) worn.enter();
+        if (summons !== null) summons.enter();
         if (summonedWisp !== null) { summonedWisp.enter(); showWispTab(); }
         runtime.leave(name !== "");
         runtime.setGame(true);
@@ -870,7 +875,7 @@ function frame(dt) {
         }
     }
     if (name === "") { lastPicture = []; return []; }
-    { const still = !!(world.isPaused && world.isPaused()); if (worn !== null && !still) worn.tick(dt); if (summonedWisp !== null) summonedWisp.tick(dt, !still); }
+    { const still = !!(world.isPaused && world.isPaused()); if (worn !== null && !still) worn.tick(dt); if (summons !== null) summons.tick(dt, !still); if (summonedWisp !== null) summonedWisp.tick(dt, !still); }
     // The plugins are made for about 60 frames in a second. A phone with 90 or 120 would run them twice as often for nothing: the frames between
     // show the same picture again. A big plugin on a slow phone gets a third of the time and not all of it
     owed += dt;

@@ -47,6 +47,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/menus.js`, `daedalus.js` | the menus that the plugins bring (`.D` with `Parser = Menu`), and the part of Daedalus that they need |
 | `mods/union/lib/xpbar.js` | the bar of `Union_XP_Bar`, with its place on the screen of a phone |
 | `mods/union/lib/wisp.js` | the wisp of `Union_Ognik`, made of the effects and the items of OpenGothic with the numbers of the plugin |
+| `mods/union/lib/summons.js` | the summoned creatures of the hero (`aivar[91]` is `RX_SUMMON_ID`) go when he becomes a creature, in another world and after a savegame is loaded, with the rules of New Balance |
 | `mods/union/lib/tools.js` | the rules of `zUtilities`, OpenGothic draws it (`hud`, `screen.draw`) |
 | `mods/union/lib/inventory.js` | the rules of `Union_Adv_Inventory`, OpenGothic draws it (`inventory`) |
 | `mods/union/lib/addons/*.js` | the small plugins, a file has `{file, defaults, table, create}` for each: the settings, their rows in the page, and the rules. The engine does the work (`rules`, `focus`, `touch.buttons`) |

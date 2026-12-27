@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.90: przywołańcy odchodzą przy przemianie, zmianie świata i wczytaniu
+
+Wystarczy zip (na APK z 0.9.86). Sprawdzone w testach i z prawdziwą `UNION_ABI.DLL` w udawanym świecie, w grze jeszcze nie.
+
+- **Przywołane stwory** (`lib/summons.js`): wtyczka New Balance odsyła je przy przemianie bohatera, przy przejściu do innego świata i po wczytaniu zapisu.
+  U nas zostawały, bo wtyczka robi to na liście postaci starego silnika. Teraz robi to moduł, z jej zasadami. Zostają `NIXDOG` i `Ghost_CENT_INT`, a przy
+  przemianie także totem. Wilczyca Jina odchodzi, jak we wtyczce, i można ją przywołać ponownie.
+- **Stwory zostawione w innym świecie** znikają, gdy bohater tam wróci.
+- **Liczniki skryptów** (ilu jest przywołańców, czy jest już Crait, Snapper, Jina...) są zerowane razem z nimi, więc da się przywołać następnych. Dotyczy to
+  też przycisku *Odeślij*.
+- **Ognik z amuletu** po zmianie świata i wczytaniu też jest resetowany: znikają wszystkie, a jeśli był przywołany, po chwili przychodzi nowy.
+
 ### 0.9.89: strzały nie rosną, cios w kilku wrogów
 
 Wystarczy zip (na APK z 0.9.86). Sprawdzone w testach i z prawdziwą `UNION_ABI.DLL` poza grą, w grze jeszcze nie.

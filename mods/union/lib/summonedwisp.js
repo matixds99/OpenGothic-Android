@@ -4,8 +4,11 @@
 // touch-ui has taken from the plugin. Without such a character in the world nothing is done.
 // The player calls it and sends it away (the key of the plugin, a page of the options, a tab, the command "ognik"), with the rules of the mod
 // nb-wisp of the same port: a wisp lives for one session of the game. The first world after the start has none, also when the savegame has one; a
-// called one goes along to the next worlds and savegames, comes back when it is lost or dead, and there is never more than one.
+// called one goes along to the next worlds and savegames: the wisps that are there go, as at a transformation, and a new one comes. It comes back when it
+// is lost or dead, and there is never more than one.
 "use strict";
+
+const { isChanged: changedHero } = require("./summons.js");
 
 // The names of the scripts, all of them are here. A game without the talents (the variables TALENT + 0..9) leads its wisp itself, as the Night of the
 // Raven does: there this file does nothing
@@ -38,7 +41,7 @@ function createSummonedWisp({ game, hero, variable, humans, exists, say, languag
     const known = () => variable(`${TALENT}${SKILL.docs}`) !== null && exists(WISP);
     const away = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
     /// a spell has made a creature of the hero: his amulet is not with him, and the creature has no wisp
-    const isChanged = h => h.guild >= humans() && String(h.instance).toUpperCase() !== "PC_HERO";
+    const isChanged = h => changedHero(h, humans());
     const hasAmulet = h => AMULETS.some(a => h.hasItem(a));
     const isOfWisp = c => c !== null && c.valid !== false && String(c.instance).toUpperCase() === WISP;
     const isWisp = c => c !== null && c.valid !== false && c.dead !== true && String(c.instance).toUpperCase() === WISP;
@@ -61,9 +64,9 @@ function createSummonedWisp({ game, hero, variable, humans, exists, say, languag
         wisp = next;
     }
 
-    /// every wisp of the world but `keep` goes, the dead ones too
-    function clear(keep = null) {
-        const others = game.npcs.nearby(EVERYWHERE).filter(c => isOfWisp(c) && (keep === null || c.id !== keep.id));
+    /// every wisp of the world goes, the dead ones too
+    function clear() {
+        const others = game.npcs.nearby(EVERYWHERE).filter(isOfWisp);
         for (const c of others) c.remove();
         return others.length;
     }
@@ -81,8 +84,8 @@ function createSummonedWisp({ game, hero, variable, humans, exists, say, languag
     function arrive() {
         entered = false;
         if (!started) { started = true; called = false; }
-        const kept = called ? game.npcs.nearby(EVERYWHERE).find(isWisp) || null : null, gone = clear(kept);
-        if (gone > 0) log(`[wisp] ${gone} of the savegame are sent away`);
+        const gone = clear();
+        if (gone > 0) log(`[wisp] ${gone} of this world are sent away${called ? ", a new one comes" : ""}`);
         comeAt = clock + COME;
     }
     /// a called wisp is there, unless the hero is a creature now

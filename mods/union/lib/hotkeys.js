@@ -154,7 +154,7 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
         },
         reset(key) {
             send(key);
-            check(() => { const all = creatures(); for (const c of all) c.remove(); if (all.length > 0) note(`${all.length} creatures are sent away`); });
+            check(() => { const all = creatures(); for (const c of all) c.remove(); if (all.length > 0) { if (has("UNION_NO_SUMMONS")) call("UNION_NO_SUMMONS", 0); note(`${all.length} creatures are sent away`); } });
         }
     };
 

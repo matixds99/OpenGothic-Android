@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.89** (27.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.90** (27.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -494,6 +494,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 27.12.2026 | 0.9.90 (zip) | przywołańcy odchodzą przy przemianie, zmianie świata i wczytaniu (`lib/summons.js`), ich liczniki w skryptach są zerowane; ognik z amuletu po zmianie świata i wczytaniu przychodzi nowy | testy i prawdziwa `UNION_ABI.DLL` w udawanym świecie; w grze jeszcze nie |
 | 27.12.2026 | 0.9.89 (zip) | strzały nie rosną po schowaniu łuku (`IsMunitionAvailable`, `HasMunitionInHand`), łucznicy mają swoje strzały, hak `HitCombo` (cios w kilku wrogów za wytrzymałość, `lib/hitframe.js`), odpowiedź `IsInFightFocus`, dziennik: temat z nowym wpisem na początku; wpis `[bag]` w logu | testy i prawdziwa `UNION_ABI.DLL` (schowanie łuku: stara wersja 20 → 21 strzał, nowa 20; cios: boczny wróg traci zdrowie, wytrzymałość 50 → 48); w grze jeszcze nie |
 | 27.12.2026 | 0.9.88 (zip) | ognik z amuletu albo płomyk, nigdy oba; Shift+F5 woła ostatnio wybranego | testy i prawdziwe wtyczki; w grze jeszcze nie |
 | 27.12.2026 | 0.9.87 (zip) | ognik z amuletu ma zasady przywoływania z moda `nb-wisp` (jeden na sesję, wraca po wczytaniu, śmierci i przemianie), Shift+F5 i zakładka *Ognik*; razem z płomykiem `Union_Ognik` na jednym skrócie | testy i prawdziwa `UNION_ABI.DLL`; w grze jeszcze nie |
@@ -604,6 +605,11 @@ Starsze wersje: [CHANGELOG.md](CHANGELOG.md).
    `oCWorld::CreateVob` dla postaci, `oCSpawnManager::InsertNpc`, `oCNpc::CreateVobList` i `ClearVobList` (rzeczy leżące w świecie jako `oCItem`),
    `zCVob::GetSectorNameVobIsIn`, `zCWorld::TraceRayFirstHit`, `oCNpc::DoTakeVob` wołane przez wtyczkę, ekwipunek ciał.
 10. Kroniki Myrtany: według logu `[talk]` z odczytanymi zmiennymi ustalić, dlaczego `ISHEROINVISIBLE` daje 1.
+11. Muzyka New Balance w strefach światów: `BassMusicController` ma własne motywy (pliki mp3) w `System/Autorun/BASSMUSICCONTROLLER_*.D`, a gra ma dekoder tylko
+    dla `.sgt` i `.ogg`. Strefy, których motywu nie ma w `Music.dat` albo brakuje jego pliku `.sgt`, są więc bez swojej muzyki. Potrzebne jest C++ (gałąź `touch-ui`
+    ma to jako poprawkę 183, z biblioteką `dr_mp3`).
+12. `Music.dat`, `SFX.dat`, `ParticleFx.dat`, `VisualFx.dat`, `Camera.dat` i `Fight.dat` wczytują się, zanim ruszą mody (`Gothic::setupGlobalScripts` w `game/main.cpp`), więc
+    według kodu zdarzenie `parser` do nich nie dochodzi i skrypty wtyczek dla tych plików nie wchodzą. Do potwierdzenia w logu i do poprawienia w C++.
 
 ## Zgłaszanie błędów
 
@@ -655,6 +661,7 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/patchrules.js` | zasady gry z łatek (broń na zręczność, kusze na siłę), w zdarzeniu `combat:attributes` |
 | `mods/union/lib/worn.js` | hełm, trofeum i artefakt bohatera: rzeczy, na które OpenGothic nie ma miejsca |
 | `mods/union/lib/summonedwisp.js` | ognik ze skryptów (`WISP_DETECTOR`), którego w oryginale prowadzi wtyczka |
+| `mods/union/lib/summons.js` | przywołańcy bohatera: odchodzą przy przemianie, zmianie świata i wczytaniu |
 | `mods/union/lib/worldsearch.js` | `oCWorld::SearchVobByName` dla wtyczek: punkty świata OpenGothic jako voby |
 
 ### Jak dodać brakującą funkcję silnika

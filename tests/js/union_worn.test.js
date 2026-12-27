@@ -158,7 +158,7 @@ test("the wisp lives for one session, and there is never more than one", () => {
     g.world(4); assert.equal(g.all.length, 0, "the ones of the savegame are sent away"); assert.equal(g.wisp.state().on, false);
     g.run(5000); assert.equal(g.all.length, 0, "nobody has called it");
     g.wisp.call(true); assert.equal(g.all.length, 1); assert.deepEqual(g.said, ["Ognik przywołany"]);
-    g.world(3); assert.equal(g.all.length, 1, "one of them stays");
+    g.world(3); assert.equal(g.all.length, 0, "the ones of that world go"); g.run(2500); assert.equal(g.all.length, 1, "a new one comes");
     g.world(0); assert.equal(g.all.length, 0); g.run(2500); assert.equal(g.all.length, 1, "it goes along to another world");
     g.add(); g.run(600); assert.equal(g.all.length, 1);
     g.all[0].dead = true; g.run(5000); assert.deepEqual(g.all.map(w => w.dead), [false], "a dead one comes back");
