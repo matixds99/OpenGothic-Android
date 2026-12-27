@@ -154,3 +154,12 @@ test("the settings: what the player chooses in the menu of the game comes after 
     file["VIDEO.zVidResFullscreenY"] = "600";
     assert.equal(read(4, 5, 1), 1080);
 });
+
+test("the log tells once what is on a page", () => {
+    const said = [], w = createWindows({ setting: () => "B", press() { }, has: () => true, log: t => said.push(t),
+        drawn: () => [{ back: "ASTMENU.TGA", x: 2000, y: 200, width: 4000, height: 7000 }, { back: "ASTBACKINFO0.TGA", x: 2000, y: 200, width: 4000, height: 7000 }] });
+    for (let i = 0; i < 60; ++i) w.after([{ text: "Poziom", x: 3000, y: 3000, color: 0xFFFFFFFF }, { text: " ", x: 3000, y: 3300, color: 0 }, { text: "FPS", x: 1, y: 1, color: 0 }]);
+    const pages = said.filter(t => t.includes("texts"));
+    assert.equal(pages.length, 1);
+    assert.ok(pages[0].includes('page 0: 2 texts, "Poziom" ffffffff at 3000,3000'), pages[0]);
+});

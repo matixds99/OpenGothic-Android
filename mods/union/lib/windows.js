@@ -10,6 +10,7 @@ const SIDE = 700, TAP = 250;            // of 8192: a swipe to the side, a finge
 const NEAR = 60, FAR = 160;             // of 8192: the text is where the finger wants it; so far away the text goes faster
 const STILL = 5;                        // frames of a key without a move of the text: it is at the end
 const COAST = 220, COAST_MOST = 5000;   // ms that the text goes on after a quick finger, and how far at the most
+const SETTLED = 20;                     // frames after that a page is written in the log
 const PATIENCE = 40;                    // frames that a plugin has to open its window
 
 /// menu: the menu of the game that it stands in for. key: its name in [KEYS] of Gothic.ini and what the plugin takes itself. script: a function of
@@ -26,6 +27,16 @@ function createWindows({ setting, press, has, drawn, phone = false, log = () => 
     let open = null, page = 0, box = null, waiting = 0, failed = false, asked = null;
     let steps = [], travel = 0, still = 0, held = 0, texts = new Map();
     let from = null, last = null, sideways = null, speed = 0, told = 0;
+    const pagesTold = new Map();            // how many frames a page has been seen
+    /// what is on a page, once for each: a page without its texts is explained by the log
+    function tell(picture) {
+        const n = (pagesTold.get(page) || 0) + 1;
+        pagesTold.set(page, n);
+        if (n !== SETTLED) return;
+        const inside = picture.filter(p => p.text !== undefined && (box === null || (p.x >= box.x && p.x <= box.x + box.width && p.y >= box.y && p.y <= box.y + box.height)));
+        const own = inside.filter(p => String(p.text).trim() !== "").slice(0, 4).map(p => `"${p.text}" ${(p.color >>> 0).toString(16)} at ${Math.round(p.x)},${Math.round(p.y)}`);
+        note(`page ${page}: ${inside.length} texts, ${own.join("; ") || "all of them empty"}`);
+    }
     const note = t => { if (told < 30) { ++told; log(`[window] ${t}`); } };
 
     const keysOf = w => { const own = setting(w.key); return combinationOf(own === undefined || own === null ? w.normal : own, phone); };
@@ -90,6 +101,7 @@ function createWindows({ setting, press, has, drawn, phone = false, log = () => 
             }
             if (open === null) { open = now; rest(); failed = false; asked = null; note(`${now.key} is open, page ${page}`); }
             if (at !== undefined && at !== null) box = at;
+            tell(picture);
             const next = heights(picture), d = moved(next);
             texts = next;
             if (held === 0) { still = 0; return; }

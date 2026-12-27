@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.65: napisy w oknie statystyk mieszczą się w ramce
+
+Sam zip, na programie z 0.9.64. Sprawdzone w testach, w grze jeszcze nie.
+
+- Napis wtyczki, który zaczynałby się przed lewą krawędzią jej okna ("Szansa na dodatkowe krwawienie:"), jest mniejszy i kończy się tam, gdzie
+  chce wtyczka.
+- Log zapisuje raz dla każdej zakładki, co wtyczka na niej rysuje. Pierwsza zakładka była w grze pusta, przyczyna jeszcze nieznana.
+
 ### 0.9.64: strony ustawień rysuje JavaScript
 
 Wymaga nowego APK (zdarzenie `menu:paint`). Sprawdzone w testach i na podglądzie poza grą, w grze jeszcze nie.
