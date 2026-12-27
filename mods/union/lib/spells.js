@@ -64,6 +64,9 @@ function spellPlaces({ union, objects, layouts = {}, shots = null }) {
             self(p, args) {
                 if (p === 0) return 0;
                 withEffect(p, "cast", args);
+                // a spell that is cast at once has got no mana in the game yet; the original has counted its first step before it asked the
+                // scripts. With 0 a plugin shoots nothing: the bolts of all the mages were missing (New Balance)
+                put(p, "manaInvested", Math.max(1, args[3] | 0));
                 put(p, "spellStatus", STATUS.cast); put(p, "isMultiEffect", 0);
                 return p;
             },

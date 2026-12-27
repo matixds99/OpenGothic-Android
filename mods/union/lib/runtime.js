@@ -12,6 +12,7 @@ const { createHooks } = require("./hooks.js");
 const { createEffects } = require("./scriptfx.js");
 const { createShots } = require("./shots.js");
 const { createThings } = require("./things.js");
+const { createFlights } = require("./flights.js");
 const { createBeasts } = require("./beasts.js");
 const { createStandoff } = require("./standoff.js");
 const { createScriptCalls } = require("./scriptcalls.js");
@@ -73,17 +74,25 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         return world3d.sound(name, ...(at.length === 3 ? at : h && typeof h.x === "number" ? [h.x, h.y + 100, h.z] : []));
     };
     const scriptCall = createScriptCalls({ scripts, log });
-    const objects = createObjects({ faint: c => typeof debug !== "undefined" && typeof debug.faint === "function" && debug.faint(c, true), effect: played.play, particles: (name, x, y, z) => typeof effects !== "undefined" && typeof effects.add === "function" ? effects.add(name, x, y, z, { loop: false }) : 0, script: scriptCall, spawn: (...a) => typeof npcs !== "undefined" && typeof npcs.spawn === "function" ? npcs.spawn(...a) : null, itemData, setText, union, gothic, engine, game: world, makeText, textOf: zstring, symbol, weaponMode, log, nameOf: index => { const s = scripts.symbol(index); return s === null ? "" : s.name; }, sound });
+    const objects = createObjects({ faint: c => typeof debug !== "undefined" && typeof debug.faint === "function" && debug.faint(c, true), effect: played.play, effectAt: played.playAt, particles: (name, x, y, z) => typeof effects !== "undefined" && typeof effects.add === "function" ? effects.add(name, x, y, z, { loop: false }) : 0, script: scriptCall, spawn: (...a) => typeof npcs !== "undefined" && typeof npcs.spawn === "function" ? npcs.spawn(...a) : null, itemData, setText, union, gothic, engine, game: world, makeText, textOf: zstring, symbol, weaponMode, log, nameOf: index => { const s = scripts.symbol(index); return s === null ? "" : s.name; }, sound });
     const characters = { get: ptr => objects.character(ptr), has: ptr => objects.character(ptr) !== undefined };
     const shots = createShots({ union, gothic, objects, makeText, setText, textOf: zstring, log, effects: {
-        exists: played.exists, play: played.play, playAt: played.playAt, stop: played.stop, sound: (...a) => sound !== null && sound(...a) !== false } });
-    const things = createThings({ union, gothic, objects, answers, makeText, textOf: zstring, log, near: cm => world.npcs && world.npcs.nearby ? [...world.npcs.nearby(cm), ...(hero ? [hero] : [])] : [],
-        show: typeof effects !== "undefined" && typeof effects.mesh === "function" ? effects : null,
-        // `world` is the game here, the ray is of the global one
-        ray: globalThis.world && typeof globalThis.world.ray === "function" ? (...a) => globalThis.world.ray(...a) : null });
+        exists: played.exists, play: played.play, playAt: played.playAt, stop: played.stop, sound: (...a) => sound !== null && sound(...a) !== false,
+        // of a newer app
+        ...(typeof world3d.play === "function" ? { length: name => Number(world3d.sound(name)) || 0, everywhere: name => world3d.play(name) !== false, silence: () => world3d.silence(), zones: on => world3d.music(on) } : {}),
+        fly: flight => flights.begin(flight) } });
+    objects.settings.launch = shots.launch;
+    objects.settings.playEverywhere = shots.playEverywhere;
+    /// the characters around the hero with him, and the ray of the game
+    const around = cm => world.npcs && world.npcs.nearby ? [...world.npcs.nearby(cm), ...(hero ? [hero] : [])] : [];
+    // `world` is the game here, the ray is of the global one
+    const ray = globalThis.world && typeof globalThis.world.ray === "function" ? (...a) => globalThis.world.ray(...a) : null;
+    const flights = createFlights({ fx: world3d, ray, near: around, objects, log, bang: played.playAt, sound: (...a) => sound !== null && sound(...a), hurt: (...a) => hooks.hurt(...a) });
+    const things = createThings({ union, gothic, objects, answers, makeText, textOf: zstring, log, near: around,
+        show: typeof effects !== "undefined" && typeof effects.mesh === "function" ? effects : null, ray });
     const symbols = createSymbols({ shots, union, scripts, answer: objects.answer, objects, makeText, setText, textOf: zstring, parserPtr: engine.parser.object, callFunc: engine.parser.callFunc, bases: classBases(gothic), log });
     const externals = createExternals({ instead, union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed });
-    const options = createOptions({ union, option: engine.option, text: zstring, makeText, store, log, touch, size: () => display.size() });
+    const options = createOptions({ union, option: engine.option, text: zstring, makeText, store, log, touch, size: () => display.size(), music: on => { if (typeof world3d.music === "function") world3d.music(on); } });
     objects.settings.find = options.find;
     let toldModels = false;
     objects.settings.showItem = (view, item) => {
@@ -212,6 +221,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         hero = who;
         objects.refresh(dt);
         things.frame();
+        flights.frame();
     }
 
     /// a world is there or not: the plugins look at the pointer of the game
@@ -232,6 +242,9 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         standoff.newGame();
         played.forget();
         things.clear();
+        flights.clear();
+        shots.clear();
+        options.changed("SOUND.MUSICENABLED");
         hero = null;
         union.u32(engine.npc.player, 0);
     }

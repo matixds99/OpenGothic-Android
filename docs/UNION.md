@@ -35,7 +35,8 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/itemdata.js` | the fields of an item from the scripts, for the items that a plugin makes from the number of an instance |
 | `mods/union/lib/life.js` | the state loop, the interruption by a hit, the danger for the music, the dead bodies: the objects of the original that these hooks need |
 | `mods/union/lib/spells.js` | a step of the mana and the cast of a spell: the oCSpell that these hooks need, and their answer |
-| `mods/union/lib/things.js` | the things that a plugin puts into the world itself (the stone of a troll): the mesh, its matrix, the rays |
+| `mods/union/lib/things.js` | the things that a plugin puts into the world itself (the stone of a troll): the mesh, its matrix; the rays of the plugins against the world and the characters, a free place for a character |
+| `mods/union/lib/flights.js` | the effects of a plugin that fly (the bolts of a boss): the way, what is met, the hit with its damage |
 | `mods/union/lib/members.js` | the places of the fields of the classes of the scripts in the objects of the original engine |
 | `mods/union/lib/tab.js` | the tab *Union* in the window of the mods: a tab for every plugin with its state and its settings |
 | `mods/union/lib/menus.js`, `daedalus.js` | the menus that the plugins bring (`.D` with `Parser = Menu`), and the part of Daedalus that they need |

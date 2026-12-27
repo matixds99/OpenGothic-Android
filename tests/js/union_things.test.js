@@ -53,7 +53,8 @@ for (const gothic of ["G2", "G1"]) {
         const left = g.vec(0, 0, 0), list = g.union.alloc(0x20);
         g.union.u32(left, list); g.union.u32(left + 8, 1); g.union.u32(list, thrower.ptr);
         const from = g.vec(0, 90, 0), way = g.vec(200, 0, 0);
-        assert.equal(g.call("zCWorld::TraceRayNearestHit", WORLD, from, way, left, 0x15), 0, "nothing of a plugin is there: as before");
+        const bare = stage(gothic, { people: [man] }), none = [bare.vec(0, 90, 0), bare.vec(200, 0, 0)];
+        assert.equal(bare.call("zCWorld::TraceRayNearestHit", WORLD, ...none, 0, 0x15), 0, "an older app without rays, nothing of a plugin is there: as before");
         const vob = stone(g); g.move(vob, 0, 90, 0);
         assert.equal(g.call("zCWorld::TraceRayNearestHit", WORLD, from, way, left, 0x15), 1);
         assert.equal(g.union.u32(g.report + 4), man.ptr);
@@ -63,6 +64,37 @@ for (const gothic of ["G2", "G1"]) {
         assert.equal(g.union.u32(g.report + 4), 0);
         assert.equal(g.union.f32(g.report + 0x1C), 1);
         assert.equal(g.call("zCWorld::TraceRayNearestHit", WORLD, g.vec(5000, 90, 0), way, left, 0x15), 0, "the ray of something else");
+    });
+}
+
+const flatGround = (x, y, z, a, b, c) => b <= 0 && y > 0 ? { x: x + (a - x) * y / (y - b), y: 0, z: z + (c - z) * y / (y - b), nx: 0, ny: 1, nz: 0 } : null;
+for (const gothic of ["G2", "G1"]) {
+    test(`the ground has a polygon with its plane, every one an address of its own, ${gothic}`, () => {
+        const g = stage(gothic, { ray: flatGround }), P = g.S.objects.zCPolygon, u = g.union;
+        const down = () => { assert.equal(g.call("zCWorld::TraceRayNearestHit", WORLD, g.vec(700, 200, 40), g.vec(0, -1000, 0), 0, 0xA21), 1); return u.u32(g.report + 8); };
+        const one = down(), two = down();
+        assert.ok(one !== 0 && one !== two);
+        assert.equal(u.u32(one + P.polyNumVert), 3);
+        assert.notEqual(u.u32(one + P.material), 0);
+        const [a, b, c] = [0, 4, 8].map(o => { const v = u.u32(u.u32(one + P.vertex) + o); return [0, 4, 8].map(i => u.f32(v + i)); });
+        const p = b.map((v, i) => v - a[i]), q = c.map((v, i) => v - a[i]);
+        assert.deepEqual(a, [700, 0, 40]);
+        assert.ok(p[2] * q[0] - p[0] * q[2] > 0, "the normal goes up");
+    });
+
+    test(`the way from a character to a place is not stopped by the ground under its feet, ${gothic}`, () => {
+        const boss = { ptr: 0x700000, x: 0, y: 0, z: 0 }, g = stage(gothic, { people: [boss], ray: (x, y, z, a, b, c) => Math.min(y, b) < 20 ? { x, y, z, nx: 0, ny: 1, nz: 0 } : null });
+        assert.equal(g.call("zCWorld::TraceRayNearestHit", WORLD, g.vec(0, 0, 0), g.vec(900, 30, 0), 0, 0xA21), 0);
+        assert.equal(g.call("zCWorld::TraceRayNearestHit", WORLD, g.vec(900, 30, 0), g.vec(-900, -30, 0), 0, 0xA21), 0);
+        assert.equal(g.call("zCWorld::TraceRayNearestHit", WORLD, g.vec(400, 0, 0), g.vec(900, 30, 0), 0, 0xA21), 1);
+    });
+
+    test(`a place for a character: ground that is not too steep and room above it, ${gothic}`, () => {
+        const search = ray => { const g = stage(gothic, { ray }), at = g.vec(10, 30, 0); return [g.call("oCVob::SearchNpcPosition", 0x700000, at), g.union.f32(at + 4)]; };
+        assert.deepEqual(search(flatGround), [1, 0]);
+        assert.equal(search(() => null)[0], 0, "no ground");
+        assert.equal(search((...a) => { const h = flatGround(...a); return h && { ...h, ny: 0.3 }; })[0], 0, "a slope");
+        assert.equal(search((x, y, z, a, b, c) => flatGround(x, y, z, a, b, c) || (a > x ? { x, y, z, nx: -1, ny: 0, nz: 0 } : null))[0], 0, "a wall");
     });
 }
 

@@ -137,7 +137,8 @@ test("SetupAIVob: the hook changes the flight, or leaves the one of the game", (
     assert.ok(straight[3] > 0, "to the middle of the target, not to its feet");
 });
 
-test("CanThisCollideWith: a no of the hook, kept only for the same target and the same spell", () => {
+test("CanThisCollideWith: a no of the hook, kept only for the same target and the same spell", t => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1e12 });      // a busy computer is no reason to pass over a hook (3 ms of a frame)
     const h = hero(), w = wolf(), other = { ...wolf(), id: 3, serial: 3 };
     const g = game((n, p, a, { union, npcObject, original }) => n.startsWith("oCAIArrow") ? union.u32(p + L.oCAIArrow.targetNPC) === a[0] ? original() : 0 : original());
     assert.equal(g.ask("oCAIArrow::CanThisCollideWith", w, ["ITRW_ARROW", h, h], () => 1), 1);
@@ -173,4 +174,46 @@ test("a blow that a plugin gives itself: the hooks of the hit take it, without t
     const dead = { ...wolf(), dead: true };
     blow(b, dead);
     assert.equal(dead.health, 200);
+});
+
+test("the music of a plugin: its length, it is heard everywhere, all the sounds end, the music of the zones comes back", () => {
+    const m = memory(), did = [], E = G2.effects, at = (cls, name) => m.union.answers.get(Object.entries(E[cls]).find(([k]) => k.startsWith(`${name}(`))[1][0]);
+    const effects = { exists: () => false, play: () => false, playAt: () => false, stop() { }, sound: () => true, length: n => ({ LOUD: 95000, CLICK: 300 })[n] || 0, everywhere: n => did.push(n) > 0, silence: () => { did.push("silence"); }, zones: on => { did.push(on); } };
+    const s = createShots({ union: m.union, gothic: "G2", objects: { trafo: TRAFO, character: () => undefined, inBox: () => [] }, makeText: m.makeText, textOf: m.textOf, log() { }, effects });
+    s.define();
+    const sound = at("zCSndSys_MSS", "LoadSoundFX")(0, m.makeText(m.union.alloc(0x14), "Loud"));
+    assert.equal(m.union.u32(sound), L.zCSndFX_MSS.vtable);
+    assert.equal(at("zCSndFX_MSS", "GetPlayingTimeMSEC")(sound), 95000);
+    assert.equal(s.playEverywhere("Loud"), true);
+    at("zCSndSys_MSS", "StopAllSounds")(0);
+    assert.deepEqual(did, ["LOUD", "silence"]);
+    s.clear();
+    assert.deepEqual(did.slice(2), [true], "nothing plays, only the zones");
+    s.playEverywhere("loud"); s.clear();
+    assert.deepEqual(did.slice(3), ["LOUD", "silence", true]);
+    did.length = 0;
+    assert.equal(s.playEverywhere("NOT_THERE"), true);
+    assert.deepEqual(did, [true], "no such music: the one of the zones is not left off");
+});
+
+test("a projectile of a plugin flies with its damage, from its place to the other one", () => {
+    const flown = [], g = shots(), E = G2.effects.oCVisualFX, m = memory(), hero = {}, boss = {};
+    const people = new Map([[0x5000, boss], [0x6000, hero]]), played = [];
+    const effects = { exists: () => true, play: (...a) => played.push(a) > 0, playAt: () => true, stop() { }, sound: () => true, fly: f => flown.push(f) > 0 };
+    const s = createShots({ union: m.union, gothic: "G2", objects: { trafo: TRAFO, character: p => people.get(p), inBox: () => [] }, makeText: m.makeText, textOf: m.textOf, log() { }, effects });
+    s.define();
+    const call = (name, ...a) => m.union.answers.get(Object.entries(E).find(([k]) => k.startsWith(name))[1][0])(...a), fx = 0x9000, bits = new DataView(new ArrayBuffer(4));
+    const put = (vob, ...at) => at.forEach((v, i) => m.union.f32(vob + TRAFO + 0xC + i * 0x10, v));
+    put(0x5000, 0, 0, 0); put(0x6000, 700, 0, 0); put(0x7000, 0, 100, 0); put(0x8000, 0, 100, 900);
+    bits.setFloat32(0, 40);
+    call("SetByScript(", fx, m.makeText(0x100, "SPELLFX_X")); call("SetIsProjectile(", fx, 1); call("SetDamage(", fx, bits.getUint32(0)); call("SetDamageType(", fx, 8);
+    call("Init(zCVob const*,zCVob", fx, 0x5000, 0x8000, 0); call("SetOrigin(", fx, 0x7000, 0); call("Cast(", fx, 1);
+    const { done, ...f } = flown[0];
+    assert.deepEqual(f, { name: "SPELLFX_X", from: [0, 100, 0], to: [0, 100, 900], owner: 0x5000, damage: 40, kind: 8, spell: 0 });
+    assert.equal(call("IsFinished(", fx), 0); done(); assert.equal(call("IsFinished(", fx), 1);
+    assert.equal(s.launch("spellfx_x", 0x5000, 0x6000, 30, 8), true);
+    assert.deepEqual(flown[1].to, [700, 0, 0]);
+    // without the sign of a projectile and a damage it is played as before
+    call("SetByScript(", fx, m.makeText(0x100, "SPELLFX_GLOW")); call("Init(zCVob const*,zCVob", fx, 0x5000, 0x6000, 0); call("Cast(", fx, 1);
+    assert.deepEqual([flown.length, played.length], [2, 1]);
 });

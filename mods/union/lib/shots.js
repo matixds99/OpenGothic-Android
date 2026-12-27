@@ -10,6 +10,7 @@ const BITS = 0x100, FALLS = 1, BODY_SIZE = 0x104;
 const FLAGS = { G2: 0x104, G1: 0xE4 }, PHYSICS = 8;           // zCVob: showVisual, drawBBox3D, visualAlphaEnabled, physicsEnabled
 const PLACE = [0x0C, 0x1C, 0x2C];                            // of a matrix
 const LASTS = 15000;                                         // ms: an effect is over for the plugins by then (lib/scriptfx.js stops it)
+const LONG = 180000, MUSIC = 20000;                          // ms: a sound whose length the game does not tell; one that is so long is a music
 const SOUND_MS = 80;                                         // the same sound is not begun more often
 
 function createShots({ union, gothic, objects, makeText, setText = makeText, textOf, log, effects = null }) {
@@ -102,6 +103,8 @@ function createShots({ union, gothic, objects, makeText, setText = makeText, tex
 
     // --- the effects that a plugin makes: new oCVisualFX, SetByScript, Init, Cast. `effects`: {exists(name), play(name, from, to), playAt(name,
     // x, y, z), stop(name), sound(name, x, y, z)} of the game
+    // What a newer app has too: length(name) in ms (undefined: it cannot tell, 0: no such sound), everywhere(name) a sound without a place,
+    // silence() all the sounds end, zones(on) the music of the zones; and fly(flight) of lib/flights.js
     const made = new Map(), names = new Map(), sounds = new Map(), soundAt = new Map(), told = new Set();
     let parser = 0, handle = 0;
     const state = self => {
@@ -130,12 +133,20 @@ function createShots({ union, gothic, objects, makeText, setText = makeText, tex
         if (s.name === "" || effects === null || s.begun !== 0 && !s.over) return 0;
         s.begun = Date.now(); s.over = false;
         // whose it is: a character has it on its body, a thing or a place only where it is
-        const who = objects.character(s.from), target = objects.character(s.to), near = s.at !== null ? s.at : s.to !== 0 ? place(s.to) : null;
+        const who = objects.character(s.from), target = objects.character(s.to), near = s.at !== null ? s.at : s.to !== 0 && target === undefined ? place(s.to) : null;
+        const goal = near !== null ? near : target !== undefined ? place(s.to) : null;
+        // a projectile goes from its place to the other one and hurts there: the game does this for its own spells only
+        if (goal !== null && effects.fly && (s.values.projectile || s.values.damage) && effects.fly({ name: s.name, from: place(s.from !== 0 ? s.from : s.inflictor), to: goal, owner: s.inflictor || s.from,
+            damage: floatOf(s.values.damage || 0), kind: s.values.kind || 0, spell: s.values.spell || 0, done: () => { s.over = true; } })) return 0;
         const done = who !== undefined ? effects.play(s.name, who, target) : target !== undefined && s.from === 0 ? effects.play(s.name, target, target)
             : s.from !== 0 ? effects.playAt(s.name, ...place(s.from)) : near !== null ? effects.playAt(s.name, ...near) : false;
         if (!done) s.over = true;
         return 0;
     }
+    /// oCVisualFX::CreateAndPlay with the sign of a projectile: from the matrix of the one (a plugin may have changed it for the moment) to the
+    /// matrix of the other. false: the caller plays it as another effect
+    const launch = (name, from, to, damage, kind) => effects !== null && effects.fly !== undefined && to !== 0 && to !== from
+        && effects.fly({ name: name.trim().toUpperCase(), from: place(from), to: place(to), owner: from, damage, kind }) === true;
     const end = self => { const s = state(self); if (s.begun !== 0 && !s.over) { s.over = true; if (effects !== null) effects.stop(s.name); } return 0; };
     const over = self => { const s = state(self); return s.begun !== 0 && (s.over || Date.now() - s.begun >= LASTS) ? 1 : 0; };
 
@@ -154,9 +165,32 @@ function createShots({ union, gothic, objects, makeText, setText = makeText, tex
     function soundOf(at) {
         const n = textOf(at).trim().toUpperCase();
         if (n === "") return 0;
-        if (!sounds.has(n)) { const p = union.alloc(0x80); u32(p + 4, 0x10000); makeText(p + 0x10, n); sounds.set(n, p); sounds.set(p, n); }
+        if (!sounds.has(n)) { const p = union.alloc(0x100); if (L.zCSndFX_MSS !== undefined) u32(p, L.zCSndFX_MSS.vtable); u32(p + 4, 0x10000); makeText(p + 0x10, n); sounds.set(n, p); sounds.set(p, n); }
         return sounds.get(n);
     }
+    /// how long a sound is: a plugin counts with it when its music is over
+    const lengths = new Map();
+    function lengthOf(name) {
+        if (typeof name !== "string" || name === "") return 0;
+        if (!lengths.has(name)) lengths.set(name, effects !== null && effects.length ? effects.length(name) : undefined);
+        return lengths.get(name) || LONG;
+    }
+    /// Game_PlaySound: a sound that is heard everywhere, the music of a boss
+    let ownMusic = false;
+    function playEverywhere(name) {
+        const n = name.trim().toUpperCase();
+        if (n === "" || effects === null || !effects.everywhere) return false;
+        lengthOf(n);
+        const ms = lengths.get(n);
+        if (ms === 0) { if (!told.has(n) && told.size < 40) { told.add(n); log(`the game has no sound ${n} of a plugin`); } if (!ownMusic && effects.zones) effects.zones(true); return true; }
+        if (!effects.everywhere(n)) return false;
+        if (ms >= MUSIC) { ownMusic = true; log(`[music] ${n}, ${Math.round(ms / 1000)} s`); }
+        return true;
+    }
+    function silence() { ownMusic = false; if (effects !== null && effects.silence) effects.silence(); return 0; }
+    /// another world: the music of a plugin ends with the old one
+    function clear() { if (ownMusic) silence(); if (effects !== null && effects.zones) effects.zones(true); }
+
     function play(name, vob) {
         const now = Date.now();
         if (typeof name !== "string" || name === "" || effects === null || now - (soundAt.get(name) || 0) < SOUND_MS) return 0;
@@ -208,18 +242,19 @@ function createShots({ union, gothic, objects, makeText, setText = makeText, tex
         const M = {
             LoadSoundFX: (self, name) => soundOf(name), LoadSoundFXScript: (self, name) => soundOf(name),
             "PlaySound(": (self, fx) => play(sounds.get(fx), 0), "PlaySound3D(zCSoundFX": (self, fx, vob) => play(sounds.get(fx), vob),
-            "PlaySound3D(zSTRING": (self, name, vob) => play(textOf(name).trim().toUpperCase(), vob), StopSound: nothing, IsSoundActive: nothing, UpdateSound3D: nothing
+            "PlaySound3D(zSTRING": (self, name, vob) => play(textOf(name).trim().toUpperCase(), vob), StopSound: nothing, StopAllSounds: silence, GetPlayingTimeMSEC: (self, name) => lengthOf(textOf(name).trim().toUpperCase()), IsSoundActive: nothing, UpdateSound3D: nothing
         };
-        for (const [functions, all] of [[E.oCVisualFX, V], [E.zCSndSys_MSS, M]])
-            for (const [name, [address, args]] of Object.entries(functions)) {
+        const X = { GetPlayingTimeMSEC: self => lengthOf(sounds.get(self)), IsLooping: nothing, GetIsFixed: nothing, SetVolume: nothing, SetLooping: nothing, SetIsFixed: nothing };
+        for (const [functions, all] of [[E.oCVisualFX, V], [E.zCSndSys_MSS, M], [E.zCSndFX_MSS, X]])
+            for (const [name, [address, args]] of Object.entries(functions || {})) {
                 const key = Object.keys(all).filter(k => name.startsWith(k.includes("(") ? k : `${k}(`))[0];
-                if (key !== undefined) union.define(address, { args, float: key === "GetDamage" }, all[key]);
+                if (key !== undefined) union.define(address, { args, float: key === "GetDamage" || key === "GetPlayingTimeMSEC" }, all[key]);
             }
     }
     const bits = new DataView(new ArrayBuffer(4));
     const floatOf = v => { bits.setUint32(0, v >>> 0); return bits.getFloat32(0); };
 
-    return { known, arrow, velocity, falls, report, landed, isStill, moves, spellEffect, isParser, symbolOf, define };
+    return { known, arrow, velocity, falls, report, landed, isStill, moves, spellEffect, isParser, symbolOf, define, launch, playEverywhere, clear };
 }
 
 exports.createShots = createShots;

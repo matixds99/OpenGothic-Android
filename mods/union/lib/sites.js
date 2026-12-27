@@ -135,6 +135,7 @@ exports.G2 = {
         "zCVob::SetVisual": [0x6024F0, 1, "(zCVisual *)"],
         "zCVob::SetVisual#text": [0x602680, 1, "(zSTRING const &)"],
         "zCWorld::TraceRayNearestHit": [0x621B80, 4, "(zVEC3 const &,zVEC3 const &,zCArray<zCVob *> const *,int)", 1],
+        "oCVob::SearchNpcPosition": [0x77C860, 1, "(zVEC3 &)"],
     },
     // a CALL of the function in the program: a plugin may change the calls and not the begin of the function
     calls: { "oCNpc::AssessPlayer_S": 0x75E13D, "oCNpc::AssessEnemy_S": 0x75E151, "oCNpc::AssessBody_S": 0x75E177, "oCNpc::SetFightRangeBase": 0x6A5528, "oCNpc::SetFightRangeFist": 0x6AAB48, "oCNpc::SetFightRangeG": 0x6A554D, "oCSpawnManager::CheckInsertNpc": 0x777BA7 },
@@ -172,6 +173,9 @@ exports.G2 = {
         zCRigidBody: { vtable: 0x0, size: 0x100, v: 0xBC },
         zCVob: { vtable: 0x83997C, size: 0x120, rigidBody: 0xE0, visual: 0xC8, visualAlpha: 0xCC, homeWorld: 0xB8 },
         zCWorld: { vtable: 0x83A5A4, size: 0x6258, traceRayReport: 0x38 },
+        zCPolygon: { vtable: 0x0, size: 0x34, vertex: 0x0, material: 0x18, polyNumVert: 0x30 },
+        zCMaterial: { vtable: 0x832214, size: 0xAC, matGroup: 0x40 },
+        zCSndFX_MSS: { vtable: 0x83131C, size: 0x84,  },
         zCModel: { vtable: 0x83234C, size: 0x204, homeVob: 0x60, occuredAniEvents: 0xCC },
         oCMobBed: { vtable: 0x83C914, size: 0x248, addName: 0x234 },
         oCMobLadder: { vtable: 0x83CF2C, size: 0x23C, Interacting: 0x234 },
@@ -181,7 +185,8 @@ exports.G2 = {
     // class: {function: [address, places on the stack]}, and the parser of the effects
     effects: {
         oCVisualFX: { "Open()": [0x4918E0, 0], "SetOrigin(zCVob*,int)": [0x4910F0, 2], "SetTarget(zCVob*,int)": [0x4912E0, 2], "SetTarget(zVEC3&,int)": [0x491450, 2], "SetInflictor(zCVob*)": [0x491220, 1], "GetOrigin()": [0x48A020, 0], "GetTarget()": [0x48A030, 0], "GetInflictor()": [0x48A040, 0], "Init(zCVob const*,zVEC3 const&)": [0x491E10, 2], "Init(zCVob const*,zCVob const*,zCVob const*)": [0x491F20, 3], "Init(zCArray<zCVob*> const&)": [0x4926A0, 1], "InvestNext()": [0x492830, 0], "SetLevel(int,int)": [0x492CB0, 2], "GetLevel()": [0x493150, 0], "Cast(int)": [0x493160, 1], "Stop(int)": [0x493BE0, 1], "Kill()": [0x493F70, 0], "Play(float,zMAT4 const*,zMAT4 const*)": [0x48A050, 3], "CanBeDeleted()": [0x4942B0, 0], "IsFinished()": [0x4942F0, 0], "IsLooping()": [0x494370, 0], "SetByScript(zSTRING const&)": [0x48D4B0, 1], "SetDuration(float)": [0x48A060, 1], "Reset()": [0x491C20, 0], "SetCollisionEnabled(int)": [0x48D330, 1], "SetCollisionCandidates(zCArray<zCVob*>)": [0x4968E0, 3], "SetDamage(float)": [0x48A120, 1], "SetDamageType(int)": [0x48A130, 1], "GetDamage()": [0x48A140, 0], "GetDamageType()": [0x48A150, 0], "IsASpell()": [0x48A160, 0], "SetSpellType(int)": [0x48A170, 1], "GetSpellType()": [0x48A180, 0], "SetSpellCat(int)": [0x48A190, 1], "GetSpellCat()": [0x48A1A0, 0], "GetSpellTargetTypes()": [0x48A1B0, 0], "SetSpellTargetTypes(int)": [0x48A1C0, 1], "GetSendsAssessMagic()": [0x48B350, 0], "SetSendsAssessMagic(int)": [0x48B2C0, 1], "GetIsProjectile()": [0x48A1D0, 0], "SetIsProjectile(int)": [0x48A1E0, 1] },
-        zCSndSys_MSS: { "LoadSoundFX(zSTRING const&)": [0x4ED960, 1], "LoadSoundFXScript(zSTRING const&)": [0x4EE120, 1], "PlaySound(zCSoundFX*,int)": [0x4EF7B0, 2], "PlaySound(zCSoundFX*,int,int,float,float)": [0x4F0B70, 5], "PlaySound3D(zCSoundFX*,zCVob*,int,zCSoundSystem::zTSound3DParams*)": [0x4F10F0, 4], "PlaySound3D(zSTRING const&,zCVob*,int,zCSoundSystem::zTSound3DParams*)": [0x4F1060, 4], "StopSound(int const&)": [0x4F2300, 1], "UpdateSound3D(int const&,zCSoundSystem::zTSound3DParams*)": [0x4F2410, 2], "IsSoundActive(int const&)": [0x4F3FD0, 1] },
+        zCSndSys_MSS: { "LoadSoundFX(zSTRING const&)": [0x4ED960, 1], "LoadSoundFXScript(zSTRING const&)": [0x4EE120, 1], "GetPlayingTimeMSEC(zSTRING const&)": [0x4F40E0, 1], "PlaySound(zCSoundFX*,int)": [0x4EF7B0, 2], "PlaySound(zCSoundFX*,int,int,float,float)": [0x4F0B70, 5], "PlaySound3D(zCSoundFX*,zCVob*,int,zCSoundSystem::zTSound3DParams*)": [0x4F10F0, 4], "PlaySound3D(zSTRING const&,zCVob*,int,zCSoundSystem::zTSound3DParams*)": [0x4F1060, 4], "StopSound(int const&)": [0x4F2300, 1], "StopAllSounds()": [0x4F23C0, 0], "UpdateSound3D(int const&,zCSoundSystem::zTSound3DParams*)": [0x4F2410, 2], "IsSoundActive(int const&)": [0x4F3FD0, 1] },
+        zCSndFX_MSS: { "GetPlayingTimeMSEC()": [0x4F6370, 0], "SetVolume(float)": [0x4F58F0, 1], "SetLooping(int)": [0x4F6610, 1], "IsLooping()": [0x4EE0F0, 0], "SetIsFixed(int)": [0x4EE100, 1], "GetIsFixed()": [0x4EE110, 0] },
         fxParser: 0x8CE6EC,
         inBox: 0x531110, room: 0x418540
     },
@@ -323,6 +328,7 @@ exports.G1 = {
         "zCVob::SetVisual": [0x5D6E10, 1, "(zCVisual *)"],
         "zCVob::SetVisual#text": [0x5D6FA0, 1, "(zSTRING const &)"],
         "zCWorld::TraceRayNearestHit": [0x5F42C0, 4, "(zVEC3 const &,zVEC3 const &,zCArray<zCVob *> const *,int)", 1],
+        "oCVob::SearchNpcPosition": [0x6D3B10, 1, "(zVEC3 &)"],
     },
     // a CALL of the function in the program: a plugin may change the calls and not the begin of the function
     calls: { },
@@ -360,6 +366,9 @@ exports.G1 = {
         zCRigidBody: { vtable: 0x0, size: 0x100, v: 0xBC },
         zCVob: { vtable: 0x7DB44C, size: 0x100, rigidBody: 0xC0, visual: 0xB8, visualAlpha: 0xBC, homeWorld: 0xA8 },
         zCWorld: { vtable: 0x7DC054, size: 0x6240, traceRayReport: 0x38 },
+        zCPolygon: { vtable: 0x0, size: 0x35, vertex: 0x0, material: 0x18, polyNumVert: 0x30 },
+        zCMaterial: { vtable: 0x7D3ECC, size: 0x94, matGroup: 0x40 },
+        zCSndFX_MSS: { vtable: 0x7D317C, size: 0x80,  },
         zCModel: { vtable: 0x7D3FEC, size: 0x1D8, homeVob: 0x54, occuredAniEvents: 0xC0 },
         oCMobBed: { vtable: 0x7DD1CC, size: 0x0,  },
         oCMobLadder: { vtable: 0x7DD794, size: 0x0,  },
@@ -369,7 +378,8 @@ exports.G1 = {
     // class: {function: [address, places on the stack]}, and the parser of the effects
     effects: {
         oCVisualFX: { "Open()": [0x4898F0, 0], "SetOrigin(zCVob*)": [0x4892D0, 1], "SetTarget(zCVob*)": [0x489390, 1], "SetTarget(zVEC3&)": [0x4894B0, 1], "SetInflictor(zCVob*)": [0x489340, 1], "GetOrigin()": [0x4825F0, 0], "GetTarget()": [0x482600, 0], "GetInflictor()": [0x482610, 0], "Init(zCVob const*,zVEC3 const&)": [0x489E00, 2], "Init(zCVob const*,zCVob const*,zCVob const*)": [0x489F10, 3], "Init(zCArray<zCVob*> const&)": [0x48A640, 1], "InvestNext()": [0x48A7D0, 0], "SetLevel(int)": [0x48AB70, 1], "GetLevel()": [0x48AF30, 0], "Cast(int)": [0x48AF40, 1], "Stop(int)": [0x48BB30, 1], "Kill()": [0x48BEE0, 0], "Play(float,zMAT4 const*,zMAT4 const*)": [0x482620, 3], "CanBeDeleted()": [0x48C150, 0], "IsFinished()": [0x48C190, 0], "IsLooping()": [0x48C220, 0], "SetByScript(zSTRING const&)": [0x485790, 1], "SetDuration(float)": [0x482630, 1], "Reset()": [0x489C20, 0], "SetCollisionEnabled(int)": [0x485640, 1], "SetCollisionCandidates(zCArray<zCVob*>)": [0x48DCD0, 3], "SetDamage(float)": [0x482700, 1], "SetDamageType(int)": [0x482710, 1], "GetDamage()": [0x482720, 0], "GetDamageType()": [0x482730, 0], "IsASpell()": [0x482740, 0], "SetSpellType(int)": [0x482750, 1], "GetSpellType()": [0x482760, 0], "GetSpellTargetTypes()": [0x482770, 0], "SetSpellTargetTypes(int)": [0x482780, 1], "GetIsProjectile()": [0x482790, 0], "SetIsProjectile(int)": [0x4827A0, 1] },
-        zCSndSys_MSS: { "LoadSoundFX(zSTRING const&)": [0x4E0370, 1], "LoadSoundFXScript(zSTRING const&)": [0x4E0B50, 1], "PlaySound(zCSoundFX*,int)": [0x4E2140, 2], "PlaySound(zCSoundFX*,int,int,float,float)": [0x4E3220, 5], "PlaySound3D(zCSoundFX*,zCVob*,int,zCSoundSystem::zTSound3DParams*)": [0x4E37D0, 4], "PlaySound3D(zSTRING const&,zCVob*,int,zCSoundSystem::zTSound3DParams*)": [0x4E3740, 4], "StopSound(int const&)": [0x4E4610, 1], "UpdateSound3D(int const&,zCSoundSystem::zTSound3DParams*)": [0x4E4700, 2], "IsSoundActive(int const&)": [0x4E5E90, 1] },
+        zCSndSys_MSS: { "LoadSoundFX(zSTRING const&)": [0x4E0370, 1], "LoadSoundFXScript(zSTRING const&)": [0x4E0B50, 1], "GetPlayingTimeMSEC(zSTRING const&)": [0x4E5FA0, 1], "PlaySound(zCSoundFX*,int)": [0x4E2140, 2], "PlaySound(zCSoundFX*,int,int,float,float)": [0x4E3220, 5], "PlaySound3D(zCSoundFX*,zCVob*,int,zCSoundSystem::zTSound3DParams*)": [0x4E37D0, 4], "PlaySound3D(zSTRING const&,zCVob*,int,zCSoundSystem::zTSound3DParams*)": [0x4E3740, 4], "StopSound(int const&)": [0x4E4610, 1], "StopAllSounds()": [0x4E46D0, 0], "UpdateSound3D(int const&,zCSoundSystem::zTSound3DParams*)": [0x4E4700, 2], "IsSoundActive(int const&)": [0x4E5E90, 1] },
+        zCSndFX_MSS: { "GetPlayingTimeMSEC()": [0x4E80E0, 0], "SetVolume(float)": [0x4E7650, 1], "SetLooping(int)": [0x4E8380, 1], "IsLooping()": [0x4E0B40, 0] },
         fxParser: 0x869E6C,
         inBox: 0x51E7C0, room: 0x418010
     },

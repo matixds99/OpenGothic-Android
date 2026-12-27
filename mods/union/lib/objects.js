@@ -20,7 +20,7 @@ const NEAR = 3000, SOME = 4, EVERY = 500;                    // cm around the he
 
 /// `game` has the objects of the game: {player, npcs, focus}. `makeText(ptr, text)` makes a zSTRING, `textOf(ptr)` reads one,
 /// `symbol(name)` looks into the scripts, `weaponMode(who)` is oCNpc::fmode, `effect(name, from, to)` lets the game play an effect (lib/scriptfx.js)
-function createObjects({ itemData = null, setText = null, union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log, sound, nameOf, effect = () => false, particles = () => 0, script = () => undefined, spawn = () => null, faint = () => false }) {
+function createObjects({ itemData = null, setText = null, union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log, sound, nameOf, effect = () => false, effectAt = () => false, particles = () => 0, script = () => undefined, spawn = () => null, faint = () => false }) {
     const { fields, vtables, classes, functions, own, variables, silent, empty, animations, fightAnimations = [], blows = [], modelSpeed = 0 } = tables[gothic];
     const N = fields.oCNpc, I = fields.oCItem, G = fields.oCGame, W = fields.oCWorld, V = fields.oCNpcInventory, M = fields.oCMobInter;
     const u32 = union.u32, f32 = union.f32;
@@ -364,6 +364,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         put(ptr, s, at + STATE.valid, index >= 0 ? 1 : 0);
         putText(ptr, s, at + STATE.name, state);
     }
+    const SLEEPS = gothic === "G1" ? 0xEC : 0x10C, AWAKE = 1; // the bits after the flags of a zCVob
     const written = new Map();                               // address -> the attributes that were painted
     /// everything of a character that a plugin may read
     function paint(c, deep) {
@@ -379,6 +380,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         // the game counts the direction from the axis X to Z, the matrix of the original from Z to X
         const b = bodies.has(ptr) ? bodies.get(ptr) : bodyOf(ptr, c);
         place(ptr, s, N, c.x || 0, c.y || 0, c.z || 0, 90 - (c.rotation || 0), 40, b === null ? 180 : b.height, b === null ? null : b.half);
+        // zCVob::sleepingMode, awake: a plugin passes over the characters that sleep
+        if ((u32(ptr + SLEEPS) & 3) === 0) u32(ptr + SLEEPS, u32(ptr + SLEEPS) | AWAKE);
         const attributes = attributesOf(c);
         attributes.forEach((v, i) => { u32(ptr + N.attribute + i * 4, v); });      // always: a plugin may have changed them
         written.set(ptr, attributes);
@@ -875,7 +878,22 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         }
         answer("zCVob::SetHeadingAtWorld", "", (self, way) => turn(self, f32(way), f32(way + 8)));
         for (const n of ["oCNpc::AssessQuietSound_S", "oCNpc::AssessFightSound_S"]) answer(n, "", () => 0);
-        answer("zCVob::SetPositionWorld", "", (self, at) => { [0xC, 0x1C, 0x2C].forEach((o, i) => u32(self + N.trafoObjToWorld + o, u32(at + i * 4))); return 0; });
+        // a character that a plugin puts somewhere else (a boss that is gone and comes out of another place): the game moves it. The hero
+        // moves as the player wants it
+        const MOVED = 20, moved = new Set();
+        answer("zCVob::SetPositionWorld", "", (self, at) => {
+            [0xC, 0x1C, 0x2C].forEach((o, i) => u32(self + N.trafoObjToWorld + o, u32(at + i * 4)));
+            const c = character(self), to = [0, 4, 8].map(o => f32(at + o));
+            if (!c || c.isPlayer === true || c.dead === true || !c.setPosition || !to.every(Number.isFinite)) return 0;
+            const far = Math.hypot(to[0] - c.x, to[1] - c.y, to[2] - c.z);
+            if (far < MOVED) return 0;
+            ++acts;
+            c.setPosition(...to);
+            const name = c.name || c.instance;
+            if (far > 300 && moved.size < 40 && !moved.has(name)) { moved.add(name); log(`[place] a plugin puts ${name} ${Math.round(far)} cm away`); }
+            paintedAt.delete(self); shadows.delete(self);
+            return 0;
+        });
         answer("zCVob::GetEM", "", self => { if (!managers.has(self)) { const em = make("zCEventManager", 0x80); managers.set(self, em); hosts.set(em, self); } return managers.get(self); });
         // a message of a plugin for a character: the game plays the animation of EV_PLAYANI, it has its own AI for the others
         const layouts = LAYOUTS[gothic], SAY = layouts.oCMsgConversation, EV_PLAYANI = 1, EV_PLAYANI_NOOVERLAY = 14, EV_TURNTOVOB = 6;
@@ -1082,7 +1100,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("GetCharFromDIK", "", () => 0);
         answer("_GetDefaultBinding", "", () => 0);
         answer("zCInput::BindOption", "", () => 0);
-        answer("Game_PlaySound", "", name => { if (sound) sound(textOf(name)); return 0; });
+        answer("Game_PlaySound", "", name => { if (settingsOf.playEverywhere !== undefined && settingsOf.playEverywhere(textOf(name))) return 0; if (sound) sound(textOf(name)); return 0; });
         answer("oCGame::GetHeroStatus", "", () => 0);
         answer("oCNpc::ClearVobList", "", self => { u32(self + N.vobList + 8, 0); return 0; });
         // who is around: {the array, the place in it, the count}
@@ -1109,7 +1127,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             "oCNpc::ClearFocusVob", "oCNpc::SetBodyState", "oCNpc::RemoveEffect", "oCNpcMessage::SetHighPriority", "zCParticleFX::SearchParticleEmitter"]) answer(n, "", () => 0);
         // an effect on a character: the game plays it. The plugin gets no object of it (0, as when there is no such effect)
         answer("oCVisualFX::CreateAndPlay", "", () => 0);
-        answer("oCVisualFX::CreateAndPlay", "(zSTRING const &,zCVob", (name, from, to) => { if (effect(textOf(name), character(from), character(to))) ++acts; return 0; });
+        answer("oCVisualFX::CreateAndPlay", "(zSTRING const &,zVEC3", (name, at) => { if (at !== 0 && effectAt(textOf(name), f32(at), f32(at + 4), f32(at + 8))) ++acts; return 0; });
+        answer("oCVisualFX::CreateAndPlay", "(zSTRING const &,zCVob", (name, from, to, level, damage, kind, projectile) => { if (projectile === 1 && settingsOf.launch !== undefined && settingsOf.launch(textOf(name), from, to, toFloat(damage), kind) || effect(textOf(name), character(from), character(to))) ++acts; return 0; });
         answer("oCNpc::SetEnemy", "", (self, other) => { u32(self + N.enemy, other); return 0; });
         answer("oCNpc::CanSense", "", () => 1);
         // the distance goes into the third argument: to the box of the other one, on the ground

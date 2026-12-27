@@ -5,6 +5,21 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.73: bossowie: teleport, lecące pociski i muzyka
+
+Muzyka bossa potrzebuje nowego APK, reszta działa po wgraniu samego zipa. Sprawdzone w testach i na wtyczce New Balance poza grą, w grze
+jeszcze nie.
+
+- **Boss nie teleportował się na krótki dystans.** Wtyczka pomijała postacie, bo w naszym obiekcie wyglądały na uśpione. Do tego jej promienie,
+  którymi szuka wolnego miejsca, nic nie zwracały, a zmiana pozycji nie trafiała do gry. Teraz boss znika i pojawia się w miejscu, które
+  wybrała wtyczka (`lib/things.js`, `lib/objects.js`).
+- **Nie było widać czaru lecącego w bohatera.** Zwykły strzał maga: haki dostawały 0 zużytej many i nic nie strzelały (`lib/spells.js`).
+  Ataki specjalne: pociski wtyczki naprawdę lecą, zatrzymują się na ścianach i ranią przez te same haki obrażeń co ciosy
+  (`lib/flights.js`), np. wachlarz 23 ognistych pocisków.
+- **Muzyka bossa** (`lib/shots.js`, `lib/options.js`): funkcja wtyczki kończyła się błędem przy pytaniu o długość utworu. Teraz muzyka strefy
+  cichnie, gra utwór bossa, a gdy bohater odejdzie albo utwór się skończy, wraca muzyka strefy. Ustawienie muzyki gracza zostaje bez zmian.
+- **Nowe dla modów (cienkie mosty):** `effects.info`, `effects.play`, `effects.silence`, `effects.music`, a `effects.sound(nazwa)` podaje długość.
+
 ### 0.9.72: czary przy New Balance i trolle rzucające kamieniami
 
 Potrzebne jest nowe APK. Sprawdzone w testach i na wtyczce New Balance poza grą, w grze jeszcze nie.

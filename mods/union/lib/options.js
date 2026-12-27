@@ -15,7 +15,7 @@ const SCREEN = new Map([["VIDEO.ZVIDRESFULLSCREENX", "width"], ["VIDEO.ZVIDRESFU
 const DIR_SYSTEM = 0, DIR_SAVEGAMES = 2;
 
 /// `store` keeps {"SECTION.key": value} and what the plugins take without one (seen)
-function createOptions({ union, option, text, makeText, store, log = null, touch = false, size = null }) {
+function createOptions({ union, option, text, makeText, store, log = null, touch = false, size = null, music = () => { } }) {
     const known = new Map();            // "SECTION.key" -> {section, key, kind, normal, value}
     const bits = new DataView(new ArrayBuffer(4));
     const toFloat = v => { bits.setUint32(0, v); return bits.getFloat32(0); };
@@ -73,6 +73,8 @@ function createOptions({ union, option, text, makeText, store, log = null, touch
     function write(section, key, value, temporary) {
         const id = nameOf(section, key);
         if (FOR_MENU.has(id)) { written.set(id, value); show(section, key, "int", value); return 1; }
+        // a plugin turns the music of the zones off while its own plays; the setting of the player stays as it is
+        if (id === "SOUND.MUSICENABLED") music(number(value) !== 0);
         if (key === "" || find(section, key) === value) return 1;
         written.set(id, value);
         // the choice of the player in the tab would come before the file at the next start

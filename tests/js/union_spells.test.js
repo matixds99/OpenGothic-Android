@@ -58,4 +58,11 @@ for (const gothic of ["G2", "G1"]) {
         const g = game(gothic, cast), never = game(gothic, () => 0);
         assert.deepEqual([g.ask(CAST, g.mage, [62, g.hero, 1, 1], 1), never.ask(CAST, never.mage, [62, null, 1, 1], 1)].map(a => [a.r, a.ran]), [[1, 1], [0, 0]]);
     });
+
+    test(`a spell that is cast at once has its first step of mana: the plugin shoots it, ${gothic}`, () => {
+        const seen = [], g = game(gothic, ({ get, spell, engine }) => { seen.push(get("manaInvested")); if (get("manaInvested") <= 0) return 1; engine("oCSpell::CastSpecificSpell", spell); return 1; });
+        assert.equal(g.ask(CAST, g.mage, [62, g.hero, 1, 0], 1).ran, 1);
+        g.ask(CAST, g.mage, [38, g.hero, 1, 25], 1);
+        assert.deepEqual(seen, [1, 25]);
+    });
 }

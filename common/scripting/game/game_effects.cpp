@@ -4,11 +4,15 @@
 #include <variant>
 
 #include "game/constants.h"
+#include "game/gamesession.h"
+#include "gamemusic.h"
 #include "gothic.h"
 #include "graphics/effect.h"
+#include "graphics/pfx/particlefx.h"
 #include "graphics/visualfx.h"
 #include "scripting/modjs.h"
 #include "scripting/modutil.h"
+#include "sound/soundfx.h"
 #include "world/objects/sound.h"
 #include "world/world.h"
 
@@ -212,21 +216,76 @@ JSValue visual(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   Tempest::Vec3 pos;
   if(world==nullptr || argc<4 || !vec3(ctx,argv+1,pos))
     return JS_FALSE;
-  Effect e(*vfx,*world,pos);
+  // the key CAST has the sound and the second effect of a spell (SPELLFX_TELEPORT), an effect without this key is as it is
+  Effect e(*vfx,*world,pos,SpellFxKey::Cast);
   e.setActive(true);
   world->runEffect(std::move(e));
   return JS_TRUE;
   }
 
-/// effects.sound(name, x, y, z): a sound of the game or a file (.WAV) at a place
+/// effects.info(name): what an effect of the scripts is when it is cast, for a mod that moves it itself: {particles, speed, light, sound,
+/// hit, hitNpc}, the names of its particles, its sound and the effects that begin where it meets the world or a character. null: no such effect
+JSValue info(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  const auto      name = argc>0 ? js::str(ctx,argv[0]) : std::string();
+  const VisualFx* vfx  = name.empty() ? nullptr : Gothic::inst().loadVisualFx(name);
+  if(vfx==nullptr)
+    return JS_NULL;
+  const auto* cast   = vfx->key(SpellFxKey::Cast);
+  const auto* invest = vfx->key(SpellFxKey::Invest,1);
+  std::string pfx    = vfx->visName_S;
+  for(auto* k:{invest,cast})
+    if(k!=nullptr && k->visName!=nullptr)
+      pfx = k->visName->dbgName;
+  const auto text = [&](const VisualFx* v) { return JS_NewString(ctx,v!=nullptr ? v->dbgName : ""); };
+  JSValue r = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx,r,"particles",JS_NewString (ctx,pfx.c_str()));
+  JS_SetPropertyStr(ctx,r,"speed",    JS_NewFloat64(ctx,cast!=nullptr && cast->emTrjEaseVel>0 ? cast->emTrjEaseVel : vfx->emTrjEaseVel));
+  JS_SetPropertyStr(ctx,r,"light",    JS_NewFloat64(ctx,cast!=nullptr ? cast->lightRange : 0));
+  JS_SetPropertyStr(ctx,r,"sound",    JS_NewString (ctx,(cast!=nullptr && !cast->sfxID.empty() ? cast->sfxID : vfx->sfxID).c_str()));
+  JS_SetPropertyStr(ctx,r,"hit",      text(vfx->emFXCollStat));
+  JS_SetPropertyStr(ctx,r,"hitNpc",   text(vfx->emFXCollDyn));
+  return r;
+  }
+
+/// effects.sound(name, x, y, z): a sound of the game or a file (.WAV) at a place. Only the name: how long it is in ms, 0 without it
 JSValue sound(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto*         world = Gothic::inst().world();
   Tempest::Vec3 pos;
+  if(argc==1) {
+    const auto name = js::str(ctx,argv[0]);
+    auto*      fx   = Gothic::inst().loadSoundFx(name);
+    auto*      game = Gothic::inst().gameSession();
+    bool       loop = false;
+    return JS_NewFloat64(ctx,fx!=nullptr && game!=nullptr ? double(game->loadSound(*fx,loop).timeLength()) : 0);
+    }
   if(world==nullptr || argc<4 || !vec3(ctx,argv+1,pos))
     return JS_FALSE;
   Sound s(*world,Sound::T_3D,js::str(ctx,argv[0]),pos,0.f,false);
   s.play();
   return JS_NewBool(ctx,!s.isEmpty());
+  }
+
+/// effects.play(name): a sound that is heard everywhere (Game_PlaySound), as the sounds of the menu
+JSValue play(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto* fx = argc>0 ? Gothic::inst().loadSoundFx(js::str(ctx,argv[0])) : nullptr;
+  if(fx!=nullptr)
+    Gothic::inst().emitGlobalSound(fx);
+  return JS_NewBool(ctx,fx!=nullptr);
+  }
+
+/// effects.silence(): all the sounds end (zCSndSys_MSS::StopAllSounds). The music goes on
+JSValue silence(JSContext*, JSValueConst, int, JSValueConst*) {
+  if(auto* world = Gothic::inst().world())
+    world->sound()->stopAllSounds();
+  Gothic::inst().stopGlobalSounds();
+  return JS_UNDEFINED;
+  }
+
+/// effects.music(on): the music of the zones rests while a mod plays its own. On again only when the player has the music on
+JSValue music(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  const bool on = argc<1 || JS_ToBool(ctx,argv[0])>0;
+  GameMusic::inst().setEnabled(on && Gothic::settingsGetI("SOUND","musicEnabled")!=0);
+  return JS_UNDEFINED;
   }
 
 }
@@ -242,7 +301,11 @@ void game::installEffects(JSContext* ctx) {
   js::fn(ctx,effects,"place",    place,    2);
   js::fn(ctx,effects,"remove",   remove,   1);
   js::fn(ctx,effects,"visual",   visual,   4);
+  js::fn(ctx,effects,"info",     info,     1);
   js::fn(ctx,effects,"sound",    sound,    4);
+  js::fn(ctx,effects,"play",     play,     1);
+  js::fn(ctx,effects,"silence",  silence,  0);
+  js::fn(ctx,effects,"music",    music,    1);
   JS_SetPropertyStr(ctx,global,"effects",effects);
   JS_FreeValue(ctx,global);
   }

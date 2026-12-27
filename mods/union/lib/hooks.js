@@ -745,6 +745,21 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
         return 0;
     }
     const PERC_DAMAGE = 8;                                   // PERC_ASSESSDAMAGE
+    /// an effect of a plugin has met a character (lib/flights.js): oCNpc::OnDamage of the engine with its hooks. `kind` the bits of oEDamageType
+    function hurt(victim, attacker, damage, kind, spell = 0) {
+        const C = "oSDamageDescriptor", s = byName.get(WHOLE_HIT), size = (layouts[C] || {}).size;
+        if (s === undefined || size === undefined || !(damage > 0)) return 0;
+        const p = keep("flight damage", size), at = Math.max(0, Math.min(DAMAGES - 1, 31 - Math.clz32(kind || 1)));
+        for (let i = 0; i < size; i += 4) union.u32(p + i, 0);
+        const by = objects.character(attacker);
+        if (isCharacter(by)) objects.repaint(by, true);
+        objects.repaint(objects.character(victim), true);
+        for (const f of ["pVobAttacker", "pNpcAttacker"]) set(p, C, f, attacker);
+        set(p, C, "dwFieldsValid", 1 | 2 | 32 | 64 | 128 | 512); set(p, C, "enuModeDamage", kind); set(p, C, "nSpellID", spell); set(p, C, "nSpellLevel", 1);
+        union.u32(p + layouts[C].aryDamage + at * 4, Math.round(damage));
+        set(p, C, "fDamageTotal", floatBits(damage)); set(p, C, "fDamageMultiplier", floatBits(1));
+        return guarded(s.name, 0, () => callOf(s, victim, [p]));
+    }
     const STATES = "oCNpc_States::DoAIState", FIGHTS = "oCNpc::Fighting";
     function fromPlaceOf(s, self, args, original) {
         if (!s.on || running.has(s) || running.size >= DEEPEST || (needsCharacter(s) && !isCharacter(self))) return undefined;
@@ -1080,7 +1095,7 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
     }
 
     return {
-        define, blow, moveOf: c => lastMoves.get(whoIs(c)), askedHit, isOn: name => byName.get(name) !== undefined && byName.get(name).on === true, refresh, stop, isServed, loading, key, menu, activeMenu: () => activeMenu ? menuPtr : 0, nextFrame, turns,
+        define, blow, hurt, moveOf: c => lastMoves.get(whoIs(c)), askedHit, isOn: name => byName.get(name) !== undefined && byName.get(name).on === true, refresh, stop, isServed, loading, key, menu, activeMenu: () => activeMenu ? menuPtr : 0, nextFrame, turns,
         /// the armor that the hero wears, for Mdl_SetVisualBody (lib/armor.js)
         armor,
         /// {name, on, used} of every place

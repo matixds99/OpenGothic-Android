@@ -53,6 +53,8 @@ SITES = {
     # what a plugin calls for a thing of its own in the world (lib/things.js), and where a fighter begins it (lib/life.js)
     "oCNpc::Fighting": "", "zCModel::DoAniEvents": "", "zCVisual::LoadVisual": "", "zCParticleFX::Load": "", "zCWorld::AddVob": "",
     "zCVob::RemoveVobFromWorld": "", "zCVob::RotateWorld": "", "zCVob::SetVisual": "(class zCVisual *)", "zCVob::SetVisual#text": "zSTRING", "zCWorld::TraceRayNearestHit": "zCArray",
+    # 0.9.73: a boss that goes to another place at once looks for room there
+    "oCVob::SearchNpcPosition": "",
 }
 # Union can change the calls of a function in the program instead of its begin (Hook_CallPatch, all of them): one CALL of the program for each
 # function that is hooked so, found with `objdump -d` of Gothic2.exe 2.6 (fix). None for Gothic 1 yet
@@ -76,6 +78,7 @@ OBJECTS = {
     # an arrow in flight and its body, the effect of a spell, what they have met (lib/shots.js)
     "oCAIArrow": "arrow owner removeVob targetNPC", "oCAIArrowBase": "collisionOccured vob hasHit", "oCVisualFX": "origin inflictor target fxName",
     "zCCollisionReport": "m_oContactPoint m_poCollObject0 m_poCollObject1", "zCCollisionObject": "m_pvClientData", "zCRigidBody": "v", "zCVob": "rigidBody visual visualAlpha homeWorld", "zCWorld": "traceRayReport",
+    "zCPolygon": "vertex material polyNumVert", "zCMaterial": "matGroup", "zCSndFX_MSS": "",
     "zCModel": "homeVob occuredAniEvents",
     "oCMobBed": "addName", "oCMobLadder": "Interacting", "oCMobSwitch": "", "oCMobWheel": "",
 }
@@ -83,7 +86,8 @@ OBJECTS = {
 EFFECTS = {"oCVisualFX": "Open SetOrigin SetTarget SetInflictor GetOrigin GetTarget GetInflictor Init InvestNext SetLevel GetLevel Cast Stop Kill Play CanBeDeleted IsFinished IsLooping "
                          "SetByScript SetDuration Reset SetCollisionEnabled SetCollisionCandidates SetDamage SetDamageType GetDamage GetDamageType IsASpell SetSpellType GetSpellType "
                          "SetSpellCat GetSpellCat GetSpellTargetTypes SetSpellTargetTypes GetSendsAssessMagic SetSendsAssessMagic GetIsProjectile SetIsProjectile",
-           "zCSndSys_MSS": "LoadSoundFX LoadSoundFXScript PlaySound PlaySound3D StopSound IsSoundActive UpdateSound3D"}
+           "zCSndSys_MSS": "LoadSoundFX LoadSoundFXScript PlaySound PlaySound3D StopSound StopAllSounds GetPlayingTimeMSEC IsSoundActive UpdateSound3D",
+           "zCSndFX_MSS": "GetPlayingTimeMSEC IsLooping GetIsFixed SetVolume SetLooping SetIsFixed"}
 FIELDS = {"oCGame": "load_screen", "oCInformationManager": "Info", "zFILE_FILE": "dir drive filename ext complete_path complete_directory error file_handle file_mode",
           "zFILE_VDFS": "vdfHandle"}
 SIZES = ("zFILE_FILE", "zFILE_VDFS")
