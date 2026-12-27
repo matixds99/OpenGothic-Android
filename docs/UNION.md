@@ -187,8 +187,17 @@ fist, a spell and a shot, whose damages are in `aryDamage` already. A blow that 
 The state of a character (`oCNpc_States`: the function of the scripts, its index, valid) is painted with the character. The animations that it plays
 now are in its model when a plugin asks for the model (`oCNpc::GetModel`, read once in a frame): name, number, layer and frame. New Balance chooses
 the style of a fighter from both. `zCModel::StartAni` plays an animation by its name, its number or its object, but not from the hook of a message of
-the AI (`EV_AttackForward`, `EV_DrawWeapon`...): the game does the work of the message after the hook, with its own animations. The speed of an
-animation (`fpsRate`) cannot be changed: the game has no such function for JavaScript.
+the AI (`EV_AttackForward`, `EV_DrawWeapon`...): the game does the work of the message after the hook, with its own animations. The speed of all
+animations of a model (`zCModel::timeScale`) goes to the game after `oCNpc::ProcessNpc` with `npc.setModelSpeed` (rounded to 2 %; an older APK has
+no such function, there the speed stays normal). The speed of one animation (`fpsRate`) is not taken over.
+
+The stamina of New Balance is counted by the plugin from the numbers of the animations in `oCAniCtrl_Human` (`lib/tables.js` has the names of the
+original program, those of the fight are copied for the weapon in the hand). For the hero the hook of an attack is asked once for each blow, with
+a new message: when it refuses (it has begun no animation and has not called the original) there is no blow. In a run or a series the game goes
+first, because it decides whether the press was in time, and the hook pays when a blow has begun.
+
+The bars that the scripts show with `Bar_SetShow`, `Bar_GetShow`, `Bar_SetBarTex`, `Bar_SetValue` and `Bar_SetMaxRange` are drawn by
+`lib/statusbars.js` in place of the plugin, which would draw the life and the mana a second time.
 
 The scripts for the death of a boss (`AI_OnDead_<instance>`, `AI_OnDead_Common`) are called by the plugin: `ZS_DEAD` calls its function
 `RX_CallOnDead(other, self)`. The first call of each function of the scripts by a plugin is in the log: `[script] a plugin calls ...`.

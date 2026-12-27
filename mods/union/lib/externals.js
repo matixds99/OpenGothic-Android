@@ -12,8 +12,9 @@ const INSTEAD = {
 };
 const MOST = 12;                                         // words of the arguments of DefineExternal that are read
 
-/// `setText(ptr, text)` puts a text into a zSTRING that is there, `failed(plugin, name, why)` hears of a function that does not work
-function createExternals({ union, parser, objects, symbols, textOf, setText, owner, failed }) {
+/// `setText(ptr, text)` puts a text into a zSTRING that is there, `failed(plugin, name, why)` hears of a function that does not work,
+/// `instead` are more functions that are not asked in the plugin (lib/statusbars.js)
+function createExternals({ instead = {}, union, parser, objects, symbols, textOf, setText, owner, failed }) {
     const all = new Map();                               // NAME -> {name, fn, result, types, plugin}
     const off = new Set();
     let call = null;                                     // the call that runs now: {args, touched, result}
@@ -62,7 +63,8 @@ function createExternals({ union, parser, objects, symbols, textOf, setText, own
     function run(name, args) {
         const e = all.get(name);
         if (e === undefined || off.has(name)) return undefined;
-        if (INSTEAD[name] !== undefined) { ++e.used; return INSTEAD[name](...args); }
+        const own = instead[name] || INSTEAD[name];
+        if (own !== undefined) { ++e.used; return own(...args); }
         const before = call;
         call = { args: args.slice(), touched: new Set(), result: undefined };
         try {

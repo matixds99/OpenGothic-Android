@@ -86,11 +86,11 @@ const CALLS = [
     { name: "oCNpc::DoTakeVob", place: "oCNpc::DoTakeVob", args: ["item:0"], result: "bool" },
     { name: "oCNpc::EV_DrawWeapon", place: "oCNpc::EV_DrawWeapon", args: ["msg:oCMsgWeapon"], result: "int", often: true },
     { name: "oCNpc::EV_RemoveWeapon", place: "oCNpc::EV_RemoveWeapon", args: ["msg:oCMsgWeapon"], result: "int", often: true },
-    { name: "oCNpc::EV_AttackForward", place: "oCNpc::EV_AttackForward", args: ["msg:oCMsgAttack"], result: "int", often: true },
-    { name: "oCNpc::EV_AttackLeft", place: "oCNpc::EV_AttackLeft", args: ["msg:oCMsgAttack"], result: "int", often: true },
-    { name: "oCNpc::EV_AttackRight", place: "oCNpc::EV_AttackRight", args: ["msg:oCMsgAttack"], result: "int", often: true },
-    { name: "oCNpc::EV_AttackRun", place: "oCNpc::EV_AttackRun", args: ["msg:oCMsgAttack"], result: "int", often: true },
-    { name: "oCNpc::EV_Parade", place: "oCNpc::EV_Parade", args: ["msg:oCMsgAttack"], result: "int", often: true },
+    { name: "oCNpc::EV_AttackForward", place: "oCNpc::EV_AttackForward", args: ["msg:oCMsgAttack"], result: "int", often: true, blow: true },
+    { name: "oCNpc::EV_AttackLeft", place: "oCNpc::EV_AttackLeft", args: ["msg:oCMsgAttack"], result: "int", often: true, blow: true },
+    { name: "oCNpc::EV_AttackRight", place: "oCNpc::EV_AttackRight", args: ["msg:oCMsgAttack"], result: "int", often: true, blow: true },
+    { name: "oCNpc::EV_AttackRun", place: "oCNpc::EV_AttackRun", args: ["msg:oCMsgAttack"], result: "int", often: true, blow: true },
+    { name: "oCNpc::EV_Parade", place: "oCNpc::EV_Parade", args: ["msg:oCMsgAttack"], result: "int", often: true, blow: true },
     { name: "oCNpc::EV_ShootAt", place: "oCNpc::EV_ShootAt", args: ["msg:oCMsgAttack"], result: "int", often: true },
     { name: "oCNpc::EV_CastSpell", place: "oCNpc::EV_CastSpell", args: ["msg:oCMsgMagic"], result: "int", often: true },
     { name: "oCNpc::EV_PlayAni", place: "oCNpc::EV_PlayAni", args: ["msg:oCMsgConversation"], result: "int", often: true },
@@ -264,19 +264,19 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
 
     const messageCalls = new Map();                          // the key of a message -> when its place was asked last
     /// a message of the AI: {subtype, target, text, number, number} of the game
-    function message(cls, key, args, ptrOf, self = null) {
+    function message(cls, key, args, ptrOf, self = null, selfPtr = 0) {
         const p = object(cls, key);
         if (p === 0) return 0;
         // oCNpcMessage::IsInUse: the first frame of the work of a message it is not in use yet, the next ones it is (the game asks the
         // place in every frame of an attack or of drawing a weapon)
         const now = Date.now(), last = messageCalls.get(key);
         messageCalls.set(key, now);
-        if (objects.messageInUse) objects.messageInUse(p, last !== undefined && now - last < 250);
+        if (objects.messageInUse) objects.messageInUse(p, !newBlow && last !== undefined && now - last < 250);
         const sub = at(p, "zCEventMessage", "subType");
         if (sub !== 0) union.u16(sub, (args[0] | 0) & 0xFFFF);
         const target = ptrOf(args[1]), text = String(args[2] || ""), i0 = args[3] | 0, i1 = args[4] | 0;
         if (cls === "oCMsgWeapon") set(p, cls, "targetMode", i0);
-        if (cls === "oCMsgAttack") { set(p, cls, "combo", i0); set(p, cls, "target", target); set(p, cls, "hitAni", -1); }
+        if (cls === "oCMsgAttack") { set(p, cls, "combo", i0); set(p, cls, "target", target); set(p, cls, "hitAni", objects.blowOf ? objects.blowOf(selfPtr, args[0] | 0) : -1); }
         if (cls === "oCMsgMagic") { set(p, cls, "level", i0); set(p, cls, "manaInvested", i1); set(p, cls, "target", target); }
         if (cls === "oCMsgConversation") { setText2(p, cls, "name", text); set(p, cls, "target", target); set(p, cls, "ani", -1); }
         if (cls === "oCMsgMovement") { set(p, cls, "targetVob", target); setText2(p, cls, "targetName", text); }
@@ -315,7 +315,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
         }
         if (what === "arrow") return shot.vob;
         if (what === "report") return shots.report(key, [1, 2, 3].map(i => Number(args[i]) || 0), shot.vob, ptrOf(args[4]));
-        if (what === "msg") return message(rest, key, args, ptrOf, self);
+        if (what === "msg") return message(rest, key, args, ptrOf, self, selfPtr);
         if (what === "damage") {
             const C = "oSDamageDescriptor", p = keep(`${key} damage`, (layouts[C] || { size: 0x100 }).size);
             const attacker = ptrOf(args[0]), d = Array.from({ length: DAMAGES }, (_, i) => args[1 + i] | 0);
@@ -681,6 +681,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
         }
         // a message of the AI that goes on in every frame: when the hooks have let the game do it, the next frames of the same
         // character go to them only every OFTEN_MS (they act at its start), the game does the rest itself
+        if (s.blow && isCharacter(self) && self.isPlayer === true) return heroBlow(s, self, args, original);
         let often = null, letGame = false;
         if (s.often && isCharacter(self)) {
             often = `${s.address} ${self.serial === undefined ? self.id : self.serial}`;
@@ -692,6 +693,26 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
         const r = timed(s, () => askPlace(s, self, args, original));
         if (question !== null && r !== undefined) answered.set(question, { r, at: clock() });
         if (often !== null) { if (letGame) lastOften.set(often, clock()); else lastOften.delete(often); }
+        return r;
+    }
+
+    // --- a blow of the hero, or his parade. The game asks the place for every press of the button. The original engine works through one message for a
+    // whole series and its hooks see each blow in it (New Balance takes the stamina there): here they get a new message for each blow
+    // that the game has begun. A hook that begins nothing has refused the blow (no stamina), the game leaves it then
+    let newBlow = false, tired = false;
+    const REFUSED = { blow: "refused" };
+    /// the attack that runs in the model now: its name and how far it is. A blow of the series moves it inside of the animation
+    const attackOf = c => { const a = c.animation ? (c.animation() || []).find(([name]) => /ATTACK|PARADE/i.test(name)) : undefined; return a === undefined ? null : `${a[0]} ${a[1]}`; };
+    function heroBlow(s, self, args, original) {
+        const ask = game => {
+            newBlow = true;
+            try { const r = askPlace(s, self, args, game); tired = r === REFUSED; return r; } finally { newBlow = false; }
+        };
+        const before = attackOf(self);
+        if (before === null) { const r = ask(original); return tired ? 0 : r; }
+        if (tired) { ask(() => 1); return tired ? 0 : original(args); }
+        const r = original(args);
+        if (attackOf(self) !== before) ask(() => 1);
         return r;
     }
 
@@ -745,7 +766,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             // the armor of the hero before a hook of him: a script that takes the armor off in this frame (Mdl_SetVisualBody with
             // NO_ARMOR) gets back the one he had then, not the one of the start of the frame
             if (isCharacter(self) && self.isPlayer === true) armor.seen(self);
-            const before = pending;
+            const before = pending, began = objects.begun ? objects.begun() : 0;
             pending = call;
             // the hero: what the hook does with the game's work is told in the log, with the functions of the engine that it calls
             // the player talks to a character: the hook of oCNpc::CanBeTalkedTo has that character, it is told when it says no
@@ -787,6 +808,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             if ((s.must || refused && !strict) && !call.ran) { call.ran = true; call.result = run(all) >>> 0; }
             // a message of the AI that the hook has done itself: its own animations of the model of the old engine are not here, the
             // game plays its own, and its result tells whether the message is over
+            if (newBlow && !call.ran && objects.begun && objects.begun() === began) return REFUSED;
             if (s.often && !call.ran) { call.ran = true; call.result = run(all) >>> 0; return call.result | 0; }
             if (s.gives !== undefined) return 1;
             if (s.result === "npc") return objects.numberOf(objects.character(r >>> 0));
@@ -820,10 +842,14 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
     /// TICK_MS of the frame are over (the hero is always the first). `every` ms for the hero, 0: not at all
     const HERO_MS = 100, OTHER_MS = 300, TICK_MS = 4, FAULTS = 3;
     const turnAt = new Map();                                // a character -> its last turn
-    let faults = 0, tickOwed = 0;
+    let faults = 0, tickOwed = 0, hadTurns = false;
     function turns(every = HERO_MS) {
         const s = byName.get("oCNpc::ProcessNpc");
-        if (s === undefined || !s.on || every <= 0 || !objects.inFrame || objects.hasHero && !objects.hasHero()) return;
+        if (s === undefined || !s.on || every <= 0 || !objects.inFrame || objects.hasHero && !objects.hasHero()) {
+            if (hadTurns && s !== undefined && !s.on && objects.normalSpeeds) { hadTurns = false; objects.normalSpeeds(); }
+            return;
+        }
+        hadTurns = true;
         const begin = clock();
         // a turn that has taken long is paid back in the next frames
         if (tickOwed > 0) { tickOwed -= TICK_MS; return; }
@@ -838,6 +864,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             guarded(s.name, undefined, () => {
                 try {
                     union.call(s.address, ptr);
+                    if (objects.speedOf) objects.speedOf(ptr);
                 } catch (e) {
                     // one character may be in a state that is not here; the same again and again is a function that does not work
                     if (++faults >= FAULTS || /too long/i.test(e.message)) throw e;

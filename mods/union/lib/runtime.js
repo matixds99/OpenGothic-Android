@@ -29,7 +29,7 @@ const weaponMode = who => who.weaponState < 2 ? who.weaponState : who.weaponStat
 /// `symbol(name)` looks into the scripts of the game: {index, value} or null. `watch(name, fn)` is scripts.watch, `wrap(name, fn)`
 /// places.wrap (false without them).
 /// `exists(name)`: the game has a file of the name, in its volumes or its folders (the files of the engine, lib/files.js)
-function createRuntime({ union: process, engine, log, symbol, display, store, gothic, game: world, scripts, owner, failed, watch = () => false, wrap = () => false, exists = () => false, touch = false }) {
+function createRuntime({ union: process, engine, log, symbol, display, store, gothic, game: world, scripts, owner, failed, watch = () => false, wrap = () => false, exists = () => false, touch = false, instead = {} }) {
     // what is answered for a function of the engine, by its address: lib/hooks.js gives it to a hook as the original
     const answers = new Map();
     // the functions of the engine that the hooks call while `trace.list` is an array: [address, result] (lib/hooks.js tells them in the log)
@@ -76,7 +76,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const shots = createShots({ union, gothic, objects, makeText, setText, textOf: zstring, log, effects: {
         exists: played.exists, play: played.play, playAt: played.playAt, stop: played.stop, sound: (...a) => sound !== null && sound(...a) !== false } });
     const symbols = createSymbols({ shots, union, scripts, answer: objects.answer, objects, makeText, setText, textOf: zstring, parserPtr: engine.parser.object, callFunc: engine.parser.callFunc, bases: classBases(gothic), log });
-    const externals = createExternals({ union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed });
+    const externals = createExternals({ instead, union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed });
     const options = createOptions({ union, option: engine.option, text: zstring, makeText, store, log, touch });
     objects.settings.find = options.find;
     let toldModels = false;

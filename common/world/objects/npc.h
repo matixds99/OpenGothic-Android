@@ -141,6 +141,10 @@ class Npc final {
     size_t     armorInstance();
     void       setPuppetArmor(size_t item);
 
+    /// How fast the animations of the character go, 1 is normal (zCModel::timeScale of the original), 0.1..5. Not in the savegame
+    void       setModelSpeed(float speed);
+    float      modelSpeed() const { return mdlSpeed; }
+
     /// A puppet is moved from outside (by a mod): the script, the AI and the physics do not drive it.
     /// The animation follows the movement.
     void       setPuppet(bool on);
@@ -650,6 +654,7 @@ class Npc final {
       };
 
     void      updateWeaponSkeleton();
+    void      tickModelSpeed();
     void      tickTimedEvt(Animation::EvCount &ev);
     void      tickRegen(int32_t& v,const int32_t max,const int32_t chg, const uint64_t dt);
     void      setViewPosition(const Tempest::Vec3& pos);
@@ -862,6 +867,7 @@ class Npc final {
     static uint32_t                nextSerial();
     uint32_t                       rangedProjectiles = 0;
     bool                           puppet   = false;
+    float                          mdlSpeed = 1.f;
     bool                           remotePlayer = false;
     bool                           puppetApply = false;
     bool                           puppetInteract = false;

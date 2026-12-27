@@ -3503,10 +3503,22 @@ void Npc::tickAnimationTags() {
   tickTimedEvt(ev);
   }
 
+void Npc::tickModelSpeed() {
+  // without an effect of the time, a speed of a mod and a clock of its own the scale stays 1: nothing to look up for every character, every frame
+  auto*      effects = owner.globalFx();
+  const bool timed   = effects!=nullptr && effects->hasTimeEffects();
+  if(!timed && mdlSpeed==1.f && !visual.pose().hasModelClock())
+    return;
+  visual.pose().setTimeScale((timed ? effects->modelTimeScale(*this) : 1.f)*mdlSpeed,owner.tickCount());
+  }
+
+void Npc::setModelSpeed(float speed) {
+  if(std::isfinite(speed))
+    mdlSpeed = std::clamp(speed,0.1f,5.f);
+  }
+
 void Npc::tick(uint64_t dt) {
-  // without an effect of the time and a clock of its own the scale stays 1: nothing to look up for every character, every frame
-  if(auto* effects = owner.globalFx(); effects!=nullptr && (effects->hasTimeEffects() || visual.pose().hasModelClock()))
-    visual.pose().setTimeScale(effects->modelTimeScale(*this),owner.tickCount());
+  tickModelSpeed();
   static bool dbg = false;
   static int  kId = 432;
   if(dbg && !isPlayer() && hnpc->id!=kId)
@@ -7040,9 +7052,7 @@ bool Npc::allowsAnimationLod() const {
   }
 
 void Npc::updateAnimation(uint64_t dt, bool force, uint64_t lod) {
-  // without an effect of the time and a clock of its own the scale stays 1: nothing to look up for every character, every frame
-  if(auto* effects = owner.globalFx(); effects!=nullptr && (effects->hasTimeEffects() || visual.pose().hasModelClock()))
-    visual.pose().setTimeScale(effects->modelTimeScale(*this),owner.tickCount());
+  tickModelSpeed();
   const auto camera = Gothic::inst().camera();
   if(isPlayer() && camera!=nullptr && camera->isFree())
     dt = 0;

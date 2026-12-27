@@ -21,7 +21,7 @@ const NEAR = 3000, SOME = 4, EVERY = 500;                    // cm around the he
 /// `game` has the objects of the game: {player, npcs, focus}. `makeText(ptr, text)` makes a zSTRING, `textOf(ptr)` reads one,
 /// `symbol(name)` looks into the scripts, `weaponMode(who)` is oCNpc::fmode, `effect(name, from, to)` lets the game play an effect (lib/scriptfx.js)
 function createObjects({ itemData = null, setText = null, union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log, sound, nameOf, effect = () => false, particles = () => 0, script = () => undefined, spawn = () => null, faint = () => false }) {
-    const { fields, vtables, classes, functions, own, variables, silent, empty, animations } = tables[gothic];
+    const { fields, vtables, classes, functions, own, variables, silent, empty, animations, fightAnimations = [], blows = [], modelSpeed = 0 } = tables[gothic];
     const N = fields.oCNpc, I = fields.oCItem, G = fields.oCGame, W = fields.oCWorld, V = fields.oCNpcInventory, M = fields.oCMobInter;
     const u32 = union.u32, f32 = union.f32;
 
@@ -36,6 +36,10 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
 
     // zCModel: numActiveAnis and the pointers behind it, zCModelAniActive: the frame, zCModelAni: the name and the number (both games)
     const MODEL_ANIS = 0x34, ANIS = 6, ANI_FRAME = 0x0C, ANI_NAME = 0x24, ANI_ID = 0x4C, ANI_LAYER = 0x6C, ANI_FPS = 25, PUFF_MS = 100;
+    const speeds = new Map();                                // address of a character -> the speed of its animations that the game has
+    let speedOf = () => { }, toldSpeeds = 0;
+    let begun = 0;                                           // how many animations the hooks of the messages have begun: none, and the hook has refused the work
+    let blowOf = () => -1;                                   // the number of the animation of a blow
     let inMessage = false;                                   // a hook of a message of the AI runs (message(), lib/hooks.js)
     let animated = (ptrs, fn) => fn(), listAround = () => [];
     let acts = 0, equips = 0;                                            // how many times a plugin has changed something in the game
@@ -698,7 +702,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         const owners = new Map(), aniNames = new Map();      // a model -> its character, an animation -> its name
         const modelOf = self => {
             withNumbers(self);
-            if (!models.has(self)) { const m = make("zCModel", 0x400); models.set(self, m); owners.set(m, self); }
+            if (!models.has(self)) { const m = make("zCModel", 0x400); if (modelSpeed !== 0) f32(m + modelSpeed, 1); models.set(self, m); owners.set(m, self); }
             return models.get(self);
         };
         // A plugin asks for the model to look at the animation that runs now: the name of it decides about the style of a fighter, the
@@ -708,19 +712,45 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             if (who.has(self) && layered.get(self) !== frameNo) { layered.set(self, frameNo); paintLayers(self); }
             return modelOf(self);
         });
+        // How fast the animations of a character go (zCModel::timeScale): what the hooks of oCNpc::ProcessNpc have written there goes to the
+        // game (npc.setModelSpeed, a new APK). In steps of 2 %, the game keeps every change for its clock of the animations
+        speedOf = self => {
+            const c = character(self);
+            if (modelSpeed === 0 || c === undefined || typeof c.setModelSpeed !== "function" || !models.has(self)) return;
+            const now = f32(models.get(self) + modelSpeed), speed = now > 0 && now < 100 ? Math.round(now * 50) / 50 : 1;
+            const last = speeds.get(self);
+            if (last === speed) return;
+            speeds.set(self, speed);
+            c.setModelSpeed(speed);
+            if (toldSpeeds < 30 && (last !== undefined || speed !== 1)) { ++toldSpeeds; log(`[ani] the animations of ${c.isPlayer === true ? "the hero" : c.name || c.instance} go at ${Math.round(speed * 100)} %`); }
+        };
         // the numbers of the animations are the same for all characters: the place in the list below
         const names = [], anis = new Map(), named = new Set();
+        // one number for a name, also when it is at two places (a dagger has the animations of a sword)
+        const numberOf = name => { const i = names.indexOf(name); return i >= 0 ? i + 1 : names.push(name); };
         const numbers = animations.flatMap(([at, name, count]) => {
-            if (count === 1) return [[at, names.push(name)]];
-            const [begin, rest] = [name.slice(0, 2), name.slice(2)];        // S_RUNL with a sword is S_1HRUNL, T_RUN_2_RUNL is T_1HRUN_2_1HRUNL
-            return WEAPONS.slice(0, count).map((w, i) => [at + i * 4, names.push(begin + w + rest.replace("_2_", `_2_${w}`))]);
+            if (count === 1) return [[at, numberOf(name)]];
+            const begin = name.slice(0, 2), parts = name.slice(2).split("_2_");     // S_RUNL with a sword is S_1HRUNL, T_RUN_2_RUNL is T_1HRUN_2_1HRUNL
+            return WEAPONS.slice(0, count).map((w, i) => [at + i * 4, numberOf(begin + parts.map(part => part === "JUMP" ? part : w + part).join("_2_"))]);
         });
-        const numbered = new Set();
+        // an oCAIHuman is an oCAniCtrl_Human too. Looked at every time: after another world the same address can be a new object
         const withNumbers = self => {
-            if (numbered.has(self)) return;
-            numbered.add(self);
-            const at = u32(self + N.anictrl);
-            if (at !== 0) for (const [place, number] of numbers) u32(at + place, number);
+            if (numbers.length === 0) return;
+            const [first, one] = numbers[0];
+            for (const at of [u32(self + N.anictrl), u32(self + N.human_ai)])
+                if (at !== 0) {
+                    if (u32(at + first) !== one) for (const [place, number] of numbers) u32(at + place, number);
+                    // the ones of the weapon that is in the hand now
+                    const mode = Math.min(9, u32(self + N.fmode)) * 4;
+                    if (fightAnimations.length > 0 && u32(at + fightAnimations[0][0]) !== u32(at + fightAnimations[0][1] + mode)) for (const [place, from] of fightAnimations) u32(at + place, u32(at + from + mode));
+                }
+        };
+        // the animation that a new message of an attack asks for (EV_ATTACKFORWARD, _LEFT, _RIGHT, _RUN), -1: none
+        blowOf = (self, kind) => {
+            const at = u32(self + N.anictrl), place = blows[kind], mode = u32(self + N.fmode);
+            if (at === 0 || place === undefined || mode < 1 || mode > 4) return -1;
+            withNumbers(self);
+            return u32(at + place + mode * 4) | 0;
         };
         answer("zCModel::GetAniFromAniID", "", (self, number) => {
             const name = names[(number | 0) - 1];
@@ -731,9 +761,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         // the number of an animation by its name (a hook of oCNpc::DoDie of New Balance asks whether the animation of the death runs): a
         // name that is not in the list gets the next number
         answer("zCModel::GetAniIDFromAniName", "", (self, name) => {
-            const n = textOf(name).toUpperCase();
-            const i = names.indexOf(n);
-            return i >= 0 ? i + 1 : names.push(n);
+            return numberOf(textOf(name).toUpperCase());
         });
         answer("zCModel::IsAniActive", "", (self, ani) => {
             const c = character(owners.get(self)), name = aniNames.get(ani);
@@ -752,7 +780,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
                 const n = String(name).toUpperCase();
                 if (!anis.has(n)) { const a = union.alloc(0x100); anis.set(n, a); aniNames.set(a, n); }
                 const ani = anis.get(n);
-                if (!named.has(ani)) { named.add(ani); makeText(ani + ANI_NAME, n); u32(ani + ANI_ID, names.includes(n) ? names.indexOf(n) + 1 : names.push(n)); }
+                if (!named.has(ani)) { named.add(ani); makeText(ani + ANI_NAME, n); u32(ani + ANI_ID, numberOf(n)); }
                 // the game gives them from the lowest layer on, the first one is the one of the whole body
                 if (i === 0 || (union.i32(ani + ANI_LAYER) | 0) === 0) u32(ani + ANI_LAYER, i + 1);
                 u32(layers[i], ani);
@@ -1171,8 +1199,11 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("zCModel::StartAni", "zSTRING", (self, name, how) => startAni(self, textOf(name), how));
         // a hook of a message (EV_AttackForward, EV_DrawWeapon...) begins the animations of its work with their numbers: the game does the same
         // work after it, with its own animations
-        answer("zCModel::StartAni", "(int,", (self, number, how) => inMessage ? 0 : startAni(self, names[(number | 0) - 1], how));
-        answer("zCModel::StartAni", "(zCModelAni *,", (self, ani, how) => inMessage ? 0 : startAni(self, aniNames.get(ani), how));
+        const byItself = () => { if (inMessage) ++begun; return inMessage; };
+        answer("zCModel::StartAni", "(int,", (self, number, how) => byItself() ? 0 : startAni(self, names[(number | 0) - 1], how));
+        answer("zCModel::StartAni", "(zCModelAni *,", (self, ani, how) => byItself() ? 0 : startAni(self, aniNames.get(ani), how));
+        // (the animation, the victim): a blow begins, the game makes it
+        answer("oCAniCtrl_Human::StartHitCombo", "", () => { ++begun; return 0; });
         if (engine.npc.create) union.define(engine.npc.create, {}, asNpc);
         // the program has no such function, Union has put one into the empty place at the end of its code
         if (engine.npc.inventoryCreate) union.define(engine.npc.inventoryCreate, {}, self => { u32(self, vtables.oCNpcInventory); return self; });
@@ -1278,7 +1309,10 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         heroUsesMob: () => usesMob(game.player),
         wears: (who, instance) => wears(typeof who === "number" ? character(who) : who, instance),
         ITM_CAT_ARMOR,
-        define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, animated: (ptrs, fn) => animated(ptrs, fn), inMessage: fn => { const outer = inMessage; inMessage = true; try { return fn(); } finally { inMessage = outer; } }, trafo: N.trafoObjToWorld,
+        define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, animated: (ptrs, fn) => animated(ptrs, fn), begun: () => begun, speedOf: self => speedOf(self),
+        /// the hooks have stopped: the normal speed for everybody
+        normalSpeeds() { for (const ptr of speeds.keys()) { const c = who.get(ptr); try { if (c !== undefined && c.valid !== false) c.setModelSpeed(1); } catch (e) { } } speeds.clear(); },
+        blowOf: (self, kind) => blowOf(self, kind), inMessage: fn => { const outer = inMessage; inMessage = true; try { return fn(); } finally { inMessage = outer; } }, trafo: N.trafoObjToWorld,
         /// the item as it was made, for another thing of the same kind: the fields that the class of a plugin adds after the ones of the
         /// engine (New Balance: this arrow has exploded already)
         freshItem(item) {
@@ -1342,6 +1376,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         next() { ++frameNo; collectLater.clear(); },
         /// Another world: what was around is gone. The characters stay that are there (`there`), the scripts have worked with them already
         leave(there) {
+            speeds.clear();                                  // the characters of the game may be new objects with the normal speed
             mobs.clear(); around = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear();
             if (!there) return;
             for (const [key, ptr] of [...people]) {
@@ -1354,7 +1389,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             }
         },
         /// all of them are made again
-        forget() { for (const ptr of [...bound.keys()]) unbind(ptr); people.clear(); who.clear(); written.clear(); fights.clear(); chances.clear(); paintedAt.clear(); vars.clear(); mobs.clear(); around = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear(); }
+        forget() { for (const ptr of [...bound.keys()]) unbind(ptr); people.clear(); who.clear(); speeds.clear(); written.clear(); fights.clear(); chances.clear(); paintedAt.clear(); vars.clear(); mobs.clear(); around = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear(); }
     };
 }
 

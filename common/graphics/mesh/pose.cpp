@@ -30,8 +30,11 @@ uint64_t Pose::modelTime(uint64_t worldTime) const {
     return worldTime;
   auto it = std::upper_bound(modelClock.begin(),modelClock.end(),worldTime,
                             [](uint64_t time, const ClockSegment& s) { return time<s.world; });
-  if(it==modelClock.begin())
-    return worldTime;
+  if(it==modelClock.begin()) {
+    // the segments before it are over (setTimeScale): the normal time up to the first one that is left
+    const uint64_t back = it->world-worldTime;
+    return it->model>back ? it->model-back : 0;
+    }
   const auto& s = *--it;
   const double time = double(s.model)+double(worldTime-s.world)*double(s.scale);
   if(time>=double(UINT64_MAX))
@@ -57,6 +60,9 @@ void Pose::setTimeScale(float scale, uint64_t worldTime) {
   if(!modelClock.empty() && worldTime<modelClock.back().world)
     return;
   const uint64_t now = modelTime(worldTime);
+  // a mod changes the speed of a fighter again and again: what is long over is not needed, and it would go into the savegame
+  if(modelClock.size()>=64)
+    modelClock.erase(modelClock.begin(),modelClock.end()-32);
   modelClock.push_back({worldTime,now,scale});
   needToUpdate = true;
   }

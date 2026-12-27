@@ -5,6 +5,19 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.62: wytrzymałość, jej pasek i szybkość animacji
+
+Wytrzymałość i pasek działają z samym zipem (JavaScript). Szybkość animacji wymaga nowego APK, bo doszła mała funkcja w C++.
+Sprawdzone w testach i w emulatorze z prawdziwą wtyczką, w grze jeszcze nie; APK nie był jeszcze zbudowany.
+
+- Wytrzymałość New Balance: sprint, skok, ciosy i blok ją zużywają, chód i odpoczynek przywracają. Liczy ją sama wtyczka, dostała tylko
+  prawdziwe numery animacji (dotąd były puste albo z błędnymi nazwami).
+- Bez wytrzymałości bohater nie zada ciosu ani nie zablokuje. Pełne wyczerpanie kosztuje raz 5% zdrowia i na chwilę spowalnia ruchy.
+- Pasek wytrzymałości z liczbami, nad paskiem doświadczenia. Przy zatruciu zmienia się w pasek trucizny. Kiedy jest widoczny, decydują
+  skrypty moda. Pasek i liczby można wyłączyć w ustawieniach wtyczki `UNION_ABI.DLL` (Ustawienia, Pluginy).
+- Szybkość animacji (nowe APK): zręczność i zmęczenie zmieniają szybkość ruchów postaci. Bez nowego APK ruchy mają zwykłą szybkość.
+- Jeszcze nie działa: osobne przyspieszenie pojedynczych animacji (`fpsRate`), które mod daje niektórym broniom.
+
 ### 0.9.61: style walki bronią z New Balance
 
 Bez nowego APK, sam JavaScript. Sprawdzone w testach i w emulatorze z prawdziwą wtyczką, w grze jeszcze nie.

@@ -475,6 +475,16 @@ JSValue play(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   return JS_NewBool(ctx,npc->playAnimByName(js::str(ctx,argv[0]),BS_NONE)!=nullptr);
   }
 
+/// setModelSpeed(speed): how fast the animations of the character go (0.1..5, 1 is normal), its blows and its steps with them
+JSValue setModelSpeed(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc*   npc   = self(ctx,obj);
+  double speed = 1.0;
+  if(npc==nullptr || argc<1 || JS_ToFloat64(ctx,&speed,argv[0])!=0)
+    return JS_FALSE;
+  npc->setModelSpeed(float(speed));
+  return JS_TRUE;
+  }
+
 /// talent(n): the skill of the character in a talent of the scripts (NPC_TALENT_*)
 JSValue talent(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   Npc*    npc = self(ctx,obj);
@@ -863,6 +873,7 @@ void game::installNpc(JSContext* ctx) {
   js::fn(ctx,proto,"addOverlay",   addOverlay,2);
   js::fn(ctx,proto,"removeOverlay",removeOverlay,1);
   js::fn(ctx,proto,"play",      play,1);
+  js::fn(ctx,proto,"setModelSpeed",setModelSpeed,1);
   js::fn(ctx,proto,"setTalent",    setTalent,2);
   js::fn(ctx,proto,"talent",    talent,1);
   js::fn(ctx,proto,"setTorch",  setTorch,1);

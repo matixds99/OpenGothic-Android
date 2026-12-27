@@ -11,6 +11,7 @@ const { createPages } = require("./lib/pages.js");
 const { createTab } = require("./lib/tab.js");
 const { createWisp, FILE: WISP, SECTION: WISP_SECTION } = require("./lib/wisp.js");
 const { createXpBar, FILE: XP_BAR } = require("./lib/xpbar.js");
+const { createStatusBars } = require("./lib/statusbars.js");
 const { createGameSettings } = require("./lib/gamesettings.js");
 const { createInventory, translate: translateInventory, FILE: INVENTORY } = require("./lib/inventory.js");
 const { createTools, translate, FILE: TOOLS, SECTION: TOOLS_SECTION } = require("./lib/tools.js");
@@ -393,6 +394,18 @@ function startAddons() {
     each("world:change", "newGame", e => e);
 }
 
+/// the bars that the scripts show with the functions of a plugin (the stamina), see lib/statusbars.js
+const BAR_SETTINGS = { bar: "bStaminaBar", digits: "bStaminaDigits" };
+const isOn = key => { const v = settingOf("Union", key); return v === null || v === undefined || Number(v) !== 0; };
+const statusBars = createStatusBars({ display, player: () => hero(), under: () => bar !== null, wanted: () => isOn(BAR_SETTINGS.bar), digits: () => isOn(BAR_SETTINGS.digits) });
+const BAR_LABELS = {
+    pl: { bar: ["Pasek wytrzymałości", "pasek, który pokazują skrypty moda"], digits: ["Liczby na pasku wytrzymałości", "ile zostało i ile jest najwięcej"] },
+    en: { bar: ["Bar of the stamina", "the bar that the scripts of the mod show"], digits: ["Numbers on the bar of the stamina", "what is left and the most of it"] }
+};
+const barRows = name => name.toUpperCase() !== "UNION_ABI.DLL" ? [] : Object.entries(BAR_LABELS[language] || BAR_LABELS.en).map(([id, [label, hint]]) => (
+    { id: `status ${id}`, type: "switch", label, hint, value: isOn(BAR_SETTINGS[id]), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }));
+events.on("world:change", () => statusBars.newGame());
+
 /// the buttons for the keys of the plugins (lib/hotkeys.js); the player may turn each of them off
 const HOTKEYS = "KEYS", HOTKEY_SETTINGS = { sprint: "bButtonSprint", summons: "bButtonSummons", ammo: "bButtonAmmo" };
 const hotkeyWanted = name => { const v = settingOf("Union", HOTKEY_SETTINGS[name]); return v === null || v === undefined || Number(v) !== 0; };
@@ -507,7 +520,7 @@ function start() {
                 get player() { return hero(); }, get npcs() { return typeof npcs === "undefined" ? null : npcs; },
                 get focus() { return typeof focus === "undefined" ? null : focus; }, get world() { return typeof world === "undefined" ? null : world; }
             },
-            touch: GothicJS.platform === "android",
+            touch: GothicJS.platform === "android", instead: statusBars.externals,
             store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], set: (id, v) => { storage.set("settings", { ...settings(), [sameId(settings(), id)]: v }); storage.save(); }, seen: (id, normal) => { if (!askedBy.has(id)) askedBy.set(id, asking); seen(id, normal); } }
         });
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
@@ -689,6 +702,7 @@ function frame(dt) {
 events.on("tick", e => {
     const picture = frame(e && e.dt || 0), windows = picture.slice();
     if (bar !== null) picture.push(...bar.tick(e && e.dt || 0));
+    if (runtime !== null && inWorld !== "") picture.push(...statusBars.tick());
     if (wisp !== null) picture.push(...wisp.tick(e && e.dt || 0));
     if (tools !== null) picture.push(...tools.tick(e && e.dt || 0));
     for (const { run } of addons) if (run.tick) picture.push(...run.tick(e && e.dt || 0));
@@ -776,7 +790,7 @@ if (typeof menu !== "undefined") {
         isOff, setOff,
         value: settingOf,
         set: (section, key, value) => setSetting(`${section.toUpperCase()}.${key}`, value),
-        extra: name => name === SPEED ? [{ id: "", type: "text", label: language === "pl" ? "Prędkość" : "Speed", hint: language === "pl" ? "zmienisz ją w ustawieniach dotyku: Przyspieszenie. Na klawiaturze Z" : "it is in the settings of the touch interface: Fast forward. The key Z" }] : wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : tools !== null && name.toUpperCase() === TOOLS ? tools.rows() : [...addonRows(name), ...hotkeyRows(name)],
+        extra: name => name === SPEED ? [{ id: "", type: "text", label: language === "pl" ? "Prędkość" : "Speed", hint: language === "pl" ? "zmienisz ją w ustawieniach dotyku: Przyspieszenie. Na klawiaturze Z" : "it is in the settings of the touch interface: Fast forward. The key Z" }] : wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : tools !== null && name.toUpperCase() === TOOLS ? tools.rows() : [...addonRows(name), ...barRows(name), ...hotkeyRows(name)],
         translate: (row, l) => {
             const small = ADDONS.reduce((r, d) => r === null || !d.translate ? r : d.translate(r, l), row), r = small === null ? null : translateInventory(small, l);
             return r === null ? null : translate(r, l);
@@ -786,6 +800,7 @@ if (typeof menu !== "undefined") {
                 const [file, section, key] = id.slice(6).split("|"), a = addons.find(x => x.file === file);
                 if (a !== undefined) setSetting(`${section.toUpperCase()}.${key}`, valueOf(a.def.table, section, key, now));
             }
+            else if (id.startsWith("status ")) setSetting(`UNION.${BAR_SETTINGS[id.slice(7)]}`, now ? 1 : 0);
             else if (id.startsWith("hotkey ")) setSetting(`UNION.${HOTKEY_SETTINGS[id.slice(7)]}`, now ? 1 : 0);
             else if (id === "wisp call") wisp.call(!!now);
             else if (id === "tools reminder") setSetting(`${TOOLS_SECTION.toUpperCase()}.SaveReminder`, tools.reminder(now));
