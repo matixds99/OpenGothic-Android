@@ -150,6 +150,7 @@ class Mod final {
     bool                                       fastForward  = false;   // touch.fastForward(true)
     bool                                       pointer      = false;   // touch.pointer(true)
     uint32_t                                   held         = 0;       // input.hold(...): a bit for every action, KeyCodec::Action
+    bool                                       locksInFocus = false;   // focus.locks(true)
     CombatOptions                              combat;                 // combat.configure(...)
     HudOptions                                 hud;                    // hud.configure(...)
     InventoryOptions                           inventory;              // inventory.configure(...)
@@ -289,6 +290,8 @@ class ModHost final {
     static constexpr size_t  MaxTouchButtons = 4;
     /// The actions of the game that the running mods hold down (input.hold): a bit for every KeyCodec::Action
     uint32_t heldActions() const;
+    /// a mod wants the locked chests and doors in the focus also while the hero has a weapon or a spell in his hands (focus.locks)
+    bool     locksInFocus() const;
     /// The speed of the game now (1: the normal one), and the wish of a mod to switch it: see touch.toggleSpeed
     float  speedNow     = 1.f;
     bool   speedToggled = false;

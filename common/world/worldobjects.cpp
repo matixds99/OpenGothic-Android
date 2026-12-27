@@ -996,6 +996,27 @@ Interactive* WorldObjects::findInteractive(const Npc &pl, Interactive* def, cons
   return ret;
   }
 
+Interactive* WorldObjects::findLocked(const Npc& pl, Interactive* def, const SearchOpt& opt) {
+  const auto isLocked = [](const Interactive& i) { return (i.isContainer() || i.isDoor()) && i.isLocked() && !i.pickLockCode().empty(); };
+  def = validateInteractive(def);
+  if(def!=nullptr && isLocked(*def) && testObj(*def,pl,opt))
+    return def;
+  if(owner.view()==nullptr)
+    return nullptr;
+
+  Interactive* ret  = nullptr;
+  float        rlen = opt.rangeMax*opt.rangeMax;
+  interactiveObj.find(pl.position(),opt.rangeMax,[&](Interactive& n){
+    float nlen = rlen;
+    if(isLocked(n) && testObj(n,pl,opt,nlen)){
+      rlen = nlen;
+      ret  = &n;
+      }
+    return false;
+    });
+  return ret;
+  }
+
 Npc* WorldObjects::findNpcNear(const Npc& pl, Npc* def, const SearchOpt& opt) {
   def = validateNpc(def);
   if(def) {

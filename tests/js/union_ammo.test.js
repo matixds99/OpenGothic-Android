@@ -11,14 +11,14 @@ const engines = require("../../mods/union/lib/engines.js");
 
 const ARROW = 601, NAMES = { 600: "ITRW_BOW", [ARROW]: "ITRW_ARROW" };
 
-function world(gothic, player) {
+function world(gothic, player, more = {}) {
     const words = new Map(), texts = new Map(), at = new Map(), log = [];
     let next = 0x20000000;
     const u32 = (a, v) => v === undefined ? words.get(a) || 0 : void words.set(a, v >>> 0), i32 = a => u32(a) | 0;
     const f = new DataView(new ArrayBuffer(4)), f32 = (a, v) => { if (v === undefined) { f.setUint32(0, u32(a)); return f.getFloat32(0); } f.setFloat32(0, v); u32(a, f.getUint32(0)); };
     const union = { version: 6, u32, i32, f32, u16: () => 0, str: () => "", ints: (a, n) => Array.from({ length: n }, (_, i) => i32(a + i * 4)), alloc(n) { const a = next; next += (n + 15) & ~15; return a; }, free() { }, allow() { },
         define: (a, how, fn) => at.set(a, fn), isPatched: () => false, call: () => 0 };
-    const objects = createObjects({ union, gothic, engine: engines[gothic], game: { player }, makeText: (p, t) => texts.set(p, t), textOf: p => texts.get(p) || "", setText: (p, t) => texts.set(p, t),
+    const objects = createObjects({ union, gothic, engine: engines[gothic], game: { player, ...more }, makeText: (p, t) => texts.set(p, t), textOf: p => texts.get(p) || "", setText: (p, t) => texts.set(p, t),
         symbol: n => { const i = Object.keys(NAMES).find(k => NAMES[k] === String(n).toUpperCase()); return i === undefined ? null : { index: Number(i), name: NAMES[i] }; },
         weaponMode: () => 0, log: t => log.push(t), sound() { }, nameOf: i => NAMES[i] || "", script: () => undefined, particles: () => [], exists: () => false });
     objects.define();
@@ -81,4 +81,22 @@ test("Log_AddEntry of a plugin is a rule of the game", () => {
     assert.deepEqual(given, []);
     assert.equal(followJournal({ union: { isPatched: (a, n) => a === 0x6E3DF0 && n === 5 }, address, rules }), true);
     assert.deepEqual(given, [{ newTopicFirst: true }]);
+});
+
+test("a lock: the plugins see that it is shut where the engine has it, and SetLocked of a plugin opens it in the game", () => {
+    for (const [gothic, bit, length] of [["G2", 0x234, 0x258], ["G1", 0x210, 0x234]]) {
+        const chest = { kind: "mob", name: "CHEST", scheme: "CHESTBIG", container: true, door: false, locked: true, lock: 4, key: "", hasKey: false };
+        let opened = 0;
+        const hero = { valid: true, id: 1, serial: 1, isPlayer: true, x: 0, y: 0, z: 0, itemCount: () => 0 };
+        const focus = { get: () => ({ ...chest }), items: () => [], unlock() { if (!chest.locked) return false; chest.locked = false; ++opened; return true; } };
+        const w = world(gothic, hero, { focus }), T = tables[gothic].fields;
+        assert.equal(T.oCMobLockable.pickLockStr + 0xC, length, "the length of the text");
+        w.objects.refresh(16, null);
+        const mob = w.ask("oCNpc::GetFocusVob", w.objects.npcObject(hero));
+        assert.notEqual(mob, 0); assert.equal(w.u32(mob + bit) & 1, 1);
+        w.ask("oCMobLockable::SetLocked", mob, 0);
+        assert.deepEqual([opened, w.u32(mob + bit) & 1], [1, 0]);
+        w.objects.refresh(16, null); w.ask("oCMobLockable::SetLocked", mob, 0);
+        assert.deepEqual([opened, w.u32(mob + bit) & 1], [1, 0], "it is open");
+    }
 });

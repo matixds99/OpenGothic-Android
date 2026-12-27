@@ -754,6 +754,13 @@ uint32_t ModHost::heldActions() const {
   return ret;
   }
 
+bool ModHost::locksInFocus() const {
+  for(const auto& m:list)
+    if(m->isRunning() && m->locksInFocus)
+      return true;
+  return false;
+  }
+
 void ModHost::refreshVisualFilter() {
   std::vector<std::string> all;
   for(const auto& m:list) {
@@ -768,6 +775,7 @@ void ModHost::release(Mod& mod) {
   mod.fastForward = false;
   mod.pointer     = false;
   mod.held        = 0;
+  mod.locksInFocus= false;
   mod.combat      = CombatOptions();
   mod.hud         = HudOptions();
   mod.inventory   = InventoryOptions();

@@ -48,6 +48,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/xpbar.js` | the bar of `Union_XP_Bar`, with its place on the screen of a phone |
 | `mods/union/lib/wisp.js` | the wisp of `Union_Ognik`, made of the effects and the items of OpenGothic with the numbers of the plugin |
 | `mods/union/lib/summons.js` | the summoned creatures of the hero (`aivar[91]` is `RX_SUMMON_ID`) go when he becomes a creature, in another world and after a savegame is loaded, with the rules of New Balance |
+| `mods/union/lib/locks.js` | the action at a locked chest (the place `oCMobLockable::Interact`) presses the key of the plugin for what the hero holds: `KEY_BREAKCHEST_STR` with a weapon or the rune, `KEY_BREAKCHEST_DEX` with empty hands; `focus.locks` puts the chest into the focus of a fight |
 | `mods/union/lib/tools.js` | the rules of `zUtilities`, OpenGothic draws it (`hud`, `screen.draw`) |
 | `mods/union/lib/inventory.js` | the rules of `Union_Adv_Inventory`, OpenGothic draws it (`inventory`) |
 | `mods/union/lib/addons/*.js` | the small plugins, a file has `{file, defaults, table, create}` for each: the settings, their rows in the page, and the rules. The engine does the work (`rules`, `focus`, `touch.buttons`) |

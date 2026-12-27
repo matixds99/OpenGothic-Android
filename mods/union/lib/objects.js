@@ -494,7 +494,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             putText(ptr, s, L.keyInstance, m.key || "");
             // the code itself is not known to the scripts, only how long it is
             putText(ptr, s, L.pickLockStr, "L".repeat(m.lock || 0));
-            put(ptr, s, L.pickLockStr + 0x14, m.locked ? 1 : 0);
+            put(ptr, s, L.keyInstance - 4, m.locked ? 1 : 0);           // locked, the first bit before the key
         }
         return ptr;
     }
@@ -742,6 +742,13 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
 
         // --- a character
         answer("oCNpc::GetFocusNpc", "", self => isHero(self) ? focusedNpc : character(self) && character(self).target ? npcObject(character(self).target) : 0);
+        // a plugin opens the lock that the hero looks at (Mob_SetBrakeChest, Mob_SetUnLocked of New Balance)
+        answer("oCMobLockable::SetLocked", "", (self, on) => {
+            const at = self + fields.oCMobLockable.keyInstance - 4;
+            u32(at, (u32(at) & ~1 | (on !== 0 ? 1 : 0)) >>> 0);
+            if (on === 0 && self === focused && opened !== null && opened.locked && game.focus.unlock) { const done = game.focus.unlock(); log(`a plugin opens the lock "${opened.name}": ${done ? "done" : "the game did not do it"}`); }
+            return 0;
+        });
         answer("oCNpc::GetFocusVob", "", self => isHero(self) ? focused : 0);
         answer("oCNpc::GetNextEnemy", "", self => character(self) && character(self).target ? npcObject(character(self).target) : 0);
         answer("oCNpc::GetInteractMob", "", () => 0);

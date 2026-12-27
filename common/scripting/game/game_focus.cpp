@@ -123,6 +123,12 @@ JSValue unlock(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   return JS_TRUE;
   }
 
+/// focus.locks(on): a locked chest or door is in the focus also while the hero has a weapon or a spell in his hands, when no character is
+JSValue locks(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  js::mod(ctx).locksInFocus = argc<1 || JS_ToBool(ctx,argv[0])>0;
+  return JS_TRUE;
+  }
+
 struct Taken {
   size_t      cls   = 0;
   size_t      count = 0;
@@ -213,6 +219,7 @@ void game::installFocus(JSContext* ctx) {
   js::fn(ctx,focus,"get",    get,    0);
   js::fn(ctx,focus,"items",  itemsOf,1);
   js::fn(ctx,focus,"unlock", unlock, 0);
+  js::fn(ctx,focus,"locks",  locks,  1);
   js::fn(ctx,focus,"loot",   loot,   1);
   js::fn(ctx,focus,"keyUsed",keyUsed,1);
   JS_SetPropertyStr(ctx,global,"focus",focus);

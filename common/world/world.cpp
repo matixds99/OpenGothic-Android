@@ -1,6 +1,7 @@
 #include "world.h"
 
 #include "scripting/engineplace.h"
+#include "scripting/modhost.h"
 #include "world/objects/vob.h"
 
 #include <functional>
@@ -604,6 +605,13 @@ Focus World::findFocus(const Npc &pl, const Focus& def) {
   if(ws==WeaponState::Bow || ws==WeaponState::CBow) {
     optMob.flags = WorldObjects::SearchFlg(WorldObjects::FcOverride | WorldObjects::NoRay);
     inter = wobj.findInteractive(pl,def.interactive,optMob);
+    }
+
+  // a mod opens locks with what the hero has in his hands (focus.locks): the focus of a fight has no chests
+  if(n==nullptr && ws!=WeaponState::NoWeapon && pl.isPlayer() && Scripting::ModHost::inst().locksInFocus()) {
+    const auto& norm = script().focusNorm();
+    if(auto* lock = wobj.findLocked(pl,def.interactive,{norm.mob_range1, norm.mob_range2, norm.mob_azi, TARGET_COLLECT_FOCUS}))
+      return Focus(*lock);
     }
 
   if(policy.npc_prio>=policy.item_prio &&

@@ -155,6 +155,8 @@ class WorldObjects final {
     bool           testFocusNpc       (const Npc &pl, Npc *def, const SearchOpt& opt);
 
     Interactive*   findInteractive(const Npc& pl, Interactive *def, const SearchOpt& opt);
+    /// the nearest locked chest or door that can be opened without its key
+    Interactive*   findLocked     (const Npc& pl, Interactive *def, const SearchOpt& opt);
     Npc*           findNpcNear    (const Npc& pl, Npc* def, const SearchOpt& opt);
     Item*          findItem       (const Npc& pl, Item* def, const SearchOpt& opt);
 

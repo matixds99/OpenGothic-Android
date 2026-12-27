@@ -23,7 +23,7 @@ namespace {
 enum Prop : int {
   Valid, Id, Name, Instance, Level, Health, MaxHealth, Mana, MaxMana, Strength, Dexterity, Experience, Dead, GuildOf,
   IsPlayer, X, Y, Z, Position, Rotation, Puppet, InstanceId, WeaponState_, WeaponItem, Overlays, Armor, RangedItem, Unconscious, Talking, RangedShots, CompatibilityState, Target, ExperienceNext, LearningPoints,
-  NpcType, State, Protections, BodyEmpty, DamageTypes, Ammo, Torch, Serial, Body
+  NpcType, State, Protections, BodyEmpty, DamageTypes, Ammo, Torch, Serial, Body, HandItem
   };
 
 constexpr const char* HiddenId    = "__id";
@@ -108,6 +108,11 @@ JSValue get(JSContext* ctx, JSValueConst obj, int prop) {
     case WeaponItem: {
       const size_t it = npc->meleeWeaponInstance();
       return JS_NewString(ctx,it==size_t(-1) ? "" : game::instanceName(npc->world(),it).c_str());
+      }
+    case HandItem: {
+      // the weapon, the rune or the scroll that he has drawn
+      const auto* it = npc->weaponState()==WeaponState::NoWeapon ? nullptr : npc->activeWeapon();
+      return JS_NewString(ctx,it==nullptr ? "" : game::instanceName(npc->world(),it->clsId()).c_str());
       }
     case X:          return JS_NewFloat64(ctx,double(npc->position().x));
     case Y:          return JS_NewFloat64(ctx,double(npc->position().y));
@@ -876,6 +881,7 @@ void game::installNpc(JSContext* ctx) {
   getter(ctx,proto,"instanceId",InstanceId);
   getter(ctx,proto,"weaponState",WeaponState_);
   getter(ctx,proto,"weaponItem", WeaponItem);
+  getter(ctx,proto,"handItem",   HandItem);
   getter(ctx,proto,"overlays",   Overlays);
   getter(ctx,proto,"armor",      Armor);
   getter(ctx,proto,"rangedItem", RangedItem);

@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.90** (27.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.91** (27.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -494,7 +494,8 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
-| 27.12.2026 | 0.9.90 (zip) | przywołańcy odchodzą przy przemianie, zmianie świata i wczytaniu (`lib/summons.js`), ich liczniki w skryptach są zerowane; ognik z amuletu po zmianie świata i wczytaniu przychodzi nowy | testy i prawdziwa `UNION_ABI.DLL` w udawanym świecie; w grze jeszcze nie |
+| 27.12.2026 | 0.9.91 + APK | zamki skrzyń siłą, runą i zręcznością: znacznik „zamknięta” na swoim miejscu, odpowiedź `oCMobLockable::SetLocked`, akcja przy skrzyni naciska klawisz wtyczki (`lib/locks.js`), skrzynia w celowniku z bronią i runą w ręku; kamera przy runie teleportu zostaje za bohaterem | testy i prawdziwa `UNION_ABI.DLL` w udawanym świecie (`Mob_SetBrakeChest`: stara wersja nie otwiera, nowa otwiera); w grze jeszcze nie |
+| 27.12.2026 | 0.9.90 (zip) | przywołańcy odchodzą przy przemianie, zmianie świata i wczytaniu (`lib/summons.js`), ich liczniki w skryptach są zerowane; ognik z amuletu po zmianie świata i wczytaniu przychodzi nowy | działa: przemiana, zmiana świata, wczytanie, *Odeślij*, ognik |
 | 27.12.2026 | 0.9.89 (zip) | strzały nie rosną po schowaniu łuku (`IsMunitionAvailable`, `HasMunitionInHand`), łucznicy mają swoje strzały, hak `HitCombo` (cios w kilku wrogów za wytrzymałość, `lib/hitframe.js`), odpowiedź `IsInFightFocus`, dziennik: temat z nowym wpisem na początku; wpis `[bag]` w logu | testy i prawdziwa `UNION_ABI.DLL` (schowanie łuku: stara wersja 20 → 21 strzał, nowa 20; cios: boczny wróg traci zdrowie, wytrzymałość 50 → 48); w grze jeszcze nie |
 | 27.12.2026 | 0.9.88 (zip) | ognik z amuletu albo płomyk, nigdy oba; Shift+F5 woła ostatnio wybranego | testy i prawdziwe wtyczki; w grze jeszcze nie |
 | 27.12.2026 | 0.9.87 (zip) | ognik z amuletu ma zasady przywoływania z moda `nb-wisp` (jeden na sesję, wraca po wczytaniu, śmierci i przemianie), Shift+F5 i zakładka *Ognik*; razem z płomykiem `Union_Ognik` na jednym skrócie | testy i prawdziwa `UNION_ABI.DLL`; w grze jeszcze nie |
@@ -662,6 +663,7 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/worn.js` | hełm, trofeum i artefakt bohatera: rzeczy, na które OpenGothic nie ma miejsca |
 | `mods/union/lib/summonedwisp.js` | ognik ze skryptów (`WISP_DETECTOR`), którego w oryginale prowadzi wtyczka |
 | `mods/union/lib/summons.js` | przywołańcy bohatera: odchodzą przy przemianie, zmianie świata i wczytaniu |
+| `mods/union/lib/locks.js` | zamknięte skrzynie: akcja naciska klawisz wtyczki dla siły, runy albo wytrychów |
 | `mods/union/lib/worldsearch.js` | `oCWorld::SearchVobByName` dla wtyczek: punkty świata OpenGothic jako voby |
 
 ### Jak dodać brakującą funkcję silnika

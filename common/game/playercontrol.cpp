@@ -22,6 +22,7 @@ static Scripting::Place bowModePlace      ("oCAIHuman::BowMode","text,int");   /
 static Scripting::Place strafePlace       ("oCAIHuman::PC_Strafe","int");      // every frame of a side step: -1 left, 1 right
 static Scripting::Place openDeadNpcPlace  ("oCNpc::OpenDeadNpc",  "npc");
 static Scripting::Place pickLockPlace     ("oCMobLockable::PickLock",std::string(Interactive::MOB_ARGS)+",int");   // the mob, the key L or R
+static Scripting::Place lockActionPlace   ("oCMobLockable::Interact",Interactive::MOB_ARGS);   // the action key at a locked chest or door in the focus, 1: a mod has done it
 
 namespace {
 
@@ -81,6 +82,12 @@ void PlayerControl::onKeyPressed(KeyCodec::Action a, Tempest::KeyEvent::KeyType 
 
   if(w!=nullptr && w->isCutsceneLock())
     return;
+
+  if(a==Action::ActionGeneric && pl!=nullptr && pl->interactive()==nullptr && lockActionPlace.isWrapped()) {
+    auto* lock = w->validateFocus(currentFocus).interactive;
+    if(lock!=nullptr && (lock->isContainer() || lock->isDoor()) && lock->isLocked() && lockActionPlace(*pl,lock->placeArgs(),[] { return 0; })!=0)
+      return;
+    }
 
   handleMovementAction(KeyCodec::ActionMapping{a,mapping}, true);
 

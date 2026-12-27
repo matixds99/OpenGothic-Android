@@ -6,6 +6,8 @@ const PADDING = 25;                                       // cm from a wall, as 
 const SIDES = [0, 90, -90, 180, 45, -45, 135, -135];      // the asked side of a dialog, then the mirrored one, then the others
 const FAR_TALK = 1500;                                    // cm: a partner farther than this speaks from far away
 const FAR_RANGE = 220;
+const BEHIND = 300;                                       // cm: how far behind the hero, when it is not known where the camera was
+const WALK = new Set(["Normal", "Melee", "Ranged", "Magic", "FirstPerson"]);
 
 const rad = d => d * Math.PI / 180;
 const deg = r => r * 180 / Math.PI;
@@ -33,7 +35,7 @@ function roundWay(scene) {
 /// `cam` is the object `camera` of the game, `hero()` the player or null, `log(text)` the log
 function createCamera(cam, hero, log = () => {}) {
     if (cam === undefined || cam === null || typeof cam.state !== "function" || typeof cam.look !== "function") return { frame() {}, stop() {} };
-    let scene = "", round = null, talk = null, told = 0;
+    let scene = "", round = null, talk = null, told = 0, view = null, still = null;
 
     /// the point of the camera of the hero: his head; a model that is not where he stands (a mod has moved it) gives where he stands
     function heroPoint(p) {
@@ -60,12 +62,40 @@ function createCamera(cam, hero, log = () => {}) {
         cam.lookAt(at.x, at.y, at.z);
     }
 
+    /// where the camera is and where it looks, from the hero and as he stands: `turn` degrees around him
+    const turned = (v, turn) => { const c = Math.cos(rad(turn)), s = Math.sin(rad(turn)); return { x: v.x * c - v.z * s, y: v.y, z: v.x * s + v.z * c }; };
+    const turnOf = h => typeof h.rotation === "number" ? h.rotation : 0;
+    function remember(s) {
+        const h = hero();
+        if (h === null || typeof h.x !== "number" || !WALK.has(s.mode) || s.target === undefined) return;
+        const at = { x: h.x, y: h.y, z: h.z }, seen = { at: sub(s, at), target: sub(s.target, at) };
+        if (len(seen.at) > 1500 || len(sub(seen.at, seen.target)) < 1) return;
+        view = { at: turned(seen.at, -turnOf(h)), target: turned(seen.target, -turnOf(h)) };
+    }
+
+    /// A menu of the hero alone (the rune of the teleport asks where to): there is nobody to look at from the side, and the camera of the dialog, as far
+    /// from the two as they are from each other, went over his head. It stays where it was, behind him
+    function heroAlone(p0) {
+        const h = hero();
+        if (h === null || typeof h.x !== "number") return;
+        if (still === null) {
+            const at = { x: h.x, y: h.y, z: h.z }, seen = view !== null && { at: add(at, turned(view.at, turnOf(h))), target: add(at, turned(view.target, turnOf(h))) };
+            const target = seen ? seen.target : add(p0, { x: 0, y: 30, z: 0 });
+            const way = sub(seen ? seen.at : sub(target, mul(ahead(turnOf(h)), BEHIND)), target), far = len(way);
+            const end = add(target, mul(way, (far + PADDING) / far)), part = typeof cam.space === "function" ? cam.space(target.x, target.y, target.z, end.x, end.y, end.z) : 1;
+            still = { target, at: add(target, mul(way, Math.max(Math.min(1, (part * (far + PADDING) - PADDING) / far), 0.1))) };
+            if (told < 12) { ++told; log(`[talk] a menu of the hero alone: the camera stays ${seen ? "where it was" : "behind him"}`); }
+        }
+        cam.look(still.at.x, still.at.y, still.at.z, still.target.x, still.target.y, still.target.z);
+    }
+
     /// the camera of a dialog looks at the two from the direction between them, not from where they look (a character that a mod does
     /// not turn to the other put it at a wall), from a side with room (a small room pulled it into the middle of the two)
     function dialogCamera(t) {
         const p0 = heroPoint(t.player), p1 = t.partner;
         const dist = len(sub(p0, p1));
-        if (dist < 1) { talk = null; return; }                // the hero alone (a mobsi): the game
+        if (dist < 1) { talk = null; heroAlone(p0); return; }
+        still = null;
         const key = `${t.playerSpeaks}`;
         let target, yaw, range;
         if (dist > FAR_TALK) {
@@ -102,17 +132,17 @@ function createCamera(cam, hero, log = () => {}) {
     return {
         frame() {
             const s = cam.state();
-            if (s === null || s.free) { scene = ""; talk = null; return; }
+            if (s === null || s.free) { scene = ""; talk = still = null; return; }
             if (s.cutscene) {
-                talk = null;
+                talk = still = null;
                 if (s.scene !== null && s.scene !== undefined) sceneCamera(s);
                 return;
             }
             scene = "";
-            if (s.talk !== null && s.talk !== undefined) dialogCamera(s.talk); else talk = null;
+            if (s.talk !== null && s.talk !== undefined) dialogCamera(s.talk); else { talk = still = null; remember(s); }
         },
         /// the plugins stop: the camera goes back to the game at once
-        stop() { scene = ""; talk = null; cam.look(null); }
+        stop() { scene = ""; talk = still = view = null; cam.look(null); }
     };
 }
 

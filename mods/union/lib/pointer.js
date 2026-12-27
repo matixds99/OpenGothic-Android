@@ -111,6 +111,8 @@ function createPointer({ union, display, views, busy = () => false, opened = () 
             event(key);
             return told.has(key);
         },
+        /// a plugin has asked for the key while it was down
+        isAsked: key => told.has(key),
         isOn: () => on,
         busy: () => busy(),
         /// zCInput::GetMousePos: the move of the mouse since the last question, in pixels

@@ -5,9 +5,23 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.91: zamki skrzyń siłą, runą i zręcznością, kamera przy runie teleportu
+
+**Potrzebny nowy APK i zip.** Sam zip naprawia kamerę. Sprawdzone w testach i z prawdziwą `UNION_ABI.DLL` w udawanym świecie, w grze jeszcze nie.
+
+- **Zamknięta skrzynia dla wtyczek:** znacznik „zamknięta” był zapisywany w złym miejscu pamięci, więc wtyczka New Balance uważała każdą skrzynię za otwartą
+  i nie otwierała żadnej. Teraz jest na swoim miejscu, a `oCMobLockable::SetLocked` wołane przez wtyczkę otwiera skrzynię w grze.
+- **Przycisk akcji przy zamkniętej skrzyni** (`lib/locks.js`) naciska klawisz wtyczki dla tego, co bohater trzyma: broń biała = siła (gdy jej nauczono), runa
+  otwierania = magia, puste ręce = wytrychy (talent i 100 zręczności) albo runa z plecaka (75 many). Warunki, animację i teksty dają skrypty.
+  Gdy z pustymi rękami się nie udało, następne naciśnięcie przy tej samej skrzyni (przez 10 s) to zwykłe otwieranie z gry.
+- **Fokus:** skrzynia jest w celowniku także z bronią (gdy bohater umie wyważać) i z zaklęciem otwierania w ręku, jeśli nie ma w nim żadnej postaci.
+- **Drzwi** otwiera tylko magia, bo wtyczka nie zna długości ich zamka.
+- **Kamera przy runie teleportu:** menu bohatera z samym sobą nie patrzy już z góry na jego głowę, kamera zostaje tam, gdzie była (`lib/camera.js`).
+- **API:** `focus.locks(on)`, `npc.handItem`, miejsce `oCMobLockable::Interact`. Bez Uniona gra działa jak dotąd.
+
 ### 0.9.90: przywołańcy odchodzą przy przemianie, zmianie świata i wczytaniu
 
-Wystarczy zip (na APK z 0.9.86). Sprawdzone w testach i z prawdziwą `UNION_ABI.DLL` w udawanym świecie, w grze jeszcze nie.
+Wystarczy zip (na APK z 0.9.86). Sprawdzone w grze na telefonie: przemiana, zmiana świata, wczytanie, *Odeślij* i ognik działają.
 
 - **Przywołane stwory** (`lib/summons.js`): wtyczka New Balance odsyła je przy przemianie bohatera, przy przejściu do innego świata i po wczytaniu zapisu.
   U nas zostawały, bo wtyczka robi to na liście postaci starego silnika. Teraz robi to moduł, z jej zasadami. Zostają `NIXDOG` i `Ghost_CENT_INT`, a przy

@@ -37,6 +37,7 @@ const { followJournal } = require("./lib/journal.js");
 const { createCamera } = require("./lib/camera.js");
 const { quickLoops } = require("./lib/looptime.js");
 const { createHotkeys } = require("./lib/hotkeys.js");
+const { createLocks, lockScript } = require("./lib/locks.js");
 const { combinationOf } = require("./lib/keynames.js");
 const { createWindows } = require("./lib/windows.js");
 const { createMenuPage } = require("./lib/menupage.js");
@@ -262,7 +263,7 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => { if (e.name !== "GAME") return ""; watchAttitudes(); return [itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), humanGuilds(sc), falls === null ? "" : falls.script(sc)]; } });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => { if (e.name !== "GAME") return ""; watchAttitudes(); return [itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), falls === null ? "" : falls.script(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) { autorun = null; return; }
     plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
@@ -487,12 +488,19 @@ const hotkeys = typeof touch === "undefined" || !touch.buttons ? null : createHo
     hold: typeof input !== "undefined" && typeof input.hold === "function" ? (control, on) => input.hold(control, on) : null,
     screen: typeof screen === "undefined" ? null : screen, language: () => language, say: t => screen.print(t), phone: GothicJS.platform === "android", wanted: hotkeyWanted, log: t => console.log(t)
 });
+/// the locks that the hero opens with his strength, a rune or many lockpicks: the action at a chest presses the key of the plugin (lib/locks.js)
+const locks = typeof focus === "undefined" || typeof scripts === "undefined" ? null : createLocks({
+    setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key), press: keys => runtime.pointer.press(keys, key => runtime.hooks.key(key)),
+    isAsked: key => runtime.pointer.isAsked(key), keysOf: text => combinationOf(text, GothicJS.platform === "android"), focus, hero, variable: number, has: name => scriptsOf().symbol(name) !== null,
+    call: (name, ...args) => { try { return scriptsOf().call(name, ...args); } catch (e) { console.warn(`${name}: ${e.message}`); return undefined; } }, log: t => console.log(t)
+});
+if (locks !== null) atPlace.own("oCMobLockable::Interact", () => runtime !== null && inWorld !== "" && locks.action() ? 1 : undefined);
 /// the windows of the plugins that a key opens: the button of the game "character" opens the one of a mod (the statistics of New Balance)
 const windows = createWindows({
     setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key), press: keys => runtime.pointer.press(keys, () => { }),
     has: name => scriptsOf().symbol(name) !== null, drawn: () => runtime.views.drawn(), phone: GothicJS.platform === "android", log: t => console.log(t)
 });
-events.on("world:change", () => windows.newGame());
+events.on("world:change", () => { windows.newGame(); if (locks !== null) locks.newGame(); });
 /// their switches are with the plugin that has the keys
 const HOTKEY_LABELS = {
     pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"] },
@@ -875,7 +883,7 @@ function frame(dt) {
         }
     }
     if (name === "") { lastPicture = []; return []; }
-    { const still = !!(world.isPaused && world.isPaused()); if (worn !== null && !still) worn.tick(dt); if (summons !== null) summons.tick(dt, !still); if (summonedWisp !== null) summonedWisp.tick(dt, !still); }
+    { const still = !!(world.isPaused && world.isPaused()); if (worn !== null && !still) worn.tick(dt); if (summons !== null) summons.tick(dt, !still); if (summonedWisp !== null) summonedWisp.tick(dt, !still); if (locks !== null) locks.tick(dt, !still); }
     // The plugins are made for about 60 frames in a second. A phone with 90 or 120 would run them twice as often for nothing: the frames between
     // show the same picture again. A big plugin on a slow phone gets a third of the time and not all of it
     owed += dt;

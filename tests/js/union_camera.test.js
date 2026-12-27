@@ -69,3 +69,23 @@ test("a partner far away: the camera looks at the face of the hero", () => {
     assert.deepStrictEqual([tx, ty, tz], [0, 150, 0]);
     assert.ok(Math.abs(Math.hypot(x, z) - 220) < 0.01 && z > 0, "in front of the hero");
 });
+
+test("a menu of the hero alone (the rune of the teleport): the camera stays where it was behind him, not over his head", () => {
+    const state = { cutscene: false, free: false, scene: null, mode: "Normal", x: -300, y: 200, z: 0, target: { x: 0, y: 150, z: 0 }, talk: null };
+    const hero = { x: 0, y: 0, z: 0, rotation: 0 }, near = (a, b) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 0.01, `${a} is not ${b}`));
+    const cam = fakeCamera(state), c = createCamera(cam, () => hero);
+    c.frame(); assert.strictEqual(cam.calls.length, 0);
+    // the camera of the game goes up, the one of the mod does not
+    Object.assign(state, { mode: "Dialog", x: 0, y: 500, talk: { player: { x: 0, y: 160, z: 0 }, partner: { x: 0, y: 160, z: 0 }, playerSpeaks: true } });
+    c.frame(); c.frame();
+    assert.strictEqual(cam.calls.length, 2);
+    near(cam.calls[0].slice(1), [-300, 200, 0, 0, 150, 0]); near(cam.calls[1].slice(1), [-300, 200, 0, 0, 150, 0]);
+    // the hero has turned meanwhile: it is behind him all the same
+    const talk = state.talk; state.talk = null; c.frame(); state.talk = talk; hero.rotation = 90; c.frame();
+    near(cam.calls.pop().slice(1), [0, 200, -300, 0, 150, 0]);
+    // nothing is known of the camera before: behind him, nearer with a wall
+    const fresh = fakeCamera(state); createCamera(fresh, () => ({ x: 0, y: 0, z: 0, rotation: 0 })).frame();
+    near(fresh.calls.pop().slice(1), [-300, 190, 0, 0, 190, 0]);
+    const wall = fakeCamera(state, () => 0.5); createCamera(wall, () => ({ x: 0, y: 0, z: 0, rotation: 0 })).frame();
+    near(wall.calls.pop().slice(1), [-137.5, 190, 0, 0, 190, 0]);
+});
