@@ -5,6 +5,8 @@
 // (and its address in tools/union/hook_sites.py).
 "use strict";
 
+const ESCAPE = 0x01;                                      // DIK_ESCAPE
+
 const SITES = require("./sites.js");
 const { createArmor } = require("./armor.js");
 
@@ -147,7 +149,7 @@ function onlyOwnConditions(npc, item) {
 
 const SAVES = new Set(["CGameManager::Write_Savegame", "oCSavegameManager::SetAndWriteSavegame"]);
 
-function createHooks({ union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {} }) {
+function createHooks({ union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false }) {
     const { functions, fields, objects: layouts = {} } = SITES[gothic] || { functions: {}, fields: {} };
     // a __fastcall (the object in ECX, the first argument in EDX) needs union.callFast
     const canFast = union.version >= 6 && typeof union.callFast === "function";
@@ -548,6 +550,9 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
                     for (const c of characters) if (isCharacter(c)) (objects.repaint || objects.paint)(c, c.isPlayer === true);
                 }
             };
+            // the menu of the original engine opens with the key Escape in CGameManager::HandleEvent, and there the plugins find out
+            // whether the game may be saved. The menu of OpenGothic opens in its own way (a button on the screen)
+            if (s.name === "CGameManager::Write_Savegame") withKey(ESCAPE, () => key(ESCAPE));
             const call = { address: s.address, values: all, matches, ran: false, result: 0, run, parts: s.parts === undefined ? undefined : new Set(s.parts) };
             // the armor of the hero before a hook of him: a script that takes the armor off in this frame (Mdl_SetVisualBody with
             // NO_ARMOR) gets back the one he had then, not the one of the start of the frame
@@ -582,13 +587,16 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             }
             // a plugin may keep the game from saving (New Balance saves only at the places of its scripts, unless "save anywhere"
             // is on): its hook does not call the game then, and the player is told, the game was silent before
-            if (SAVES.has(s.name) && !call.ran && !s.must) {
-                log(`the game is not saved: the hook of ${s.name} did not let it`);
-                say("A plugin does not allow saving here");
+            // The player who has asked for a savegame gets it all the same (the game has its own conditions: no dialog, no cutscene),
+            // with [Union] bPluginMayStopSaving=1 the plugin has the last word, as on a PC
+            const refused = SAVES.has(s.name) && !call.ran, strict = refused && strictSaves();
+            if (refused) {
+                log(`the hook of ${s.name} did not let the game save: ${strict ? "the game is not saved" : "it is saved all the same"}`);
+                if (strict) say("A plugin does not allow saving here");
             }
             for (const p of painted) objects.collectOf(p);
             ++s.used;
-            if (s.must && !call.ran) { call.ran = true; call.result = run(all) >>> 0; }
+            if ((s.must || refused && !strict) && !call.ran) { call.ran = true; call.result = run(all) >>> 0; }
             // a message of the AI that the hook has done itself: its own animations of the model of the old engine are not here, the
             // game plays its own, and its result tells whether the message is over
             if (s.often && !call.ran) { call.ran = true; call.result = run(all) >>> 0; return call.result | 0; }

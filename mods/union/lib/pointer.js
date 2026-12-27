@@ -4,6 +4,11 @@
 "use strict";
 
 const ESCAPE = 0x01, LEFT = 0x20C, WHEEL_UP = 0x20A, WHEEL_DOWN = 0x20B;    // keys of zCInput
+// zCInput::GetState does not ask for a key but for an action of the game (GAME_*), these are the keys that the original gives them
+const ACTIONS = new Map([[1, [0xCB]], [2, [0xCD]], [3, [0xC8, 0x11]], [4, [0xD0, 0x1F]], [5, [0x1D, 0x9D]], [6, [0x2A, 0x36]], [8, [0x39]],
+    [11, [0x38, 0xB8]], [14, [0x01]], [15, [0x0F]], [17, [0x2D]], [18, [0xD3, 0x1E]], [19, [0xD1, 0x20]], [20, [0x30, 0x2E]], [21, [0x31, 0x26]],
+    [22, [0x32]], [23, [0x21]], [28, [0x19]], [29, [0x23]]]);
+const LAST_ACTION = 29;
 const VIRTUAL = 8192;
 const TAP = 250, STEP = 450;            // of 8192: a finger that has moved less is a tap; one step of the wheel
 const PATIENCE = 20;                    // frames that a plugin has to close its window
@@ -33,6 +38,8 @@ function createPointer({ union, display, views, busy = () => false }) {
     const keyboard = typeof input !== "undefined" && input && typeof input.isDown === "function" ? input : null;
     /// a key of the keyboard is down now (the game keeps them, lib/game_input)
     const held = key => { const name = NAME_OF.get(key); return name !== undefined && keyboard !== null && keyboard.isDown(name); };
+
+    const isDown = key => down.has(key) || held(key);
 
     /// a mouse is shown: a window with the picture of a cursor, or the mouse of Windows (ShowCursor: the windows of New Balance,
     /// crafting, alchemy, the runes, the statistics). An APK without union.cursorShown knows only the first
@@ -71,8 +78,12 @@ function createPointer({ union, display, views, busy = () => false }) {
             closing = PATIENCE;
             return true;
         },
-        /// zCInput::KeyPressed, GetState: a key of a window of a plugin, or a key of the keyboard that is down
-        isDown: key => down.has(key) || held(key),
+        /// zCInput::KeyPressed: a key of a window of a plugin, or a key of the keyboard that is down
+        isDown,
+        /// zCInput::GetState: the number of an action of the game, the numbers after them are keys
+        isActive: action => action <= LAST_ACTION ? (ACTIONS.get(action) || []).some(isDown) : isDown(action),
+        /// `fn` runs as if the key were down
+        withKey(key, fn) { const before = down; down = new Set([...before, key]); try { return fn(); } finally { down = before; } },
         /// zCInput::KeyToggled: pressed in this frame of the plugins
         isToggled: key => down.has(key) || toggled.has(key),
         isOn: () => on,
@@ -100,4 +111,5 @@ function createPointer({ union, display, views, busy = () => false }) {
 
 exports.createPointer = createPointer;
 exports.LEFT = LEFT;
+exports.ESCAPE = ESCAPE;
 exports.dikOf = dikOf;

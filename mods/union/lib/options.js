@@ -7,6 +7,9 @@ const OURS = new Set(["GAME", "VIDEO", "SOUND", "KEYS", "ENGINE", "INTERNAL", "P
 // on a touch screen a window that only takes clicks at its own cursor cannot be used without it. These come before Gothic.ini (a copy from a PC may
 // have them off), the choice of the player in the tab Union comes first
 const FOR_TOUCH = new Map([["AST.BTOGGLECRAFTMOUSE", "1"]]);
+// The menu of the game hides an entry by these (HIDEIFOPTIONSET: "Save the game" of New Balance). The plugin writes them in the moment when the
+// menu of the original engine opens, here the file is later than the menu: the entry stays, and the hook of the saving says no itself
+const FOR_MENU = new Map([["AST.BCANSAVEGAME", "1"]]);
 const DIR_SYSTEM = 0, DIR_SAVEGAMES = 2;
 
 /// `store` keeps {"SECTION.key": value} and what the plugins take without one (seen)
@@ -53,11 +56,13 @@ function createOptions({ union, option, text, makeText, store, log = null, touch
         shown.add(id);
         const t = kind === "bool" ? (value ? "1" : "0") : String(value);
         const file = union.setting ? union.setting(section, key) : null;
+        if (FOR_MENU.has(id)) { if (file !== FOR_MENU.get(id)) waiting.set(id, [section, key, FOR_MENU.get(id)]); return; }
         if (file === null || (store.has && store.has(`${section.toUpperCase()}.${key}`) && file !== t) || (forced(section, key) && file !== t)) waiting.set(id, [section, key, t]);
     }
 
     function write(section, key, value, temporary) {
         const id = nameOf(section, key);
+        if (FOR_MENU.has(id)) { written.set(id, value); show(section, key, "int", value); return 1; }
         if (key === "" || find(section, key) === value) return 1;
         written.set(id, value);
         // the choice of the player in the tab would come before the file at the next start
@@ -108,7 +113,10 @@ function createOptions({ union, option, text, makeText, store, log = null, touch
         });
     }
 
-    return { define, find, keep, changed: id => written.delete(id.toUpperCase()), list: () => [...known.values()] };
+    /// a setting of this mod itself, it is in the tab Union with the ones of the plugins
+    const own = (section, key, normal) => read("int", section, key, normal);
+
+    return { define, find, own, keep, changed: id => written.delete(id.toUpperCase()), list: () => [...known.values()] };
 }
 
 exports.createOptions = createOptions;

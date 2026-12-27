@@ -84,3 +84,26 @@ for (const gothic of ["G2", "G1"]) test(`oCWorld::CreateVob gives the item with 
     assert.equal(byNumber(1, 129, g.index), ptr);
     assert.equal(texts.get(other + I.name), "mine");
 });
+
+test("many new items at once: the ones that take too long get their fields in the next frames", () => {
+    const words = new Map(), texts = new Map(), at = new Map(), now = Date.now;
+    let next = 0x20000000, clock = 0;
+    Date.now = () => clock;
+    try {
+        const union = { version: 5, u32: (a, v) => v === undefined ? words.get(a) || 0 : void words.set(a, v >>> 0), i32: a => (words.get(a) || 0) | 0, f32() { }, alloc(n) { const a = next; next += (n + 15) & ~15; return a; }, free() { }, str: () => "", allow() { }, define: (a, how, fn) => at.set(a, fn) };
+        const known = new Set();
+        const itemData = { has: i => known.has(i), of(i) { if (!known.has(i)) { known.add(i); clock += 100; } return { instance: `ITEM${i}`, fields: [{ at: 0, text: null, number: i }, { at: 4, text: `name ${i}`, number: 0 }] }; } };
+        const objects = createObjects({ itemData, setText: (p, t) => texts.set(p, t), makeText: (p, t) => texts.set(p, t), textOf: p => texts.get(p) || "", union, gothic: "G2", game: {},
+            engine: { npc: { size: 0x9B0, aiVarCount: 100 }, view: { functions: {} } }, symbol: () => null, weaponMode: () => 0, log() { }, sound: null, nameOf: i => `Item${i}` });
+        objects.define();
+        const { functions, fields } = tables.G2, I = fields.oCItem, make = at.get(functions["oCWorld::CreateVob"][1][0]);
+        const all = [1, 2, 3, 4].map(i => make(1, 129, i));
+        assert.deepEqual(all.map(p => words.get(p + I.idx) || 0), [1, 2, 0, 0]);
+        assert.ok(all.every(p => p > 0), "every one is an item");
+        texts.set(all[2] + I.idx + 4, "of the plugin");
+        objects.countFrame(16);
+        objects.countFrame(16);
+        assert.deepEqual(all.map(p => words.get(p + I.idx)), [1, 2, 3, 4]);
+        assert.deepEqual(all.map(p => texts.get(p + I.idx + 4)), ["name 1", "name 2", "of the plugin", "name 4"]);
+    } finally { Date.now = now; }
+});

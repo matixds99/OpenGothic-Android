@@ -3,6 +3,20 @@
 Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu JavaScript, na Androidzie.
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
+## 27.12.2026
+
+### 0.9.50: zapis gry i zakładki rzemiosła w New Balance
+
+- Zapis: hak `CGameManager::Write_Savegame` pyta silnik `CGameManager::MenuEnabled(int&)`, czy gra trwa. Odpowiedź nie wpisywała nic do
+  podanego miejsca, więc wtyczka zawsze odmawiała. Teraz wpisuje. Przed zapisem wtyczki dostają też `Escape`, jak przy otwarciu menu na
+  komputerze: wtedy skrypty sprawdzają, czy wolno zapisać (`RX_CheckCanSavePlace`).
+- `zCInput::GetState` dostaje numer akcji gry (`GAME_*`), a nie klawisza. 1 to krok w lewo, a nie Escape.
+- Zapis gracza zostaje wykonany także wtedy, gdy wtyczka odmówi. Ustawienie `[Union] bPluginMayStopSaving` = 1 w zakładce Union daje
+  ostatnie słowo wtyczce, jak na komputerze. Pozycji „Zapisz grę” wtyczka już nie ukrywa (`[AST] bCanSaveGame`).
+- Rzemiosło: `dynamic_cast` do typów silnika zawsze dawał 0, bo SDK Uniona ma je w przestrzeni nazw (`oCItem@Gothic_II_Addon`), a program
+  gry nie. Teraz nazwy we wtyczce są takie jak w grze (`lib/types.js`). Zakładka z recepturami dostaje więc prawdziwe przedmioty.
+- Gdy okno pokazuje naraz dużo nowych przedmiotów, część dostaje dane w następnych klatkach. Długa klatka wyłączała całe okno.
+
 ## 26.12.2026
 
 ### 0.9.49: panel rzemiosła i strona ustawień New Balance

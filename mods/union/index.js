@@ -4,6 +4,7 @@
 const engines = require("./lib/engines.js");
 const { createRuntime } = require("./lib/runtime.js");
 const { dikOf } = require("./lib/pointer.js");
+const { plainTypes } = require("./lib/types.js");
 
 const engine = engines[GothicJS.game];
 const { createPages } = require("./lib/pages.js");
@@ -484,7 +485,10 @@ function start() {
         if (isOff(p.name) || p.own) continue;
         try {
             asking = p.name;
-            p.patches = union.load(p.name).patches;
+            const loaded = union.load(p.name);
+            p.patches = loaded.patches;
+            const types = plainTypes(union, loaded);
+            if (types > 0) console.log(`${p.name}: ${types} types of the engine for dynamic_cast`);
             p.loaded = true;
             judge(p);
         } catch (e) {

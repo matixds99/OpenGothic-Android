@@ -1,0 +1,32 @@
+// The names of the types of the engine in a plugin. The SDK of Union keeps the classes of the four games in namespaces, so a plugin asks
+// dynamic_cast for "oCItem of Gothic_II_Addon", and the program of the game knows only "oCItem". On a PC Union gives the plugin a dynamic_cast
+// of its own that knows both. Here the names in the memory of the plugin become the ones of the game: without that every dynamic_cast to a type
+// of the engine gives nothing (the item of a recipe in the windows of crafting of New Balance).
+"use strict";
+
+const START = 0x56413F2E;                                 // ".?AV", the decorated name of a class
+const NAME = /^\.\?AV(\w+)@Gothic_(?:I|II)_(?:Classic|Addon)@@$/;
+const WRITABLE = 0x80000000;
+
+/// `at` = {base, size} of a plugin that is loaded (union.load) → how many types have the name of the game now
+function plainTypes(union, { base, size }) {
+    if (!base || !size || union.u16(base) !== 0x5A4D) return 0;
+    const pe = base + union.u32(base + 0x3C), count = union.u16(pe + 6), first = pe + 24 + union.u16(pe + 20);
+    let n = 0;
+    for (let i = 0; i < count && i < 96; ++i) {
+        const s = first + i * 40;
+        if ((union.u32(s + 36) & WRITABLE) === 0) continue;
+        // the names are in the data of the file, not in the zeros behind them; a descriptor begins at 4 bytes: vtable, 0, name
+        const begin = base + union.u32(s + 12), end = Math.min(begin + Math.min(union.u32(s + 8), union.u32(s + 16)), base + size) - 4;
+        for (let a = begin; a <= end; a += 4) {
+            if (union.u32(a) !== START) continue;
+            const m = NAME.exec(union.str(a));
+            if (m === null) continue;
+            union.str(a, `.?AV${m[1]}@@`);                // shorter than before
+            ++n;
+        }
+    }
+    return n;
+}
+
+exports.plainTypes = plainTypes;

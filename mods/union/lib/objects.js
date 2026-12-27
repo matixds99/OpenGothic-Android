@@ -112,9 +112,38 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     const KEPT = 64;                                         // of one instance: a plugin may make them again and again and never let one go
     const madeItems = new Map();                             // index -> {all: [address], next}
     const freeItems = new Set();                             // the ones that the plugins have let go (zCObject::Release): the next ones
+    // A window that shows many new items at once must not take the whole time of a frame (its part would be turned off): the items that
+    // are too many get their fields in the next frames
+    const ITEM_MS = 150, LATER_MS = 30;
+    let itemMs = 0;
+    const lateItems = new Map();                             // address -> index
+    function dataOf(index, most) {
+        if (itemData === null) return null;
+        if (itemData.has && !itemData.has(index) && itemMs >= most) return undefined;
+        const t = Date.now();
+        try { return itemData.of(index); } finally { itemMs += Date.now() - t; }
+    }
+    function fillLater() {
+        itemMs = 0;
+        for (const [ptr, index] of lateItems) {
+            const data = dataOf(index, LATER_MS);
+            if (data === undefined) return;
+            lateItems.delete(ptr);
+            // what the plugin has written there in the meantime stays
+            for (const f of data === null ? [] : data.fields) {
+                const at = ptr + I.idx + f.at;
+                if (f.text === null) { if (u32(at) === 0) u32(at, f.number); }
+                else if (textOf(at) === "" || at === ptr + I.description && textOf(at) === data.instance) setText(at, f.text);
+            }
+            u32(ptr + I.flags, u32(ptr + I.flags) | u32(ptr + I.mainflag));
+        }
+        itemMs = 0;
+    }
     /// the fields of the scripts go into the object, as oCItem::InitByScript does
     function fillItem(ptr, index, count) {
-        const data = itemData === null ? null : itemData.of(index), instance = data !== null ? data.instance : nameOf(index).toUpperCase();
+        const now = dataOf(index, ITEM_MS), data = now === undefined ? null : now;
+        if (now === undefined) lateItems.set(ptr, index); else lateItems.delete(ptr);
+        const instance = data !== null ? data.instance : nameOf(index).toUpperCase();
         for (const f of data === null ? [] : data.fields) if (f.text === null) u32(ptr + I.idx + f.at, f.number); else setText(ptr + I.idx + f.at, f.text);
         if (data === null) setText(ptr + I.description, instance);
         // the category is among the flags too
@@ -345,6 +374,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     /// every frame of the game, also the ones that the plugins do not see
     function countFrame(dt) {
         if (dt > 0) frameTime += (Math.min(dt, 1000) - frameTime) * 0.05;
+        fillLater();
     }
     function tickTimer(dt) {
         const T = fields.zCTimer;
@@ -426,6 +456,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         tickTimer(0);
         gameMan = globals.gameMan;
         u32(gameMan + fields.CGameManager.savegameManager, union.alloc(0x100));
+        u32(gameMan + fields.CGameManager.gameSession, gamePtr);         // CGameManager::HandleEvent does nothing without a game
         answer("oCObjectFactory::CreateItem", "", (self, index) => newItem(index | 0));
         answer("oCItem::InitByScript", "", (self, index, count) => { fillItem(self, index | 0, count | 0); return 0; });
         // the kind of the thing and its instance, by the number or by the name: a plugin makes an item to read what it is
@@ -517,7 +548,9 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         });
         const skyPtr = make("zCSkyControler_Outdoor", 0x800);
         answer("zCWorld::GetActiveSkyControler", "", () => skyPtr);
-        answer("CGameManager::MenuEnabled", "", () => 1);
+        // (int& ingame): the place that it gets says whether the game runs. A plugin that asks before saving wants it (UNION_ABI of New
+        // Balance: without it no savegame was ever written)
+        answer("CGameManager::MenuEnabled", "", (self, ingame) => { if (ingame !== 0) u32(ingame, game.player ? 1 : 0); return 1; });
         answer("vidGetFPSRate", "", () => Math.max(1, Math.round(1000 / Math.max(1, frameTime))));
         // the states of the characters are the ones of OpenGothic, a plugin does not begin one yet
         for (const n of ["oCNpc_States::StartAIState", "zCVob::SetVisual"]) answer(n, "", () => 0);

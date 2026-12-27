@@ -74,6 +74,8 @@ function createItemData({ scripts, hero, log }) {
             }
             return r;
         },
+        /// it has been read already
+        has: index => known.has(index),
         /// another game: the scripts are loaded again
         forget() { known.clear(); layout = null; }
     };
