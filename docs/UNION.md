@@ -171,6 +171,9 @@ New Balance writes the difficulty in its hook of `zCMenu::HandleEvent`, by the n
 Then the settings of the plugins are written to `Gothic.ini` at once, because the menu shows them from there. After that the file has the word: what the
 player changes in the menu comes after what a plugin has written.
 
+The game gives the name of an option the left half of the screen, and the names of New Balance are sentences. When a name of a page has no room there,
+`lib/menupage.js` draws the rows (`menu:paint`): the controls at the right edge, the name before them in one or two lines.
+
 ### Effects and animations of the plugins
 
 `oCVisualFX::CreateAndPlay` with a character as the origin: the game plays the effect with `Wld_PlayEffect` (`lib/scriptfx.js`). A mod can call

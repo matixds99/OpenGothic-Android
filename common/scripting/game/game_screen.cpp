@@ -73,13 +73,14 @@ std::string string(JSContext* ctx, JSValueConst obj, const char* key) {
 
 /// screen.draw(items): the picture of the mod for this frame, it must be given again in every frame (in "tick").
 /// {image, x, y, width, height, color, add}, {model, category, flags, material, rotX, rotY, rotZ, x, y, width, height} (a thing as the bag shows it) or {text, font, x, y, color, scale}; world: {x, y, z, side} puts it at a place of the world; 0..8192 is the whole screen, color is 0xAARRGGBB
-JSValue draw(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+/// {fill: true, x, y, width, height, color} is a plate without a picture
+std::vector<ModOverlay::Item> readItems(JSContext* ctx, JSValueConst list) {
   std::vector<ModOverlay::Item> items;
   int64_t                       size = 0;
-  if(argc>0 && JS_IsArray(argv[0]) && JS_GetLength(ctx,argv[0],&size)<0)
-    return JS_EXCEPTION;
+  if(!JS_IsArray(list) || JS_GetLength(ctx,list,&size)<0)
+    return items;
   for(int64_t i=0; i<std::min<int64_t>(size,4096); ++i) {
-    JSValue o = JS_GetPropertyInt64(ctx,argv[0],i);
+    JSValue o = JS_GetPropertyInt64(ctx,list,i);
     if(JS_IsObject(o)) {
       ModOverlay::Item it;
       it.x = real(ctx,o,"x");
@@ -89,6 +90,7 @@ JSValue draw(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
         JS_ToUint32(ctx,&it.color,c);
       JS_FreeValue(ctx,c);
       it.name         = string(ctx,o,"image");
+      js::getBool(ctx,o,"fill",it.fill);
       it.model.visual = string(ctx,o,"model");
       if(!it.model.visual.empty()) {
         it.name.clear();
@@ -101,7 +103,7 @@ JSValue draw(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
         it.model.rot[1]   = int(bits(ctx,o,"rotY"));
         it.model.rot[2]   = int(bits(ctx,o,"rotZ"));
         } else
-      if(it.name.empty()) {
+      if(it.name.empty() && !it.fill) {
         it.name = utf8ToGame(string(ctx,o,"text"));
         it.font = string(ctx,o,"font");
         if(it.font.empty())
@@ -122,12 +124,16 @@ JSValue draw(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
         it.side    = real(ctx,at,"side");
         }
       JS_FreeValue(ctx,at);
-      if(!it.name.empty() || !it.model.visual.empty())
+      if(!it.name.empty() || !it.model.visual.empty() || it.fill)
         items.push_back(std::move(it));
       }
     JS_FreeValue(ctx,o);
     }
-  ModOverlay::inst().set(js::mod(ctx).manifest.id,std::move(items));
+  return items;
+  }
+
+JSValue draw(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  ModOverlay::inst().set(js::mod(ctx).manifest.id,argc>0 ? readItems(ctx,argv[0]) : std::vector<ModOverlay::Item>());
   return JS_UNDEFINED;
   }
 
@@ -185,6 +191,54 @@ JSValue size(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   }
 
 }
+
+/// The event menu:paint: the rows of a page are given, the mod may set `items` (as for screen.draw) and `control` {x, width, middle}
+bool game::menuPaint(MenuPicture& m) {
+  auto& host = ModHost::inst();
+  if(!host.hasHandlers("menu:paint"))
+    return false;
+  bool drawn = false;
+  host.filter("menu:paint",[&](JSContext* ctx) {
+    auto str = [&](JSValue o, const char* key, const std::string& s) { JS_SetPropertyStr(ctx,o,key,JS_NewString(ctx,gameToUtf8(s).c_str())); };
+    auto num = [&](JSValue o, const char* key, double v) { JS_SetPropertyStr(ctx,o,key,JS_NewFloat64(ctx,v)); };
+    JSValue o = JS_NewObject(ctx), rows = JS_NewArray(ctx), texts = JS_NewArray(ctx);
+    for(size_t i=0; i<m.rows.size(); ++i) {
+      auto&   r = m.rows[i];
+      JSValue e = JS_NewObject(ctx);
+      str(e,"type",r.type);
+      str(e,"label",r.label);
+      str(e,"text",r.text);
+      str(e,"names",r.names);
+      num(e,"value",r.value);
+      num(e,"y",r.y);
+      num(e,"height",r.height);
+      JS_SetPropertyStr(ctx,e,"selected",JS_NewBool(ctx,r.selected));
+      JS_SetPropertyStr(ctx,e,"enabled", JS_NewBool(ctx,r.enabled));
+      JS_SetPropertyUint32(ctx,rows,uint32_t(i),e);
+      }
+    for(size_t i=0; i<m.texts.size(); ++i)
+      JS_SetPropertyUint32(ctx,texts,uint32_t(i),JS_NewString(ctx,gameToUtf8(m.texts[i]).c_str()));
+    str(o,"name",m.name);
+    str(o,"title",m.title);
+    str(o,"hint",m.hint);
+    JS_SetPropertyStr(ctx,o,"rows",rows);
+    JS_SetPropertyStr(ctx,o,"texts",texts);
+    return o;
+    },
+    [&](JSContext* ctx, JSValueConst o) {
+      JSValue items = JS_GetPropertyStr(ctx,o,"items"), control = JS_GetPropertyStr(ctx,o,"control");
+      if(JS_IsArray(items) && JS_IsObject(control)) {
+        ModOverlay::inst().paint(m.painter,readItems(ctx,items));
+        m.x      = real(ctx,control,"x");
+        m.width  = std::max(1.f,real(ctx,control,"width"));
+        m.middle = real(ctx,control,"middle");
+        drawn    = true;
+        }
+      JS_FreeValue(ctx,items);
+      JS_FreeValue(ctx,control);
+      });
+  return drawn;
+  }
 
 /// screen: what the player sees
 void game::installScreen(JSContext* ctx) {

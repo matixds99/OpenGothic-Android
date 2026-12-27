@@ -116,6 +116,13 @@ class GameMenu : public Tempest::Widget {
       bool                                consumed  = false; // the gesture was a slider drag, not a tap
       };
     TouchState                            touch;
+    /// The rows of the page as a mod draws them (the event menu:paint), in fractions of the width. x is 0: the game draws them
+    struct ModRows {
+      float                               x = 0, width = 0, middle = 0;
+      };
+    ModRows                               modRows;
+    std::string                           menuName;
+    bool                                  paintByMod(Tempest::Painter& p, const std::vector<uint32_t>& rows, const std::string& title);
 
     /// The menus that are only a list of buttons (the main menu) are drawn in a column on the left (gamemenu_main.cpp)
     struct MainRows {
@@ -203,10 +210,6 @@ class GameMenu : public Tempest::Widget {
     std::vector<uint32_t>                 touchRows() const;
     int                                   touchRowAt(float x, float y) const;
     void                                  paintTouch(Tempest::Painter& p);
-    bool                                  touchValued(uint32_t row) const;
-    bool                                  touchWide() const;
-    void                                  paintTouchWideRow(Tempest::Painter& p, uint32_t index, uint32_t controlId, int yy, float ms, const GthFont& row);
-    void                                  paintTouchNotes(Tempest::Painter& p, const std::vector<uint32_t>& rows, std::string_view heading, float ms);
 #endif
     bool                                  exitFlag=false;
     bool                                  closeFlag=false;

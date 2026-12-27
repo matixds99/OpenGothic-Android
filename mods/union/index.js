@@ -25,6 +25,7 @@ const { createPatchRules } = require("./lib/patchrules.js");
 const { createCamera } = require("./lib/camera.js");
 const { createHotkeys } = require("./lib/hotkeys.js");
 const { createWindows } = require("./lib/windows.js");
+const { createMenuPage } = require("./lib/menupage.js");
 const ADDONS = ["rules", "hackchest", "quickloot", "markitems", "miscutils", "torch", "speech"].flatMap(n => require(`./lib/addons/${n}.js`));
 let runtime = null, message = "", plugins = [];
 
@@ -758,6 +759,11 @@ events.on("key:down", ({ key }) => {
     if (key === "Z" && typeof touch !== "undefined" && touch.toggleSpeed && wantsSpeed()) touch.toggleSpeed();
     for (const { run } of addons) if (run.key) run.key(key);
 });
+
+// a page of the options is drawn: the ones with names that are too long for the game are drawn here. Not without a modification of Union: the game
+// keeps its look then
+const menuPage = typeof screen === "undefined" || plugins.every(p => p.name === SPEED) ? null : createMenuPage(screen);
+if (menuPage !== null) events.on("menu:paint", e => { const p = menuPage.draw(e); if (p !== null) { e.items = p.items; e.control = p.control; } });
 
 // a hit with a weapon: the plugins may change how much of the strength and of the dexterity is added
 events.on("combat:attributes", e => {

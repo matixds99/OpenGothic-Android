@@ -64,48 +64,57 @@ bool ModOverlay::isGapUsed() const {
   }
 
 void ModOverlay::paint(Painter& p) {
-  const float sx = float(w)/Virtual, sy = float(h)/Virtual;
   for(auto it=pictures.begin(); it!=pictures.end();) {
     if(!isFresh(it->second)) {
       it = pictures.erase(it);
       continue;
       }
-    for(auto& i:it->second.items) {
-      float ox = i.x*sx, oy = i.y*sy;
-      if(i.inWorld) {
-        Vec3  pos = i.at+right*i.side;
-        float pw  = 1.f;
-        viewProj.project(pos.x,pos.y,pos.z,pw);
-        if(pw<=0.f || std::abs(pos.x/pw)>1.3f || std::abs(pos.y/pw)>1.3f)
-          continue;
-        ox += (0.5f*pos.x/pw+0.5f)*float(w);
-        oy += (0.5f*pos.y/pw+0.5f)*float(h);
-        }
-      const Color color(float((i.color>>16)&0xFF)/255.f,float((i.color>>8)&0xFF)/255.f,float(i.color&0xFF)/255.f,float(i.color>>24)/255.f);
-      if(!i.font.empty()) {
-        // a copy with another size: Resources::font keeps a font for every size, and the numbers of the damage grow in every frame
-        auto fnt = Resources::font(i.font,Resources::FontType::Normal,fontScale()).tinted(color);
-        if(i.scale!=1.f)
-          fnt.setScale(fontScale()*i.scale);
-        fnt.drawText(p,int(ox),int(oy)+fnt.pixelSize(),i.name);
-        continue;
-        }
-      const int  iw  = int(i.w*sx), ih = int(i.h*sy);
-      if(!i.model.visual.empty()) {
-        if(iw>0 && ih>0) {
-          models.push_back(i.model);
-          auto& m = models.back();
-          m.x = int(ox); m.y = int(oy); m.w = iw; m.h = ih;
-          }
-        continue;
-        }
-      const auto tex = iw>0 && ih>0 ? Resources::loadTexture(i.name) : nullptr;
-      if(tex==nullptr)
-        continue;
-      p.setBrush(Brush(*tex,color,i.add ? Painter::Add : Painter::Alpha));
-      p.drawRect(int(ox),int(oy),iw,ih,0,0,tex->w(),tex->h());
-      }
+    paint(p,it->second.items);
     ++it;
+    }
+  }
+
+void ModOverlay::paint(Painter& p, const std::vector<Item>& items) {
+  const float sx = float(w)/Virtual, sy = float(h)/Virtual;
+  for(auto& i:items) {
+    float ox = i.x*sx, oy = i.y*sy;
+    if(i.inWorld) {
+      Vec3  pos = i.at+right*i.side;
+      float pw  = 1.f;
+      viewProj.project(pos.x,pos.y,pos.z,pw);
+      if(pw<=0.f || std::abs(pos.x/pw)>1.3f || std::abs(pos.y/pw)>1.3f)
+        continue;
+      ox += (0.5f*pos.x/pw+0.5f)*float(w);
+      oy += (0.5f*pos.y/pw+0.5f)*float(h);
+      }
+    const Color color(float((i.color>>16)&0xFF)/255.f,float((i.color>>8)&0xFF)/255.f,float(i.color&0xFF)/255.f,float(i.color>>24)/255.f);
+    if(!i.font.empty()) {
+      // a copy with another size: Resources::font keeps a font for every size, and the numbers of the damage grow in every frame
+      auto fnt = Resources::font(i.font,Resources::FontType::Normal,fontScale()).tinted(color);
+      if(i.scale!=1.f)
+        fnt.setScale(fontScale()*i.scale);
+      fnt.drawText(p,int(ox),int(oy)+fnt.pixelSize(),i.name);
+      continue;
+      }
+    const int  iw  = int(i.w*sx), ih = int(i.h*sy);
+    if(!i.model.visual.empty()) {
+      if(iw>0 && ih>0) {
+        models.push_back(i.model);
+        auto& m = models.back();
+        m.x = int(ox); m.y = int(oy); m.w = iw; m.h = ih;
+        }
+      continue;
+      }
+    if(i.fill) {
+      p.setBrush(Brush(color));
+      p.drawRect(int(ox),int(oy),iw,ih);
+      continue;
+      }
+    const auto tex = iw>0 && ih>0 ? Resources::loadTexture(i.name) : nullptr;
+    if(tex==nullptr)
+      continue;
+    p.setBrush(Brush(*tex,color,i.add ? Painter::Add : Painter::Alpha));
+    p.drawRect(int(ox),int(oy),iw,ih,0,0,tex->w(),tex->h());
     }
   p.setBrush(Color(1.0));
   }

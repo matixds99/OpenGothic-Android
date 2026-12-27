@@ -20,6 +20,7 @@ namespace zenkit {
 
 namespace Tempest {
   class KeyEvent;
+  class Painter;
   }
 
 /// The objects of the game that mods see. Every object has a file of its own in the game/ folder.
@@ -61,6 +62,20 @@ void installTts   (JSContext* ctx);   // tts, the speech synthesizer of the phon
 std::string loadingPicture(std::string_view world, bool gameStart, std::string picture);
 /// The event menu:open, before a menu of MENU.DAT opens (its name): false when a mod shows something of its own in its place
 bool        menuOpening(std::string_view name);
+/// A page of the menu with its rows, for the event menu:paint: a mod may draw the rows itself. The places are 0..8192 of the screen
+struct MenuPicture {
+  struct Row {
+    std::string type, label, text, names;   // slider, choice, key or button; the value as a text; all the values, a|b
+    float       value = 0, y = 0, height = 0;
+    bool        selected = false, enabled = true;
+    };
+  Tempest::Painter&        painter;
+  std::string              name, title, hint;
+  std::vector<Row>         rows;
+  std::vector<std::string> texts;           // what the page says beside the rows
+  float                    x = 0, width = 0, middle = 0;   // the answer: where the sliders are, the middle of the choices
+  };
+bool        menuPaint(MenuPicture& m);
 
 // --- characters
 constexpr uint32_t PlayerId = 0xFFFFFFFEu;

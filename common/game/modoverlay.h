@@ -30,6 +30,7 @@ class ModOverlay final {
       float       x = 0, y = 0, w = 0, h = 0;
       uint32_t    color = 0xFFFFFFFF;   // ARGB
       bool        add   = false;
+      bool        fill  = false;        // no picture, only the color
       float       scale = 1.f;          // of a text
       // a place in the world: x and y are added to where it is seen, `side` is to the right of the camera (cm)
       bool          inWorld = false;
@@ -44,6 +45,8 @@ class ModOverlay final {
     void setScreen(int w, int h, const Tempest::Rect& gap);
     void setCamera(const Tempest::Matrix4x4& viewProj, const Tempest::Matrix4x4& view);
     void paint(Tempest::Painter& p);
+    /// the pictures and the texts of a list, at once (a page of the menu that a mod draws)
+    void paint(Tempest::Painter& p, const std::vector<Item>& items);
     /// the things that this frame has shown, the list is empty afterwards
     std::vector<Model> takeModels() { return std::move(models); }
     /// something is drawn at the place between the bars

@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.64: strony ustawień rysuje JavaScript
+
+Wymaga nowego APK (zdarzenie `menu:paint`). Sprawdzone w testach i na podglądzie poza grą, w grze jeszcze nie.
+
+- Układ stron z długimi nazwami (nowa gra New Balance) jest teraz w `lib/menupage.js`. Z C++ zniknęło całe jego rysowanie: został tylko
+  ogólny mostek, który podaje modom wiersze strony i maluje to, co mod odda. Dalsze zmiany wyglądu nie wymagają już nowego APK.
+- `screen.draw` umie narysować jednolity prostokąt (`fill`).
+
 ### 0.9.63: ustawienia nowej gry i okno statystyk pod palcem
 
 Wymaga nowego APK (nowe zdarzenie `menu:open` i układ strony ustawień są w C++), reszta to JavaScript. Sprawdzone w testach, a okno
