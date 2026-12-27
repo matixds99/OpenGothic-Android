@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.58: strzały, czary, przywołańce i cele wrogów
+
+Potrzebny nowy APK (wszystkie sześć haków). Sprawdzone w testach i w emulatorze z prawdziwą wtyczką, w grze jeszcze nie.
+
+- Strzały i bełty: haki `oCAIArrow::SetupAIVob` (lot), `CanThisCollideWith` (kogo mogą trafić) i `ReportCollisionToAI` (trafienie). W New Balance
+  niektórzy bossowie strzelają prosto i szybciej, a wybuchowe bełty i strzały wybuchają i ranią postacie wokół.
+- Czary: hak `oCVisualFX::CanThisCollideWith`. W New Balance czary postaci nie ranią jej sojuszników.
+- Przywołańce: hak `oCSpawnManager::SummonNpc`. Cele wrogów: hak `oCNpc::GetNextEnemy`.
+- Wtyczka może sama zadać obrażenia (`oCNpc::OnDamage`), np. w chwilę po wybuchu. Dotąd takie ciosy przepadały. W logu: `[hit] a plugin hits`.
+- Efekty (`oCVisualFX`) i dźwięki tworzone przez wtyczki grają w grze, także w miejscu bez postaci. Dla modów: `effects.visual`.
+- Poprawki: rozmiar i flagi klas wtyczek były zamienione miejscami.
+
 ### 0.9.57: parowanie i prawdziwe losowanie
 
 Potrzebny nowy APK (parowanie i losowanie). Sprawdzone w testach i w emulatorze z prawdziwą wtyczką, w grze jeszcze nie.

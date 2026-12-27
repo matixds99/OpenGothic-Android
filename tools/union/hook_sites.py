@@ -17,6 +17,8 @@ SITES = {
     "oCNpc::GetAttitude": "", "oCNpc::GetPermAttitude": "", "oCNpc::IsDead": "", "oCNpc::CanSee": "", "oCNpc::GetTalentSkill": "",
     "oCNpc::GetTrueGuild": "", "oCNpc::EquipItem": "", "oCNpc::CanUse": "", "oCNpc::AssessEnemy_S": "",
     "oCNpc::AssessPlayer_S": "", "oCNpc::AssessBody_S": "", "oCNpc::IsInFightFocus": "",
+    "oCAIArrow::SetupAIVob": "", "oCAIArrow::CanThisCollideWith": "", "oCAIArrow::ReportCollisionToAI": "", "oCVisualFX::CanThisCollideWith": "",
+    "oCNpc::GetNextEnemy": "",
     "oCAniCtrl_Human::CanParade": "", "oCAniCtrl_Human::StartParadeEffects": "",
     "oCNpc::Equip": "", "oCNpc::EquipArmor": "", "oCNpc::EquipWeapon": "", "oCNpc::EquipFarWeapon": "", "oCNpc::UnequipItem": "",
     "oCNpc::AddItemEffects": "", "oCNpc::RemoveItemEffects": "", "oCNpc::ChangeAttribute": "",
@@ -58,8 +60,16 @@ OBJECTS = {
     "zCObject": "objectName", "oCMOB": "name",
     "oCMobInter": "triggerTarget useWithItem sceme conditionFunc onStateFuncName state state_num state_target",
     "oCMobLockable": "keyInstance pickLockStr", "oCMobContainer": "contains", "oCMobDoor": "addName", "oCMobFire": "fireSlot",
+    # an arrow in flight and its body, the effect of a spell, what they have met (lib/shots.js)
+    "oCAIArrow": "arrow owner removeVob targetNPC", "oCAIArrowBase": "collisionOccured vob hasHit", "oCVisualFX": "origin inflictor target fxName",
+    "zCCollisionReport": "m_oContactPoint m_poCollObject0 m_poCollObject1", "zCCollisionObject": "m_pvClientData", "zCRigidBody": "v", "zCVob": "rigidBody",
     "oCMobBed": "addName", "oCMobLadder": "Interacting", "oCMobSwitch": "", "oCMobWheel": "",
 }
+# the virtual functions with an answer in lib/shots.js: the effects and the sounds that a plugin makes itself. {class: [names]}
+EFFECTS = {"oCVisualFX": "Open SetOrigin SetTarget SetInflictor GetOrigin GetTarget GetInflictor Init InvestNext SetLevel GetLevel Cast Stop Kill Play CanBeDeleted IsFinished IsLooping "
+                         "SetByScript SetDuration Reset SetCollisionEnabled SetCollisionCandidates SetDamage SetDamageType GetDamage GetDamageType IsASpell SetSpellType GetSpellType "
+                         "SetSpellCat GetSpellCat GetSpellTargetTypes SetSpellTargetTypes GetSendsAssessMagic SetSendsAssessMagic GetIsProjectile SetIsProjectile",
+           "zCSndSys_MSS": "LoadSoundFX LoadSoundFXScript PlaySound PlaySound3D StopSound IsSoundActive UpdateSound3D"}
 FIELDS = {"oCGame": "load_screen", "oCInformationManager": "Info", "zFILE_FILE": "dir drive filename ext complete_path complete_directory error file_handle file_mode",
           "zFILE_VDFS": "vdfHandle"}
 SIZES = ("zFILE_FILE", "zFILE_VDFS")
@@ -178,7 +188,7 @@ def main():
             text.append(f'        "{name}": [0x{a:X}, {api_args(s)}, "{args}"{fast}],')
         text.append("    },")
         text.append("    // a CALL of the function in the program: a plugin may change the calls and not the begin of the function")
-        text.append("    calls: { " + ", ".join(f'"{n}": 0x{a:X}' for n, a in CALLS[key].items()) + " },")
+        text.append(("    calls: { " + ", ".join(f'"{n}": 0x{a:X}' for n, a in CALLS[key].items()) + " },").replace("{  }", "{ }"))
         fields = []
         for cls, names in FIELDS.items():
             header = open(next(os.path.join(here, "API", f) for f in os.listdir(os.path.join(here, "API"))
@@ -208,6 +218,17 @@ def main():
             vt = vt or next((int(m.group(1), 16) for m in [re.search(r"0x([0-9A-Fa-f]{8})\s+const " + re.escape(cls) + r"::`vftable'", open(os.path.join(here, "Names.txt"), encoding="latin1").read())] if m), 0)
             parts = ", ".join(f"{n}: 0x{own[n]:X}" for n in names.split() if n in own)
             text.append(f"        {cls}: {{ vtable: 0x{vt:X}, size: 0x{max(ends):X}, {parts} }},")
+        text.append("    },")
+        text.append("    // class: {function: [address, places on the stack]}, and the parser of the effects")
+        text.append("    effects: {")
+        for cls, names in EFFECTS.items():
+            rows = [f'"{n}{a}": [0x{at:X}, {api_args(a)}]' for n, a, gives, at in virtuals(class_body(here, cls)) if n in names.split() and at]
+            text.append(f"        {cls}: {{ " + ", ".join(rows) + " },")
+        parser = next(int(m.group(1), 16) for m in [re.search(r"0x([0-9A-Fa-f]{8}) .*oCVisualFX::fxParser", open(os.path.join(here, "Names.txt"), encoding="latin1").read())])
+        text.append(f"        fxParser: 0x{parser:X},")
+        # who is in a box of the world, and the room in the list for them (zCArray<zCVob*>::AllocDelta)
+        near, room = (next(a for a, s in sigs if n in s) for n in ("zCBspBase::CollectVobsInBBox3D(", "zCArray<class zCVob *>::AllocDelta("))
+        text.append(f"        inBox: 0x{near:X}, room: 0x{room:X}")
         text.append("    },")
         text.append("    files: {")
         made = []

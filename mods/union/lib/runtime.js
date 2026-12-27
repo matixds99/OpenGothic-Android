@@ -10,6 +10,7 @@ const { createExternals } = require("./externals.js");
 const { createSymbols } = require("./symbols.js");
 const { createHooks } = require("./hooks.js");
 const { createEffects } = require("./scriptfx.js");
+const { createShots } = require("./shots.js");
 const { createBeasts } = require("./beasts.js");
 const { createScriptCalls } = require("./scriptcalls.js");
 const { createFiles } = require("./files.js");
@@ -37,7 +38,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     // the hit with a weapon that runs now (attributeBonus)
     let attacker = null, attackerPtr = 0, victimPtr = 0, weaponPtr = 0, damagePtr = 0;
     // the hit of OnDamage: true when the original function was reached
-    let reached = false;
+    let reached = false, asking = false;
     let hero = null, inputPtr = 0;
     const off = new Set();              // the places where a plugin has failed
 
@@ -62,10 +63,18 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const views = createViews({ union, view: engine.view, text: zstring, makeText, display, textures: { of: name => objects.textures.of(name), name: at => objects.textures.name(at) }, fonts: { of: name => objects.fonts.of(name), name: at => objects.fonts.name(at) } });
     // the characters, their things and the world: a character keeps its address, because the plugins remember it
     const itemData = createItemData({ scripts, hero: () => world.player && world.player.valid !== false ? world.player : null, log });
-    const played = createEffects({ scripts, log });
-    const objects = createObjects({ faint: c => typeof debug !== "undefined" && typeof debug.faint === "function" && debug.faint(c, true), effect: played.play, particles: (name, x, y, z) => typeof effects !== "undefined" && typeof effects.add === "function" ? effects.add(name, x, y, z, { loop: false }) : 0, script: createScriptCalls({ scripts, log }), spawn: (...a) => typeof npcs !== "undefined" && typeof npcs.spawn === "function" ? npcs.spawn(...a) : null, itemData, setText, union, gothic, engine, game: world, makeText, textOf: zstring, symbol, weaponMode, log, nameOf: index => { const s = scripts.symbol(index); return s === null ? "" : s.name; }, sound: typeof effects !== "undefined" && effects.sound ? name => effects.sound(name) : null });
+    const world3d = typeof effects !== "undefined" ? effects : {};
+    const played = createEffects({ scripts, log, visual: typeof world3d.visual === "function" ? (...a) => world3d.visual(...a) : null });
+    /// a sound at a place, without one at the hero
+    const sound = typeof world3d.sound !== "function" ? null : (name, ...at) => {
+        const h = world.player;
+        return world3d.sound(name, ...(at.length === 3 ? at : h && typeof h.x === "number" ? [h.x, h.y + 100, h.z] : []));
+    };
+    const objects = createObjects({ faint: c => typeof debug !== "undefined" && typeof debug.faint === "function" && debug.faint(c, true), effect: played.play, particles: (name, x, y, z) => typeof effects !== "undefined" && typeof effects.add === "function" ? effects.add(name, x, y, z, { loop: false }) : 0, script: createScriptCalls({ scripts, log }), spawn: (...a) => typeof npcs !== "undefined" && typeof npcs.spawn === "function" ? npcs.spawn(...a) : null, itemData, setText, union, gothic, engine, game: world, makeText, textOf: zstring, symbol, weaponMode, log, nameOf: index => { const s = scripts.symbol(index); return s === null ? "" : s.name; }, sound });
     const characters = { get: ptr => objects.character(ptr), has: ptr => objects.character(ptr) !== undefined };
-    const symbols = createSymbols({ union, scripts, answer: objects.answer, objects, makeText, setText, textOf: zstring, parserPtr: engine.parser.object, callFunc: engine.parser.callFunc, bases: classBases(gothic) });
+    const shots = createShots({ union, gothic, objects, makeText, setText, textOf: zstring, log, effects: {
+        exists: played.exists, play: played.play, playAt: played.playAt, stop: played.stop, sound: (...a) => sound !== null && sound(...a) !== false } });
+    const symbols = createSymbols({ shots, union, scripts, answer: objects.answer, objects, makeText, setText, textOf: zstring, parserPtr: engine.parser.object, callFunc: engine.parser.callFunc, bases: classBases(gothic) });
     const externals = createExternals({ union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed });
     const options = createOptions({ union, option: engine.option, text: zstring, makeText, store, log, touch });
     objects.settings.find = options.find;
@@ -76,7 +85,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     };
     const pointer = createPointer({ union, display, views, busy: () => objects.heroUsesMob() });
     const beasts = createBeasts({ symbol, log });
-    const hooks = createHooks({ beasts, union, gothic, objects, views, makeText, setText, textOf: zstring, answers, trace, nameOf: address => nameOf(address) || `0x${address.toString(16).toUpperCase()}`, watch, wrap, guarded: (place, value, fn) => guarded(place, value, fn), log,
+    const hooks = createHooks({ beasts, shots, union, gothic, objects, views, makeText, setText, textOf: zstring, answers, trace, nameOf: address => nameOf(address) || `0x${address.toString(16).toUpperCase()}`, watch, wrap, guarded: (place, value, fn) => guarded(place, value, fn), log,
         withKey: (key, fn) => pointer.withKey(key, fn), strictSaves: () => options.own("Union", "bPluginMayStopSaving", 0) !== 0,
         originalReach: () => options.own("Union", "bOriginalReach", 1) !== 0,
         say: text => { if (typeof screen !== "undefined" && typeof screen.print === "function") screen.print(text); } });
@@ -108,7 +117,8 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
             return attitude === undefined ? 2 : attitude;       // neutral
         });
         union.define(npc.isAPlayer, {}, self => characters.has(self) && characters.get(self).isPlayer);
-        union.define(npc.onDamage, { args: 1 }, () => { reached = true; return 0; });
+        // the plugins let a hit of the game through (isHitAllowed), or a plugin gives a blow itself (an arrow that explodes, a delayed damage)
+        union.define(npc.onDamage, { args: 1 }, (self, damage) => { if (asking) { reached = true; return 0; } return hooks.blow(self, damage); });
 
         union.define(npc.getInstance, {}, self => characters.has(self) ? characters.get(self).instanceId : 0);
         // nothing is drawn over the inventory, see screen.draw
@@ -142,6 +152,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
 
         // the scripts of the game
         symbols.define();
+        shots.define();
         externals.define();
 
         attackerPtr = union.alloc(npc.size);
@@ -242,7 +253,8 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
             const from = objects.paint(hit.attacker, true), to = objects.paint(hit.victim, true);
             fillDamage(from, to, hit.type);
             reached = false;
-            union.call(union.u32(onDamageEntry), to, damagePtr);
+            asking = true;
+            try { union.call(union.u32(onDamageEntry), to, damagePtr); } finally { asking = false; }
             return reached;
         });
     }

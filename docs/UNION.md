@@ -104,6 +104,12 @@ in the program and leave the function as it is, `Hook_CallPatch`, see `lib/calls
 | `oCNpc::IsInFightFocus` | a blow lands: is the target in front of the one who strikes (`Npc::commitDamage`). New Balance takes wider angles for big and for small monsters |
 | `oCAniCtrl_Human::CanParade` | a blow meets the target (`Npc::takeDamage`): is it stopped by a parade or a jump back. `this` is of the one who is struck, the argument is the attacker |
 | `oCAniCtrl_Human::StartParadeEffects` | the blow was stopped: the sparks and the sound. `this` is of the attacker, the argument is the one who has parried. New Balance has its perfect parade here (the first frames of the animation: the stamina comes back, a row of parades counts more). While the hooks of both run, the models of the two characters have the animations that they play in the game |
+| `oCAIArrow::SetupAIVob` | an arrow or a bolt is shot (`World::shootBullet`). `this` has the item with its matrix and its body: a hook may change the velocity and take the gravity off (New Balance: some bosses shoot straight and faster). It aims at the middle of the target |
+| `oCAIArrow::CanThisCollideWith` | an arrow in flight meets a character: a no lets it fly on. New Balance: the shots of some characters hit only their own target |
+| `oCAIArrow::ReportCollisionToAI` | an arrow has hit the world or a character. When the hook takes the physics from the item, the game stops the arrow and does no hit of its own (New Balance: the explosive bolts and arrows) |
+| `oCVisualFX::CanThisCollideWith` | a spell meets a character. `this` has the caster, the target and the name of the effect. New Balance: a spell does not hurt the ones of the same side, `_SPREAD` does |
+| `oCSpawnManager::SummonNpc` | a creature is summoned (`Wld_SpawnNpcRange`): it is there after the original |
+| `oCNpc::GetNextEnemy` | `Npc_GetNextTarget`: the hooks give the character, the ones that `this` can sense are in its list |
 | `oCNpc::GetFightRange` | how far a blow reaches (`FightAlgo::prefferedAttackDistance`, `prefferedGDistance`). Not a hook: the mod answers it itself while a plugin runs (Gothic 2, `[Union] bOriginalReach=0` leaves it to the game). The game adds `FIGHT_RANGE_BASE` of both characters. The original counts from the middle of the attacker to the box of the target: `FIGHT_RANGE_BASE` and the range of the weapon, or of the fists, of the attacker. The ranges go through `oCNpc::SetFightRangeBase`, `SetFightRangeFist` and `SetFightRangeG`, so a plugin can change them (New Balance: more for a bigger monster) |
 | `oCGame::OpenLoadscreen` | the loading screen opens (`game:loading`): `gameStart` is 0 as in the original for every loading in the game (a new game, a savegame, another world), it is 1 only at the start of the program. The picture that a hook puts into `load_screen` is shown |
 | `oCNpc::ProcessNpc` | the work of a character in every frame of the original. Here the hooks are called in the frames of the plugins, in turns: the hero every 100 ms, the living characters near it (30 m) every 300 ms, about 4 ms of a frame at most (a longer turn is paid back in the next frames). New Balance does its poisons, burning, frost, stuns and regeneration there. `[Union] iProcessNpcMs` is the time for the hero in ms, 0 turns it off |
@@ -140,6 +146,12 @@ The other functions of the engine that only the scripts can call go the same way
 A monster of a mod begins with `Npc_SetToFistMode` and may be told to put its weapon away (`AI_RemoveWeapon`). Its model has no animation
 for it, and the game would wait for ever, so `lib/beasts.js` takes the fists down at once, as the original engine does. The queue of its AI
 is emptied by that (`setPuppet`); what the script orders after `AI_RemoveWeapon` stays. `[monster]` in the log tells the targets and fights.
+
+A plugin may also give a blow of its own: it calls `oCNpc::OnDamage` (New Balance: the explosion of a bolt, some frames after the hit). It goes
+through the hooks of `oCNpc::OnDamage_Hit`, or takes the damage without the protection when there are none; the victim falls, or feels it
+(`PERC_ASSESSDAMAGE`). `[hit] a plugin hits ...` in the log. The things that a plugin makes for it work too: `new oCVisualFX` with `Init` and `Cast` is
+played by the game (a character: `Wld_PlayEffect`, a place: `effects.visual`), `zsound->PlaySound3D` at its place, and
+`zCBspBase::CollectVobsInBBox3D` gives the characters in a box (`lib/shots.js`).
 
 A hook of `oCNpc::OnDamage_Hit` may do the whole hit itself, without the original (New Balance does). The health that it takes goes to the
 game, and so do the knock-out and the death that the plugin decides (`oCNpc::DropUnconscious`, `oCNpc::DoDie`, `StartAIState` with

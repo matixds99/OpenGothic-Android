@@ -3,12 +3,16 @@
 #include <Tempest/Log>
 
 #include "graphics/mesh/skeleton.h"
+#include "scripting/engineplace.h"
 #include "world/objects/npc.h"
 #include "world/world.h"
 #include "visualfx.h"
 #include "gothic.h"
 
 using namespace Tempest;
+
+// The place of the original engine (scripting/engineplace.h): whom a spell hits (the name of its effect, the character, the spell)
+static Scripting::Place effectCollidePlace("oCVisualFX::CanThisCollideWith","text,npc,int");
 
 Effect::Effect(PfxEmitter&& pfx, std::string_view node)
   :pfx(std::move(pfx)), nodeSlot(node) {
@@ -317,6 +321,12 @@ void Effect::setObjectMesh(const MeshObjects::Mesh* mesh) {
     pfx.setMeshEmitter(objectMesh,nullptr);
   }
 
+bool Effect::canCollide(Npc& caster, Npc& npc, const VisualFx* vfx, int32_t spellId) {
+  if(!effectCollidePlace.isWrapped() || &caster==&npc)
+    return true;
+  return effectCollidePlace(caster,{std::string(vfx!=nullptr ? vfx->dbgName : ""),&npc,spellId},[] { return 1; })!=0;
+  }
+
 void Effect::setBullet(Bullet* b, World& owner) {
   if(next!=nullptr)
     next->setBullet(b,owner);
@@ -436,6 +446,8 @@ void Effect::setupCollision(World& owner) {
         }
       else if(n!=&npc) {
         auto src = (n!=nullptr ? n : &npc);
+        if(!canCollide(*src,npc,vfx,sId))
+          return;
         npc.takeDamage(*src,b,vfx,sId);
         }
       });

@@ -25,6 +25,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     const N = fields.oCNpc, I = fields.oCItem, G = fields.oCGame, W = fields.oCWorld, V = fields.oCNpcInventory, M = fields.oCMobInter;
     const u32 = union.u32, f32 = union.f32;
 
+    const HERO_ID = -2;                                      // PlayerId of the game (0xFFFFFFFE)
+
     // --- what is written already: a call into the memory for every field of every character in every frame would be slow
     const shadows = new Map();                               // address of an object -> Map(offset -> value)
     const shadowOf = ptr => { let s = shadows.get(ptr); if (s === undefined) shadows.set(ptr, s = new Map()); return s; };
@@ -34,12 +36,13 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
 
     // zCModel: numActiveAnis and the pointers behind it, zCModelAniActive: the frame, zCModelAni: the name and the number (both games)
     const MODEL_ANIS = 0x34, ANIS = 6, ANI_FRAME = 0x0C, ANI_NAME = 0x24, ANI_ID = 0x4C, ANI_FPS = 25, PUFF_MS = 100;
-    let animated = (ptrs, fn) => fn();
+    let animated = (ptrs, fn) => fn(), listAround = () => [];
     let acts = 0, equips = 0;                                            // how many times a plugin has changed something in the game
 
     // --- objects that are only there: a plugin asks for them, nothing of the game is in them
     let worldPtr = 0, gamePtr = 0, infoPtr = 0, timerPtr = 0, ticker = 0;
     const listNode = data => { const n = union.alloc(12); u32(n + 4, data); return n; };
+    const ITEM_MORE = 0x100;                                 // a plugin gives the class oCItem fields of its own after the ones of the engine (New Balance)
     function make(cls, size) {
         const ptr = union.alloc((size || fields[cls].size) + 0x40);
         if (vtables[cls]) u32(ptr, vtables[cls]);
@@ -91,10 +94,10 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         return [c.armor, c.weaponItem, c.rangedItem].some(n => typeof n === "string" && n.toUpperCase() === name);
     }
 
-    function itemObject(i, owner, count = i.count) {
+    function itemObject(i, owner, count = i.count, asPlugin = false) {
         const key = `${owner} ${i.instance}`;
         let ptr = bags.get(key);
-        if (ptr === undefined) { bags.set(key, ptr = make("oCItem")); u32(ptr + I.type, VOB.item); }
+        if (ptr === undefined) { bags.set(key, ptr = asPlugin && itemBorn() || make("oCItem", I.size + ITEM_MORE)); u32(ptr + I.type, VOB.item); }
         const s = shadowOf(ptr);
         items.set(ptr, { instance: i.instance, owner, count });
         // the number of the instance (oCItem::GetInstance): a hook gives up an item without one. The game tells it; the scripts may
@@ -169,7 +172,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         if (made === undefined) madeItems.set(index, made = { all: [], next: 0 });
         let ptr = made.all.find(p => freeItems.delete(p));
         if (ptr === undefined && made.all.length >= KEPT) ptr = made.all[made.next++ % KEPT];
-        if (ptr === undefined) { made.all.push(ptr = make("oCItem")); u32(ptr + I.type, VOB.item); }
+        if (ptr === undefined) { made.all.push(ptr = make("oCItem", I.size + ITEM_MORE)); u32(ptr + I.type, VOB.item); }
         u32(ptr + 4, 1);
         fillItem(ptr, index, 1);
         return ptr;
@@ -187,6 +190,20 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         } catch (e) {
             log(`the characters of the plugin are not made: ${e.message}`);
             factorySlot = -1;
+            return 0;
+        }
+    }
+    /// the same for the items: a plugin may have a class of its own for them (New Balance), its hook then asks whether the thing is one of them
+    let itemSlot = -1, itemOwn = 0;
+    const ownFields = new Map();                             // an item -> what its plugin has written behind the fields of the engine at its birth
+    function itemBorn() {
+        const f = itemSlot < 0 ? 0 : u32(factoryAt), at = f === 0 ? itemOwn : u32(u32(f) + itemSlot);
+        if (at === itemOwn) return 0;
+        try {
+            return union.call(at, f, 0xFFFFFFFF);
+        } catch (e) {
+            log(`the items of the plugin are not made: ${e.message}`);
+            itemSlot = -1;
             return 0;
         }
     }
@@ -266,7 +283,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         if (item === undefined) {
             const s = symbol(name);
             if (s === null || s === undefined) return 0;
-            hands.set(key, item = make("oCItem"));
+            hands.set(key, item = make("oCItem", I.size + ITEM_MORE));
             u32(item + I.type, VOB.item);
             fillItem(item, s.index, 1);
         }
@@ -605,6 +622,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         lastMade = factoryOwn;
         factoryAt = variables.zfactory[0];
         for (let i = 0; i < 64 && factorySlot < 0; ++i) if (u32(vtables.oCObjectFactory + i * 4) === factoryOwn) factorySlot = i * 4;
+        itemOwn = functions["oCObjectFactory::CreateItem"][0][0];
+        for (let i = 0; i < 64 && itemSlot < 0; ++i) if (u32(vtables.oCObjectFactory + i * 4) === itemOwn) itemSlot = i * 4;
         answer("oCObjectFactory::CreateWorld", "", newWorld);
         // a picture of the background by its texture: views.js knows it by the name
         answer("zCView::InsertBack", "zCTexture *", (self, texture) => texture === 0 ? 0 : union.call(engine.view.functions.insertBack, self, texture + N.objectName));
@@ -618,7 +637,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCNpc::oSDamageDescriptor::~oSDamageDescriptor", "", () => 0);
 
         // objects of the plugins themselves
-        answer("zCClassDef::zCClassDef", "", (self, name, base, create, flags, size) => {
+        answer("zCClassDef::zCClassDef", "", (self, name, base, create, size, flags) => {
             const F = fields.zCClassDef, parent = Object.entries(classes).find(([c]) => c === textOf(base));
             makeText(self + F.className, textOf(name));
             makeText(self + F.baseClassName, textOf(base));
@@ -946,16 +965,19 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCNpc::ClearVobList", "", self => { u32(self + N.vobList + 8, 0); return 0; });
         // who is around: {the array, the place in it, the count}
         const lists = new Map();
-        answer("oCNpc::CreateVobList", "", (self, bits) => {
-            const me = character(self), far = toFloat(bits);
-            if (me === undefined) return 0;
-            const near = [game.player, ...around].filter(c => c && c !== me && c.id !== me.id && c.valid !== false && Math.hypot(c.x - me.x, c.y - me.y, c.z - me.z) <= far).slice(0, 64);
+        listAround = (self, far, deep, most) => {
+            const me = character(self);
+            if (me === undefined) return [];
+            const way = c => Math.hypot(c.x - me.x, c.y - me.y, c.z - me.z);
+            let near = [game.player, ...around].filter(c => c && c !== me && c.id !== me.id && c.valid !== false && way(c) <= far);
+            if (near.length > most) near = near.sort((a, b) => way(a) - way(b)).slice(0, most);
             if (!lists.has(self)) lists.set(self, union.alloc(64 * 4));
-            const at = lists.get(self);
-            near.forEach((c, i) => u32(at + i * 4, paint(c)));
-            [at, 64, near.length].forEach((v, i) => u32(self + N.vobList + i * 4, v));
-            return 0;
-        });
+            const at = lists.get(self), all = near.map(c => paint(c, deep));
+            all.forEach((p, i) => u32(at + i * 4, p));
+            [at, 64, all.length].forEach((v, i) => u32(self + N.vobList + i * 4, v));
+            return all;
+        };
+        answer("oCNpc::CreateVobList", "", (self, bits) => { listAround(self, toFloat(bits), false, 64); return 0; });
         answer("oCNpc::CloseInventory", "", () => 0);
         answer("oCNpc::ClearEM", "", () => 0);
         answer("zCView::Render", "", () => 0);
@@ -1195,7 +1217,41 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         heroUsesMob: () => usesMob(game.player),
         wears: (who, instance) => wears(typeof who === "number" ? character(who) : who, instance),
         ITM_CAT_ARMOR,
-        define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, animated: (ptrs, fn) => animated(ptrs, fn), ctrlOf: ptr => u32(ptr + N.anictrl), paint, npcObject, itemObject, weaponOf, reachOf, hit: b => { blow = b; }, collectOf: ptr => { settle(ptr); collect(ptr); }, settleAll, fall,
+        define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, animated: (ptrs, fn) => animated(ptrs, fn), trafo: N.trafoObjToWorld,
+        /// the item as it was made, for another thing of the same kind: the fields that the class of a plugin adds after the ones of the
+        /// engine (New Balance: this arrow has exploded already)
+        freshItem(item) {
+            if (!ownFields.has(item)) {
+                let end = I.size;
+                try { end = Math.min(I.size + 0x1000, u32(union.call(u32(u32(item)), item) + fields.zCClassDef.classSize)); } catch (e) { }
+                ownFields.set(item, Array.from({ length: Math.max(0, end - I.size) >> 2 }, (_, i) => u32(item + I.size + i * 4)));
+            } else ownFields.get(item).forEach((v, i) => u32(item + I.size + i * 4, v));
+        },
+        /// how high the character is, in cm
+        heightOf(ptr) { const c = who.get(ptr), b = c === undefined ? null : bodyOf(ptr, c); return b === null ? 180 : b.height; },
+        /// a vob of a plugin is in the world of the game
+        intoWorld: vob => u32(vob + N.homeWorld, worldPtr),
+        /// the characters in a box of the world {lowest, highest}, whole: a plugin looks for them (an explosion, a spell of an area)
+        inBox(low, high) {
+            const out = [];
+            for (const c of [game.player, ...around]) {
+                if (!c || c.valid === false || typeof c.x !== "number" || [c.x, c.y, c.z].some((v, i) => v + (i === 1 ? 180 : 40) < low[i] || v - (i === 1 ? 0 : 40) > high[i])) continue;
+                const p = npcObject(c);
+                if (out.includes(p)) continue;
+                paint(c, true);
+                collectLater.add(p);
+                if (out.push(p) >= 64) break;
+            }
+            return out;
+        },
+        /// oCNpc::vobList of the character: the others not farther than `far` cm, whole when `deep`, the `most` nearest ones: their addresses
+        listAround: (self, far, deep = false, most = 64) => listAround(self, far, deep, most),
+        /// the character of the number that the game gives (-2: the hero)
+        byNumber: id => id === 0 ? undefined : id === HERO_ID ? game.player || undefined : [...around].find(c => c.id === id && c.valid !== false),
+        numberOf: c => c === undefined || c === null ? 0 : c.isPlayer === true ? HERO_ID : c.id | 0, ctrlOf: ptr => u32(ptr + N.anictrl), paint, npcObject, itemObject, weaponOf, reachOf, hit: b => { const before = blow; blow = b; return before; }, tell: (name, ...args) => script(name, ...args),
+        /// the health and the protection that the plugin has now, and a blow that takes the health: without a hook of a plugin for it
+        healthOf: ptr => union.i32(ptr + N.attribute), protectionOf: (ptr, i) => N.protection === undefined ? 0 : u32(ptr + N.protection + i * 4) | 0,
+        takeHealth(ptr, value, spares, by) { const left = Math.max(spares ? 1 : 0, union.i32(ptr + N.attribute) - value); u32(ptr + N.attribute, left); if (left <= 0) fall(ptr, true, by); }, collectOf: ptr => { settle(ptr); collect(ptr); }, settleAll, fall,
         /// the game knocks this character out now for a plugin: its places do not ask the hooks again
         isFalling: c => falling !== null && sameOne(falling, c),
         /// the whole character again, also in a frame where it was painted: what the game has just done (a place of the hooks)

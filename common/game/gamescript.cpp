@@ -10,6 +10,7 @@
 #include "game/compatibility/gaplog.h"
 #include "game/definitions/spelldefinitions.h"
 #include "game/serialize.h"
+#include "scripting/engineplace.h"
 #include "scripting/gameapi.h"
 #include "utils/string_frm.h"
 #include "world/objects/npc.h"
@@ -24,6 +25,11 @@
 #include "utils/frameclock.h"
 
 using namespace Tempest;
+
+// The places of the original engine (scripting/engineplace.h): a creature has been called into the world by the character (its instance,
+// its place, the range, the creature), and the next enemy that a character turns to: the number of that character, 0 for nobody
+static Scripting::Place summonNpcPlace("oCSpawnManager::SummonNpc","int,float,float,float,float,npc");
+static Scripting::Place nextEnemyPlace("oCNpc::GetNextEnemy","");
 
 template <typename T>
 struct ScopeVar final {
@@ -2451,7 +2457,13 @@ void GameScript::wld_spawnnpcrange(std::shared_ptr<zenkit::INpc> npcRef, int cls
   (void)lifeTime;
   for(int32_t i=0;i<count;++i) {
     auto* npc = world().addNpc(size_t(clsId),at->position());
+    if(npc==nullptr)
+      continue;
     fixNpcPosition(*npc,at->rotation() + 360.f*float(i)/float(count),100);
+    if(summonNpcPlace.isWrapped()) {
+      const auto p = npc->position();
+      summonNpcPlace(*at,{int32_t(clsId),p.x,p.y,p.z,100.f,npc},[] { return 1; });
+      }
     }
   }
 
@@ -3082,11 +3094,16 @@ bool GameScript::npc_gettarget(std::shared_ptr<zenkit::INpc> npcRef) {
   return false;
   }
 
+/// the number of a character for the places, 0: nobody
+static int32_t numberOf(const Npc* npc) {
+  return npc==nullptr ? 0 : int32_t(npc->isPlayer() ? 0xFFFFFFFEu : npc->uid());
+  }
+
 bool GameScript::npc_getnexttarget(std::shared_ptr<zenkit::INpc> npcRef) {
   auto npc = findNpc(npcRef);
   Npc* ret = nullptr;
 
-  if(npc!=nullptr){
+  auto nearest = [&] {
     float dist = float(npc->handle().senses_range);
     dist*=dist;
 
@@ -3100,6 +3117,15 @@ bool GameScript::npc_getnexttarget(std::shared_ptr<zenkit::INpc> npcRef) {
         }
       return false;
       });
+    return numberOf(ret);
+    };
+  if(npc!=nullptr) {
+    const int32_t id = nextEnemyPlace(*npc,{},nearest);
+    if(id!=numberOf(ret)) {
+      ret = id==0 ? nullptr : (uint32_t(id)==0xFFFFFFFEu ? world().player() : world().npcByUid(uint32_t(id)));
+      if(ret==npc)
+        ret = nullptr;
+      }
     if(ret!=nullptr)
       npc->setTarget(ret);
     }

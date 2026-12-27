@@ -874,6 +874,10 @@ Bullet& World::shootSpell(const Item &itm, const Npc &npc, const Npc *target, co
   return b;
   }
 
+// The place of the original engine (scripting/engineplace.h): how a shot flies. The arrow, whom it is shot at, the velocity in cm/s and
+// whether it falls: a mod gives other numbers to `original([...])`
+static Scripting::Place setupArrowPlace("oCAIArrow::SetupAIVob","item,npc,float,float,float,int");
+
 Bullet& World::shootBullet(const Item &itm, const Npc &npc, const Npc *target, const Interactive* inter, const Tempest::Vec3* aim) {
   Tempest::Vec3 dir = {1.f,0.f,0.f};
   auto          pos = npc.mapWeaponBone();
@@ -907,6 +911,19 @@ Bullet& World::shootBullet(const Item &itm, const Npc &npc, const Npc *target, c
   auto& b = wobj.shootBullet(itm, pos, dir, 0, DynamicWorld::bulletSpeed);
   wobj.setLastShotOrigin(npc.isPlayer() ? 0xFFFFFFFEu : npc.uid());
   b.setTarget(target);
+
+  if(setupArrowPlace.isWrapped()) {
+    const auto v = b.direction()*1000.f;
+    setupArrowPlace(const_cast<Npc&>(npc),{const_cast<Item*>(&itm),const_cast<Npc*>(target),v.x,v.y,v.z,int32_t(1)},[&](const std::vector<Scripting::Place::Arg>& a) {
+      using P = Scripting::Place;
+      const Tempest::Vec3 to = {P::floatOf(a,2,v.x),P::floatOf(a,3,v.y),P::floatOf(a,4,v.z)};
+      const float         l  = to.length();
+      if(std::isfinite(l) && l>=100.f && to!=v)
+        b.setDirection(to/1000.f*std::min(1.f,20000.f/l));
+      b.setWeightless(P::intOf(a,5,1)==0);
+      return 1;
+      });
+    }
   return b;
   }
 

@@ -5,6 +5,8 @@
 
 #include "game/constants.h"
 #include "gothic.h"
+#include "graphics/effect.h"
+#include "graphics/visualfx.h"
 #include "scripting/modjs.h"
 #include "scripting/modutil.h"
 #include "world/objects/sound.h"
@@ -164,6 +166,25 @@ JSValue remove(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return JS_NewBool(ctx,world->modEffects().remove(js::mod(ctx).manifest.id,id));
   }
 
+/// effects.visual(name, x, y, z): an effect of the scripts (C_VISUALFX: SPELLFX_FIREBALL_COLLIDE) at a place, once. Only the name:
+/// whether the game knows such an effect
+JSValue visual(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  const auto name = argc>0 ? js::str(ctx,argv[0]) : std::string();
+  const VisualFx* vfx = name.empty() ? nullptr : Gothic::inst().loadVisualFx(name);
+  if(vfx==nullptr)
+    return JS_FALSE;
+  if(argc==1)
+    return JS_TRUE;
+  auto*         world = Gothic::inst().world();
+  Tempest::Vec3 pos;
+  if(world==nullptr || argc<4 || !vec3(ctx,argv+1,pos))
+    return JS_FALSE;
+  Effect e(*vfx,*world,pos);
+  e.setActive(true);
+  world->runEffect(std::move(e));
+  return JS_TRUE;
+  }
+
 /// effects.sound(name, x, y, z): a sound of the game or a file (.WAV) at a place
 JSValue sound(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto*         world = Gothic::inst().world();
@@ -185,6 +206,7 @@ void game::installEffects(JSContext* ctx) {
   js::fn(ctx,effects,"add",      add,      5);
   js::fn(ctx,effects,"move",     move,     4);
   js::fn(ctx,effects,"remove",   remove,   1);
+  js::fn(ctx,effects,"visual",   visual,   4);
   js::fn(ctx,effects,"sound",    sound,    4);
   JS_SetPropertyStr(ctx,global,"effects",effects);
   JS_FreeValue(ctx,global);

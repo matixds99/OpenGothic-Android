@@ -9,6 +9,7 @@ const CALLS = {
     UNION_FREE_LOS: ["int", "var C_NPC a, var C_NPC b", "return Npc_CanSeeNpcFreeLOS(a, b);", ["NPC_CANSEENPCFREELOS"]],
     UNION_STAND_UP: ["void", "var C_NPC a", "AI_StandUpQuick(a);", ["AI_STANDUPQUICK"]],
     UNION_SEND_PERC: ["void", "var C_NPC a, var int perc, var C_NPC b, var C_NPC c", "Npc_SendPassivePerc(a, perc, b, c);", ["NPC_SENDPASSIVEPERC"]],
+    UNION_SINGLE_PERC: ["void", "var C_NPC a, var C_NPC b, var int perc", "Npc_SendSinglePerc(a, b, perc);", ["NPC_SENDSINGLEPERC"]],
     UNION_TALENT_VALUE: ["void", "var C_NPC a, var int talent, var int value", "Npc_SetTalentValue(a, talent, value);", ["NPC_SETTALENTVALUE"]]
 };
 

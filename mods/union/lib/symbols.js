@@ -11,7 +11,7 @@ const ROLES = new Set(["SELF", "OTHER", "HERO", "VICTIM", "ITEM"]);
 const WORDS = 14;                                        // of the arguments of CallFunc
 
 /// `scripts` is the object of the game, `answer(name, part, fn)` defines a function of the engine by its name
-function createSymbols({ union, scripts, answer, objects, makeText, setText, textOf, parserPtr, callFunc, bases = {} }) {
+function createSymbols({ union, scripts, answer, objects, makeText, setText, textOf, parserPtr, callFunc, bases = {}, shots = null }) {
     // the places of the fields of the classes in the objects of the engine, not the ones of the game
     const members = createMembers({ at: i => scripts.symbol(i), find: n => scripts.symbol(n), bases });
     const known = new Map();                             // index -> {ptr, s, texts: address, kept: [text]}
@@ -114,7 +114,7 @@ function createSymbols({ union, scripts, answer, objects, makeText, setText, tex
     function define() {
         answer("zCParser::GetParser", "", () => parserPtr);
         answer("zCParser::GetIndex", "zSTRING", (self, name) => indexOf(textOf(name)));
-        answer("zCParser::GetSymbol", "zSTRING", (self, name) => pointer(indexOf(textOf(name))));
+        answer("zCParser::GetSymbol", "zSTRING", (self, name) => shots !== null && shots.isParser(self) ? shots.symbolOf(textOf(name)) : pointer(indexOf(textOf(name))));
         answer("zCParser::GetSymbol", "(int)", (self, index) => pointer(index | 0));
         answer("zCParser::GetSymbolInfo", "(int)", (self, index) => pointer(index | 0));
         answer("zCPar_Symbol::GetValue", "zSTRING", (self, at, i) => {

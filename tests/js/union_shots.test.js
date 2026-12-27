@@ -1,0 +1,176 @@
+// The shots and the spells of the game for the hooks of the plugins (mods/union/lib/shots.js, hooks.js) and the effects that a plugin plays
+// at a place (scriptfx.js)
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert");
+const { createShots } = require("../../mods/union/lib/shots.js");
+const { createHooks } = require("../../mods/union/lib/hooks.js");
+const { createEffects } = require("../../mods/union/lib/scriptfx.js");
+const SITES = require("../../mods/union/lib/sites.js");
+
+const G2 = SITES.G2, L = G2.objects, TRAFO = 0x3C;
+
+/// a memory of 32-bit words, with texts beside it
+function memory() {
+    const words = new Map(), texts = new Map(), answers = new Map(), bits = new DataView(new ArrayBuffer(4));
+    let next = 0x1000;
+    const union = {
+        version: 6, answers, isPatched: () => true, str: () => "", ints: () => [], free() { }, u16: () => 0,
+        alloc(n) { const p = next; next += (n + 15) & ~15; return p; },
+        u32(a, v) { if (v === undefined) return words.get(a) || 0; words.set(a, v >>> 0); return v; },
+        i32: a => (words.get(a) || 0) | 0,
+        f32(a, v) { if (v === undefined) { bits.setUint32(0, words.get(a) || 0); return bits.getFloat32(0); } bits.setFloat32(0, v); words.set(a, bits.getUint32(0)); return v; },
+        define: (a, how, fn) => answers.set(a, fn), call: () => 0
+    };
+    return { union, makeText: (p, t) => { texts.set(p, t); return p; }, textOf: p => texts.get(p) || "" };
+}
+
+function shots(more = {}) {
+    const m = memory(), item = m.union.alloc(0x800), people = new Map(), log = [], played = [];
+    let fresh = 0;
+    const objects = { trafo: TRAFO, itemObject: () => item, freshItem: () => { ++fresh; }, intoWorld() { }, character: p => people.get(p), inBox: () => [], ...more };
+    const effects = { exists: n => n === "FX_BANG", play: (n, a, b) => played.push(["play", n, a, b]) > 0, playAt: (n, ...at) => played.push(["at", n, ...at]) > 0,
+        stop: n => { played.push(["stop", n]); }, sound: (n, ...at) => played.push(["sound", n, ...at]) > 0 };
+    const s = createShots({ union: m.union, gothic: "G2", objects, makeText: m.makeText, textOf: m.textOf, log: t => log.push(t), effects });
+    return { ...m, s, item, people, played, log, fresh: () => fresh };
+}
+
+test("an arrow: its AI, its item with the place and the way, its body; every shot begins with a clean item", () => {
+    const { s, union, item, fresh } = shots();
+    const a = s.arrow("k", { instance: "ITRW_ARROW", count: 1 }, [10, 20, 30], [0, 0, 3000], 0x700, 0x800);
+    assert.equal(union.u32(a.ai + L.oCAIArrow.owner), 0x700);
+    assert.equal(union.u32(a.ai + L.oCAIArrow.targetNPC), 0x800);
+    assert.equal(a.vob, item);
+    assert.deepEqual([0x0C, 0x1C, 0x2C].map(o => union.f32(item + TRAFO + o)), [10, 20, 30]);
+    assert.equal(union.f32(item + TRAFO + 0x20), -1, "the axis X is against the way");
+    assert.deepEqual(s.velocity(a.body), [0, 0, 3000]);
+    assert.equal(s.falls(a.body), true);
+    union.u32(a.body + 0x100, 0);
+    assert.equal(s.falls(a.body), false, "a hook has made it weightless");
+    const b = s.arrow("k", { instance: "ITRW_ARROW", count: 1 }, [0, 0, 0], [3000, 0, 0], 0x700, 0);
+    assert.equal(b.ai, a.ai);
+    assert.equal(s.falls(b.body), true, "the next one falls again");
+    assert.equal(union.u32(b.ai + L.oCAIArrow.targetNPC), 0);
+    assert.equal(fresh(), 2);
+    s.moves(b.vob);
+    s.landed(b, true);
+    assert.deepEqual(s.velocity(b.body), [0, 0, 0]);
+    assert.equal(union.u32(b.ai + L.oCAIArrowBase.collisionOccured), 1);
+    assert.equal(s.isStill(b.vob), false);
+});
+
+test("the report of a hit names the place, the one that is hit and the arrow", () => {
+    const { s, union, item } = shots(), R = L.zCCollisionReport;
+    const p = s.report("k", [1, 2, 3], item, 0x900), of = at => union.u32(union.u32(p + at) + L.zCCollisionObject.m_pvClientData);
+    assert.deepEqual([0, 4, 8].map(i => union.f32(p + R.m_oContactPoint + i)), [1, 2, 3]);
+    assert.equal(of(R.m_poCollObject0), 0x900);
+    assert.equal(of(R.m_poCollObject1), item);
+    assert.equal(union.u32(s.report("k", [0, 0, 0], item, 0) + R.m_poCollObject0), 0, "the world");
+});
+
+test("an effect of a plugin at a place: found by its parser, played once, ended once", () => {
+    const { s, union, played, makeText } = shots(), E = G2.effects;
+    s.define();
+    assert.equal(s.isParser(union.u32(E.fxParser)), true);
+    assert.notEqual(s.symbolOf("fx_bang"), 0);
+    assert.equal(s.symbolOf("FX_NONE"), 0);
+    const all = Object.entries(E.oCVisualFX), fn = start => union.answers.get(all.find(([n]) => n.startsWith(start))[1][0]);
+    const self = 0x20000, vob = 0x21000, name = makeText(0x22000, "fx_bang");
+    [5, 6, 7].forEach((v, i) => union.f32(vob + TRAFO + 0x0C + i * 16, v));
+    fn("SetByScript(")(self, name);
+    fn("SetOrigin(")(self, vob, 0);
+    fn("Cast(")(self, 1); fn("Cast(")(self, 1);
+    assert.deepEqual(played, [["at", "FX_BANG", 5, 6, 7]]);
+    fn("Stop(")(self, 1); fn("Stop(")(self, 1);
+    assert.deepEqual(played.slice(1), [["stop", "FX_BANG"]]);
+});
+
+test("scriptfx: an effect at a place asks the app; an older one has none", () => {
+    const asked = [], logs = [], scripts = { call() { }, symbol: () => ({}) };
+    const fx = createEffects({ scripts, log: t => logs.push(t), clock: () => 1000, visual: (...a) => { asked.push(a); return a[0] === "BANG"; } });
+    assert.equal(fx.exists("BANG"), true);
+    assert.equal(fx.exists("NONE"), false);
+    asked.length = 0;
+    assert.equal(fx.playAt("bang", 1, 2, 3), true);
+    assert.equal(fx.playAt("bang", 1, 2, 3), false, "the same one in the same moment");
+    assert.equal(fx.playAt("bang", NaN, 2, 3), false);
+    assert.deepEqual(asked, [["BANG", 1, 2, 3]]);
+    const old = createEffects({ scripts, log() { }, clock: () => 1000 });
+    assert.equal(old.exists("BANG"), false);
+    assert.equal(old.playAt("BANG", 1, 2, 3), false);
+});
+
+const NAMES = ["oCAIArrow::SetupAIVob", "oCAIArrow::CanThisCollideWith", "oCAIArrow::ReportCollisionToAI", "oCVisualFX::CanThisCollideWith", "oCNpc::GetNextEnemy", "oCNpc::OnDamage_Hit"];
+/// the places of the game with a plugin whose hooks are `work(name, address of `this`, ...arguments)`
+function game(work, hooked = NAMES) {
+    const m = memory(), at = new Map(NAMES.map(n => [G2.functions[n][0], n])), places = new Map(), people = new Map(), log = [], calls = [], asked = [];
+    const npcObject = c => { const ptr = 0x100000 + c.id * 0x1000; people.set(ptr, c); return ptr; };
+    m.union.isPatched = a => hooked.includes(at.get(a));
+    m.union.call = (a, ptr, ...rest) => { asked.push(at.get(a)); return (work(at.get(a), ptr, rest, { ...m, original: () => m.union.answers.get(a)(ptr, ...rest), people, npcObject }) || 0) | 0; };
+    const objects = { npcObject, paint: npcObject, repaint() { }, collectOf() { }, inFrame: () => [], character: p => people.get(p), hasHero: () => true, player: () => null, heightOf: () => 180,
+        trafo: TRAFO, itemObject: () => 0x300000, freshItem() { }, intoWorld() { }, inBox: () => [], listAround: () => [], byNumber: () => undefined,
+        numberOf: c => !c ? 0 : c.isPlayer ? -2 : c.id, hit: () => null, settle() { }, settleAll() { }, forgetNew() { }, protectionOf: (p, i) => i === 3 ? 20 : 0,
+        takeHealth: (p, v) => { people.get(p).health -= v; }, tell: (...a) => calls.push(a) };
+    const shot = createShots({ union: m.union, gothic: "G2", objects, makeText: m.makeText, textOf: m.textOf, log() { } });
+    const hooks = createHooks({ union: m.union, gothic: "G2", objects, shots: shot, views: { hasWindow: () => false }, makeText: m.makeText, setText: m.makeText, textOf: m.textOf, answers: new Map(),
+        watch: () => true, wrap: (name, fn) => { places.set(name, fn); return true; }, guarded: (place, value, fn) => fn(), log: t => log.push(t) });
+    hooks.define(); hooks.refresh();
+    return { ...m, hooks, log, calls, asked, npcObject, ask: (name, self, args, original) => places.get(name)(self, args, original) };
+}
+const wolf = () => ({ id: 2, serial: 2, valid: true, name: "Wolf", health: 200, x: 0, y: 0, z: 1000 });
+const hero = () => ({ id: 1, serial: 1, valid: true, isPlayer: true, name: "Hero", health: 100, x: 0, y: 0, z: 0 });
+const ARROW = { instance: "ITRW_ARROW", count: 1 };
+
+test("SetupAIVob: the hook changes the flight, or leaves the one of the game", () => {
+    let given = null;
+    const flight = work => { given = null; game(work).ask("oCAIArrow::SetupAIVob", wolf(), [ARROW, hero(), 0, 0, -3000, 1], a => { given = a; return 1; }); return given; };
+    assert.deepEqual(flight((n, p, a, { original }) => original()).slice(2), [0, 0, -3000, 1]);
+    const straight = flight((n, p, a, { union, original }) => {
+        original();
+        const body = union.u32(a[0] + L.zCVob.rigidBody);
+        union.f32(body + L.zCRigidBody.v + 8, -3600);
+        union.u32(body + 0x100, 0);
+        return 0;
+    });
+    assert.equal(straight[4], -3600);
+    assert.equal(straight[5], 0, "it does not fall");
+    assert.ok(straight[3] > 0, "to the middle of the target, not to its feet");
+});
+
+test("CanThisCollideWith: a no of the hook, kept only for the same target and the same spell", () => {
+    const h = hero(), w = wolf(), other = { ...wolf(), id: 3, serial: 3 };
+    const g = game((n, p, a, { union, npcObject, original }) => n.startsWith("oCAIArrow") ? union.u32(p + L.oCAIArrow.targetNPC) === a[0] ? original() : 0 : original());
+    assert.equal(g.ask("oCAIArrow::CanThisCollideWith", w, ["ITRW_ARROW", h, h], () => 1), 1);
+    assert.equal(g.ask("oCAIArrow::CanThisCollideWith", w, ["ITRW_ARROW", h, other], () => 1), 0);
+    g.asked.length = 0;
+    g.ask("oCVisualFX::CanThisCollideWith", w, ["FX_A", h, 5], () => 1); g.ask("oCVisualFX::CanThisCollideWith", w, ["FX_A", h, 5], () => 1);
+    assert.equal(g.asked.length, 1, "the same question");
+    g.ask("oCVisualFX::CanThisCollideWith", w, ["FX_B", h, 5], () => 1);
+    assert.equal(g.asked.length, 2);
+});
+
+test("GetNextEnemy: the number of the character that the hook gives", () => {
+    const h = hero(), w = wolf();
+    assert.equal(game((n, p, a, { npcObject }) => npcObject(h)).ask("oCNpc::GetNextEnemy", w, [], () => 0), -2);
+    assert.equal(game(() => 0).ask("oCNpc::GetNextEnemy", w, [], () => 5), 0);
+});
+
+test("a blow that a plugin gives itself: the hooks of the hit take it, without them the protection counts; the victim feels it", () => {
+    const D = L.oSDamageDescriptor, h = hero();
+    const blow = (g, victim) => {
+        const d = g.union.alloc(D.size);
+        g.union.u32(d + D.pNpcAttacker, g.npcObject(h));
+        g.union.u32(d + D.aryDamage + 12, 104);
+        g.hooks.blow(g.npcObject(victim), d);
+    };
+    const w = wolf(), a = game((n, p, args, { people }) => { people.get(p).health -= 10; return 0; });
+    blow(a, w);
+    assert.equal(w.health, 190);
+    assert.deepEqual(a.calls.map(c => c[0]), ["UNION_SINGLE_PERC"]);
+    const v = wolf(), b = game(() => 0, NAMES.slice(0, 5));
+    blow(b, v);
+    assert.equal(v.health, 200 - 84);
+    const dead = { ...wolf(), dead: true };
+    blow(b, dead);
+    assert.equal(dead.health, 200);
+});

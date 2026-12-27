@@ -193,6 +193,7 @@ class DynamicWorld final {
 
         void  setSpellId(int spl);
         void  setTargetRange(float tgRange);
+        void  setWeightless(bool w) { weightless = w; }
 
         void  move(const Tempest::Vec3& to);
         void  setPosition  (const Tempest::Vec3& pos);
@@ -205,6 +206,7 @@ class DynamicWorld final {
         Tempest::Vec3       position()    const { return pos; }
         Tempest::Vec3       direction()   const { return dir; }
         Tempest::Matrix4x4  matrix()      const;
+        bool                isWeightless() const { return weightless; } // flies straight on: a spell, a shot that a mod changes
         bool                isSpell()     const { return spl!=std::numeric_limits<int>::max(); }
         int                 spellId()     const { return spl; }
 
@@ -224,6 +226,7 @@ class DynamicWorld final {
         int                 spl=std::numeric_limits<int>::max();
         int                 hitCnt  = 0;
         float               tgRange = 0;
+        bool                weightless = false;
 
       friend class DynamicWorld;
       };

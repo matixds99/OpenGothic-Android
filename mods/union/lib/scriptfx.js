@@ -15,7 +15,8 @@ func void ${STOP}(var string name) { Wld_StopEffect(name); };`;
 }
 
 /// `scripts` the object of the game, `clock()` ms
-function createEffects({ scripts, log, clock = () => Date.now() }) {
+/// `visual(name, x, y, z)` is effects.visual of the game (an effect at a place, only the name: is there such one), null in an older app
+function createEffects({ scripts, log, clock = () => Date.now(), visual = null }) {
     const last = new Map(), running = new Map(), told = new Set();
     let begun = 0, broken = false;
 
@@ -39,6 +40,21 @@ function createEffects({ scripts, log, clock = () => Date.now() }) {
             if (!told.has(n) && told.size < 40) { told.add(n); log(`the game plays the effect ${n} of a plugin`); }
             return true;
         },
+        /// the same at a place of the world: a thing of a plugin (an arrow that explodes), no character
+        playAt(name, x, y, z) {
+            const n = String(name || "").trim().toUpperCase();
+            if (n === "" || visual === null || ![x, y, z].every(Number.isFinite)) return false;
+            const key = `${n} ${Math.round(x / 100)} ${Math.round(y / 100)} ${Math.round(z / 100)}`, now = clock();
+            if (begun >= IN_FRAME || last.has(key) && now - last.get(key) < EVERY || !visual(n, x, y, z)) return false;
+            ++begun;
+            last.set(key, now);
+            if (!told.has(n) && told.size < 40) { told.add(n); log(`the game plays the effect ${n} of a plugin`); }
+            return true;
+        },
+        /// whether the game knows the effect; an older app cannot tell
+        exists: name => visual !== null && visual(name) === true,
+        /// a plugin ends its effect
+        stop(name) { if (running.delete(name)) call(STOP, name); },
         nextFrame() {
             begun = 0;
             const now = clock();

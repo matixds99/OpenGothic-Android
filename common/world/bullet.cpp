@@ -3,6 +3,8 @@
 #include <Tempest/Log>
 
 #include "graphics/visualfx.h"
+#include "scripting/engineplace.h"
+#include "scripting/gameapi.h"
 #include "world/objects/item.h"
 #include "world/objects/npc.h"
 #include "world.h"
@@ -10,8 +12,13 @@
 
 using namespace Tempest;
 
+// The places of the original engine (scripting/engineplace.h): whether an arrow hits this character or flies on (the name of the arrow,
+// the one in its way, whom it was shot at), and the hit itself (the arrow, its place, the one that is hit or nobody, whom it was shot at): 0 ends its way
+static Scripting::Place arrowCollidePlace("oCAIArrow::CanThisCollideWith", "text,npc,npc");
+static Scripting::Place arrowReportPlace ("oCAIArrow::ReportCollisionToAI","text,float,float,float,npc,npc");
+
 Bullet::Bullet(World& owner, const Item& itm, const Vec3& pos)
-  :wrld(&owner) {
+  :wrld(&owner), itmCls(itm.clsId()) {
   obj = wrld->physic()->bulletObj(this);
   if(itm.isSpellOrRune()) {
     obj->setSpellId(itm.spellId());
@@ -65,6 +72,14 @@ void Bullet::setTargetRange(float t) {
   obj->setTargetRange(t);
   }
 
+Vec3 Bullet::direction() const {
+  return obj->direction();
+  }
+
+void Bullet::setWeightless(bool w) {
+  obj->setWeightless(w);
+  }
+
 void Bullet::setView(MeshObjects::Mesh &&m) {
   view = std::move(m);
   updateMatrix();
@@ -98,6 +113,13 @@ Npc *Bullet::origin() const {
 
 void Bullet::setTarget(const Npc* n) {
   vfx.setTarget(n);
+  tgUid = n==nullptr ? 0 : (n->isPlayer() ? 0xFFFFFFFEu : n->uid());
+  }
+
+Npc* Bullet::target() const {
+  if(tgUid==0)
+    return nullptr;
+  return tgUid==0xFFFFFFFEu ? Gothic::inst().player() : wrld->npcByUid(tgUid);
   }
 
 ItemMaterial Bullet::itemMaterial() const {
@@ -132,9 +154,27 @@ void Bullet::onMove() {
   updateMatrix();
   }
 
+void Bullet::report(Npc* npc, const std::function<void()>& hit) {
+  if(ow==nullptr || isSpell() || !arrowReportPlace.isWrapped()) {
+    hit();
+    return;
+    }
+  const auto at = obj->position();
+  const int32_t flies = arrowReportPlace(*ow,{Scripting::game::instanceName(*wrld,itmCls),at.x,at.y,at.z,npc,target()},[&] {
+    hit();
+    return 1;
+    });
+  if(flies==0)
+    onStop();   // a mod has ended its way (it has exploded): it does not bounce off the stone
+  }
+
 void Bullet::onCollide(zenkit::MaterialGroup matId) {
   if(isFinished())
     return;
+  report(nullptr,[&] { hitLand(matId); });
+  }
+
+void Bullet::hitLand(zenkit::MaterialGroup matId) {
   if(matId != zenkit::MaterialGroup::NONE) {
     if(material < ItemMaterial::MAT_COUNT) {
       auto s = wrld->addLandHitEffect(ItemMaterial(material),matId,obj->matrix());
@@ -151,6 +191,17 @@ bool Bullet::onCollide(Npc& npc) {
   if(&npc==origin() || isFinished())
     return false;
 
+  if(ow!=nullptr && !isSpell() && arrowCollidePlace.isWrapped()) {
+    if(arrowCollidePlace(*ow,{Scripting::game::instanceName(*wrld,itmCls),&npc,target()},[] { return 1; })==0)
+      return false;
+    }
+  if(ow!=nullptr && isSpell() && !Effect::canCollide(*ow,npc,vfx.handle(),spellId()))
+    return false;
+  report(&npc,[&] { hitNpc(npc); });
+  return true;
+  }
+
+void Bullet::hitNpc(Npc& npc) {
   if(ow!=nullptr) {
     // no damage between ally npc's, only emit pfx effect
     const bool friendlyFire = wrld->script().isFriendlyFire(*ow, npc);
@@ -164,8 +215,6 @@ bool Bullet::onCollide(Npc& npc) {
   vfx.setLooped(false);
   vfx.setPhysicsDisable();
   wrld->runEffect(std::move(vfx));
-
-  return true;
   }
 
 void Bullet::updateMatrix() {

@@ -32,6 +32,10 @@ const { entryOf } = require("./calls.js");
 /// of the arguments {subtype, target, text, number, number}, "damage" an oSDamageDescriptor made of {attacker, 8 damages, the spell,
 /// do not kill, the kinds} (the damages that a hook writes go to the game), "info" an oCInfo, "choice" an oCInfoChoice, "saveinfo" an
 /// oCSavegameInfo.
+/// `this` "arrow": an oCAIArrow with its item, "effect": the oCVisualFX of a spell (lib/shots.js); "arrow" and "report" among the `args`: the
+/// item of that arrow and the zCCollisionReport of its hit. "place:N" a zVEC3 of the three numbers from N on. `others`: not for the hero.
+/// `result` "npc": the hooks give a character, the game gets its number. `gives`: the original gives the character at this place of the
+/// arguments. `deep`: the characters are painted whole, with their AIVAR.
 /// `parts`: the functions of the engine that do the work of the place in the original, which OpenGothic does at once: a hook that calls one
 /// of them for the same objects (EquipArmor of a plugin that calls EquipItem itself) lets the game do it. `must`: OpenGothic keeps what the
 /// place changes (the slots, the effects of the items) outside of the memory of the plugins, so a hook cannot do it there itself: the game
@@ -54,6 +58,17 @@ const CALLS = [
     // sparks and the sound of it (of the one who strikes, New Balance: the perfect parade)
     { name: "oCAniCtrl_Human::CanParade", place: "oCAniCtrl_Human::CanParade", this: "anictrl", args: ["npc:0"], result: "bool" },
     { name: "oCAniCtrl_Human::StartParadeEffects", place: "oCAniCtrl_Human::StartParadeEffects", this: "anictrl", args: ["npc:0"], result: "void" },
+    // 0.9.58: the shots, the spells, the summoned creatures and the enemies. `this` is the AI of the arrow or the effect of the spell
+    // (lib/shots.js); `deep`: the characters whole, with their AIVAR. How an arrow of a character flies (the hero aims in the game), whom
+    // it and a spell hit, the hit itself
+    { name: "oCAIArrow::SetupAIVob", place: "oCAIArrow::SetupAIVob", this: "arrow", args: ["arrow", "self", "npc:1"], result: "void", deep: true, others: true },
+    { name: "oCAIArrow::CanThisCollideWith", place: "oCAIArrow::CanThisCollideWith", this: "arrow", args: ["npc:1"], result: "bool", question: true, deep: true },
+    { name: "oCAIArrow::ReportCollisionToAI", place: "oCAIArrow::ReportCollisionToAI", this: "arrow", args: ["report"], result: "void", deep: true },
+    { name: "oCVisualFX::CanThisCollideWith", place: "oCVisualFX::CanThisCollideWith", this: "effect", args: ["npc:1"], result: "bool", question: true, deep: true },
+    // the creature is there already: the original gives it to the hooks (`gives`)
+    { name: "oCSpawnManager::SummonNpc", place: "oCSpawnManager::SummonNpc", this: "spawnManager", args: ["int:0", "place:1", "float:4"], result: "void", gives: 5, deep: true },
+    // the hooks give the character, the game gets its number
+    { name: "oCNpc::GetNextEnemy", place: "oCNpc::GetNextEnemy", args: [], result: "npc", deep: true },
     { name: "oCNpc::Equip", place: "oCNpc::Equip", args: ["item:0"], result: "void", parts: ["oCNpc::EquipItem", "oCNpc::UnequipItem"] },
     { name: "oCNpc::EquipArmor", place: "oCNpc::EquipArmor", args: ["item:0"], result: "void", parts: ["oCNpc::EquipItem"] },
     { name: "oCNpc::EquipWeapon", place: "oCNpc::EquipWeapon", args: ["item:0"], result: "void", parts: ["oCNpc::EquipItem"] },
@@ -166,11 +181,11 @@ const FALLS = new Set(["oCNpc::ChangeAttribute", "oCNpc::DropUnconscious", "oCNp
 const REACH = "oCNpc::GetFightRange", FIGHT_RANGE = "oCNpc::SetFightRange";
 const SAVES = new Set(["CGameManager::Write_Savegame", "oCSavegameManager::SetAndWriteSavegame"]);
 
-function createHooks({ union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null }) {
+function createHooks({ shots = null, union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null }) {
     const { functions, fields, calls = {}, objects: layouts = {} } = SITES[gothic] || { functions: {}, fields: {} };
     // a __fastcall (the object in ECX, the first argument in EDX) needs union.callFast
     const canFast = union.version >= 6 && typeof union.callFast === "function";
-    const sites = CALLS.filter(c => functions[c.name] !== undefined && (functions[c.name][3] !== 1 || canFast))
+    const sites = CALLS.filter(c => functions[c.name] !== undefined && (c.this !== "arrow" && c.this !== "effect" || shots !== null && shots.known()) && (functions[c.name][3] !== 1 || canFast))
         .map(c => ({ ...c, address: functions[c.name][0], places: functions[c.name][1], fast: functions[c.name][3] === 1, on: false, used: 0 }))
         // a function with fewer arguments in this game (oCGame::Pause of Gothic 1 has none) gets only as many as it has
         .map(s => s.args !== undefined && !s.fast && s.args.length > s.places ? { ...s, args: s.args.slice(0, s.places) } : s);
@@ -182,6 +197,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     // EquipArmor and AddItemEffects), but not the same place again
     const running = new Set();
     const DEEPEST = 8;
+    const SENSES = 3000, LOOKS_AT = 16;                      // cm, characters: among whom one looks for its next enemy
     const QUESTIONS = 120;                                  // in a frame, for each place
     const QUESTION_MS = 250;                                 // how long an answer to a question holds
     const OWN_MS = 2000;                                     // the same for a question about the character alone (IsMonster)
@@ -292,6 +308,13 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             backs.push(given => { given[n] = textOf(p); });
             return p;
         }
+        if (what === "place") {
+            const p = keep(`${key} place ${rest}`, 0x10);
+            for (let i = 0; i < 3; ++i) union.u32(p + i * 4, floatBits(args[Number(rest)  + i]));
+            return p;
+        }
+        if (what === "arrow") return shot.vob;
+        if (what === "report") return shots.report(key, [1, 2, 3].map(i => Number(args[i]) || 0), shot.vob, ptrOf(args[4]));
         if (what === "msg") return message(rest, key, args, ptrOf, self);
         if (what === "damage") {
             const C = "oSDamageDescriptor", p = keep(`${key} damage`, (layouts[C] || { size: 0x100 }).size);
@@ -381,6 +404,17 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             });
             return p;
         }
+        if (kind === "arrow") {
+            // SetupAIVob: {the arrow, the target, its velocity}; the others: {its name, ..., the target}
+            const setup = s.name === SHOOT, at = s.name === HIT ? [1, 2, 3].map(i => Number(args[i]) || 0) : [self.x, self.y + HAND, self.z];
+            const target = args[setup ? 1 : args.length - 1], a = self.rotation * Math.PI / 180;
+            const way = setup ? [2, 3, 4].map(i => Number(args[i]) || 0) : [Math.cos(a) * SPEED, 0, Math.sin(a) * SPEED];
+            shot = shots.arrow(s.name, setup ? args[0] : { instance: String(args[0]), count: 1 }, at, way, selfPtr, ptrOf(target));
+            if (shot === null) return 0;
+            shots.moves(shot.vob);
+            return shot.ai;
+        }
+        if (kind === "effect") return shots.spellEffect(s.address, String(args[0]), selfPtr, ptrOf(self.target));
         if (kind === "mob") return mobOf(s, args);
         if (kind === "anictrl") return objects.ctrlOf(selfPtr);
         return objects.engineObject ? objects.engineObject(kind) : 0;
@@ -413,7 +447,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     const howOf = s => s.fast ? { args: Math.max(0, s.places - 1), fastcall: true } : { args: s.places };
     const givenOf = (s, a) => s.fast && s.places === 0 ? a.slice(0, 1) : a;
     /// the character of the call has to be there
-    const needsCharacter = s => s.this === undefined || s.this === "spell" || s.this === "trigger" || s.this === "anictrl" || s.args.includes("self");
+    const needsCharacter = s => s.this === undefined || s.this === "spell" || s.this === "trigger" || s.this === "anictrl" || s.this === "arrow" || s.this === "effect" || s.args.includes("self");
 
     /// before the plugins: their hooks call these answers as the original
     function define() {
@@ -524,6 +558,9 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             if (mine) { ownHit = null; return 0; }
         }
         if (s.name === "oCNpc::OnDamage_Hit") return hitPlace(s, self, args, original);
+        if (s.others === true && isCharacter(self) && self.isPlayer === true) return undefined;
+        if (s.name === SHOOT) return shootPlace(s, self, args, original);
+        if (s.name === HIT) return arrowHitPlace(s, self, args, original);
         const r = fromPlaceOf(s, self, args, original);
         // the game answers oCNpc::CanUse itself (no hook, or the hooks are skipped): a no only for the numbers of a mod is a yes
         if (r === undefined && s.name === "oCNpc::CanUse" && onlyOwnConditions(self, args[0]) && (original(Array.from(args)) | 0) === 0) return 1;
@@ -531,6 +568,33 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
         const failed = beasts === null ? undefined : s.name === "oCNpc::EV_RemoveWeapon" ? beasts.removeFailed : s.name === "oCNpc::EV_DrawWeapon" ? beasts.drawFailed : undefined;
         if (failed !== undefined && beasts.isBeast(self) && ((r === undefined ? original(Array.from(args)) : r) | 0) === 0 && failed(self)) return 1;
         return r;
+    }
+    /// oCAIArrow::SetupAIVob: the original gives the arrow its velocity, a hook its own one (zCRigidBody::SetVelocity) or takes its weight. The
+    /// game shoots it so after the hooks
+    let shot = null, told = 0;
+    const SHOOT = "oCAIArrow::SetupAIVob", HIT = "oCAIArrow::ReportCollisionToAI", HAND = 130, SPEED = 3000, SLOWEST = 100;
+    function shootPlace(s, self, args, original) {
+        shot = null;
+        const r = fromPlaceOf(s, self, args, () => 1);
+        if (r === undefined || shot === null) return undefined;
+        const way = shots.velocity(shot.body), falls = shots.falls(shot.body), given = Array.from(args);
+        if (way.every(Number.isFinite) && Math.hypot(...way) >= SLOWEST) {
+            // a hook aims at the place of the target: in the original that is the middle of a character, here its feet
+            const t = args[1], flat = Math.hypot(way[0], way[2]);
+            if (isCharacter(t) && flat > 1 && way.some((v, i) => v !== args[2 + i])) way[1] += objects.heightOf(objects.npcObject(t)) / 2 * flat / Math.max(100, Math.hypot(t.x - self.x, t.z - self.z));
+            way.forEach((v, i) => { given[2 + i] = v; });
+        }
+        given[5] = falls ? 1 : 0;
+        if ((!falls || given.some((v, i) => i > 1 && i < 5 && v !== args[i])) && told < 20) { ++told; log(`[shot] ${self.name || self.instance} shoots ${falls ? "" : "straight "}with ${Math.round(Math.hypot(...given.slice(2, 5)))} cm/s, a plugin wants it so`); }
+        original(given);
+        return 1;
+    }
+    /// oCAIArrow::ReportCollisionToAI: the game does its hit, the hooks see an arrow that has met something. 0 for the game: its way is over
+    function arrowHitPlace(s, self, args, original) {
+        shot = null;
+        const r = fromPlaceOf(s, self, args, (...a) => { const done = original(...a); if (shot !== null) shots.landed(shot, isCharacter(args[4])); return done; });
+        if (r === undefined || shot === null) return undefined;
+        return shots.isStill(shot.vob) ? 0 : 1;
     }
     /// oCNpc::OnDamage_Hit: a hook that takes the health itself (New Balance) does not call the original. The game learned nothing of the hit
     /// then: no stumble, no blood, no sound, no words of the others. So the game does its hit after it, without its loss of health
@@ -556,6 +620,37 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
         if (value > 0) ownHit = { id: self.id, value };
         return value;
     }
+    /// oCNpc::OnDamage called by a plugin: a blow of its own, the game knows nothing of it. The original takes the health in
+    /// oCNpc::OnDamage_Hit (with its hooks), then the character falls or feels it
+    let blows = 0, toldBlows = 0;
+    function blow(victim, damage) {
+        const c = objects.character(victim), C = "oSDamageDescriptor";
+        if (!isCharacter(c) || c.dead === true || damage === 0 || layouts[C] === undefined || blows >= 4) return 0;
+        const attacker = union.u32(damage + layouts[C].pNpcAttacker), by = objects.character(attacker), s = byName.get("oCNpc::OnDamage_Hit");
+        const spares = layouts[C].bDamageDontKill !== undefined && union.u32(damage + layouts[C].bDamageDontKill) !== 0;
+        ++blows;
+        const outer = objects.hit(isCharacter(by) ? { victim: c, by, spares } : null), before = c.health, waits = pending;
+        pending = null;
+        try {
+            objects.collectOf(victim);
+            objects.repaint(c, true);
+            if (s !== undefined && s.on) guarded(s.name, 0, () => callOf(s, victim, [damage]));
+            else {
+                let sum = 0;
+                for (let i = 0; i < DAMAGES; ++i) { const d = union.i32(damage + layouts[C].aryDamage + i * 4); if (d > 0) { const p = objects.protectionOf(victim, i); sum += p < 0 ? 0 : Math.max(0, d - p); } }
+                if (sum > 0) objects.takeHealth(victim, sum, spares, attacker);
+            }
+            objects.collectOf(victim);
+        } finally {
+            pending = waits;
+            objects.hit(outer);
+            --blows;
+        }
+        if (c.health < before && isCharacter(by) && c.isPlayer !== true && c.dead !== true && c.unconscious !== true) objects.tell("UNION_SINGLE_PERC", by, c, PERC_DAMAGE);
+        if (toldBlows < 40) { ++toldBlows; log(`[hit] a plugin hits ${c.isPlayer === true ? "the hero" : c.name || c.instance}: health ${before} -> ${c.health}${c.dead === true ? ", dead" : ""}`); }
+        return 0;
+    }
+    const PERC_DAMAGE = 8;                                   // PERC_ASSESSDAMAGE
     function fromPlaceOf(s, self, args, original) {
         if (!s.on || running.has(s) || running.size >= DEEPEST || (needsCharacter(s) && !isCharacter(self))) return undefined;
         // while a world is being loaded there is no hero yet, and this hook asks him (it would be turned off after its faults)
@@ -566,8 +661,10 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
         if (s.near && isCharacter(self) && self.isPlayer !== true && (far(self) || spent >= BUDGET)) { ++skipped; return undefined; }
         let question = null;
         if (s.question) {
-            const who = c => isCharacter(c) ? (c.serial === undefined ? c.id : c.serial) : "-";
-            question = `${s.address} ${who(self)} ${s.args.map(a => who(args[Number(a.split(":")[1])])).join(" ")}`;
+            // of an arrow and a spell also the name and the target: the same two may meet with another one
+            const who = c => isCharacter(c) ? (c.serial === undefined ? c.id : c.serial) : typeof c === "string" ? c : "-";
+            const asks = s.this === "arrow" || s.this === "effect" ? args : s.args.map(a => args[Number(a.split(":")[1])]);
+            question = `${s.address} ${who(self)} ${asks.map(who).join(" ")}`;
             const known = answered.get(question);
             if (known !== undefined && clock() - known.at <= (s.args.length === 0 ? OWN_MS : QUESTION_MS)) return known.r;
             if (s.asked >= QUESTIONS) return undefined;
@@ -594,10 +691,12 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             const painted = [], characters = [];
             // the hero whole, with his AIVAR: the hooks of the items read the values of a mod there (New Balance: AIVAR 92, the stamina,
             // a condition of its armors)
-            const paint = c => { const p = objects.paint(c, c.isPlayer === true); painted.push(p); characters.push(c); return p; };
+            const paint = c => { const p = objects.paint(c, s.deep === true || c.isPlayer === true); painted.push(p); characters.push(c); return p; };
             const ptrOf = c => isCharacter(c) ? paint(c) : 0;
             const backs = [];
             const selfPtr = isCharacter(self) ? paint(self) : 0;
+            // who is around a character that looks for its next enemy
+            if (s.result === "npc") painted.push(...objects.listAround(selfPtr, SENSES, true, LOOKS_AT));
             const thisPtr = thisOf(s, self, selfPtr, args, ptrOf, backs);
             if (thisPtr === 0) return undefined;
             const kinds = s.args.map(a => a.split(":"));
@@ -620,6 +719,8 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
                     let r = original(given) | 0;
                     if (r === 0 && s.name === "oCNpc::CanUse") r = onlyOwnConditions(self, given[0]) ? 1 : 0;
                     if (backs.after) backs.after(r);
+                    if (s.gives !== undefined) return ptrOf(args[s.gives]);
+                    if (s.result === "npc") return ptrOf(objects.byNumber(r));
                     return r;
                 } finally {
                     running.delete(s);
@@ -678,6 +779,8 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             // a message of the AI that the hook has done itself: its own animations of the model of the old engine are not here, the
             // game plays its own, and its result tells whether the message is over
             if (s.often && !call.ran) { call.ran = true; call.result = run(all) >>> 0; return call.result | 0; }
+            if (s.gives !== undefined) return 1;
+            if (s.result === "npc") return objects.numberOf(objects.character(r >>> 0));
             if (s.result === "void") return call.ran ? call.result | 0 : 0;
             return s.result === "bool" ? (r !== 0 ? 1 : 0) : r | 0;
         });
@@ -806,7 +909,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     }
 
     return {
-        define, refresh, stop, isServed, loading, key, nextFrame, turns,
+        define, blow, refresh, stop, isServed, loading, key, nextFrame, turns,
         /// the armor that the hero wears, for Mdl_SetVisualBody (lib/armor.js)
         armor,
         /// {name, on, used} of every place

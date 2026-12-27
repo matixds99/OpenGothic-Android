@@ -28,7 +28,7 @@ const VisualFx* VisualFxDefinitions::get(std::string_view name) {
   ret.first->second.reset(new VisualFx(*def,*vm,name));
 
   auto& vfx = *ret.first->second;
-  vfx.dbgName = name.data();
+  vfx.dbgName = ret.first->first.c_str();   // the key stays in the map, the caller's text does not
 
   return &vfx;
   }

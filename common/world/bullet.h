@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 
 #include "physics/dynamicworld.h"
 
@@ -30,6 +31,8 @@ class Bullet final : public DynamicWorld::BulletCallback {
 
     void     setDirection (const Tempest::Vec3& dir);
     void     setTargetRange(float tgRange);
+    auto     direction() const -> Tempest::Vec3;      // cm/ms
+    void     setWeightless(bool w);                   // it flies straight on, as a spell
 
     void     setView      (MeshObjects::Mesh&&   m);
     void     setView      (Effect&& p);
@@ -68,6 +71,8 @@ class Bullet final : public DynamicWorld::BulletCallback {
     DynamicWorld::BulletBody* obj=nullptr;
     World*                    wrld=nullptr;
     Npc*                      ow=nullptr;
+    size_t                    itmCls=size_t(-1);
+    uint32_t                  tgUid=0;               // whom it was shot at, 0: nobody
 
     DamageCalculator::Damage  dmg        = {};
     float                     hitCh      = 1.f;
@@ -80,5 +85,9 @@ class Bullet final : public DynamicWorld::BulletCallback {
     Flg                       flg=NoFlags;
 
     void updateMatrix();
+    Npc* target() const;
+    void hitLand(zenkit::MaterialGroup matId);
+    void hitNpc (Npc& npc);
+    void report (Npc* npc, const std::function<void()>& hit);
   };
 
