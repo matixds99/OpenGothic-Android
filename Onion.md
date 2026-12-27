@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.86** (27.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.87** (27.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -494,6 +494,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 27.12.2026 | 0.9.87 (zip) | ognik z amuletu ma zasady przywoływania z moda `nb-wisp` (jeden na sesję, wraca po wczytaniu, śmierci i przemianie), Shift+F5 i zakładka *Ognik*; razem z płomykiem `Union_Ognik` na jednym skrócie | testy i prawdziwa `UNION_ABI.DLL`; w grze jeszcze nie |
 | 27.12.2026 | 0.9.86 (nowy APK) | klawiatura szukania w `Union_Adv_Inventory` miała ikony „użyj” zamiast liter: klawisze były rysowane jak przyciski ekwipunku (`Controls::itemButtons`) | testy; w grze jeszcze nie |
 | 27.12.2026 | 0.9.86 (zip; wygląd: + APK) | 0.9.85 zgodnie z zasadami: zatrzymanie moda zdejmuje ozdoby z modeli (`ModEffects::decor`), zmiana świata i „założone” bez nazw funkcji wtyczki, ognik tylko w modyfikacji z talentami `WISPSKILL` | testy; zmiana świata, `ITEM_ACTIVE` i `Ext_PutInSlot` na prawdziwej `UNION_ABI.DLL`; w grze jeszcze nie |
 | 27.12.2026 | 0.9.85 (zip; wygląd hełmu i trofeum: + APK) | zmiana świata z run (`oCGame::TriggerChangeLevel`), hełmy, trofea i artefakty (`lib/worn.js`), przyciski modów w edytorze układu, ognik `WISP_DETECTOR` zbiera (`lib/summonedwisp.js`), funkcje DLL wołane bez bohatera nie wyłączają się (log 0.9.83: `EXT_PUTINSLOT`); C++: most `npc.setDecor` | testy; zmiana świata, `Ext_PutInSlot` i wołanie bez bohatera także na prawdziwej `UNION_ABI.DLL`; w grze jeszcze nie |

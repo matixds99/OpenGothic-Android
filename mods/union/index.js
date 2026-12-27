@@ -35,6 +35,7 @@ const { createPatchRules } = require("./lib/patchrules.js");
 const { createCamera } = require("./lib/camera.js");
 const { quickLoops } = require("./lib/looptime.js");
 const { createHotkeys } = require("./lib/hotkeys.js");
+const { combinationOf } = require("./lib/keynames.js");
 const { createWindows } = require("./lib/windows.js");
 const { createMenuPage } = require("./lib/menupage.js");
 const ADDONS = ["rules", "hackchest", "quickloot", "markitems", "miscutils", "torch", "speech"].flatMap(n => require(`./lib/addons/${n}.js`));
@@ -554,6 +555,53 @@ const wornFocus = typeof focus === "undefined" ? null : worn === null ? focus : 
 /// the wisp of the scripts, which a plugin leads (lib/summonedwisp.js)
 const summonedWisp = typeof npcs === "undefined" || typeof items === "undefined" || typeof scripts === "undefined" ? null : createSummonedWisp({
     game: { items, npcs }, hero, variable: number, humans: firstCreature, exists: name => scripts.symbol(name) !== null, say: t => screen.print(t), language: () => language, fetch: fetched, log: t => console.log(t) });
+const wispIsHere = () => summonedWisp !== null && runtime !== null && inWorld !== "" && summonedWisp.known();
+/// The key of the plugin for it. The plugin does not get it: it would call a wisp of its own, for which it has not all of the engine here
+function isWispKey(key) {
+    if (!wispIsHere()) return false;
+    const own = runtime.options.find("KEYS", "KEY_SUMMON_WISP"), keys = combinationOf(own === undefined || own === null ? "LSHIFT + F5" : own);
+    if (keys === null || dikOf(key) !== keys[keys.length - 1]) return false;
+    return [["Shift", [0x2A, 0x36]], ["Control", [0x1D, 0x9D]], ["Alt", [0x38, 0xB8]]].every(([name, codes]) => input.isDown(name) === keys.slice(0, -1).some(k => codes.includes(k)));
+}
+/// The wisp of the amulet and the one of Union_Ognik may be there together, and both have Shift+F5: they are called and sent away together then.
+/// Each has a switch of its own on the page of its plugin and in the tab
+const bothWisps = () => wisp !== null && wispIsHere();
+const anyWisp = () => wisp !== null && wisp.isCalled() || wispIsHere() && summonedWisp.isCalled();
+function callWisps(on) {
+    const h = hero();
+    if (h === null || h.dead || h.unconscious || h.talking) return;
+    if (wisp !== null && wisp.isCalled() !== on) wisp.call(on);
+    // without the amulet the other one comes alone
+    if (wispIsHere() && summonedWisp.isCalled() !== on && (!on || wisp === null || summonedWisp.state().needs === "")) summonedWisp.call(on);
+}
+/// the tab of the wisps in the menu of the mods, only in a game that has the one of the amulet
+let wispTab = "";
+function showWispTab() {
+    if (typeof ui === "undefined") return;
+    const title = wispIsHere() ? summonedWisp.name() : "";
+    if (title === wispTab) return;
+    if (wispTab !== "") ui.removeTab(wispTab);
+    wispTab = title;
+    if (title !== "") ui.tab(title, () => {
+        if (!wispIsHere()) return;
+        const s = summonedWisp.state(), high = ui.fontSize() * 2.5, pl = language === "pl";
+        ui.textWrapped(s.about);
+        ui.spacing();
+        if (s.needs !== "") ui.textColored("#d08040", s.needs);
+        ui.text(s.text);
+        if (ui.button(s.button, -1, high)) summonedWisp.call(!s.on);
+        if (wisp !== null) {
+            const on = wisp.isCalled(), any = anyWisp();
+            ui.spacing();
+            ui.text(pl ? `Płomyk (Union_Ognik): ${on ? "przywołany" : "odesłany"}` : `The flame (Union_Ognik): ${on ? "called" : "sent away"}`);
+            if (ui.button(pl ? (on ? "Odeślij płomyk" : "Przywołaj płomyk") : on ? "Send the flame away" : "Call the flame", -1, high)) wisp.call(!on);
+            ui.spacing();
+            if (ui.button(pl ? (any ? "Odeślij oba" : "Przywołaj oba") : any ? "Send both away" : "Call both", -1, high)) callWisps(!any);
+        }
+        ui.spacing();
+        ui.textDisabled("Shift+F5, ognik [on|off]");
+    });
+}
 const wispRows = name => summonedWisp === null || runtime === null || inWorld === "" || name.toUpperCase() !== "UNION_ABI.DLL" || !summonedWisp.known() ? [] :
     [{ id: "summoned wisp", type: "switch", ...summonedWisp.row(), value: summonedWisp.isCalled(), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }];
 
@@ -797,7 +845,7 @@ function frame(dt) {
         if (falls !== null) falls.enter();
         for (const m of Object.values(made)) { m.enter(); if (m.apply) m.apply(); }
         if (worn !== null) worn.enter();
-        if (summonedWisp !== null) summonedWisp.enter();
+        if (summonedWisp !== null) { summonedWisp.enter(); showWispTab(); }
         runtime.leave(name !== "");
         runtime.setGame(true);
         if (name !== "") {
@@ -883,10 +931,12 @@ events.on("menu:open", e => {
 
 events.on("key:down", ({ key }) => {
     if (key === "Escape" && hotkeys !== null && hotkeys.close()) return;
+    const flame = wisp !== null && key === "F5" && input.isDown("Shift");
+    if (isWispKey(key)) { if (flame) callWisps(!anyWisp()); else summonedWisp.call(!summonedWisp.isCalled()); return; }
     if (runtime !== null && runtime.pointer.key(key)) return;
     // the keys of the plugins (CGameManager::HandleEvent, oCGame::HandleEvent): a key that a hook has used is not a key of the mods
     if (runtime !== null && runtime.hooks.key(dikOf(key))) return;
-    if (wisp !== null && key === "F5" && input.isDown("Shift")) wisp.key();
+    if (flame) wisp.key();
     if (bar !== null && key === "H" && input.isDown("Shift")) bar.key();
     if (tools !== null) tools.key(key);
     if (key === "Z" && typeof touch !== "undefined" && touch.toggleSpeed && wantsSpeed()) touch.toggleSpeed();
@@ -921,9 +971,11 @@ events.on("combat:hit", e => {
 
 if (wisp !== null || summonedWisp !== null) {
     console.registerCommand("ognik", ({ args }) => {
-        const a = String(args[0] || "").toLowerCase(), one = wisp !== null ? wisp : runtime !== null && summonedWisp.known() ? summonedWisp : null;
-        if (one !== null) one.call(a === "on" || a === "1" ? true : a === "off" || a === "0" ? false : !one.isCalled());
-    }, "ognik [on|off] - the wisp of Union_Ognik, or the one of the amulet");
+        const a = String(args[0] || "").toLowerCase(), on = a === "on" || a === "1" ? true : a === "off" || a === "0" ? false : !anyWisp();
+        if (bothWisps()) callWisps(on);
+        else if (wisp !== null) wisp.call(on);
+        else if (wispIsHere()) summonedWisp.call(on);
+    }, "ognik [on|off] - the wisp of Union_Ognik and the one of the amulet");
 }
 
 console.registerCommand("union", () => report(), "the plugins of Union and what works of them");

@@ -5,6 +5,15 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.87: ognik z amuletu przywoływany jak w `nb-wisp`, razem z płomykiem
+
+Wystarczy zip. Sprawdzone w testach i z prawdziwą `UNION_ABI.DLL` poza grą, w grze jeszcze nie.
+
+- **Zasady z moda `nb-wisp`** są teraz w module (`lib/summonedwisp.js`), więc osobny zip nie jest potrzebny: pierwszy świat po włączeniu gry jest bez
+  ognika (także gdy ma go zapis), przywołany zostaje po wczytaniu i zmianie świata, wraca po śmierci i po przemianie bohatera, i zawsze jest tylko jeden.
+- **Przywołanie**: Shift+F5 (albo klawisz `KEY_SUMMON_WISP` z ustawień wtyczki), zakładka *Ognik* w menu modów, strona wtyczki w *Pluginy*, komenda `ognik`.
+- **Dwa ogniki naraz**: gdy jest też `Union_Ognik` (płomyk), skrót i komenda przywołują i odsyłają oba. Każdy ma też własny przełącznik.
+
 ### APK: litery na klawiaturze w ekwipunku
 
 Potrzebny jest nowy APK (`common/utils/androidinput.cpp`), moduł zostaje w wersji 0.9.86. Sprawdzone w testach, w grze jeszcze nie.

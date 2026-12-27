@@ -111,7 +111,7 @@ function wispGame({ skills = {}, things = [], amulet = true, guilds = [] } = {})
     let there = true;
     const near = (r, o) => things.filter(i => !i.body && Math.hypot(i.x - o.x, i.y - o.y, i.z - o.z) <= r && (!o.category || (o.category & i.category) !== 0)).map(i => ({ owned: false, count: 1, name: i.instance, ...i, index: things.indexOf(i) }));
     const items = { nearby: near, pickup(i, o) { assert.equal(o.fetched, true); things.splice(i, 1); return true; }, corpses: (r, u, o) => things.filter(i => i.body && Math.hypot(i.x - o.x, i.z - o.z) <= r), lootCorpse(id) { things.find(b => b.id === id).loot = []; return true; } };
-    const wisp = createSummonedWisp({ game: { items, npcs: { nearby: () => [...(there && w.valid ? [w] : []), ...guilds], spawn: () => { there = true; w.valid = true; return w; } } }, hero: () => h, variable: n => n.startsWith("WISPSKILL") && skills !== null ? skills[n.slice(9)] || 0 : null, humans: () => 22, exists: () => true, say: t => said.push(t), language: () => "pl" });
+    const wisp = createSummonedWisp({ game: { items, npcs: { nearby: () => [...(there && w.valid ? [w] : []), ...guilds], find: () => there && w.valid ? w : null, spawn: () => { there = true; w.valid = true; return w; } } }, hero: () => h, variable: n => n.startsWith("WISPSKILL") && skills !== null ? skills[n.slice(9)] || 0 : null, humans: () => 22, exists: () => true, say: t => said.push(t), language: () => "pl" });
     return { h, w, wisp, said, things, gone: () => { there = false; }, run(ms) { for (let i = 0; i < ms; i += 16) wisp.tick(16, true); } };
 }
 const thing = (instance, category, x, more) => ({ instance, category, x, y: 0, z: 0, ...more });
@@ -139,6 +139,41 @@ test("the wisp: the dead with the talent for it, the amulet, a hero who has gone
     const raven = wispGame({ skills: null, things: [thing("ITMI_GOLD", 1, 300)] }); raven.run(3000); assert.deepEqual([raven.things.length, raven.w.x, raven.wisp.known()], [1, 100, false], "the wisp of the original is led by its scripts");
     const poor = wispGame({ amulet: false }); poor.gone(); poor.wisp.call(true); assert.deepEqual(poor.said, ["Nie masz amuletu wędrującego ognika."]);
     const rich = wispGame(); rich.gone(); rich.wisp.call(true); assert.ok(rich.wisp.isCalled()); rich.wisp.call(false); assert.ok(!rich.wisp.isCalled());
+});
+
+/// a world with any number of wisps, as the savegames of New Balance had them
+function manyWisps({ amulet = true, wisps = 0 } = {}) {
+    let next = 1, all = [];
+    const said = [], h = { valid: true, instance: "PC_HERO", guild: 1, x: 0, y: 0, z: 0, rotation: 0, hasItem: n => amulet && n === "ITAM_ADDON_WISPDETECTORNEW" };
+    const add = (x = 100) => { const w = { id: next++, valid: true, dead: false, instance: "WISP_DETECTOR", name: "Wisp", guild: 30, x, y: 0, z: 0, setPuppet() { }, setRotation() { }, setPosition(px, py, pz) { Object.assign(this, { x: px, y: py, z: pz }); }, remove() { this.valid = false; all = all.filter(o => o !== this); } }; all.push(w); return w; };
+    for (let i = 0; i < wisps; ++i) add();
+    const npcs = { nearby: r => all.filter(w => Math.hypot(w.x - h.x, w.z - h.z) <= r), find: () => all[0] || null, spawn: (n, x) => add(x) };
+    const wisp = createSummonedWisp({ game: { npcs, items: { nearby: () => [], corpses: () => [] } }, hero: () => h, variable: n => n.startsWith("WISPSKILL") ? 0 : null, humans: () => 16, exists: () => true, say: t => said.push(t), language: () => "pl" });
+    const g = { h, wisp, said, add, get all() { return all; }, run(ms) { for (let i = 0; i < ms; i += 16) wisp.tick(16, true); }, world(list = 0) { all = []; for (let i = 0; i < list; ++i) add(); wisp.enter(); g.run(600); } };
+    return g;
+}
+
+test("the wisp lives for one session, and there is never more than one", () => {
+    const g = manyWisps();
+    g.world(4); assert.equal(g.all.length, 0, "the ones of the savegame are sent away"); assert.equal(g.wisp.state().on, false);
+    g.run(5000); assert.equal(g.all.length, 0, "nobody has called it");
+    g.wisp.call(true); assert.equal(g.all.length, 1); assert.deepEqual(g.said, ["Ognik przywołany"]);
+    g.world(3); assert.equal(g.all.length, 1, "one of them stays");
+    g.world(0); assert.equal(g.all.length, 0); g.run(2500); assert.equal(g.all.length, 1, "it goes along to another world");
+    g.add(); g.run(600); assert.equal(g.all.length, 1);
+    g.all[0].dead = true; g.run(5000); assert.deepEqual(g.all.map(w => w.dead), [false], "a dead one comes back");
+    const id = g.all[0].id; g.h.x = 50000; g.run(1200); assert.deepEqual([g.all.length, g.all[0].id, Math.abs(g.all[0].x - g.h.x) < 300], [1, id, true], "it follows a teleport");
+    g.wisp.call(false); g.run(9000); assert.equal(g.all.length, 0); g.world(2); assert.equal(g.all.length, 0);
+});
+
+test("the wisp is away while the hero is a creature, and needs the amulet", () => {
+    const g = manyWisps(); g.world(); g.wisp.call(true);
+    Object.assign(g.h, { guild: 25, instance: "WOLF" }); g.run(1200); assert.equal(g.all.length, 0); assert.equal(g.wisp.state().text, "Ognik: wróci po przemianie");
+    Object.assign(g.h, { guild: 1, instance: "PC_HERO" }); g.run(1200); assert.equal(g.all.length, 1);
+    g.wisp.call(false); Object.assign(g.h, { guild: 25, instance: "WOLF" }); g.wisp.call(true); assert.equal(g.said.at(-1), "Ognik przyjdzie po przemianie"); assert.equal(g.all.length, 0);
+    Object.assign(g.h, { guild: 1, instance: "PC_HERO" }); g.run(1200); assert.equal(g.all.length, 1);
+    const poor = manyWisps({ amulet: false }); poor.world(); poor.wisp.call(true); poor.run(9000); assert.equal(poor.all.length, 0);
+    assert.equal(poor.wisp.state().needs, "Potrzebny amulet wędrującego ognika."); assert.equal(poor.wisp.isCalled(), false);
 });
 
 test("the editor of the buttons gets all of them, each in its place", () => {
