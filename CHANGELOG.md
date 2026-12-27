@@ -5,6 +5,13 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.88: jeden ognik naraz
+
+Wystarczy zip. Sprawdzone w testach i z prawdziwymi wtyczkami poza grą, w grze jeszcze nie.
+
+- **Ognik z amuletu albo płomyk** (`Union_Ognik`), nigdy oba: przywołanie jednego odsyła drugiego. Przycisk „Przywołaj oba” z 0.9.87 zniknął.
+- **Shift+F5** i komenda `ognik` przywołują tego, który był wybrany ostatnio (na początku ognika z amuletu, a bez amuletu płomyk).
+
 ### 0.9.87: ognik z amuletu przywoływany jak w `nb-wisp`, razem z płomykiem
 
 Wystarczy zip. Sprawdzone w testach i z prawdziwą `UNION_ABI.DLL` poza grą, w grze jeszcze nie.
