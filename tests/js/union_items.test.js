@@ -67,7 +67,7 @@ test("the fields of an item that the hero does not have", () => {
 for (const gothic of ["G2", "G1"]) test(`oCWorld::CreateVob gives the item with its fields, ${gothic}`, () => {
     const g = game(gothic), words = new Map(), texts = new Map(), at = new Map();
     let next = 0x20000000;
-    const union = { version: 5, u32: (a, v) => v === undefined ? words.get(a) || 0 : void words.set(a, v >>> 0), i32: a => (words.get(a) || 0) | 0, f32() { }, alloc(n) { const a = next; next += (n + 15) & ~15; return a; }, free() { }, define: (a, how, fn) => at.set(a, fn), call: () => 0, allow() { } };
+    const union = { version: 5, u32: (a, v) => v === undefined ? words.get(a) || 0 : void words.set(a, v >>> 0), i32: a => (words.get(a) || 0) | 0, ints: (a, n) => Array.from({ length: n }, (_, i) => (words.get(a + i * 4) || 0) | 0), f32() { }, alloc(n) { const a = next; next += (n + 15) & ~15; return a; }, free() { }, define: (a, how, fn) => at.set(a, fn), call: () => 0, allow() { } };
     const objects = createObjects({ itemData: g.data, setText: (p, t) => texts.set(p, t), makeText: (p, t) => texts.set(p, t), textOf: p => texts.get(p) || "", union, gothic, game: {},
         engine: require("../../mods/union/lib/engines.js")[gothic] || { npc: { size: 0x9B0, aiVarCount: 100 }, view: { functions: {} } }, symbol: n => g.symbol(n), weaponMode: () => 0, log() { }, sound: null, nameOf: i => { const s = g.symbol(i); return s === null ? "" : s.name; } });
     objects.define();
@@ -102,7 +102,7 @@ test("many new items at once: the ones that take too long get their fields in th
     let next = 0x20000000, clock = 0;
     Date.now = () => clock;
     try {
-        const union = { version: 5, u32: (a, v) => v === undefined ? words.get(a) || 0 : void words.set(a, v >>> 0), i32: a => (words.get(a) || 0) | 0, f32() { }, alloc(n) { const a = next; next += (n + 15) & ~15; return a; }, free() { }, str: () => "", allow() { }, define: (a, how, fn) => at.set(a, fn) };
+        const union = { version: 5, u32: (a, v) => v === undefined ? words.get(a) || 0 : void words.set(a, v >>> 0), i32: a => (words.get(a) || 0) | 0, ints: (a, n) => Array.from({ length: n }, (_, i) => (words.get(a + i * 4) || 0) | 0), f32() { }, alloc(n) { const a = next; next += (n + 15) & ~15; return a; }, free() { }, str: () => "", allow() { }, define: (a, how, fn) => at.set(a, fn) };
         const known = new Set();
         const itemData = { has: i => known.has(i), of(i) { if (!known.has(i)) { known.add(i); clock += 100; } return { instance: `ITEM${i}`, fields: [{ at: 0, text: null, number: i }, { at: 4, text: `name ${i}`, number: 0 }] }; } };
         const objects = createObjects({ itemData, setText: (p, t) => texts.set(p, t), makeText: (p, t) => texts.set(p, t), textOf: p => texts.get(p) || "", union, gothic: "G2", game: {},

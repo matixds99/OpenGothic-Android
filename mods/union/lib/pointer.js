@@ -61,7 +61,7 @@ function createPointer({ union, display, views, busy = () => false, opened = () 
     /// only with a window of the plugin on the screen: a plugin shows the mouse of Windows for other things too (the window of the game is
     /// not in the front), and the controls of the game must not be gone then
     // `opened`: a window that is used with keys is open (lib/windows.js); `busy`: a big window of a plugin while the hero uses a mob (the menus of alchemy, of the runes): the hero cannot walk then, the finger is for the window
-    const shown = () => views.hasCursor() || (views.hasWindow() && ((typeof union.cursorShown === "function" && union.cursorShown()) || busy() || opened()));
+    const shown = () => views.hasCursor() || (((typeof union.cursorShown === "function" && union.cursorShown()) || busy() || opened()) && views.hasWindow());
 
     function moveTo(x, y) {
         const s = display.size();
@@ -114,13 +114,15 @@ function createPointer({ union, display, views, busy = () => false, opened = () 
         /// a plugin has asked for the key while it was down
         isAsked: key => told.has(key),
         isOn: () => on,
+        /// a key or a finger is on its way to the plugins, or their window has the mouse
+        wants: () => on || down.size > 0 || fresh.size > 0 || toggled.size > 0 || waiting.length > 0 || from !== null || closing > 0,
         busy: () => busy(),
         /// zCInput::GetMousePos: the move of the mouse since the last question, in pixels
         move() { const m = [moveX, moveY]; moveX = moveY = 0; return m; },
         /// for the log: a window of a plugin covers the screen, and what has the mouse
         state() {
             const big = views.hasWindow();
-            return { big, text: big ? `${views.describe()}; the cursor of the plugin: ${views.hasCursor() ? "yes" : "no"}, the mouse of Windows: ${typeof union.cursorShown === "function" ? (union.cursorShown() ? "shown" : "hidden") : "unknown"}` : "" };
+            return { big, text: () => big ? `${views.describe()}; the cursor of the plugin: ${views.hasCursor() ? "yes" : "no"}, the mouse of Windows: ${typeof union.cursorShown === "function" ? (union.cursorShown() ? "shown" : "hidden") : "unknown"}` : "" };
         },
         /// after a frame of the plugins. A key is down for one of their frames, then up for one
         next() {

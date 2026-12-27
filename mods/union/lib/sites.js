@@ -60,6 +60,7 @@ exports.G2 = {
         "oCNpc::OnDamage_Hit": [0x666610, 1, "(oCNpc::oSDamageDescriptor &)"],
         "oCNpc::OnDamage_Anim": [0x675BD0, 1, "(oCNpc::oSDamageDescriptor &)"],
         "oCNpc::OnDamage_Events": [0x67ABE0, 1, "(oCNpc::oSDamageDescriptor &)"],
+        "oCNpc::OnDamage_Sound": [0x67A8A0, 1, "(oCNpc::oSDamageDescriptor &)"],
         "oCNpc::DropUnconscious": [0x735EB0, 2, "(float,oCNpc *)"],
         "oCNpc::CreateFallDamage": [0x681DA0, 1, "(float)"],
         "oCSpell::Invest": [0x4850D0, 0, "(void)"],
@@ -145,7 +146,7 @@ exports.G2 = {
         "oCVob::SearchNpcPosition": [0x77C860, 1, "(zVEC3 &)"],
     },
     // a CALL of the function in the program: a plugin may change the calls and not the begin of the function
-    calls: { "oCNpc::AssessPlayer_S": 0x75E13D, "oCNpc::AssessEnemy_S": 0x75E151, "oCNpc::AssessBody_S": 0x75E177, "oCNpc::SetFightRangeBase": 0x6A5528, "oCNpc::SetFightRangeFist": 0x6AAB48, "oCNpc::SetFightRangeG": 0x6A554D, "oCSpawnManager::CheckInsertNpc": 0x777BA7 },
+    calls: { "oCNpc::AssessPlayer_S": 0x75E13D, "oCNpc::AssessEnemy_S": 0x75E151, "oCNpc::AssessBody_S": 0x75E177, "oCNpc::SetFightRangeBase": 0x6A5528, "oCNpc::SetFightRangeFist": 0x6AAB48, "oCNpc::SetFightRangeG": 0x6A554D, "oCSpawnManager::CheckInsertNpc": 0x777BA7, "oCNpc::OnDamage_Sound": 0x6665D0 },
     fields: { oCGame_load_screen: 0x80, oCInformationManager_Info: 0x28, zFILE_FILE_dir: 0x10, zFILE_FILE_drive: 0x24, zFILE_FILE_filename: 0x38, zFILE_FILE_ext: 0x4C, zFILE_FILE_complete_path: 0x60, zFILE_FILE_complete_directory: 0x74, zFILE_FILE_error: 0x88, zFILE_FILE_file_handle: 0x8C, zFILE_FILE_file_mode: 0x90, zFILE_VDFS_vdfHandle: 0x2A0C, zFILE_FILE_size: 0x1BC, zFILE_VDFS_size: 0x2A34 },
     // class: {vtable, size, the places of the fields}
     objects: {
@@ -264,6 +265,7 @@ exports.G1 = {
         "oCNpc::OnDamage_Hit": [0x731410, 1, "(oCNpc::oSDamageDescriptor &)"],
         "oCNpc::OnDamage_Anim": [0x741990, 1, "(oCNpc::oSDamageDescriptor &)"],
         "oCNpc::OnDamage_Events": [0x746950, 1, "(oCNpc::oSDamageDescriptor &)"],
+        "oCNpc::OnDamage_Sound": [0x746660, 1, "(oCNpc::oSDamageDescriptor &)"],
         "oCNpc::DropUnconscious": [0x692C10, 2, "(float,oCNpc *)"],
         "oCNpc::CreateFallDamage": [0x74C7F0, 1, "(float)"],
         "oCSpell::Invest": [0x47CD40, 0, "(void)"],

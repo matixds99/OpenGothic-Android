@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.92: mniej pracy wtyczek na klatkę, krzyk trafionych przez wtyczkę
+
+**Wystarczy zip** (na APK z 0.9.91; na starszym nie działają zamki skrzyń). Sprawdzone w testach i z prawdziwą `UNION_ABI.DLL` w udawanym
+świecie na komputerze. Czas, temperatura i bateria na telefonie nie są jeszcze zmierzone.
+
+- **Szybkość:** pętla wtyczek zabiera na komputerze ok. 1,5–1,8 ms na klatkę zamiast 3,1–3,2 ms (20 postaci w pobliżu, 6000 klatek).
+- **Spokojny rytm** (`lib/rhythm.js`): gdy nic się nie dzieje, wtyczki pracują ok. 30 razy na sekundę zamiast 60. Pełne tempo wraca od razu
+  w walce, przy oknach i klawiszach wtyczek, przy lecących czarach i gdy ich obraz się zmienia. `[Union] bSavePower=0` wyłącza ten rytm.
+- **Mniej powtórzeń:** ustawienia czytane co klatkę są sprawdzane 2 razy na sekundę, przyciski na ekranie co 50 ms, a stałe części postaci zapisywane raz.
+- **Nowy hak `oCNpc::OnDamage_Sound`:** postać trafiona przez samą wtyczkę (jej czary, strumienie, obrażenia obszarowe) wreszcie krzyczy
+  (`SVM_<głos>_AARGH`). Przy strumieniu ognia New Balance krzyczy co kilka trafień, tak jak decyduje wtyczka.
+
 ### 0.9.91: zamki skrzyń siłą, runą i zręcznością, kamera przy runie teleportu
 
 **Potrzebny nowy APK i zip.** Sam zip naprawia kamerę. Sprawdzone w testach i z prawdziwą `UNION_ABI.DLL` w udawanym świecie, w grze jeszcze nie.

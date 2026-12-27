@@ -38,6 +38,7 @@ const { createCamera } = require("./lib/camera.js");
 const { quickLoops } = require("./lib/looptime.js");
 const { createHotkeys } = require("./lib/hotkeys.js");
 const { createLocks, lockScript } = require("./lib/locks.js");
+const { createRhythm, SHORTEST } = require("./lib/rhythm.js");
 const { combinationOf } = require("./lib/keynames.js");
 const { createWindows } = require("./lib/windows.js");
 const { createMenuPage } = require("./lib/menupage.js");
@@ -163,14 +164,14 @@ function lookForFailures() {
 }
 
 /// an event for all plugins; the ones without a function for it are not asked again
-function send(id) {
+function send(id, people = true) {
     for (const p of plugins) {
         if (!p.loaded || p.broken || p.silent.has(id)) continue;
         try {
             const drawn = runtime.views.count, acts = runtime.acts();
             asking = p.name;
             runtime.views.by(p.name);
-            runtime.symbols.pull();
+            runtime.symbols.pull(people);
             const patches = union.event(p.name, id);
             runtime.symbols.push();
             lookForFailures();
@@ -202,6 +203,7 @@ function setSetting(id, value) {
     if (old !== undefined) delete all[old];
     if (value !== undefined) all[id] = value;
     optionsChanged = true;
+    wantedKeys.clear();
     if (runtime !== null) runtime.options.changed(id);
     storage.set("settings", all);
     storage.save();
@@ -470,7 +472,11 @@ events.on("world:change", () => statusBars.newGame());
 
 /// the buttons for the keys of the plugins (lib/hotkeys.js); the player may turn each of them off
 const HOTKEYS = "KEYS", HOTKEY_SETTINGS = { sprint: "bButtonSprint", summons: "bButtonSummons", ammo: "bButtonAmmo", combo: "bButtonCombo" };
-const hotkeyWanted = name => { const v = settingOf("Union", HOTKEY_SETTINGS[name]); return v === null || v === undefined || Number(v) !== 0; };
+const wantedKeys = new Map();           // the search goes through all the settings of the plugins: once, until one of them changes
+const hotkeyWanted = name => {
+    if (!wantedKeys.has(name)) { const v = settingOf("Union", HOTKEY_SETTINGS[name]); wantedKeys.set(name, v === null || v === undefined || Number(v) !== 0); }
+    return wantedKeys.get(name);
+};
 const number = name => { const s = typeof world === "undefined" ? null : world.symbol(name); return s === null || s === undefined || s.value === undefined ? null : s.value; };
 const hotkeys = typeof touch === "undefined" || !touch.buttons ? null : createHotkeys({
     setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key),
@@ -516,7 +522,7 @@ if (typeof touch !== "undefined" && touch.buttons) events.on("touch:button", e =
     else if (a !== undefined) a.run.press(e.id.slice(at + 1));
 });
 
-let shown = "[]";
+let shown = "[]", buttonsAt = 50;       // ms since the buttons were looked at
 /// The buttons on the screen of a phone. Every one has a place of its own, the first plugin that wants it has it; the ones for the keys go to
 /// another place when theirs is taken
 const PLACES = 4;
@@ -767,7 +773,10 @@ function refresh(dt) {
     }
 }
 
-const SHORTEST = 12, LONGEST = 66;      // ms between two frames of the plugins
+const rhythm = createRhythm();          // how often the plugins have a frame (lib/rhythm.js)
+let ran = false;                        // they had one in this frame of the game
+/// what does not wait: a fight, a key or a finger, something of a plugin that flies. [Union] bSavePower=0 turns the calm pace off
+const isQuick = () => runtime.pointer.wants() || runtime.isBusy() || (h => h !== null && h.weaponState !== 0)(hero());
 let cost = 0, told = false;             // ms that one of their frames takes, about
 let inGame = -1, owed = 0, lastPicture = [];
 
@@ -871,6 +880,7 @@ function frame(dt) {
         if (summons !== null) summons.enter();
         if (summonedWisp !== null) { summonedWisp.enter(); showWispTab(); }
         runtime.leave(name !== "");
+        rhythm.newGame();
         runtime.setGame(true);
         if (name !== "") {
             if (!refresh(0)) return [];
@@ -888,14 +898,16 @@ function frame(dt) {
     // show the same picture again. A big plugin on a slow phone gets a third of the time and not all of it
     owed += dt;
     runtime.countFrame(dt);
-    if (owed < Math.max(SHORTEST, Math.min(LONGEST, cost * 3)) && !optionsChanged) return lastPicture.slice();
+    if (!optionsChanged && (owed < SHORTEST || !rhythm.due(owed, cost, isQuick(), runtime.savesPower()))) return lastPicture.slice();
+    ran = true;
     const passed = owed, start = Date.now();
     owed = 0;
     if (!refresh(passed)) { lastPicture = []; return []; }
     runtime.views.begin();
     windows.before();
     if (optionsChanged) { optionsChanged = false; send(APPLY_OPTIONS); for (const m of Object.values(made)) if (m.apply) m.apply(); }
-    for (const id of [PRE_LOOP, GAME_LOOP, POST_LOOP]) send(id);
+    // nothing of the game runs between the three: who SELF, OTHER... are is looked up for the first one
+    send(PRE_LOOP); send(GAME_LOOP, false); send(POST_LOOP, false);
     runtime.options.keep();
     if (!world.isPaused || !world.isPaused()) runtime.turns();
     const acts = runtime.acts();
@@ -908,6 +920,7 @@ function frame(dt) {
     for (const i of lastPicture) i.talk = true;
     windows.after(lastPicture);
     runtime.pointer.next();
+    rhythm.done(lastPicture, passed);
     cost += (Math.min(200, Date.now() - start) - cost) * 0.05;
     if (!told && frames >= 600) { told = true; console.log(`the plugins that run as DLL take ${cost.toFixed(1)} ms of a frame`); }
     return lastPicture.slice();
@@ -915,6 +928,7 @@ function frame(dt) {
 
 events.on("tick", e => {
     if (runtime !== null && inWorld !== "") for (const m of Object.values(made)) m.tick();
+    ran = false;
     const picture = frame(e && e.dt || 0), ofPlugins = picture.slice();
     if (bar !== null) picture.push(...bar.tick(e && e.dt || 0));
     if (runtime !== null && inWorld !== "") picture.push(...statusBars.tick());
@@ -924,18 +938,19 @@ events.on("tick", e => {
     const ofPlugin = runtime !== null && inWorld !== "" && runtime.pointer.isOn();
     if (hotkeys !== null) picture.push(...hotkeys.tick(e && e.dt || 0, runtime !== null && inWorld !== "" && !ofPlugin && !(world.isPaused && world.isPaused())));
     if (typeof touch !== "undefined" && touch.pointer) { const on = ofPlugin || (hotkeys !== null && hotkeys.isOpen()); if (on !== pointing) { pointing = on; touch.pointer(on); console.log(on ? "a window of a plugin wants the mouse: a finger moves it, a tap is a click" : "the window of a plugin has no mouse any more"); } }
-    showButtons();
+    buttonsAt += e && e.dt || 0;
+    if (buttonsAt >= 50) { buttonsAt = 0; showButtons(); }
     // a window of a plugin is open: nothing else is drawn over it
     // what a big window of a plugin shows, once when it opens: a menu without a mouse for the finger (crafting, alchemy) is found by this
     // for the log: the armor of the hero, when it changes while the plugins run (New Balance puts it on with its own hooks)
     if (runtime !== null) { const h = hero(), a = h === null ? null : String(h.armor || ""); if (a !== null && a !== armorSeen) { if (armorSeen !== null && armorTold < 20) { ++armorTold; console.log(`the armor of the hero: ${armorSeen || "none"} -> ${a || "none"}`); } armorSeen = a; } }
     // for the log: what the plugins draw big, when it changes while the hero uses a mob (a menu of crafting has to be found)
-    if (runtime !== null && runtime.views.pictures) {
+    if (ran && runtime !== null && runtime.views.pictures) {
         const busy = runtime.pointer.busy ? runtime.pointer.busy() : false;
         const list = busy ? runtime.views.pictures().join(", ") : "";
         if (busy !== busyHero || list !== drawnPictures) { busyHero = busy; drawnPictures = list; if (busy) console.log(`the hero uses a mob; the big pictures of the plugins: ${list || "none"}; the cursor of a plugin: ${runtime.views.hasCursor() ? "yes" : "no"} (${runtime.views.cursors ? runtime.views.cursors() : ""})`); }
     }
-    if (runtime !== null && runtime.pointer.state) { const st = runtime.pointer.state(); if (st.big !== bigWindow) { bigWindow = st.big; console.log(st.big ? `a big window of a plugin is open: ${st.text}` : "the big window of a plugin is closed"); } }
+    if (ran && runtime !== null && runtime.pointer.state) { const st = runtime.pointer.state(); if (st.big !== bigWindow) { bigWindow = st.big; console.log(st.big ? `a big window of a plugin is open: ${st.text()}` : "the big window of a plugin is closed"); } }
     if (typeof screen !== "undefined" && (picture.length > 0 || drawn)) screen.draw(ofPlugin ? ofPlugins : picture);
     drawn = picture.length > 0;
 });

@@ -28,7 +28,7 @@ SITES = {
     "oCNpc::EV_DrawWeapon": "", "oCNpc::EV_RemoveWeapon": "", "oCNpc::EV_AttackForward": "", "oCNpc::EV_AttackLeft": "",
     "oCNpc::EV_AttackRight": "", "oCNpc::EV_AttackRun": "", "oCNpc::EV_Parade": "", "oCNpc::EV_ShootAt": "", "oCNpc::EV_CastSpell": "",
     "oCNpc::EV_PlayAni": "", "oCNpc::EV_StandUp": "", "oCNpc::EV_GotoVob": "", "oCNpc::EV_UseItemToState": "",
-    "oCNpc::OnDamage": "(struct oCNpc::oSDamageDescriptor &)", "oCNpc::OnDamage_Script": "", "oCNpc::OnDamage_Hit": "", "oCNpc::OnDamage_Anim": "", "oCNpc::OnDamage_Events": "",
+    "oCNpc::OnDamage": "(struct oCNpc::oSDamageDescriptor &)", "oCNpc::OnDamage_Script": "", "oCNpc::OnDamage_Hit": "", "oCNpc::OnDamage_Anim": "", "oCNpc::OnDamage_Events": "", "oCNpc::OnDamage_Sound": "",
     "oCNpc::DropUnconscious": "", "oCNpc::CreateFallDamage": "", "oCSpell::Invest": "", "oCSpell::Cast": "", "oCSpell::EndTimedEffect": "",
     "oCAniCtrl_Human::TurnDegrees": "", "oCNpc::EV_RobustTrace": "", "oCNpc::RbtGotoFollowPosition": "", "oCNpc::PutInInv": "(class oCItem *)",
     "oCGame::LoadGame": "", "oCGame::LoadSavegame": "", "CGameManager::Write_Savegame": "", "oCSavegameManager::SetAndWriteSavegame": "",
@@ -62,7 +62,7 @@ SITES = {
 # function that is hooked so, found with `objdump -d` of Gothic2.exe 2.6 (fix). None for Gothic 1 yet
 CALLS = {"G2": {"oCNpc::AssessPlayer_S": 0x75E13D, "oCNpc::AssessEnemy_S": 0x75E151, "oCNpc::AssessBody_S": 0x75E177,
                 "oCNpc::SetFightRangeBase": 0x6A5528, "oCNpc::SetFightRangeFist": 0x6AAB48, "oCNpc::SetFightRangeG": 0x6A554D,
-                "oCSpawnManager::CheckInsertNpc": 0x777BA7}, "G1": {}}
+                "oCSpawnManager::CheckInsertNpc": 0x777BA7, "oCNpc::OnDamage_Sound": 0x6665D0}, "G1": {}}
 # the objects that are made for the hooks (lib/hooks.js): the fields of the class itself, its size and its table of virtual functions.
 # The fields of the base zCEventMessage (subType) are in its own row
 OBJECTS = {

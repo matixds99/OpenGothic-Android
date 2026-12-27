@@ -49,6 +49,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/wisp.js` | the wisp of `Union_Ognik`, made of the effects and the items of OpenGothic with the numbers of the plugin |
 | `mods/union/lib/summons.js` | the summoned creatures of the hero (`aivar[91]` is `RX_SUMMON_ID`) go when he becomes a creature, in another world and after a savegame is loaded, with the rules of New Balance |
 | `mods/union/lib/locks.js` | the action at a locked chest (the place `oCMobLockable::Interact`) presses the key of the plugin for what the hero holds: `KEY_BREAKCHEST_STR` with a weapon or the rune, `KEY_BREAKCHEST_DEX` with empty hands; `focus.locks` puts the chest into the focus of a fight |
+| `mods/union/lib/rhythm.js` | how often the plugins have their frame: about 60 times in a second while something happens (a fight, a window or a key of a plugin, things that fly, a picture that changes, the start of a world), about 30 without it. `[Union] bSavePower=0`: always the full pace |
 | `mods/union/lib/tools.js` | the rules of `zUtilities`, OpenGothic draws it (`hud`, `screen.draw`) |
 | `mods/union/lib/inventory.js` | the rules of `Union_Adv_Inventory`, OpenGothic draws it (`inventory`) |
 | `mods/union/lib/addons/*.js` | the small plugins, a file has `{file, defaults, table, create}` for each: the settings, their rows in the page, and the rules. The engine does the work (`rules`, `focus`, `touch.buttons`) |
@@ -118,6 +119,7 @@ in the program and leave the function as it is, `Hook_CallPatch`, see `lib/calls
 | `oCSpell::EndTimedEffect` | a transformation of the hero ends. The game does not tell the spell: it is the first transformation (47) |
 | `oCNpc::OnDamage` | a whole hit (`Npc::takeDamage`), with the parts below inside of the original and the same `oSDamageDescriptor`. A hook that does not call the original stops the hit. In an older APK the hooks are only asked whether the hit may be done |
 | `oCNpc::OnDamage_Script`, `OnDamage_Hit`, `OnDamage_Anim`, `OnDamage_Events` | the parts of a hit: the perception of the damage, the damage itself, the stumble, what the others see. An `oSDamageDescriptor` is made: the damages and "do not kill" that a hook writes into it before the original go to the game |
+| `oCNpc::OnDamage_Sound` | not a place of the game: a hit that a plugin makes itself (its call of `oCNpc::OnDamage`) ends with the cry of the one who lives, `SVM_<voice>_AARGH`, one in 700 ms. The hook gets the descriptor of the plugin with the name of its spell and may leave the original out |
 | `oCAIHuman::BowMode` | the hero aims with the free aim (`Place` with the held way and "he shoots"): made here, `lib/aimwalk.js`. While a plugin hooks it and `[AST] AutoAIM` is 0, the hero aims with the camera, with the picture and the size of `aimLastTextureId` and `aimLastTextureSize` |
 | `zCRigidBody::SetVelocity` | a side step of the hero (the place `oCAIHuman::PC_Strafe`): made here, `lib/sidesteps.js`: with the overlay `HUMANS_ACROBATIC.MDS` one press is one roll of 2.75 m |
 | `oCItem::RenderItem` | the signs of the items in the bags (`hud:label`, `inventory.icons`): made here, `lib/itemsigns.js` |

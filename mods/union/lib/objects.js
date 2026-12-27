@@ -84,7 +84,9 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     function place(ptr, s, F, x, y, z, degrees, size, height, half = null) {
         const a = degrees * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), at = F.trafoObjToWorld, box = F.bbox3D;
         // rows of a matrix: right, up, front, and the place in the last column
-        [c, 0, n, x, 0, 1, 0, y, -n, 0, c, z, 0, 0, 0, 1].forEach((v, i) => putFloat(ptr, s, at + i * 4, v));
+        if (s.get(at + 60) !== 1) for (const [i, v] of [[1, 0], [4, 0], [5, 1], [6, 0], [9, 0], [12, 0], [13, 0], [14, 0], [15, 1]]) putFloat(ptr, s, at + i * 4, v);
+        putFloat(ptr, s, at, c); putFloat(ptr, s, at + 8, n); putFloat(ptr, s, at + 12, x); putFloat(ptr, s, at + 28, y);
+        putFloat(ptr, s, at + 32, -n); putFloat(ptr, s, at + 40, c); putFloat(ptr, s, at + 44, z);
         // the box is along the axes of the world, whatever the direction of the body is
         const wide = half === null ? size : Math.abs(c) * half[0] + Math.abs(n) * half[1], long = half === null ? size : Math.abs(n) * half[0] + Math.abs(c) * half[1];
         [x - wide, y, z - long, x + wide, y + height, z + long].forEach((v, i) => putFloat(ptr, s, box + i * 4, v));
@@ -355,6 +357,17 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         if (s.get(N.guildTrue) !== v[0]) { s.set(N.guildTrue, v[0]); union.u8(ptr + N.guildTrue, v[0] & 0xFF); }
         for (let i = 0; i < 5; ++i) put(ptr, s, N.hitChance + i * 4, v[1 + i]);
     }
+    // oCNpc::OnDamage_Sound: the cry of one who is hurt and lives. One at a time: CRY_MS, the game itself lets every second hit be silent
+    const CRY_MS = 700, criedAt = new Map();
+    function cry(ptr) {
+        const c = character(ptr), now = Date.now();
+        if (typeof settingsOf.sound !== "function" || c === undefined || c === null || now - (criedAt.get(ptr) || -CRY_MS) < CRY_MS) return 0;
+        if (criedAt.size > 200) criedAt.clear();
+        criedAt.set(ptr, now);
+        const voice = script("UNION_VOICE", c);
+        if (typeof voice === "number" && voice > 0) settingsOf.sound(`SVM_${voice}_AARGH`, c.x, c.y + 100, c.z);
+        return 0;
+    }
     // oCNpc_States::curState (TNpcAIState, the same places in both games): "is he in ZS_ATTACK" compares the index of the function there
     const STATE = { npc: 0x18, index: 0x1C, valid: 0x34, name: 0x38, program: 0x50 }, stateIndex = new Map();
     function paintState(ptr, s, state) {
@@ -386,7 +399,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         // zCVob::sleepingMode, awake: a plugin passes over the characters that sleep
         if ((u32(ptr + SLEEPS) & 3) === 0) u32(ptr + SLEEPS, u32(ptr + SLEEPS) | AWAKE);
         const attributes = attributesOf(c);
-        attributes.forEach((v, i) => { u32(ptr + N.attribute + i * 4, v); });      // always: a plugin may have changed them
+        const there = union.ints(ptr + N.attribute, 6);      // a plugin may have changed them
+        for (let i = 0; i < 6; ++i) if (there[i] !== attributes[i]) u32(ptr + N.attribute + i * 4, attributes[i]);
         written.set(ptr, attributes);
         const target = c.target;
         for (const [at, v] of [[N.instanz, c.instanceId], [N.guild, c.guild || 0], [N.level, c.level || 0], [N.fmode, weaponMode(c)], [N.npcType, c.npcType || 0], [N.enemy, target ? npcObject(target) : 0],
@@ -457,18 +471,20 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     function collect(ptr) {
         const c = who.get(ptr), before = written.get(ptr);
         if (c === undefined || before === undefined || c.valid === false) return;
+        // one question for all of them: every one goes out of the script
+        const values = union.ints(ptr + N.attribute, 6);
         // the maximum first: a hook that gives more health with more of its maximum (an amulet)
         if (c.setAttribute) for (const i of [1, 3, 4, 5]) {
-            const v = union.i32(ptr + N.attribute + i * 4);
+            const v = values[i];
             if (v !== before[i]) { before[i] = v; ++acts; c.setAttribute(i, v); }
         }
-        const health = union.i32(ptr + N.attribute), mana = union.i32(ptr + N.attribute + 8);
+        const health = values[0], mana = values[2];
         if (health !== before[0]) { before[0] = health; ++acts; c.setHealth(health); }
         if (mana !== before[2]) { before[2] = mana; ++acts; c.setMana(mana); }
         // the protection that a hook has changed (the effects of an item)
         const s = shadows.get(ptr);
-        if (c.setProtection && s !== undefined && N.protection !== undefined) for (let i = 0; i < 8; ++i) {
-            const at = N.protection + i * 4, v = u32(ptr + at) >>> 0;
+        if (c.setProtection && s !== undefined && N.protection !== undefined && s.has(N.protection)) for (let i = 0, all = union.ints(ptr + N.protection, 8); i < 8; ++i) {
+            const at = N.protection + i * 4, v = all[i] >>> 0;
             if (s.has(at) && s.get(at) !== v) { s.set(at, v); ++acts; c.setProtection(i, v | 0); }
         }
         // only for the ones that are painted whole
@@ -1505,7 +1521,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         byNumber: id => id === 0 ? undefined : id === HERO_ID ? game.player || undefined : [...around].find(c => c.id === id && c.valid !== false),
         numberOf: c => c === undefined || c === null ? 0 : c.isPlayer === true ? HERO_ID : c.id | 0, ctrlOf: ptr => u32(ptr + N.anictrl), humanOf: ptr => u32(ptr + N.human_ai), statesOf: ptr => N.state === undefined ? 0 : ptr + N.state, frameOf, paint, fight: (ptr, c) => fightOf(ptr, c, 100), chanceOf: (ptr, talent) => (chances.get(ptr) || [])[talent], npcObject, itemObject, weaponOf, reachOf, hit: b => { const before = blow; blow = b; return before; }, tell: (name, ...args) => script(name, ...args),
         /// the health and the protection that the plugin has now, and a blow that takes the health: without a hook of a plugin for it
-        healthOf: ptr => union.i32(ptr + N.attribute), protectionOf: (ptr, i) => N.protection === undefined ? 0 : u32(ptr + N.protection + i * 4) | 0,
+        cry, healthOf: ptr => union.i32(ptr + N.attribute), protectionOf: (ptr, i) => N.protection === undefined ? 0 : u32(ptr + N.protection + i * 4) | 0,
         takeHealth(ptr, value, spares, by) { const left = Math.max(spares ? 1 : 0, union.i32(ptr + N.attribute) - value); u32(ptr + N.attribute, left); if (left <= 0) fall(ptr, true, by); }, collectOf: ptr => { settle(ptr); collect(ptr); }, settleAll, fall,
         /// the game knocks this character out now for a plugin: its places do not ask the hooks again
         inFocus,

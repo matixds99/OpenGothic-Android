@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.91** (27.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.92** (27.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -253,6 +253,7 @@ oryginał, który hak woła na końcu, oddaje to, co policzyła gra.
 | `oCNpc::EV_PlayAni`, `EV_StandUp`, `EV_GotoVob`, `EV_UseItemToState` | rozkazy AI `AI_PlayAni`, `AI_StandUp`, `AI_GotoNpc`, `AI_UseItemToState`; hak, który nie woła oryginału i daje 0, każe grze spróbować w następnej klatce |
 | `oCNpc::OnDamage` | cały cios, z częściami poniżej w środku: hak przed oryginałem mówi, kto kogo może zranić, a po nim widzi, co z tego wyszło |
 | `oCNpc::OnDamage_Script`, `OnDamage_Hit`, `OnDamage_Anim`, `OnDamage_Events` | części ciosu: percepcja, same obrażenia, zachwianie, to, co widzą inni. Obrażenia, które hak wpisze przed oryginałem, idą do gry |
+| `oCNpc::OnDamage_Sound` | krzyk postaci, którą trafiła sama wtyczka. Hak może go uciszyć (strumień ognia trafia wiele razy na sekundę) |
 | `oCAIHuman::BowMode` | bohater celuje z łuku lub kuszy przy wolnym celowaniu: gra mówi, w którą stronę trzymane jest sterowanie i czy strzela, nogi wybiera `lib/aimwalk.js` |
 | `zCRigidBody::SetVelocity` | krok w bok akrobaty (miejsce `oCAIHuman::PC_Strafe`): jedno naciśnięcie to jeden przewrót (`lib/sidesteps.js`) |
 | `oCNpc::FocusCheck` | czy postać może być celem bohatera |
@@ -394,6 +395,8 @@ Wyłączone części wracają po ponownym uruchomieniu gry. Miejsce i powód są
 
 - Pliki exe i DLL wczytują się tylko wtedy, gdy potrzebuje ich choć jedna włączona wtyczka.
 - Wtyczki pracują najwyżej ok. 60 razy na sekundę, także na ekranie 90 lub 120 Hz.
+- Gdy nic się nie dzieje, pracują ok. 30 razy na sekundę (`lib/rhythm.js`). Walka, okno lub klawisz wtyczki, lecący czar i zmiana ich obrazu przywracają
+  pełne tempo. `[Union] bSavePower=0` zostawia pełne tempo zawsze.
 - Gdy wtyczki zajmują więcej niż 1/3 czasu, mod uruchamia je rzadziej, najrzadziej co 66 ms. W klatkach pomiędzy zostaje ich ostatni obraz.
 - Po 600 klatkach log podaje, ile milisekund zajmują: `the plugins that run as DLL take ... ms of a frame`.
 
@@ -494,6 +497,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 27.12.2026 | 0.9.92 | samo JS: pętla wtyczek krótsza o 44–51% na komputerze, spokojny rytm (`lib/rhythm.js`, `bSavePower`), hak `oCNpc::OnDamage_Sound`: krzyk postaci trafionej przez wtyczkę. Sprawdzone i niepotrzebne: `SetInteractItem` (wyciek pamięci starego silnika), `CopyTransformSpellInvariantValuesTo` (OpenGothic zostawia ten sam obiekt bohatera), `AssessFighter_S` (gra nie wysyła tej percepcji) | czeka na test |
 | 27.12.2026 | 0.9.91 + APK | zamki skrzyń siłą, runą i zręcznością: znacznik „zamknięta” na swoim miejscu, odpowiedź `oCMobLockable::SetLocked`, akcja przy skrzyni naciska klawisz wtyczki (`lib/locks.js`), skrzynia w celowniku z bronią i runą w ręku; kamera przy runie teleportu zostaje za bohaterem | testy i prawdziwa `UNION_ABI.DLL` w udawanym świecie (`Mob_SetBrakeChest`: stara wersja nie otwiera, nowa otwiera); w grze jeszcze nie |
 | 27.12.2026 | 0.9.90 (zip) | przywołańcy odchodzą przy przemianie, zmianie świata i wczytaniu (`lib/summons.js`), ich liczniki w skryptach są zerowane; ognik z amuletu po zmianie świata i wczytaniu przychodzi nowy | działa: przemiana, zmiana świata, wczytanie, *Odeślij*, ognik |
 | 27.12.2026 | 0.9.89 (zip) | strzały nie rosną po schowaniu łuku (`IsMunitionAvailable`, `HasMunitionInHand`), łucznicy mają swoje strzały, hak `HitCombo` (cios w kilku wrogów za wytrzymałość, `lib/hitframe.js`), odpowiedź `IsInFightFocus`, dziennik: temat z nowym wpisem na początku; wpis `[bag]` w logu | testy i prawdziwa `UNION_ABI.DLL` (schowanie łuku: stara wersja 20 → 21 strzał, nowa 20; cios: boczny wróg traci zdrowie, wytrzymałość 50 → 48); w grze jeszcze nie |
@@ -664,6 +668,7 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/summonedwisp.js` | ognik ze skryptów (`WISP_DETECTOR`), którego w oryginale prowadzi wtyczka |
 | `mods/union/lib/summons.js` | przywołańcy bohatera: odchodzą przy przemianie, zmianie świata i wczytaniu |
 | `mods/union/lib/locks.js` | zamknięte skrzynie: akcja naciska klawisz wtyczki dla siły, runy albo wytrychów |
+| `mods/union/lib/rhythm.js` | jak często pracują wtyczki: pełne tempo, gdy coś się dzieje, inaczej połowa |
 | `mods/union/lib/worldsearch.js` | `oCWorld::SearchVobByName` dla wtyczek: punkty świata OpenGothic jako voby |
 
 ### Jak dodać brakującą funkcję silnika

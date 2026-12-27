@@ -50,6 +50,7 @@ const { wayOf, isDeep } = require("./falls.js");
 /// `life`: the objects of the original that the hooks need there are made by lib/life.js
 /// `made`: what the function of the plugin does there is a file of this mod ({place(self, args, original), hooked(on)} of createHooks), it moves the
 /// model of the old engine or draws with its views. It works while a plugin has the function hooked
+/// `own`: the mod does it itself, in its own work (the hits of the plugins, `blow` below), the text is for the log
 /// `first`: the place where the hooks run before the ones of the place itself; the game does its work there as before (lib/hitframe.js)
 /// a thing that is used and not worn: no weapon, armor, rune or magic thing, no shield, belt, amulet or ring
 const isUsed = i => i !== null && typeof i === "object" && typeof i.category === "number" && ((i.category >>> 0) & 0x80000216) === 0 && ((i.flags >>> 0) & 0x01440800) === 0;
@@ -124,6 +125,7 @@ const CALLS = [
     { name: "oCNpc::OnDamage_Script", place: "oCNpc::OnDamage_Script", args: ["damage"], result: "void" },
     { name: "oCNpc::OnDamage_Hit", place: "oCNpc::OnDamage_Hit", args: ["damage"], result: "void" },
     { name: "oCNpc::OnDamage_Anim", place: "oCNpc::OnDamage_Anim", args: ["damage"], result: "void" },
+    { name: "oCNpc::OnDamage_Sound", own: "a hit of a plugin hurts somebody", args: ["damage"], result: "void" },
     { name: "oCNpc::OnDamage_Events", place: "oCNpc::OnDamage_Events", args: ["damage"], result: "void" },
     { name: "oCNpc::DropUnconscious", place: "oCNpc::DropUnconscious", args: ["float:0", "npc:1"], result: "void" },
     { name: "oCNpc::CreateFallDamage", place: "oCNpc::CreateFallDamage", args: ["float:0"], result: "void" },
@@ -252,7 +254,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
     const DEEPEST = 8;
     /// the hit whose hooks run now {victim, attacker, ptr}: its parts have the same oSDamageDescriptor. `askedHit`: the game without this
     /// place asks only whether a hit is let through (isHitAllowed of lib/runtime.js)
-    const WHOLE_HIT = "oCNpc::OnDamage", askedHit = { on: false, reached: false };
+    const CRY = "oCNpc::OnDamage_Sound", WHOLE_HIT = "oCNpc::OnDamage", askedHit = { on: false, reached: false };
     let hit = null;
     const SPL_TRANSFORM = 47;                                // SPL_TrfSheep, the first transformation of Gothic 2
     const SENSES = 3000, LOOKS_AT = 16;                      // cm, characters: among whom one looks for its next enemy
@@ -555,6 +557,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
                 if (s.name === "oCNpc::Equip" && objects.equip) return objects.equip(a[0], a[1]);
                 // a plugin that kills or knocks out itself (its own damage)
                 if (s.name === WHOLE_HIT) { if (askedHit.on) { askedHit.reached = true; return 0; } return blow(a[0], a[1]); }
+                if (s.name === CRY) return objects.cry ? objects.cry(a[0]) : 0;
                 if (s.name === "oCNpc::DoDie" && objects.fall) return objects.fall(a[0], true, a[1]);
                 if (s.name === "oCNpc::DropUnconscious" && objects.fall) return objects.fall(a[0], false, a[2]);
                 return before ? before.fn(...a) : 0;
@@ -586,7 +589,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
             if (s.first !== undefined && !first(s.first, hooked ? (self, args) => { blowLands(s, self, args); return undefined; } : null)) continue;
             s.on = hooked;
             if (s.made !== undefined) made[s.made].hooked?.(hooked);
-            if (hooked) log(`the hook of ${s.name} runs ${s.tick ? "for the characters near the hero" : `when the game ${s.external ? `calls ${s.external}` : s.place || s.first ? "does the same" : s.made ? "draws the bags" : s.event === "key:down" ? "gets a key" : s.event === "menu:open" ? "opens a menu" : "opens the loading screen"}`}`);
+            if (hooked) log(`the hook of ${s.name} runs ${s.tick ? "for the characters near the hero" : `when ${s.own ? s.own : `the game ${s.external ? `calls ${s.external}` : s.place || s.first ? "does the same" : s.made ? "draws the bags" : s.event === "key:down" ? "gets a key" : s.event === "menu:open" ? "opens a menu" : "opens the loading screen"}`}`}`);
         }
     }
 
@@ -820,6 +823,12 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
                 if (sum > 0) objects.takeHealth(victim, sum, spares, attacker);
             }
             objects.collectOf(victim);
+            // the one who falls has his sound of the game. A hook may keep him silent (New Balance: a stream of fire hits many times in a second)
+            const cry = byName.get(CRY);
+            if (c.health < before && c.dead !== true && c.unconscious !== true) {
+                if (cry !== undefined && cry.on) guarded(cry.name, 0, () => callOf(cry, victim, [damage]));
+                else if (objects.cry) objects.cry(victim);
+            }
         } finally {
             pending = waits;
             objects.hit(outer);

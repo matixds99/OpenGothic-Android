@@ -22,6 +22,8 @@ const CALLS = {
     // what a character fights with, that JavaScript cannot ask: "true guild, chance to hit with the talents 0..4" (in percent, Gothic 2)
     UNION_FIGHT: ["string", "var C_NPC a", `return ${joined(["Npc_GetTrueGuild(a)", ...Array.from({ length: HIT_CHANCES }, (_, i) => `a.hitchance[${i}]`)].map(v => `IntToString(${v})`))};`,
         ["CONCATSTRINGS", "INTTOSTRING", "NPC_GETTRUEGUILD", "C_NPC.HITCHANCE"]],
+    // the number of its voice, for the sounds SVM_<voice>_... (oCNpc::OnDamage_Sound)
+    UNION_VOICE: ["int", "var C_NPC a", "return a.voice;", ["C_NPC.VOICE"]],
     // a character has no attitude of its own any more: the game asks its guild (-1 is ATT_NULL of OpenGothic), see lib/attitudes.js
     UNION_GUILD_ATTITUDE: ["void", "var C_NPC a", "Npc_SetAttitude(a, -1); Npc_SetTempAttitude(a, -1);", ["NPC_SETATTITUDE", "NPC_SETTEMPATTITUDE"]],
     // the functions of an item: 0 ON_EQUIP, 1 ON_UNEQUIP, 2 the first ON_STATE; ITEM is this item afterwards (lib/worn.js)

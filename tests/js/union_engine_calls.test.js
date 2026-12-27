@@ -52,7 +52,7 @@ function world(gothic) {
     let next = 0x20000000;
     const u32 = (a, v) => v === undefined ? words.get(a) || 0 : void words.set(a, v >>> 0);
     const f = new DataView(new ArrayBuffer(4)), f32 = (a, v) => { if (v === undefined) { f.setUint32(0, u32(a)); return f.getFloat32(0); } f.setFloat32(0, v); u32(a, f.getUint32(0)); };
-    const union = { version: 5, u32, i32: a => u32(a) | 0, f32, alloc(n) { const a = next; next += (n + 15) & ~15; return a; }, free() { }, define: (a, how, fn) => at.set(a, fn), call: () => 0, allow() { } };
+    const union = { version: 5, u32, i32: a => u32(a) | 0, ints: (a, n) => Array.from({ length: n }, (_, i) => u32(a + i * 4) | 0), f32, alloc(n) { const a = next; next += (n + 15) & ~15; return a; }, free() { }, define: (a, how, fn) => at.set(a, fn), call: () => 0, allow() { } };
     const objects = createObjects({ union, gothic, engine: engines[gothic], game: {}, makeText: (p, t) => texts.set(p, t), textOf: p => texts.get(p) || "", symbol: () => null, weaponMode: () => 0, faint: c => { c.fainted = (c.fainted || 0) + 1; c.unconscious = true; c.health = 1; return true; }, log: t => log.push(t), sound: null,
         nameOf: i => i === 70 ? "SKELETON" : "", script: (...a) => { calls.push(a); return a[0] === "UNION_CAN_SEE" ? 0 : 1; },
         spawn: (name, x, y, z) => { if (name !== "SKELETON") return null; const c = person({ id: 50 + spawned.length, instance: name, x, y, z }); spawned.push(c); return c; } });

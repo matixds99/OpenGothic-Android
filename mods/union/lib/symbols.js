@@ -78,7 +78,8 @@ function createSymbols({ union, scripts, answer, objects, makeText, setText, tex
         return e === null ? 0 : e.ptr;
     };
 
-    const pull = () => { union.pull(); for (const e of instances) who(e); };
+    /// `people`: also who the characters and the things are now
+    const pull = (people = true) => { union.pull(); if (people) for (const e of instances) who(e); };
     const push = () => union.push(), restore = () => union.restore();
 
     /// A function of the scripts that a plugin calls. The value comes back in eax

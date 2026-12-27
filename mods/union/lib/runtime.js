@@ -38,8 +38,19 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const answers = new Map();
     // the functions of the engine that the hooks call while `trace.list` is an array: [address, result] (lib/hooks.js tells them in the log)
     const trace = { list: null };
-    const traced = (address, fn) => (...a) => { const r = fn(...a); if (trace.list !== null && trace.list.length < 64) trace.list.push([address, r]); return r; };
-    const union = Object.assign(Object.create(process), { define(address, how, fn) { answers.set(address, { how, fn }); return process.define(address, how, traced(address, fn)); } });
+    const kept = (address, r) => { if (trace.list !== null && trace.list.length < 64) trace.list.push([address, r]); return r; };
+    /// the plugins call thousands of them in a second: the usual numbers of arguments without a list of them
+    function traced(address, how, fn) {
+        // a __fastcall has edx too
+        switch (how.fastcall ? -1 : (how.cdecl ? 0 : 1) + (how.args || 0)) {
+            case 0: return () => kept(address, fn());
+            case 1: return a => kept(address, fn(a));
+            case 2: return (a, b) => kept(address, fn(a, b));
+            case 3: return (a, b, c) => kept(address, fn(a, b, c));
+            default: return (...a) => kept(address, fn(...a));
+        }
+    }
+    const union = Object.assign(Object.create(process), { define(address, how, fn) { answers.set(address, { how, fn }); return process.define(address, how, traced(address, how, fn)); } });
     // the hit with a weapon that runs now (attributeBonus)
     let attacker = null, attackerPtr = 0, victimPtr = 0, weaponPtr = 0, damagePtr = 0;
     let hero = null, inputPtr = 0;
@@ -82,6 +93,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         ...(typeof world3d.play === "function" ? { length: name => Number(world3d.sound(name)) || 0, everywhere: name => world3d.play(name) !== false, silence: () => world3d.silence(), zones: on => world3d.music(on) } : {}),
         fly: flight => flights.begin(flight) } });
     objects.settings.launch = shots.launch;
+    objects.settings.sound = sound;
     objects.settings.playEverywhere = shots.playEverywhere;
     /// the characters around the hero with him, and the ray of the game
     const around = cm => world.npcs && world.npcs.nearby ? [...world.npcs.nearby(cm), ...(hero ? [hero] : [])] : [];
@@ -115,7 +127,16 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     /// a character that hangs in a fight (lib/standoff.js), [Union] bNewOrders=0 turns it off
     const standoff = createStandoff({ nearby: cm => world.npcs && world.npcs.nearby ? world.npcs.nearby(cm) : [], moveOf: hooks.moveOf, reachOf: (a, b) => objects.reachOf(a, b, false), script: scriptCall, log });
     /// the characters near the hero have their turn (oCNpc::ProcessNpc), [Union] iProcessNpcMs: 0 turns it off
-    const turns = () => { played.nextFrame(); hooks.turns(options.own("Union", "iProcessNpcMs", 100)); if (options.own("Union", "bNewOrders", 1) !== 0) standoff.frame(); };
+    const turns = () => { played.nextFrame(); hooks.turns(every("iProcessNpcMs", 100)); if (every("bNewOrders", 1) !== 0) standoff.frame(); };
+    /// a setting that every frame asks for is looked up twice in a second
+    const lookedUp = new Map();
+    function every(key, normal) {
+        const now = Date.now(), was = lookedUp.get(key);
+        if (was !== undefined && now - was.at < 500 && now >= was.at) return was.value;
+        const value = options.own("Union", key, normal);
+        lookedUp.set(key, { at: now, value });
+        return value;
+    }
 
     function define() {
         const { npc, game } = engine;
@@ -319,7 +340,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         });
     }
 
-    return { itemData, wears: w => { objects.settings.worn = w; }, pointer, countFrame, turns, define, matches, isServed, attributeBonus, isHitAllowed, leave, hooks, beasts, nameOf, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, setGame, views, options, externals, symbols };
+    return { isBusy: () => flights.count() > 0, savesPower: () => every("bSavePower", 1) !== 0, itemData, wears: w => { objects.settings.worn = w; }, pointer, countFrame, turns, define, matches, isServed, attributeBonus, isHitAllowed, leave, hooks, beasts, nameOf, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, setGame, views, options, externals, symbols };
 }
 
 exports.createRuntime = createRuntime;

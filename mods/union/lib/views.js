@@ -144,7 +144,9 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
     }
 
     function blitText(ptr) {
-        const v = state(ptr), p = place(ptr), now = Date.now();
+        const v = state(ptr);
+        if (v.texts.length === 0) return;
+        const p = place(ptr), now = Date.now();
         v.texts = v.texts.filter(t => t.until === 0 || t.until > now);
         for (const t of lines(labels(v.texts, p), p, t => display.textSize(t.text, t.font).height))
             items.push({ text: t.text, font: t.font, x: p.x + t.x * p.width / VIRTUAL, y: p.y + t.y * p.height / VIRTUAL, color: t.color, ...(t.scale !== 1 ? { scale: t.scale } : {}) });
