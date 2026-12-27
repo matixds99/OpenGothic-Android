@@ -999,7 +999,7 @@ void MainWindow::paintAim(Painter& p) {
   const auto& rules = Scripting::ModHost::inst().gameRules();
   if(!rules.freeAim || !player.isAiming() || dialogs.isActive())
     return;
-  const int size = std::max(8,std::min(w(),h())/20);
+  const int size = std::max(8,int(float(std::min(w(),h()))/20.f*(rules.aimImage.empty() ? 1.f : rules.aimSize)));
   if(auto* t = rules.aimImage.empty() ? nullptr : Resources::loadTexture(rules.aimImage)) {
     p.setBrush(Brush(*t,Painter::Alpha));
     p.drawRect((w()-size)/2,(h()-size)/2,size,size,0,0,t->w(),t->h());

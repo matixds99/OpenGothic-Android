@@ -47,6 +47,8 @@ const { wayOf, isDeep } = require("./falls.js");
 /// `every`: how long the answer to a question holds, when it is not QUESTION_MS or OWN_MS. `body`: the hero has the character at this place
 /// of the arguments in his focus while the hooks run (the dead body that he searches)
 /// `life`: the objects of the original that the hooks need there are made by lib/life.js
+/// `made`: what the function of the plugin does there is a file of this mod ({place(self, args, original), hooked(on)} of createHooks), it moves the
+/// model of the old engine or draws with its views. It works while a plugin has the function hooked
 const HELD_MS = 500;
 const CALLS = [
     { name: "oCNpc::GetAttitude", external: "Npc_GetAttitude", self: 0, args: ["npc:1"], result: "int" },
@@ -190,6 +192,13 @@ const CALLS = [
     { name: "oCAIHuman::GetEnemyThreat", place: "oCAIHuman::GetEnemyThreat", life: true, args: [], result: "int" },
     { name: "oCSpawnManager::CheckInsertNpc", place: "oCSpawnManager::CheckInsertNpc", life: true, args: [], result: "int", deep: true },
     { name: "oCSpawnManager::UseDeadNpcRoutinePos", place: "oCSpawnManager::UseDeadNpcRoutinePos", this: "spawnManager", args: ["self"], result: "bool", deep: true },
+    // 0.9.84: the hero aims and walks with the bow (lib/aimwalk.js), the acrobatic roll (lib/sidesteps.js), the signs of the items
+    // (lib/itemsigns.js); a spell has met a character: whether it does something to it; who may be in the focus of the hero
+    { name: "oCAIHuman::BowMode", place: "oCAIHuman::BowMode", made: "aim" },
+    { name: "zCRigidBody::SetVelocity", place: "oCAIHuman::PC_Strafe", made: "steps" },
+    { name: "oCItem::RenderItem", made: "signs" },
+    { name: "oCVisualFX::ProcessCollision", place: "oCVisualFX::ProcessCollision", this: "effect", args: ["met:1"], result: "int", deep: true },
+    { name: "oCNpc::FocusCheck", place: "oCNpc::FocusCheck", args: ["npc:0", "=130", "=0", "=0", "=0"], result: "bool", question: true, deep: true },
     { name: "oCSpawnManager::DeleteNpc", place: "oCSpawnManager::DeleteNpc", this: "spawnManager", args: ["npc:0"], result: "void", must: true },
 ];
 
@@ -218,11 +227,12 @@ const FALLS = new Set(["oCNpc::ChangeAttribute", "oCNpc::DropUnconscious", "oCNp
 const REACH = "oCNpc::GetFightRange", FIGHT_RANGE = "oCNpc::SetFightRange";
 const SAVES = new Set(["CGameManager::Write_Savegame", "oCSavegameManager::SetAndWriteSavegame"]);
 
-function createHooks({ symbols = null, shots = null, union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null, falls = null, slots = {} }) {
+function createHooks({ made = {}, symbols = null, shots = null, union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null, falls = null, slots = {} }) {
     const { functions, fields, calls = {}, objects: layouts = {} } = SITES[gothic] || { functions: {}, fields: {} };
     // a __fastcall (the object in ECX, the first argument in EDX) needs union.callFast
     const canFast = union.version >= 6 && typeof union.callFast === "function";
     const sites = CALLS.filter(c => functions[c.name] !== undefined && (c.this !== "arrow" && c.this !== "effect" || shots !== null && shots.known()) && (functions[c.name][3] !== 1 || canFast))
+        .filter(c => c.made === undefined || made[c.made] !== undefined)
         .map(c => ({ ...c, address: functions[c.name][0], places: functions[c.name][1], fast: functions[c.name][3] === 1, on: false, used: 0 }))
         // a function with fewer arguments in this game (oCGame::Pause of Gothic 1 has none) gets only as many as it has
         .map(s => s.args !== undefined && !s.fast && s.args.length > s.places ? { ...s, args: s.args.slice(0, s.places) } : s);
@@ -341,7 +351,7 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
     function argument(kind, key, self, selfPtr, args, ptrOf, backs) {
         const [what, rest] = kind.split(":");
         if (what === "self") return selfPtr;
-        if (what === "=") return Number(kind.slice(1)) >>> 0;
+        if (what[0] === "=") return Number(kind.slice(1)) >>> 0;
         if (what === "npc") return ptrOf(args[Number(rest)]);
         if (what === "item") { const v = args[Number(rest)]; return v !== null && typeof v === "object" ? objects.itemObject(v, `npc ${self ? self.id : "-"}`) : 0; }
         if (what === "int") return (args[Number(rest)] | 0) >>> 0;
@@ -355,6 +365,13 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
         if (what === "place") {
             const p = keep(`${key} place ${rest}`, 0x10);
             for (let i = 0; i < 3; ++i) union.u32(p + i * 4, floatBits(args[Number(rest)  + i]));
+            return p;
+        }
+        // zSVisualFXColl: what the effect has met, where, and the normal there
+        if (what === "met") {
+            const p = keep(`${key} met`, 0x1C), c = args[Number(rest)];
+            union.u32(p, ptrOf(c));
+            [c.x, c.y + HAND, c.z, 0, 1, 0].forEach((v, i) => union.u32(p + 4 + i * 4, floatBits(v)));
             return p;
         }
         if (what === "arrow") return shot.vob;
@@ -511,6 +528,8 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
     function define() {
         const given = new Map();
         for (const s of sites) {
+            // the function of the engine stays what it is for the plugins that call it
+            if (s.made !== undefined) continue;
             const before = answers.get(s.address);
             const own = s.name === "oCGame::OpenLoadscreen" ? openLoadscreen : null;
             const how = before ? before.how : howOf(s), fn = (...all) => {
@@ -556,13 +575,21 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
             const hooked = s.entry !== s.address || union.isPatched(s.address, 5);
             if (hooked === s.on) continue;
             if (s.external !== undefined && !watch(s.external, hooked ? (args, result) => fromScripts(s, args, result) : null)) continue;
-            if (s.place !== undefined && !wrap(s.place, hooked ? (self, args, original) => fromPlace(s, self, args, original) : null)) continue;
+            if (s.place !== undefined && !wrap(s.place, hooked ? (self, args, original) => s.made !== undefined ? madePlace(s, self, args, original) : fromPlace(s, self, args, original) : null)) continue;
             s.on = hooked;
-            if (hooked) log(`the hook of ${s.name} runs ${s.tick ? "for the characters near the hero" : `when the game ${s.external ? `calls ${s.external}` : s.place ? "does the same" : s.event === "key:down" ? "gets a key" : s.event === "menu:open" ? "opens a menu" : "opens the loading screen"}`}`);
+            if (s.made !== undefined) made[s.made].hooked?.(hooked);
+            if (hooked) log(`the hook of ${s.name} runs ${s.tick ? "for the characters near the hero" : `when the game ${s.external ? `calls ${s.external}` : s.place ? "does the same" : s.made ? "draws the bags" : s.event === "key:down" ? "gets a key" : s.event === "menu:open" ? "opens a menu" : "opens the loading screen"}`}`);
         }
     }
 
     const isCharacter = c => c !== null && typeof c === "object" && c.valid !== false;
+
+    /// a place whose work is a file of this mod: undefined and the game does it when that fails
+    function madePlace(s, self, args, original) {
+        if (!s.on || !isCharacter(self)) return undefined;
+        ++s.used;
+        return guarded(s.name, undefined, () => made[s.made].place(self, args, original));
+    }
 
     /// The messages that a hook has posted for a character in its place, as the steps of the game (FightAlgo::Action, 4 bits for each, the
     /// first one in the lowest bits; it has 6 of them). A hook that has posted nothing and has not called the original does not want a blow
@@ -1128,6 +1155,7 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
         for (const s of sites) {
             if (s.on && s.external !== undefined) watch(s.external, null);
             if (s.on && s.place !== undefined) wrap(s.place, null);
+            if (s.on && s.made !== undefined) made[s.made].hooked?.(false);
             s.on = false;
         }
     }

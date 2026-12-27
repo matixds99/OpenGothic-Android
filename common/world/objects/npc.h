@@ -144,6 +144,7 @@ class Npc final {
     /// How fast the animations of the character go, 1 is normal (zCModel::timeScale of the original), 0.1..5. Not in the savegame
     void       setModelSpeed(float speed);
     float      modelSpeed() const { return mdlSpeed; }
+    void       setMoveScale(float s) { mvScale = s; }     // a mod: the steps of the animations are longer or shorter
 
     /// A puppet is moved from outside (by a mod): the script, the AI and the physics do not drive it.
     /// The animation follows the movement.
@@ -872,6 +873,7 @@ class Npc final {
     uint32_t                       rangedProjectiles = 0;
     bool                           puppet   = false;
     float                          mdlSpeed = 1.f;
+    float                          mvScale  = 1.f;
     bool                           remotePlayer = false;
     bool                           puppetApply = false;
     bool                           puppetInteract = false;

@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.84: chodzenie z łukiem, jeden przewrót, znaczki przedmiotów
+
+Potrzebny jest nowy APK. Cała logika jest w JS, w C++ są tylko małe mostki.
+
+- **Łuk i kusza**: gdy wtyczka ma własne celowanie, bohater celuje kamerą, z celownikiem z jej ustawień (obrazek i wielkość), i może chodzić
+  z naciągniętą cięciwą w ośmiu kierunkach. Automatyczne celowanie włącza się w ustawieniach wtyczki (`[AST] AutoAIM`).
+- **Akrobatyka**: jedno naciśnięcie kroku w bok to jeden przewrót, długi na 2,75 m, a nie seria przewrotów po 4 m.
+- **Trafienia czarów**: wtyczka decyduje, czy czar w ogóle działa na trafioną postać (`oCVisualFX::ProcessCollision`).
+- **Cel bohatera**: wtyczka może pominąć postać przy wyborze celu (`oCNpc::FocusCheck`).
+- **Ekwipunek**: znaczki przedmiotów z obrazków modyfikacji: nieprzeczytany list, broń z zadania, rodzaj broni (gdy włączony w ustawieniach) i tło nowych rzeczy.
+
 ### 0.9.83: upadki i czas trwania efektów New Balance
 
 Wystarczy zip.

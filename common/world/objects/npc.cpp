@@ -70,6 +70,7 @@ static Scripting::Place evInsertInteractItemPlace  ("oCNpc::EV_InsertInteractIte
 static Scripting::Place evExchangeInteractItemPlace("oCNpc::EV_ExchangeInteractItem","int,npc,text,int,int,text");
 static Scripting::Place evDestroyInteractItemPlace ("oCNpc::EV_DestroyInteractItem", "int,npc,text,int,int,text");
 // a whole hit, oCNpc::OnDamage: {the attacker, the 8 damages, the spell, do not kill, the kinds of the damage}, then its parts
+static Scripting::Place processCollisionPlace("oCVisualFX::ProcessCollision","text,npc,int");   // a spell of this one hits the other: the mask of the scripts, 0: nothing
 static Scripting::Place onDamagePlace       ("oCNpc::OnDamage",         "npc,int,int,int,int,int,int,int,int,int,int,int");
 // the parts of oCNpc::OnDamage: {the attacker, the 8 damages, the spell, do not kill, the kinds of the damage}
 static Scripting::Place onDamageScriptPlace ("oCNpc::OnDamage_Script",  "npc,int,int,int,int,int,int,int,int,int,int,int");
@@ -1282,7 +1283,7 @@ void Npc::dropTorch(bool burnout) {
   }
 
 Tempest::Vec3 Npc::animMoveSpeed(uint64_t dt) const {
-  return visual.pose().animMoveSpeed(owner.tickCount(),dt);
+  return visual.pose().animMoveSpeed(owner.tickCount(),dt)*mvScale;
   }
 
 void Npc::setVisual(const Skeleton* v) {
@@ -2905,7 +2906,15 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, int32_t s
   if(!isPlayer())
     setOther(&other);
 
-  CollideMask bMask = owner.script().canNpcCollideWithSpell(*this,&other,splId);
+  CollideMask bMask = COLL_DONOTHING;
+  if(processCollisionPlace.isWrapped()) {
+    // the answer of the scripts is the work of the game, a hook may say 0: the spell does nothing to this one
+    bMask = CollideMask(processCollisionPlace(other,{vfx!=nullptr ? std::string(vfx->dbgName) : std::string(),this,splId},[&] {
+      return int32_t(owner.script().canNpcCollideWithSpell(*this,&other,splId));
+      }));
+    } else {
+    bMask = owner.script().canNpcCollideWithSpell(*this,&other,splId);
+    }
   if(bMask!=COLL_DONOTHING)
     Effect::onCollide(owner,vfx,position(),this,&other,splId);
   takeDamage(other,b,bMask,splId,true);

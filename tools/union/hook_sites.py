@@ -53,6 +53,8 @@ SITES = {
     # what a plugin calls for a thing of its own in the world (lib/things.js), and where a fighter begins it (lib/life.js)
     "oCNpc::Fighting": "", "zCModel::DoAniEvents": "", "zCVisual::LoadVisual": "", "zCParticleFX::Load": "", "zCWorld::AddVob": "",
     "zCVob::RemoveVobFromWorld": "", "zCVob::RotateWorld": "", "zCVob::SetVisual": "(class zCVisual *)", "zCVob::SetVisual#text": "zSTRING", "zCWorld::TraceRayNearestHit": "zCArray", "zCWorld::TraceRayNearestHit#vob": "&,class zCVob *",
+    # 0.9.84: the aim with the bow, the acrobatic roll, the signs of the items, a spell that has met a character, the focus of the hero
+    "oCAIHuman::BowMode": "", "zCRigidBody::SetVelocity": "", "oCItem::RenderItem": "(class zCWorld *", "oCVisualFX::ProcessCollision": "", "oCNpc::FocusCheck": "",
     # 0.9.73: a boss that goes to another place at once looks for room there
     "oCVob::SearchNpcPosition": "",
 }

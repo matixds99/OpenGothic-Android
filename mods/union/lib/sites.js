@@ -136,6 +136,11 @@ exports.G2 = {
         "zCVob::SetVisual#text": [0x602680, 1, "(zSTRING const &)"],
         "zCWorld::TraceRayNearestHit": [0x621B80, 4, "(zVEC3 const &,zVEC3 const &,zCArray<zCVob *> const *,int)", 1],
         "zCWorld::TraceRayNearestHit#vob": [0x621FA0, 4, "(zVEC3 const &,zVEC3 const &,zCVob *,int)", 1],
+        "oCAIHuman::BowMode": [0x695F00, 1, "(int)"],
+        "zCRigidBody::SetVelocity": [0x5B66D0, 1, "(zVEC3 const &)"],
+        "oCItem::RenderItem": [0x713AC0, 3, "(zCWorld *,zCViewBase *,float)"],
+        "oCVisualFX::ProcessCollision": [0x4958D0, 1, "(zSVisualFXColl &)"],
+        "oCNpc::FocusCheck": [0x7331C0, 5, "(zCVob const *,int,int,float,float &)"],
         "oCVob::SearchNpcPosition": [0x77C860, 1, "(zVEC3 &)"],
     },
     // a CALL of the function in the program: a plugin may change the calls and not the begin of the function
@@ -331,6 +336,11 @@ exports.G1 = {
         "zCVob::SetVisual#text": [0x5D6FA0, 1, "(zSTRING const &)"],
         "zCWorld::TraceRayNearestHit": [0x5F42C0, 4, "(zVEC3 const &,zVEC3 const &,zCArray<zCVob *> const *,int)", 1],
         "zCWorld::TraceRayNearestHit#vob": [0x5F46E0, 4, "(zVEC3 const &,zVEC3 const &,zCVob *,int)", 1],
+        "oCAIHuman::BowMode": [0x610690, 1, "(int)"],
+        "zCRigidBody::SetVelocity": [0x595380, 1, "(zVEC3 const &)"],
+        "oCItem::RenderItem": [0x672F70, 3, "(zCWorld *,zCViewBase *,float)"],
+        "oCVisualFX::ProcessCollision": [0x48D110, 1, "(zSVisualFXColl &)"],
+        "oCNpc::FocusCheck": [0x6905D0, 5, "(zCVob const *,int,int,float,float &)"],
         "oCVob::SearchNpcPosition": [0x6D3B10, 1, "(zVEC3 &)"],
     },
     // a CALL of the function in the program: a plugin may change the calls and not the begin of the function

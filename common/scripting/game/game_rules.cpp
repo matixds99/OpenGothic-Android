@@ -34,7 +34,7 @@ std::vector<std::string> texts(JSContext* ctx, JSValueConst o, const char* key, 
   return ret;
   }
 
-/// rules.configure({splashTargets, splashDamage, freeAim, aimImage, stepsFree, talkVolume, hourSeconds, newTopicFirst, skipTalk, lastOverlays,
+/// rules.configure({splashTargets, splashDamage, freeAim, aimImage, aimSize, stepsFree, talkVolume, hourSeconds, newTopicFirst, skipTalk, lastOverlays,
 /// active}): what is given is changed, the rest stays. The first mod counts, see GameRules
 JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto& r = js::mod(ctx).rules;
@@ -50,6 +50,7 @@ JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   js::getBool(ctx,o,"skipTalk",     r.skipTalk);
   real(ctx,o,"splashDamage",r.splashDamage,0.f,10.f);
   real(ctx,o,"talkVolume",  r.talkVolume,  0.f,1.f);
+  real(ctx,o,"aimSize",     r.aimSize,     0.25f,5.f);
   real(ctx,o,"hourSeconds", r.hourSeconds, 0.f,36000.f);
   if(r.hourSeconds>0.f)
     r.hourSeconds = std::max(r.hourSeconds,5.f);

@@ -18,6 +18,8 @@
 
 // the player talks to a character (oCNpc::CanBeTalkedTo of that character) and opens a dead one (oCNpc::OpenDeadNpc of the player)
 static Scripting::Place canBeTalkedToPlace("oCNpc::CanBeTalkedTo","");
+static Scripting::Place bowModePlace      ("oCAIHuman::BowMode","text,int");   // he aims with the camera: where the held controls go ("LF", "": nowhere), 1: he shoots
+static Scripting::Place strafePlace       ("oCAIHuman::PC_Strafe","int");      // every frame of a side step: -1 left, 1 right
 static Scripting::Place openDeadNpcPlace  ("oCNpc::OpenDeadNpc",  "npc");
 static Scripting::Place pickLockPlace     ("oCMobLockable::PickLock",std::string(Interactive::MOB_ARGS)+",int");   // the mob, the key L or R
 
@@ -832,6 +834,24 @@ void PlayerControl::implMove(uint64_t dt) {
     }
 
   if((ws==WeaponState::Bow || ws==WeaponState::CBow) && pl.hasAmmunition()) {
+    // a mod: the hero may walk while he aims. The work of the game is the shot, the mod plays the legs over the aim
+    if(freeAim && bowModePlace.isWrapped() && (actrl[ActGeneric] || actrl[ActForward] || (g2Ctrl && ctrl[KeyCodec::ActionGeneric]))) {
+      const bool shoots = actrl[ActForward] || (g2Ctrl && ctrl[KeyCodec::ActionGeneric]);
+      pl.setDirection(rot);
+      pl.aimBow();
+      actrl[ActLeft]  = false;
+      actrl[ActRight] = false;
+      actrl[ActBack]  = false;
+      actrl[ActMove]  = false;
+      if(!g2Ctrl)
+        actrl[ActForward] = false;
+      bowModePlace(pl,{heldWay(),int32_t(shoots)},[&] {
+        if(shoots)
+          pl.shootBow(currentFocus.interactive);
+        return 1;
+        });
+      return;
+      }
     if(actrl[ActGeneric] || actrl[ActForward]) {
       if(freeAim) {
         pl.setDirection(rot);
@@ -994,6 +1014,12 @@ void PlayerControl::implMove(uint64_t dt) {
       }
     }
 
+
+  if((ani==Npc::Anim::MoveL || ani==Npc::Anim::MoveR) && strafePlace.isWrapped()) {
+    // a mod may let a held key make only one step
+    if(strafePlace(pl,{ani==Npc::Anim::MoveL ? -1 : 1},[] { return 1; })==0)
+      ani = Npc::Anim::Idle;
+    }
 
   if(ctrl[Action::Jump]) {
     if(pl.bodyStateMasked()==BS_JUMP) {
@@ -1229,6 +1255,21 @@ std::optional<Tempest::Vec3> PlayerControl::aimPoint(Npc& pl) const {
   if(hit.npcHit!=nullptr)
     return from+c.front*std::max(0.f,Tempest::Vec3::dotProduct(hit.npcHit->centerPosition()-from,c.front));
   return hit.hasCol ? hit.v : to;
+  }
+
+/// Where the held controls of the walk go: "F", "B", "L", "R", "LF", "RF", "LB", "RB" (the names of the animations), "": nowhere. In the
+/// controls of Gothic 1 the way forward with the action held is the shot
+std::string PlayerControl::heldWay() const {
+  const bool l = wantsToStrafeLeft()  || wantsToTurnLeft();
+  const bool r = wantsToStrafeRight() || wantsToTurnRight();
+  const bool f = g2Ctrl && wantsToMoveForward();
+  const bool b = wantsToMoveBackward();
+  std::string ret;
+  if(l!=r)
+    ret += l ? 'L' : 'R';
+  if(f!=b)
+    ret += f ? 'F' : 'B';
+  return ret;
   }
 
 void PlayerControl::processAutoRotate(Npc& pl, float& rot, uint64_t dt) {

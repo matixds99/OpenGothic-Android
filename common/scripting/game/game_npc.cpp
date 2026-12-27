@@ -475,6 +475,25 @@ JSValue play(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   return JS_NewBool(ctx,npc->playAnimByName(js::str(ctx,argv[0]),BS_NONE)!=nullptr);
   }
 
+/// stopAnimation(name): the animation of that name ends now ("S_BOW_AIM_MOVEF", a loop of the legs over another one)
+JSValue stopAnimation(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc* npc = self(ctx,obj);
+  const std::string name = npc!=nullptr && argc>0 ? js::str(ctx,argv[0]) : std::string();
+  if(!name.empty())
+    npc->stopAnim(name);
+  return JS_UNDEFINED;
+  }
+
+/// setMoveScale(k): how far the animations move the character (0.1..3, 1 is normal), they take the same time
+JSValue setMoveScale(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc*   npc = self(ctx,obj);
+  double k   = 1.0;
+  if(npc==nullptr || argc<1 || JS_ToFloat64(ctx,&k,argv[0])<0 || !(k>=0.1 && k<=3.0))
+    return JS_FALSE;
+  npc->setMoveScale(float(k));
+  return JS_TRUE;
+  }
+
 /// setModelSpeed(speed): how fast the animations of the character go (0.1..5, 1 is normal), its blows and its steps with them
 JSValue setModelSpeed(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   Npc*   npc   = self(ctx,obj);
@@ -873,6 +892,8 @@ void game::installNpc(JSContext* ctx) {
   js::fn(ctx,proto,"addOverlay",   addOverlay,2);
   js::fn(ctx,proto,"removeOverlay",removeOverlay,1);
   js::fn(ctx,proto,"play",      play,1);
+  js::fn(ctx,proto,"stopAnimation",stopAnimation,1);
+  js::fn(ctx,proto,"setMoveScale",setMoveScale,1);
   js::fn(ctx,proto,"setModelSpeed",setModelSpeed,1);
   js::fn(ctx,proto,"setTalent",    setTalent,2);
   js::fn(ctx,proto,"talent",    talent,1);

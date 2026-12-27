@@ -24,6 +24,9 @@ const { createAttitudes } = require("./lib/attitudes.js");
 const { createHeroName } = require("./lib/heroname.js");
 const { createHumans } = require("./lib/humans.js");
 const { createFalls } = require("./lib/falls.js");
+const { createAimWalk } = require("./lib/aimwalk.js");
+const { createSideSteps } = require("./lib/sidesteps.js");
+const { createItemSigns } = require("./lib/itemsigns.js");
 const { createPlaces } = require("./lib/places.js");
 const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
@@ -302,6 +305,20 @@ let addons = [];
 /// the player, null: there is no world
 const hero = () => typeof player !== "undefined" && player.valid !== false ? player : null;
 
+/// what the hooks of the plugins do in the model and the views of the old engine, made here for this game (`made` of lib/hooks.js)
+const optionOf = (section, key, normal = 0) => runtime === null ? normal : Number(runtime.options.own(section, key, normal)) || 0;
+const picturesOfGame = name => typeof screen !== "undefined" && typeof screen.hasImage === "function" && screen.hasImage(name);
+const made = { aim: createAimWalk({ hero, rules: typeof rules === "undefined" ? null : rules, setting: optionOf, exists: picturesOfGame, log: t => console.warn(t) }),
+    steps: createSideSteps({ hero, log: t => console.warn(t) }) };
+if (typeof hud !== "undefined" && typeof inventory !== "undefined" && typeof focus !== "undefined")
+    made.signs = createItemSigns({ game: { hud, inventory, savegame, screen, focus, get player() { return hero(); } }, setting: optionOf, others: () => ({ labels: tools !== null, frames: addons.some(a => a.file === "ZMARKITEMS.DLL") }), log: t => console.warn(t) });
+if (made.signs !== undefined) {
+    events.on("hud:label", made.signs.label);
+    events.on("player:use", e => made.signs.used(e.function));
+    events.on("inventory:change", made.signs.changed);
+    events.on("inventory:select", made.signs.selected);
+}
+
 const symbol = name => typeof world === "undefined" ? null : world.symbol(name);
 
 function startWisp() {
@@ -536,7 +553,7 @@ function start() {
                 get player() { return hero(); }, get npcs() { return typeof npcs === "undefined" ? null : npcs; },
                 get focus() { return typeof focus === "undefined" ? null : focus; }, get world() { return typeof world === "undefined" ? null : world; }
             },
-            touch: GothicJS.platform === "android", instead: statusBars.externals, opened: () => windows.isOpen(), falls,
+            touch: GothicJS.platform === "android", instead: statusBars.externals, opened: () => windows.isOpen(), falls, made,
             store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], set: (id, v) => { storage.set("settings", { ...settings(), [sameId(settings(), id)]: v }); storage.save(); }, seen: (id, normal) => { if (!askedBy.has(id)) askedBy.set(id, asking); seen(id, normal); } }
         });
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
@@ -728,6 +745,7 @@ function frame(dt) {
         if (heroName !== null) heroName.enter();
         if (humans !== null && name !== "") humans.enter();
         if (falls !== null) falls.enter();
+        for (const m of Object.values(made)) { m.enter(); if (m.apply) m.apply(); }
         runtime.leave(name !== "");
         runtime.setGame(true);
         if (name !== "") {
@@ -751,7 +769,7 @@ function frame(dt) {
     if (!refresh(passed)) { lastPicture = []; return []; }
     runtime.views.begin();
     windows.before();
-    if (optionsChanged) { optionsChanged = false; send(APPLY_OPTIONS); }
+    if (optionsChanged) { optionsChanged = false; send(APPLY_OPTIONS); for (const m of Object.values(made)) if (m.apply) m.apply(); }
     for (const id of [PRE_LOOP, GAME_LOOP, POST_LOOP]) send(id);
     runtime.options.keep();
     if (!world.isPaused || !world.isPaused()) runtime.turns();
@@ -771,6 +789,7 @@ function frame(dt) {
 }
 
 events.on("tick", e => {
+    if (runtime !== null && inWorld !== "") for (const m of Object.values(made)) m.tick();
     const picture = frame(e && e.dt || 0), ofPlugins = picture.slice();
     if (bar !== null) picture.push(...bar.tick(e && e.dt || 0));
     if (runtime !== null && inWorld !== "") picture.push(...statusBars.tick());

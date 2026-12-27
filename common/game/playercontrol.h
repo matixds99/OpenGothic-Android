@@ -6,6 +6,7 @@
 
 #include <array>
 #include <optional>
+#include <string>
 
 class DialogMenu;
 class InventoryMenu;
@@ -200,6 +201,7 @@ class PlayerControl final {
     /// The place in the middle of the screen: the first thing there (a character, a wall), 50 m at most
     std::optional<Tempest::Vec3> aimPoint(Npc& pl) const;
     void           processAutoRotate(Npc& pl, float& rot, uint64_t dt);
+    std::string    heldWay() const;
     void           processLockRotate(Npc& pl, float& rot, uint64_t dt);
 
 

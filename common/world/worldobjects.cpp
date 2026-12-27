@@ -17,6 +17,7 @@
 #include "utils/fileext.h"
 #include "gothic.h"
 #include "utils/frameclock.h"
+#include "scripting/engineplace.h"
 
 #include <Tempest/Painter>
 #include <Tempest/Application>
@@ -1288,6 +1289,18 @@ static bool checkParty(Npc& n, const Npc& pl, World& w) {
   return !w.script().dmaHidesPartyFocus();
   }
 
+/// the last question of the search for the one in the focus of the hero: a mod may leave a character out (the summoned ones, the dead)
+static Scripting::Place focusCheckPlace("oCNpc::FocusCheck","npc");
+
+template<class T>
+static bool checkFocus(T&, const Npc&) { return true; }
+
+static bool checkFocus(Npc& n, const Npc& pl) {
+  if(!focusCheckPlace.isWrapped() || !pl.isPlayer())
+    return true;
+  return focusCheckPlace(const_cast<Npc&>(pl),{&n},[] { return 1; })!=0;
+  }
+
 template<class T>
 static bool checkTargetType(T&, TargetType, World&) { return true; }
 
@@ -1370,7 +1383,7 @@ bool WorldObjects::testObj(T &src, const Npc &pl, const WorldObjects::SearchOpt 
     return false;
 
   l = std::sqrt(l);
-  if(l<rlen && (bool(opt.flags&SearchFlg::NoRay) || canSee(pl,npc))){
+  if(l<rlen && (bool(opt.flags&SearchFlg::NoRay) || canSee(pl,npc)) && checkFocus(npc,pl)){
     rlen=l;
     return true;
     }

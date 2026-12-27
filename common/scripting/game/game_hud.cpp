@@ -328,6 +328,7 @@ const game::HudIcon* game::itemLabel(const Item& it) {
       put(ctx,o,"magicCircle",double(h.mag_circle));
       put(ctx,o,"wear",       double(h.wear));
       put(ctx,o,"material",   double(h.material));
+      put(ctx,o,"hp",         double(h.hp));
       put(ctx,o,"gold",       it.isGold());
       put(ctx,o,"useFunction",stateFunction(*world,it));
       return o;
