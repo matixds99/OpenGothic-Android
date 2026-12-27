@@ -5,6 +5,19 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.69: małe haki zasad gry
+
+Potrzebne jest nowe APK: w C++ doszło pięć miejsc, które pytają haki, a cała obsługa jest w JavaScripcie. Sprawdzone w testach i na wtyczce New
+Balance poza grą, w grze jeszcze nie.
+
+- **Pajęczyna.** Postać, którą złapała sieć pająka, nie obraca się i nie idzie, dopóki sieć nie puści (`oCAniCtrl_Human::TurnDegrees`,
+  `oCNpc::EV_RobustTrace`, `oCNpc::RbtGotoFollowPosition`). Dotyczy postaci, którymi steruje gra. Bohatera to miejsce jeszcze nie trzyma.
+- **Łowiectwo.** Skóra zabrana z ciała zwierzęcia liczy się do umiejętności, raz z jednego ciała (`oCNpc::PutInInv`). New Balance liczy to
+  tylko w swoim trybie z `IsFullSnc = 1`.
+- **Koniec przemiany w zwierzę.** Hak `oCSpell::EndTimedEffect`: bohater zostaje tam, gdzie było zwierzę, ma co najmniej 1 punkt życia, a
+  zmienna `HeroTransScroll` wraca do zera.
+- **Spis haków** w Onion.md: 98 z 241 funkcji działa, 68 zostało do zrobienia.
+
 ### 0.9.68: walka na zboczu, postać, która stoi w walce, i hak całego ciosu
 
 Zip wystarcza na przewijanie, zasięg ciosu i nowe rozkazy w walce. Hak `oCNpc::OnDamage` i ruchy bez animacji wymagają nowego APK. Sprawdzone

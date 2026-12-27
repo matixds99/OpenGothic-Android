@@ -455,6 +455,7 @@ class Npc final {
 
     void      startDive();
     void      transformBack();
+    void      implTransformBack();
     /// A transformation spell (a beetle, ...) is on: the key Enter turns the character back
     bool      isTransformed() const;
     bool      isTransformedBySpell() const { return transformSpl!=nullptr; }

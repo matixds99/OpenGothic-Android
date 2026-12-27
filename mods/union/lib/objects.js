@@ -516,6 +516,12 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         return bagItems;
     }
     const isHero = ptr => ptr !== 0 && ptr === heroPtr;
+    /// the hero has this character in his focus while `fn` runs (the dead body that he searches)
+    function inFocus(c, fn) {
+        const before = [focused, focusedNpc];
+        focused = focusedNpc = paint(c, true);
+        try { return fn(); } finally { [focused, focusedNpc] = before; }
+    }
     const bagOf = ptr => isHero(ptr) ? heroBag() : ptr === focusedNpc && ptr !== 0 && game.focus && game.focus.items ? game.focus.items(false).map(i => ({ ...i, ptr: itemObject(i, `npc ${who.get(ptr).id}`) })) : [];
     const sameName = (i, name) => i.instance.toUpperCase() === name.toUpperCase();
     const byIndex = index => i => { const s = symbol(i.instance); return s !== null && s.index === (index | 0); };
@@ -1383,6 +1389,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         healthOf: ptr => union.i32(ptr + N.attribute), protectionOf: (ptr, i) => N.protection === undefined ? 0 : u32(ptr + N.protection + i * 4) | 0,
         takeHealth(ptr, value, spares, by) { const left = Math.max(spares ? 1 : 0, union.i32(ptr + N.attribute) - value); u32(ptr + N.attribute, left); if (left <= 0) fall(ptr, true, by); }, collectOf: ptr => { settle(ptr); collect(ptr); }, settleAll, fall,
         /// the game knocks this character out now for a plugin: its places do not ask the hooks again
+        inFocus,
         isFalling: c => falling !== null && sameOne(falling, c),
         /// the whole character again, also in a frame where it was painted: what the game has just done (a place of the hooks)
         repaint: (c, deep) => { const ptr = npcObject(c); paintedAt.delete(ptr); return paint(c, deep); },

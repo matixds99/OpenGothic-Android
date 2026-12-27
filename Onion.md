@@ -101,47 +101,23 @@ wiedza o tym, co robi New Balance.
 
 ### Haki: co jest i co da się zbudować
 
-`UNION_ABI` (New Balance) ma 308 haków na funkcje silnika. Hak działa, gdy gra ma w tym miejscu `Scripting::Place` (most w C++), a
-`lib/hooks.js` ma go w `CALLS`, z adresem w `lib/sites.js`. Stan od 0.9.38:
+`UNION_ABI` (New Balance) zmienia silnik w 308 miejscach. 241 z nich to całe funkcje z nazwą, reszta to adresy w środku funkcji. Hak działa,
+gdy gra ma w tym miejscu `Scripting::Place` (most w C++) albo zdarzenie, a `lib/hooks.js` ma go w `CALLS`, z adresem w `lib/sites.js`.
+Stan 0.9.69 dla 241 funkcji z nazwą:
 
-- **Działa: 78** — wiersze `CALLS` w `lib/hooks.js` i tabela w docs/UNION.md. W 0.9.42 doszły klawisze (tylko JS):
-  `CGameManager::HandleEvent`, `oCGame::HandleEvent`, a wtyczki dostają stan klawiatury (`zCInput::KeyPressed`, `KeyToggled`,
-  `GetState`); do tego `oCGame::CallScriptStartup`. W 0.9.41 doszło 6: przedmioty w ręce w
-  animacjach (`oCNpc::EV_InsertInteractItem`, `EV_ExchangeInteractItem`, `EV_DestroyInteractItem`), `oCNpc::EV_EquipItem`,
-  `oCMobInter::InterruptInteraction`, `oCSpawnManager::DeleteNpc`. W 0.9.39 doszło 8 haków mobsi (stół
-  alchemiczny i runiczny, skrzynie, zamki): `oCMobInter::CanInteractWith`, `StartInteraction`, `StopInteraction`, `CallOnStateFunc`,
-  `CanChangeState`, `HasUseWithItem`, `oCMobLockable::PickLock`, `oCMobContainer::Open`. W 0.9.38 doszło 10 małych i widocznych:
-  - `CanBeTalkedTo` (rozmowa), `OpenDeadNpc` (łupienie ciała), `DoDropVob` (upuszczanie);
-  - `BeamTo` (teleport), `EquipBestWeapon` (najlepsza broń);
-  - `RemoveOverlay` (zdjęcie stylu ruchu), `IsHuman`;
-  - `oCGame::Pause`, `Unpause`, `CloseLoadscreen`.
-- **Małe, do zrobienia następne (~35)** — `oCNpc` z prostymi argumentami, OpenGothic ma to samo miejsce:
-  - rozkazy AI: `EV_EquipItem`, `EV_PlaySound`, `EV_PlayAniSound`, `EV_Strafe`, `EV_DrawWeapon1/2`, `EV_RemoveWeapon1/2`,
-    `EV_DamagePerFrame`, `EV_InsertInteractItem`, `EV_ExchangeInteractItem`, `EV_DestroyInteractItem`;
-  - postać: `Interrupt`, `PutInInv`, `DropFromSlot`, `CleanUp`, `SetWeaponMode2`, `IsSpellActive`, `IsSameHeight`;
-  - walka: `GetNextEnemy`, `TurnToEnemy`, `IsInFightFocus`;
-  - czary: `oCSpell::EndTimedEffect`, `oCMag_Book::Register`;
-  - świat: `oCSpawnManager::SummonNpc`/`DeleteNpc`, `oCRtnManager::CheckRoutines`, `oCNpc_States::DoAIState`;
-  - gra: `oCGame::Init`, `CallScriptStartup`, `UpdatePlayerStatus`, `CGameManager::HandleCancelKey`,
-    `oCMsgConversation::IsOverlay`.
-- **Średnie (~75)** — potrzebny nowy obiekt silnika dla wtyczek:
-  - mobsi: zostały 7 adresów w środku funkcji `oCMobInter` (0.9.39 zrobił 8 głównych);
-  - ekwipunek i handel: `oCNpcInventory` (9), `oCItemContainer` (5), `oCNpcContainer` (4), `oCStealContainer`,
-    `oCViewDialogTrade::OnTransferRight`;
-  - walka: `oCAIHuman` (12), `oCNpc::FindNextFightAction`, `FightAttackMelee`, `Fighting`, `GetCurrentFightMove`, `Turn`,
-    `FocusCheck`, `CollectFocusVob`, `GetNearestValidVob`, `RbtGotoFollowPosition`, `EV_RobustTrace`;
-  - dokumenty i mapa: `oCDocumentManager` (2), `oCViewDocumentMap` (2);
-  - menu, konsola i paski: `zCMenu`, `oCMenu_*`, `zCConsole`, `oCViewStatusBar`, `zCViewProgressBar` (~20);
-  - przedmiot: `oCItem::GetStateEffectFunc`, `RenderItem`.
-- **Wnętrze starego silnika (~75)** — OpenGothic robi to po swojemu, więc nie ma miejsca na hak:
-  - efekty `oCVisualFX` (12) i `oCEmitterKey`;
-  - kamera `zCAICamera` (6) — dla kamery jest teraz `lib/camera.js`;
-  - dźwięk `zCSndSys_MSS` (9);
-  - fizyka i model: `zCAIPlayer`, `zCModel`, `zCRigidBody`, `zCVob`, `zCCollObjectCharacter`;
-  - animacje `oCAniCtrl_Human` (17), strzały `oCAIArrow` (6);
-  - archiwa i świat: `zCArchiver`, `zCWayNet`, `oCWorld`;
-  - tablice AI (`zCAIBase`, `oCAI*`), `_rand`, `zERROR::Report`, `zCOption::Load`;
-  - adresy w środku innych funkcji (`OnDamage`, `PerceptionCheck`, `OnMessage`...).
+| Grupa | Ile | Co to jest |
+|---|---|---|
+| **Działa** | **98** | wiersze `CALLS` w `lib/hooks.js`, tabela w docs/UNION.md |
+| Działa inaczej | 4 | zasięg ciosu: `SetFightRangeBase`, `SetFightRangeFist`, `SetFightRangeG`, `IsSameHeight` (liczy go `lib/objects.js`) |
+| Nic nie da | 20 | hak tylko woła oryginał, albo gra robi to samo lub nie ma tego wcale (`EV_DrawWeapon1`, `SetModelScale`, `EV_PlaySound`...) |
+| Zostało: SI i życie świata | 13 | `DoAIState`, `CheckRoutines` (plan dnia), `OnMessage` (2), `Interrupt`, `Fighting`, `CleanUp`, `IsOverlay`, `GetEnemyThreat` (muzyka walki), `CheckInsertNpc`, `UseDeadNpcRoutinePos`, `InsertInLists`, `GetWaypoint` |
+| Zostało: bohater | 29 | walka bronią, łukiem i czarem (`FightMelee`, `BowMode`, `MagicMode`, `HitCombo`...), cel w środku ekranu (`FocusCheck`, `CollectFocusVob`...), skoki i upadki |
+| Zostało: czary | 13 | efekty `oCVisualFX` (trafienie, start, koniec), `EV_DamagePerFrame`, `IsSpellActive` |
+| Zostało: ekwipunek i handel | 13 | `oCNpcInventory`, `oCItemContainer`, `oCViewDialogTrade::OnTransferRight`, opis przedmiotu |
+| Wnętrze starego silnika | 51 | kamera, menu, konsola, dźwięk, fizyka, pliki, mapa: OpenGothic robi to po swojemu, a okna i kamerę ma `mods/union` |
+
+Zostało więc 68 funkcji, które mają sens w grze. Małych już prawie nie ma: `IsOverlay`, `IsSpellActive`, `EV_DamagePerFrame`,
+`UseDeadNpcRoutinePos`, `EV_RemoveWeapon2`. Reszta to funkcje średnie i duże.
 
 ### Który kafelek
 
@@ -554,6 +530,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 | 27.12.2026 | 0.9.66 | komunikaty na ekranie (misje, doświadczenie, przedmioty, `AI_PrintClr`): nazwane kolory silnika (`lib/colors.js`, przez nie puste były też statystyki), `zCView::Printwin`, `talk` w `screen.draw`; komunikaty w rozmowie wymagają nowego APK | w grze: komunikaty działają; w statystykach brakuje części opisów (0.9.67) |
 | 27.12.2026 | 0.9.67 | opisy statystyk z `System/AB_Translation.lbr` (gra daje go wtyczkom), kolumna opisów i komunikaty nie nachodzą na ramkę i na siebie (`lib/textfit.js`); SI: `oCNpc::FindNextFightAction`, `oCNpc::FightAttackMelee` (kombinacje bossów), pętla stanów 10 razy na sekundę (`world.setLoopTime`), rzadsze pytania o moby; wymaga nowego APK | w grze: panel statystyk działa, Cavalorn stanął w walce z goblinami |
 | 27.12.2026 | 0.9.68 | zasięg ciosu po ziemi jak w oryginale (`oCNpc::IsSameHeight`), postać, która stoi w walce 4 s, dostaje nowe rozkazy i wpis `[fight] … has stood` w logu (`lib/standoff.js`), miejsce `oCNpc::OnDamage` (cały cios), `IsInFightFocus`, przewijanie o połowę mniej czułe; C++: miejsce `OnDamage` i ruchy walki bez animacji | testy, w grze jeszcze nie; przyczyna postoju Cavalorna nie jest potwierdzona, czeka na log |
+| 27.12.2026 | 0.9.69 | małe haki zasad gry: pajęczyna trzyma postać (`TurnDegrees`, `EV_RobustTrace`, `RbtGotoFollowPosition`), łowiectwo (`PutInInv`), koniec przemiany (`EndTimedEffect`); spis haków: 98 z 241 działa, 68 zostało; C++: pięć miejsc w `npc.cpp` | testy i wtyczka poza grą, w grze jeszcze nie |
 | 27.12.2026 | 0.9.57 + APK | haki `oCAniCtrl_Human::CanParade`, `StartParadeEffects` (idealne parowanie New Balance), cząsteczki wtyczek (`zCParticleFX`), prawdziwe losowanie: `rand()` dawał wtyczkom zawsze 41 | czeka na test |
 | 27.12.2026 | 0.9.56 + APK | zasięg ciosu jak w oryginale (`oCNpc::GetFightRange`, `npc.body`), haki `IsInFightFocus`, `AssessPlayer_S`, `AssessBody_S`; haki w miejscach wywołań (`lib/calls.js`): dopiero teraz naprawdę działa `AssessEnemy_S`; broń w dłoni dla wtyczek (`GetWeapon`), śmierć tylko raz | czeka na test |
 | 27.12.2026 | 0.9.55 | samo JS: nokaut i śmierć zadane przez wtyczkę (`DropUnconscious`, `DoDie`, `ZS_Unconscious`) robi gra, trafienie liczone przez wtyczkę widać w grze, kierunek postaci dla wtyczek jak w grze, `IsInCombo`, `IsInPostHit`, `SetHeading*`, `AssessDefeat_S`, linie `[hit]` w logu | działa: wilk zabija bohatera, bohater rani wilka; ta sama śmierć powtórzyła się w logu ok. 40 razy (poprawione w 0.9.56) |

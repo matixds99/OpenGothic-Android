@@ -42,6 +42,9 @@ const { entryOf } = require("./calls.js");
 /// of them for the same objects (EquipArmor of a plugin that calls EquipItem itself) lets the game do it. `must`: OpenGothic keeps what the
 /// place changes (the slots, the effects of the items) outside of the memory of the plugins, so a hook cannot do it there itself: the game
 /// does its work after the hooks, also when they have not called the original
+/// `every`: how long the answer to a question holds, when it is not QUESTION_MS or OWN_MS. `body`: the hero has the character at this place
+/// of the arguments in his focus while the hooks run (the dead body that he searches)
+const HELD_MS = 500;
 const CALLS = [
     { name: "oCNpc::GetAttitude", external: "Npc_GetAttitude", self: 0, args: ["npc:1"], result: "int" },
     { name: "oCNpc::GetPermAttitude", external: "Npc_GetPermAttitude", self: 0, args: ["npc:1"], result: "int" },
@@ -115,6 +118,14 @@ const CALLS = [
     { name: "oCNpc::CreateFallDamage", place: "oCNpc::CreateFallDamage", args: ["float:0"], result: "void" },
     { name: "oCSpell::Invest", place: "oCSpell::Invest", this: "spell", args: [], result: "int" },
     { name: "oCSpell::Cast", place: "oCSpell::Cast", this: "spell", args: [], result: "int" },
+    // 0.9.69: small places of the rules. A transformation ends (New Balance: the hero stays where the animal was, the scroll may be used
+    // again); a character that is held neither turns nor walks (the web of a spider): 0 for the game when the hooks do not call the
+    // original; the hero takes something from a dead body (the skill of hunting: the furs)
+    { name: "oCSpell::EndTimedEffect", place: "oCSpell::EndTimedEffect", this: "spell", args: [], result: "void", must: true },
+    { name: "oCAniCtrl_Human::TurnDegrees", place: "oCAniCtrl_Human::TurnDegrees", this: "anictrl", args: ["float:0", "int:1"], result: "void", question: true, deep: true, every: HELD_MS },
+    { name: "oCNpc::EV_RobustTrace", place: "oCNpc::EV_RobustTrace", args: ["msg:oCMsgMovement"], result: "void", question: true, deep: true, every: HELD_MS },
+    { name: "oCNpc::RbtGotoFollowPosition", place: "oCNpc::RbtGotoFollowPosition", args: [], result: "void", question: true, deep: true, every: HELD_MS },
+    { name: "oCNpc::PutInInv", place: "oCNpc::PutInInv", args: ["item:0"], result: "void", must: true, body: 1 },
     { name: "oCGame::LoadGame", place: "oCGame::LoadGame", this: "game", args: ["int:0", "text:1"], result: "void" },
     { name: "oCGame::LoadSavegame", place: "oCGame::LoadSavegame", this: "game", args: ["int:0", "int:1"], result: "void" },
     { name: "CGameManager::Write_Savegame", place: "CGameManager::Write_Savegame", this: "gameManager", args: ["int:0"], result: "void" },
@@ -213,6 +224,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
     /// place asks only whether a hit is let through (isHitAllowed of lib/runtime.js)
     const WHOLE_HIT = "oCNpc::OnDamage", askedHit = { on: false, reached: false };
     let hit = null;
+    const SPL_TRANSFORM = 47;                                // SPL_TrfSheep, the first transformation of Gothic 2
     const SENSES = 3000, LOOKS_AT = 16;                      // cm, characters: among whom one looks for its next enemy
     const QUESTIONS = 120;                                  // in a frame, for each place
     const QUESTION_MS = 250;                                 // how long an answer to a question holds
@@ -417,7 +429,10 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             const target = ptrOf(args[1]);
             set(p, C, "spellCaster", selfPtr); set(p, C, "spellCasterNpc", selfPtr);
             set(p, C, "spellTarget", target); set(p, C, "spellTargetNpc", target);
-            set(p, C, "spellID", args[0]); set(p, C, "spellLevel", args[2]); set(p, C, "manaInvested", args[3]);
+            // a transformation that ends: the hero is in `saveNpc` while he is an animal. The game does not tell which one it was
+            const ends = args[0] < 0;
+            set(p, C, "saveNpc", ends ? selfPtr : 0);
+            set(p, C, "spellID", ends ? SPL_TRANSFORM : args[0]); set(p, C, "spellLevel", args[2]); set(p, C, "manaInvested", args[3]);
             set(p, C, "spellEnabled", 1); set(p, C, "spellStatus", 0);
             return p;
         }
@@ -606,7 +621,8 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
         if (s.others === true && isCharacter(self) && self.isPlayer === true) return undefined;
         if (s.name === SHOOT) return shootPlace(s, self, args, original);
         if (s.name === HIT) return arrowHitPlace(s, self, args, original);
-        const r = fromPlaceOf(s, self, args, original);
+        const body = s.body === undefined ? null : args[s.body];
+        const r = isCharacter(body) && objects.inFocus ? objects.inFocus(body, () => fromPlaceOf(s, self, args, original)) : fromPlaceOf(s, self, args, original);
         // the game answers oCNpc::CanUse itself (no hook, or the hooks are skipped): a no only for the numbers of a mod is a yes
         if (r === undefined && s.name === "oCNpc::CanUse" && onlyOwnConditions(self, args[0]) && (original(Array.from(args)) | 0) === 0) return 1;
         // a monster that the game could not let put its fists away, or take its club (lib/beasts.js)
@@ -732,7 +748,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             const asks = s.this === "arrow" || s.this === "effect" ? args : s.args.map(a => args[Number(a.split(":")[1])]);
             question = `${s.address} ${who(self)} ${asks.map(who).join(" ")}`;
             const known = answered.get(question);
-            if (known !== undefined && clock() - known.at <= (s.args.length === 0 ? OWN_MS : QUESTION_MS)) return known.r;
+            if (known !== undefined && clock() - known.at <= (s.every || (s.args.length === 0 ? OWN_MS : QUESTION_MS))) return known.r;
             if (s.asked >= QUESTIONS) return undefined;
             s.asked = (s.asked || 0) + 1;
         }
@@ -836,7 +852,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             if (tell) trace.list = [];
             let r;
             try {
-                r = s.moves === true ? objects.posting(selfPtr, posted, () => callOf(s, thisPtr, values)) : s.this === "anictrl" ? objects.animated([selfPtr, ...values], () => callOf(s, thisPtr, values)) : s.often === true && objects.inMessage ? objects.inMessage(() => callOf(s, thisPtr, values)) : callOf(s, thisPtr, values);
+                r = s.moves === true ? objects.posting(selfPtr, posted, () => callOf(s, thisPtr, values)) : s.this === "anictrl" ? objects.animated([selfPtr, ...values.filter((v, i) => kinds[i][0] === "npc")], () => callOf(s, thisPtr, values)) : s.often === true && objects.inMessage ? objects.inMessage(() => callOf(s, thisPtr, values)) : callOf(s, thisPtr, values);
             } finally {
                 hit = outerHit;
                 pending = before;

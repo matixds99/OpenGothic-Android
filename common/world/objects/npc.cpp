@@ -82,6 +82,14 @@ static Scripting::Place fallDamagePlace     ("oCNpc::CreateFallDamage", "float")
 // the spell of the caster: {the spell, the target, the level, the invested mana}
 static Scripting::Place spellInvestPlace    ("oCSpell::Invest",         "int,npc,int,int");
 static Scripting::Place spellCastPlace      ("oCSpell::Cast",           "int,npc,int,int");
+// a transformation ends (the hero is himself again): {-1, himself, 1, 0}, as above; the game does not keep which one it was
+static Scripting::Place spellEndPlace       ("oCSpell::EndTimedEffect", "int,npc,int,int");
+// the character turns, walks to a point or after another one: 0 of a hook holds it where it is (the web of a spider)
+static Scripting::Place turnDegreesPlace    ("oCAniCtrl_Human::TurnDegrees",  "float,int");
+static Scripting::Place robustTracePlace    ("oCNpc::EV_RobustTrace",         "");
+static Scripting::Place gotoFollowPlace     ("oCNpc::RbtGotoFollowPosition",  "");
+// the hero takes an item from another character (a dead body): the item, that character
+static Scripting::Place putInInvPlace       ("oCNpc::PutInInv",         "item,npc");
 // small places of 0.9.38: the character drops an item, takes off an overlay, is it a human, teleports, takes its best weapon
 static Scripting::Place doDropVobPlace       ("oCNpc::DoDropVob",       "item");
 static Scripting::Place removeOverlayPlace   ("oCNpc::RemoveOverlay",   "text");
@@ -2233,6 +2241,14 @@ bool Npc::implGoTo(uint64_t dt, float destDist) {
     }
 
   if(isInAir() || interactive()!=nullptr) {
+    mvAlgo.tick(dt);
+    return true;
+    }
+
+  // oCNpc::EV_RobustTrace, oCNpc::RbtGotoFollowPosition of the original: a character that is held stands, and walks on later
+  auto& way = go2.npc!=nullptr ? gotoFollowPlace : robustTracePlace;
+  if(way.isWrapped() && way(*this,{},[] { return 1; })==0) {
+    setAnim(Anim::Idle);
     mvAlgo.tick(dt);
     return true;
     }
@@ -5190,7 +5206,11 @@ void Npc::addItem(size_t id, Interactive &chest, size_t count) {
 
 void Npc::addItem(size_t id, Npc &from, size_t count) {
   Inventory::transfer(invent,from.invent,&from,id,count,owner);
-  notifyItemTaken(invent.getItem(id));
+  auto* it = invent.getItem(id);
+  notifyItemTaken(it);
+  // oCNpc::PutInInv of the original: the item is there already
+  if(it!=nullptr && isPlayer() && putInInvPlace.isWrapped())
+    putInInvPlace(*this,{it,&from},[] { return 1; });
   }
 
 void Npc::moveItem(size_t id, Interactive &to, size_t count) {
@@ -5402,6 +5422,12 @@ bool Npc::rotateTo(float dx, float dz, float step, AnimationSolver::TurnType ani
 
   float a  = angleDir(dx,dz);
   float da = a-angle;
+
+  // oCAniCtrl_Human::TurnDegrees of the original: a character that is held goes on turning later
+  if(turnDegreesPlace.isWrapped() && turnDegreesPlace(*this,{da,0},[] { return 1; })==0) {
+    setAnimRotate(0);
+    return true;
+    }
 
   if(anim == AnimationSolver::TurnType::None || std::cos(double(da)*M_PI/180.0)>0) {
     if(float(std::abs(int(da)%360))<=(step*2.f)) {
@@ -6685,6 +6711,10 @@ void Npc::transformBack() {
     }
   if(transformSpl==nullptr)
     return;
+  spellEndPlace(*this,{-1,this,1,0},[&] { implTransformBack(); return 0; });
+  }
+
+void Npc::implTransformBack() {
   transformSpl->undo(*this);
   setVisual(transformSpl->skeleton);
   setVisualBody(vHead,vTeeth,vColor,bdColor,body,head);
