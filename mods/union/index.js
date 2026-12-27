@@ -213,7 +213,11 @@ function settingOf(section, key) {
 // without the game (the tests) there is no screen
 const display = {
     size: () => typeof screen === "undefined" ? { width: 800, height: 600, gap: null } : screen.size(),
-    textSize: (text, font) => typeof screen === "undefined" ? { width: text.length * 90, height: 230 } : screen.textSize(text, font)
+    textSize: (text, font) => typeof screen === "undefined" ? { width: text.length * 90, height: 230 } : screen.textSize(text, font),
+    /// the pictures that are drawn soon are read in the background
+    get preload() { return typeof screen !== "undefined" && typeof screen.preload === "function" ? names => screen.preload(names) : undefined; },
+    /// the app draws a thing as the bag shows it (`model` of screen.draw)
+    get models() { return typeof screen !== "undefined" && screen.models === true; }
 };
 
 // the .d of System/Autorun, once each (the file in the folder wins over the one in a volume)

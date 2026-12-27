@@ -136,7 +136,7 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         if (v.back) {
             const alpha = Math.max(0, Math.min(255, get(ptr, "alpha")));
             const p = alpha === 0 ? null : place(ptr);
-            if (p !== null && isRead(texture(v.back))) { drawn.push({ back: v.back, area: Math.max(0, p.width) * Math.max(0, p.height) }); items.push({ image: texture(v.back), x: p.x, y: p.y, width: p.width, height: p.height, color: withAlpha(union.u32(ptr + view.tint), alpha), add: get(ptr, "blend") === BLEND_ADD }); }
+            if (p !== null) { drawn.push({ back: v.back, area: Math.max(0, p.width) * Math.max(0, p.height) }); if (isRead(texture(v.back))) items.push({ image: texture(v.back), x: p.x, y: p.y, width: p.width, height: p.height, color: withAlpha(union.u32(ptr + view.tint), alpha), add: get(ptr, "blend") === BLEND_ADD }); }
         }
         blitText(ptr);
     }

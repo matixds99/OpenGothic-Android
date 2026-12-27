@@ -17,6 +17,7 @@ const { createArmor } = require("./armor.js");
 ///            work only when the hooks call the original; `args` as above, "item:N" an item. The numbers that the hooks give to the
 ///            original go to the game (a hook of ChangeAttribute changes the value)
 ///  event     an event of the game (see `events` below)
+///  near      only for the hero and the characters near it, within the time of a frame
 ///  tick      the hooks are called in the frames of the plugins, for the characters near the hero in turns
 /// `result`: what it gives back, "int", "bool" or "void". `question`: it only answers (the game asks it many times in a frame): the same
 /// question in QUESTION_MS (OWN_MS when it is about the character alone) gets the same answer without the plugins, and after QUESTIONS of them in a frame the game answers itself.
@@ -103,7 +104,7 @@ const CALLS = [
     { name: "oCNpc::DoDropVob", place: "oCNpc::DoDropVob", args: ["item:0"], result: "bool" },
     { name: "oCNpc::BeamTo", place: "oCNpc::BeamTo", args: ["text:0"], result: "bool" },
     { name: "oCNpc::EquipBestWeapon", place: "oCNpc::EquipBestWeapon", args: ["int:0"], result: "void" },
-    { name: "oCNpc::RemoveOverlay", place: "oCNpc::RemoveOverlay", args: ["text:0"], result: "void", withHero: true },
+    { name: "oCNpc::RemoveOverlay", place: "oCNpc::RemoveOverlay", args: ["text:0"], result: "void", withHero: true, near: true },
     { name: "oCNpc::IsHuman", place: "oCNpc::IsHuman", args: [], result: "bool", question: true },
     { name: "oCGame::Pause", place: "oCGame::Pause", this: "game", args: ["int:0"], result: "void" },
     { name: "oCGame::Unpause", place: "oCGame::Unpause", this: "game", args: [], result: "void" },
@@ -492,6 +493,9 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
         // while a world is being loaded there is no hero yet, and this hook asks him (it would be turned off after its faults)
         if (s.withHero && objects.hasHero && !objects.hasHero()) return undefined;
         if (canWait(s) && far(self)) { ++skipped; return undefined; }
+        // the same for a small place that the scripts call for the whole world at once (60 overlays after the loading took more than a
+        // second: every character that the plugins see for the first time has to be made by them)
+        if (s.near && isCharacter(self) && self.isPlayer !== true && (far(self) || spent >= BUDGET)) { ++skipped; return undefined; }
         let question = null;
         if (s.question) {
             const who = c => isCharacter(c) ? (c.serial === undefined ? c.id : c.serial) : "-";

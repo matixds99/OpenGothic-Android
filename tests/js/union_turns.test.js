@@ -2,6 +2,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
 const { createHooks } = require("../../mods/union/lib/hooks.js");
 const { createObjects } = require("../../mods/union/lib/objects.js");
 const { createEffects, effectScript } = require("../../mods/union/lib/scriptfx.js");
@@ -133,4 +135,42 @@ for (const gothic of ["G2", "G1"]) test(`a plugin sends an animation and starts 
     assert.equal(u32(to + D.size - 4), D.size - 3);
     assert.equal(u32(to + FX + 8), 0);
     assert.equal(texts.get(to + FX), "VOB_FIRE");
+});
+
+test("a small place that the scripts call for the whole world: the hero always, the others near him and within the time of a frame", () => {
+    const at = SITES.G2.functions["oCNpc::RemoveOverlay"][0], places = new Map(), called = [], people = new Map(), now = { t: 1000 };
+    const man = { id: 0, serial: 1, valid: true, isPlayer: true, health: 50, x: 0, y: 0, z: 0 };
+    const near = { id: 7, serial: 2, valid: true, health: 20, x: 500, y: 0, z: 0 }, away = { id: 8, serial: 3, valid: true, health: 20, x: 9000, y: 0, z: 0 };
+    let next = 0x5000;
+    const union = { version: 6, isPatched: a => a === at, alloc: () => (next += 0x100), free() { }, u32: () => 0, i32: () => 0, str: () => "", ints: () => [], define() { },
+        call(a, ptr) { called.push(people.get(ptr).id); now.t += 20; return 0; } };
+    const npcObject = c => { const ptr = 0x1000 + c.id; people.set(ptr, c); return ptr; };
+    const hooks = createHooks({ union, gothic: "G2", objects: { npcObject, paint: npcObject, collectOf() { }, collect() { }, inFrame: () => [], character: p => people.get(p), hasHero: () => true, player: () => man }, views: { hasWindow: () => false }, makeText() { }, setText() { }, textOf: () => "", answers: new Map(),
+        watch: () => true, wrap: (name, fn) => { places.set(name, fn); return true; }, guarded: (place, value, fn) => fn(), log() { } });
+    hooks.define(); hooks.refresh();
+    const real = Date.now; Date.now = () => now.t;
+    try {
+        const ask = c => places.get("oCNpc::RemoveOverlay")(c, ["HUMANS_1HST1.MDS"], () => 1);
+        assert.equal(ask(away), undefined, "the game does it alone");
+        assert.deepEqual(called, []);
+        ask(near); ask(near); ask(man);
+        assert.deepEqual(called, [7, 0], "the time of the frame is over after the first one, the hero is asked all the same");
+        hooks.nextFrame();
+        ask(near);
+        assert.deepEqual(called, [7, 0, 7]);
+    } finally { Date.now = real; }
+});
+
+test("what the module asks of the screen is there (index.js)", () => {
+    const read = name => fs.readFileSync(path.join(__dirname, "../../mods/union", name), "utf8");
+    const display = /const display = \{([\s\S]*?)\n\};/.exec(read("index.js"))[1];
+    const asked = new Set(["runtime.js", "views.js", "pointer.js"].flatMap(n => [...read(`lib/${n}`).matchAll(/\bdisplay\.(\w+)/g)].map(m => m[1])));
+    assert.ok(asked.has("models"));
+    for (const name of asked) assert.match(display, new RegExp(`\\b${name}\\b`), `display.${name}`);
+});
+
+for (const gothic of ["G2", "G1"]) test(`a mob has no model for the plugins, ${gothic}`, () => {
+    const at = new Map(), union = { version: 5, u32: () => 0, i32: () => 0, f32() { }, alloc: () => 0x5000, free() { }, define: (a, how, fn) => at.set(a, fn), call: () => 0, allow() { } };
+    createObjects({ union, gothic, engine: engines[gothic], game: {}, makeText() { }, textOf: () => "", symbol: () => null, weaponMode: () => 0, log() { }, sound: null, nameOf: () => "" }).define();
+    for (const name of ["oCMOB::GetModel", "oCAniCtrl_Human::StopTurnAnis"]) assert.equal(at.get(tables[gothic].functions[name][0][0])(0x7000), 0, name);
 });

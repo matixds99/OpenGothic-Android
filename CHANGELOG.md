@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.53: obrazki w oknie alchemii i run
+
+Samo JS. Obrazki wymagają APK z 0.9.51 lub nowszego.
+
+- Obrazki przedmiotów w oknach New Balance: moduł nie przekazywał dalej, że aplikacja umie je rysować (`screen.models`), więc puste
+  miejsca zostawały także w nowym APK.
+- Hak `oCMobInter::CanChangeState` (stoły, skrzynie) oraz haki `EV_AttackLeft`, `EV_AttackRight` i `EV_Parade` nie wyłączają się po
+  pierwszym użyciu: `oCMOB::GetModel` i `oCAniCtrl_Human::StopTurnAnis` mają odpowiedź.
+- Duże grafiki okien wtyczek są czytane w tle (`screen.preload`), zanim zostaną narysowane pierwszy raz.
+- Przycięcie po wczytaniu świata (około 1,3 s): hak `RemoveOverlay` działa dla bohatera, a dla innych postaci tylko w pobliżu
+  i w czasie przeznaczonym na klatkę.
+
 ### 0.9.52: trucizny, podpalenie i zamrożenie z New Balance
 
 Samo JS, bez nowego APK.

@@ -720,7 +720,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("zCView::Render", "", () => 0);
         answer("oCRtnManager::SetDailyRoutinePos", "", () => 0);
         // the game does these by itself, or there is no such thing here (the effect, the collision, the sprite of a body)
-        for (const n of ["oCNpcInventory::Close", "zCVob::SetCollDet", "zCVob::SetCollDetStat", "zCVob::SetCollDetDyn", "zCWorld::TraceRayNearestHit", "oCAniCtrl_Human::InitAnimations", "oCAniCtrl_Human::Reset", "oCNpc::CheckModelOverlays",
+        for (const n of ["oCNpcInventory::Close", "zCVob::SetCollDet", "zCVob::SetCollDetStat", "zCVob::SetCollDetDyn", "zCWorld::TraceRayNearestHit", "oCAniCtrl_Human::InitAnimations", "oCAniCtrl_Human::Reset", "oCAniCtrl_Human::StopTurnAnis", "oCNpc::CheckModelOverlays",
             "oCNpc::ClearFocusVob", "oCNpc::SetBodyState", "oCNpc::RemoveEffect", "oCNpcMessage::SetHighPriority", "zCParticleFX::SearchParticleEmitter"]) answer(n, "", () => 0);
         answer("zCModel::StartAni", "(int,", () => 0);
         // an effect on a character: the game plays it. The plugin gets no object of it (0, as when there is no such effect)
@@ -751,6 +751,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         // the scheme of the mob (LAB, RMAKER...) and the names of the animations of a change of its state, as the original makes them
         const scemeOf = self => M.sceme === undefined ? "" : textOf(self + M.sceme);
         answer("oCMobInter::GetScemeName", "", (self, at) => give(at, scemeOf(self)));
+        // a mob without a model here: the hooks do not look for its animations then, the game has them
+        answer("oCMOB::GetModel", "", () => 0);
         answer("oCMobInter::GetTransitionNames", "", (self, from, to, mobAni, npcAni) => {
             from |= 0; to |= 0;
             const part = from === -1 ? `STAND_2_S${to}` : to === -1 ? `S${from}_2_STAND` : `S${from}_2_S${to}`;
