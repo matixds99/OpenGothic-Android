@@ -53,7 +53,7 @@ function world(gothic) {
     const u32 = (a, v) => v === undefined ? words.get(a) || 0 : void words.set(a, v >>> 0);
     const f = new DataView(new ArrayBuffer(4)), f32 = (a, v) => { if (v === undefined) { f.setUint32(0, u32(a)); return f.getFloat32(0); } f.setFloat32(0, v); u32(a, f.getUint32(0)); };
     const union = { version: 5, u32, i32: a => u32(a) | 0, f32, alloc(n) { const a = next; next += (n + 15) & ~15; return a; }, free() { }, define: (a, how, fn) => at.set(a, fn), call: () => 0, allow() { } };
-    const objects = createObjects({ union, gothic, engine: engines[gothic], game: {}, makeText: (p, t) => texts.set(p, t), textOf: p => texts.get(p) || "", symbol: () => null, weaponMode: () => 0, log: t => log.push(t), sound: null,
+    const objects = createObjects({ union, gothic, engine: engines[gothic], game: {}, makeText: (p, t) => texts.set(p, t), textOf: p => texts.get(p) || "", symbol: () => null, weaponMode: () => 0, faint: c => { c.fainted = (c.fainted || 0) + 1; c.unconscious = true; c.health = 1; return true; }, log: t => log.push(t), sound: null,
         nameOf: i => i === 70 ? "SKELETON" : "", script: (...a) => { calls.push(a); return a[0] === "UNION_CAN_SEE" ? 0 : 1; },
         spawn: (name, x, y, z) => { if (name !== "SKELETON") return null; const c = person({ id: 50 + spawned.length, instance: name, x, y, z }); spawned.push(c); return c; } });
     objects.define();
@@ -114,4 +114,52 @@ test("standing up, the perceptions, the characters that a plugin calls and sends
     for (let i = 0; i < 60; ++i) fn("oCSpawnManager::SummonNpc")(1, 70, 0x800, 0);
     assert.ok(spawned.length <= 40, "not without end");
     assert.ok(log.some(t => t.includes("SKELETON")));
+});
+
+for (const gothic of ["G2", "G1"]) test(`a plugin knocks out and kills with its own functions, ${gothic}`, () => {
+    const { fn, objects, u32, fields, log } = world(gothic), N = fields.oCNpc;
+    const fighter = o => { const c = person({ health: 100, maxHealth: 100, mana: 0, maxMana: 0, guild: 1, ...o }); c.setHealth = v => { c.set = v; c.health = v; }; c.kill = by => { c.killer = by || null; c.dead = true; c.health = 0; }; c.attitude = () => c.feels; return c; };
+    const hero = fighter({ id: 1, isPlayer: true, health: 10, feels: 0 }), wolf = fighter({ id: 2, guild: 40, feels: 0 }), man = fighter({ id: 3, feels: 2 });
+    const paint = c => objects.paint(c, false), h = paint(hero), w = paint(wolf), m = paint(man);
+    const start = fn("oCNpc_States::StartAIState", "(int"), change = fn("oCNpc::ChangeAttribute");
+    // ZS_UNCONSCIOUS of the hero: the health waits for the end of the function, then the game knocks him out
+    fn("oCNpc::SetAttribute")(h, 0, 1);
+    start(h + N.state, -4, 0, 0, 0, 0);
+    assert.equal(hero.set, undefined);
+    assert.equal(hero.fainted, undefined);
+    objects.collectOf(h);
+    assert.equal(hero.fainted, 1);
+    assert.equal(hero.health, 1);
+    objects.collectOf(h); objects.settleAll();
+    assert.equal(hero.fainted, 1, "only once");
+    assert.ok(log.some(t => t.includes("the hero is knocked out")));
+    // the health that is taken in the hit: a man who is not an enemy is knocked out, an enemy and a monster die
+    objects.hit({ victim: man, by: hero, spares: true }); change(m, 0, -200); objects.collectOf(m); objects.hit(null);
+    assert.equal(man.fainted, 1);
+    man.unconscious = false; man.health = 100; man.feels = 0; objects.repaint(man, false);
+    objects.hit({ victim: man, by: hero, spares: true }); change(m, 0, -200); objects.collectOf(m); objects.hit(null);
+    assert.equal(man.killer, hero);
+    objects.hit({ victim: wolf, by: hero, spares: true }); change(w, 0, -30); objects.collectOf(w);
+    assert.equal(wolf.health, 70);
+    change(w, 0, -90); objects.collectOf(w); objects.hit(null);
+    assert.equal(wolf.killer, hero);
+    assert.equal(u32(w + N.attribute), 0);
+    assert.equal(objects.isFalling(wolf), false);
+});
+
+test("the direction of a character is the one of the game, a plugin turns a monster and not the hero", () => {
+    const { fn, objects, f32, fields } = world("G2"), at = fields.oCNpc.trafoObjToWorld;
+    const wolf = person({ id: 2, rotation: 0, x: 100, z: 100, setRotation: v => { wolf.rotation = v; } }), hero = person({ id: 1, isPlayer: true, rotation: 0, setRotation: () => assert.fail() });
+    const front = p => [f32(p + at + 8), f32(p + at + 0x28)].map(v => Math.round(v * 100) / 100);
+    const w = objects.paint(wolf, false), h = objects.paint(hero, false);
+    assert.deepEqual(front(w), [1, 0], "0 degrees of the game: along the axis X");
+    f32(0x800, 100); f32(0x808, 500);
+    fn("zCVob::SetHeadingYWorld", "(zVEC3")(w, 0x800);
+    assert.equal(Math.round(wolf.rotation), 90);
+    assert.deepEqual(front(w), [0, 1]);
+    fn("zCVob::SetHeadingYWorld", "(zCVob")(w, h);
+    assert.equal(Math.round(wolf.rotation), -135);
+    f32(0x810, 1); f32(0x818, 0);
+    fn("zCVob::SetHeadingAtWorld")(w, 0x810); fn("zCVob::SetHeadingAtWorld")(h, 0x800);
+    assert.equal(Math.round(wolf.rotation), 0);
 });

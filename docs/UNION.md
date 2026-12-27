@@ -135,6 +135,11 @@ A monster of a mod begins with `Npc_SetToFistMode` and may be told to put its we
 for it, and the game would wait for ever, so `lib/beasts.js` takes the fists down at once, as the original engine does. The queue of its AI
 is emptied by that (`setPuppet`); what the script orders after `AI_RemoveWeapon` stays. `[monster]` in the log tells the targets and fights.
 
+A hook of `oCNpc::OnDamage_Hit` may do the whole hit itself, without the original (New Balance does). The health that it takes goes to the
+game, and so do the knock-out and the death that the plugin decides (`oCNpc::DropUnconscious`, `oCNpc::DoDie`, `StartAIState` with
+`ZS_UNCONSCIOUS` or `ZS_DEAD`): the game does them when the function of the plugin is over. After such a hit the game also does its own hit,
+for the stumble, the blood and the sound, and its loss of health is left out. The log has a line `[hit]` for the hits of and on the hero.
+
 ### The files of the engine
 
 A plugin makes a file of the engine (`zfactory->CreateZFile(name)`, `new zFILE_VDFS(name)`, a `zFILE_FILE` on its stack) and asks

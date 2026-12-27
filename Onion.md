@@ -542,7 +542,8 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 | 26.12.2026 | 0.9.45 + APK | `oCNpc::Equip` jak w oryginale (przedmiot aktywny = zdejmij), przedmiot `EV_EquipItem` aktywny, gdy postać go nosi; `oCMobInter::GetScemeName`, `GetTransitionNames`; `oCNpc::InMobInteraction` z gry (C++: `compatibilityState.mob`); duże okno wtyczki przy mobie chowa sterowanie; log obrazków wtyczek przy mobie | sterowanie znika przy stole; dotyk nic nie wybiera (kursor wtyczki się nie pokazuje); bohater dalej traci zbroję (ITAR_HER_M założona i zaraz zdjęta) |
 | 26.12.2026 | 0.9.46 | log: każde `oCNpc::Equip` wtyczki dla bohatera, zmiany zbroi bohatera, okna z kursorem wtyczki, ustawienia myszy wtyczek (`bToggleCraftMouse`) | wtyczka czyta `bToggleCraftMouse=0` (z Gothic.ini), zakładka pokazywała 1; zbroję zdejmuje `Mdl_SetVisualBody(NO_ARMOR)` zaraz po `AI_EquipArmor(ITAR_HER_M)` u Xardasa, a ochrona zakładała starą z początku klatki |
 | 26.12.2026 | 0.9.47 | zakładka Union pokazuje wartość, którą wtyczka naprawdę czyta, i zapisuje wybór także równy domyślnemu; po `Mdl_SetVisualBody(NO_ARMOR)` wraca zbroja sprzed skryptu (z haka bohatera w tej klatce) | nie działa: zbroję zapamiętaną w `oCNpc::UnequipItem` zerował hak `oCNpc::RemoveItemEffects` w jego środku; `bToggleCraftMouse` dalej 0 z Gothic.ini |
-| 27.12.2026 | 0.9.54 | samo JS: `lib/beasts.js`: `AI_RemoveWeapon` potwora z łapami kończy się od razu (kolejka wilka stała na nim bez końca, więc nie było reakcji ani `ZS_MM_Attack`), linie `[monster]` w logu; `lib/scriptcalls.js` i odpowiedzi `CanSee`, `StandUp`, `CreatePassivePerception`, `Equip*`, `UnequipItem`, `HasInHand`, `IsStanding`, `SummonNpc`, `SpawnNpc`, `DeleteNpc` | czeka na test |
+| 27.12.2026 | 0.9.55 | samo JS: nokaut i śmierć zadane przez wtyczkę (`DropUnconscious`, `DoDie`, `ZS_Unconscious`) robi gra, trafienie liczone przez wtyczkę widać w grze, kierunek postaci dla wtyczek jak w grze, `IsInCombo`, `IsInPostHit`, `SetHeading*`, `AssessDefeat_S`, linie `[hit]` w logu | czeka na test |
+| 27.12.2026 | 0.9.54 | samo JS: `lib/beasts.js`: `AI_RemoveWeapon` potwora z łapami kończy się od razu (kolejka wilka stała na nim bez końca, więc nie było reakcji ani `ZS_MM_Attack`), linie `[monster]` w logu; `lib/scriptcalls.js` i odpowiedzi `CanSee`, `StandUp`, `CreatePassivePerception`, `Equip*`, `UnequipItem`, `HasInHand`, `IsStanding`, `SummonNpc`, `SpawnNpc`, `DeleteNpc` | wilk atakuje, ale jego ciosy nie ranią bohatera; obrazki w oknach rzemiosła są |
 | 27.12.2026 | 0.9.53 | samo JS: `display.models` (obrazki przedmiotów) i `display.preload` (grafiki okien w tle), odpowiedzi `oCMOB::GetModel` i `oCAniCtrl_Human::StopTurnAnis` (haki `CanChangeState`, `EV_AttackLeft/Right`, `EV_Parade` nie wyłączają się), `near` dla `RemoveOverlay` (1,3 s po wczytaniu) | czeka na test |
 | 27.12.2026 | 0.9.52 | samo JS: hak `oCNpc::ProcessNpc` po kolei dla bohatera i postaci w pobliżu (`[Union] iProcessNpcMs`), `lib/scriptfx.js`: efekty wtyczek przez `Wld_PlayEffect`, animacje z `zCEventManager::OnMessage` (79 z 308) | czeka na test |
 | 27.12.2026 | 0.9.51 | `lib/members.js`: pola klas skryptów w miejscach oryginalnego silnika (gra ma tam miejsca swoich klas, stąd przepisy bez nazw i błąd `0x1A` przy stole runicznym); `oCItem::RenderItem` przez `screen.draw({model})` (nowy APK); odpowiedzi dla `oCMobInter::Reset`, `oCMobDoor::GetScemeName` i podobnych | nazwy, opisy i zakładki działają, okno zostaje; brak obrazków: `display` w `index.js` nie podawał `models` |
@@ -663,6 +664,15 @@ Dwa ostatnie potrzebują własnych plików gry, sposób uruchamiania jest w [doc
 - Kod innych projektów tylko na licencji, która na to pozwala (MIT, BSD, zlib, Boost), z wpisem w [THIRD_PARTY.md](THIRD_PARTY.md).
   Union, zParserExtender, wtyczki, Ikarus i LeGo nie mają podanej licencji, a Ikarus i LeGo z Ninja (Toolkit) mają licencję niekomercyjną
   i nie wolno ich używać poza Ninja: z nich nie bierzemy kodu, tylko odtwarzamy zachowanie z opisu.
-- Po każdej zmianie moda zip modułu (`union-<wersja>.zip`, z `manifest.json` w środku) idzie na czat, żeby dało się go od razu wgrać.
-- Zmiany Uniona idą tylko na gałąź `Onion`.
+- Działamy w JavaScript. C++ to tylko mały, ogólny most, a gdy jest potrzebny, trzeba napisać, że wymaga nowego APK.
 - Po zmianie skryptu trzeba podnieść wersję w `mods/union/manifest.json`, bo wygrywa nowsza wersja moda.
+
+#### Zip na czat, commity rzadziej
+
+- **Każda poprawka moda idzie najpierw na czat jako zip** (`union-<wersja>.zip`, z `manifest.json` w środku), żeby dało się ją od razu wgrać
+  i sprawdzić w grze.
+- **Małych poprawek nie wysyłamy co chwilę na gałąź.** Czekają lokalnie i idą na `Onion` razem, gdy zbierze się coś większego (np. kilka
+  sprawdzonych poprawek albo zmiana w C++, bez której nie da się zbudować APK) lub gdy właściciel gałęzi o to poprosi.
+- **Zmiany Uniona idą tylko na gałąź `Onion`**, bez nadpisywania historii.
+- Pliki z gier i modyfikacji oraz logi graczy zostają poza repozytorium. Zip zawiera tylko katalog `mods/union`.
+- Każda wersja ma wpis w [CHANGELOG.md](CHANGELOG.md) i wiersz w [dzienniku](#dziennik). Po teście w grze wynik trafia do tego wiersza.

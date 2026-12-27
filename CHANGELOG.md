@@ -5,6 +5,20 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.55: ciosy potworów ranią bohatera
+
+Samo JS, bez nowego APK. Sprawdzone w testach i w emulatorze z prawdziwą wtyczką, w grze jeszcze nie.
+
+- New Balance liczy obrażenia sama i sama powala albo zabija (`oCNpc::DropUnconscious`, `DoDie`, stan `ZS_Unconscious`). Gra dostawała tylko
+  liczbę punktów życia. Bohater zaczyna z 10 punktami, więc pierwszy cios wilka go powalał, a w grze stał dalej z 1 punktem i kolejne ciosy nic
+  nie zmieniały. Teraz gra naprawdę powala albo zabija postać, także ludzi pobitych przez bohatera.
+- Po ciosie policzonym przez wtyczkę gra pokazuje trafienie (zachwianie, krew, dźwięk, okrzyk), a życia nie zabiera drugi raz.
+- Kierunek, w którym patrzy postać, był dla wtyczek odbity (oś X zamiast Z). Kąty liczone przez wtyczki są teraz takie jak w grze.
+- Hak `oCNpc::EV_AttackForward` nie wyłącza się po błędzie `wrong read at 0x34` (`IsInCombo`, `IsInPostHit` mają odpowiedź).
+- Nowe odpowiedzi silnika: `SetHeadingYWorld`, `SetHeadingWorld`, `SetHeadingAtWorld` (obrót potworów i ludzi, nie bohatera),
+  `AssessDefeat_S`, `StartAIState` dla śmierci i nokautu. Kilka funkcji, które gra robi sama, nie zgłasza się już w logu.
+- W logu są linie `[hit]`: kto kogo trafił i ile życia było przed ciosem i po nim.
+
 ### 0.9.54: wilki i inne potwory z New Balance walczą
 
 Samo JS, bez nowego APK. W grze jeszcze niesprawdzone.

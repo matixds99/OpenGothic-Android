@@ -19,7 +19,7 @@ const NEAR = 3000, SOME = 4, EVERY = 500;                    // cm around the he
 
 /// `game` has the objects of the game: {player, npcs, focus}. `makeText(ptr, text)` makes a zSTRING, `textOf(ptr)` reads one,
 /// `symbol(name)` looks into the scripts, `weaponMode(who)` is oCNpc::fmode, `effect(name, from, to)` lets the game play an effect (lib/scriptfx.js)
-function createObjects({ itemData = null, setText = null, union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log, sound, nameOf, effect = () => false, script = () => undefined, spawn = () => null }) {
+function createObjects({ itemData = null, setText = null, union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log, sound, nameOf, effect = () => false, script = () => undefined, spawn = () => null, faint = () => false }) {
     const { fields, vtables, classes, functions, own, variables, silent, empty, animations } = tables[gothic];
     const N = fields.oCNpc, I = fields.oCItem, G = fields.oCGame, W = fields.oCWorld, V = fields.oCNpcInventory, M = fields.oCMobInter;
     const u32 = union.u32, f32 = union.f32;
@@ -241,7 +241,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             return ptr;
         }
         paintedAt.set(ptr, frameNo);
-        place(ptr, s, N, c.x || 0, c.y || 0, c.z || 0, c.rotation || 0, 40, 180);
+        // the game counts the direction from the axis X to Z, the matrix of the original from Z to X
+        place(ptr, s, N, c.x || 0, c.y || 0, c.z || 0, 90 - (c.rotation || 0), 40, 180);
         const attributes = attributesOf(c);
         attributes.forEach((v, i) => { u32(ptr + N.attribute + i * 4, v); });      // always: a plugin may have changed them
         written.set(ptr, attributes);
@@ -255,6 +256,55 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         if (deep) paintVars(ptr, c);
         return ptr;
     }
+
+    // --- a character that a plugin knocks out or kills with its own functions (its hook of oCNpc::OnDamage takes the health, then it calls
+    // oCNpc::DropUnconscious or DoDie). The health alone is not enough: a hero of New Balance (10 health at the start) stood on with 1
+    // The game does it when the function of the plugin is over, and its own places (DropUnconscious, DoDie) do not ask the hooks again
+    const falls = new Map(), low = new Set();                // address -> {dies, by}; the ones with no health left, for the end of the function
+    let blow = null;                                         // {victim, by, spares}: the hit that a hook of oCNpc::OnDamage_Hit has now
+    let falling = null;                                      // the character that the game knocks out now
+    const sameOne = (a, b) => a === b || (a && b && a.id === b.id && a.serial === b.serial);
+    function fall(ptr, dies, by) {
+        const c = who.get(ptr);
+        if (c === undefined || c.valid === false || c.dead === true) return 0;
+        const before = falls.get(ptr);
+        falls.set(ptr, { dies: dies || (before !== undefined && before.dies), by: by || (before === undefined ? 0 : before.by) });
+        return 0;
+    }
+    function settle(ptr) {
+        low.delete(ptr);
+        const c = who.get(ptr);
+        // oCNpc::OnDamage_Condition of the original comes after the hit: no health is a death, or a knock-out when a man beats a man who is
+        // not his enemy
+        if (blow !== null && !falls.has(ptr) && sameOne(blow.victim, c) && written.has(ptr)) {
+            const left = union.i32(ptr + N.attribute), human = v => v && (v.guild || 0) <= 16;
+            const spares = blow.spares && human(c) && human(blow.by) && c.attitude && c.attitude(blow.by) !== 0;
+            if (left <= (spares ? 1 : 0)) fall(ptr, !spares, npcObject(blow.by));
+        }
+        const f = falls.get(ptr);
+        if (f === undefined) return;
+        falls.delete(ptr);
+        const by = who.get(f.by), other = by !== undefined && by.valid !== false && !sameOne(by, c) ? by : undefined;
+        if (c === undefined || c.valid === false || c.dead === true || (!f.dies && c.unconscious === true)) return;
+        const outer = falling;
+        falling = c;
+        ++acts;
+        try {
+            if (f.dies) {
+                if (c.unconscious === true && c.isPlayer !== true && c.finish) c.finish(); else if (other) c.kill(other); else c.kill();
+            } else faint(c);
+        } finally { falling = outer; }
+        // the health that the game has left it (1 after a knock-out) is the right one for the plugin too
+        const known = written.get(ptr);
+        if ((c.dead === true || c.unconscious === true) && known !== undefined) { known[0] = c.health; u32(ptr + N.attribute, c.health); }
+        if (falls.told === undefined) falls.told = 0;
+        if (falls.told++ < 40) log(`${c.isPlayer === true ? "the hero" : c.name || c.instance} ${f.dies ? "is killed" : "is knocked out"} by a plugin${other ? ` (${other.isPlayer === true ? "the hero" : other.name || other.instance})` : ""}: ${c.dead === true ? "dead" : c.unconscious === true ? "unconscious" : "the game did not do it"}, health ${c.health}`);
+        // the witnesses are told by the plugin itself (oCNpc::AssessDefeat_S)
+        if (f.tell && c.unconscious === true && other) script("UNION_SEND_PERC", c, PERC_DEFEAT, other, c);
+    }
+    const PERC_DEFEAT = 7;                                   // NPC_PERC_ASSESSDEFEAT
+    /// what is left of the falls: a plugin has done it outside of a place of the game
+    function settleAll() { for (const ptr of [...falls.keys(), ...low]) { settle(ptr); collect(ptr); } }
 
     /// what a plugin has changed in a character goes to the game
     function collect(ptr) {
@@ -557,7 +607,47 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("CGameManager::MenuEnabled", "", (self, ingame) => { if (ingame !== 0) u32(ingame, game.player ? 1 : 0); return 1; });
         answer("vidGetFPSRate", "", () => Math.max(1, Math.round(1000 / Math.max(1, frameTime))));
         // the states of the characters are the ones of OpenGothic, a plugin does not begin one yet
-        for (const n of ["oCNpc_States::StartAIState", "zCVob::SetVisual"]) answer(n, "", () => 0);
+        answer("zCVob::SetVisual", "", () => 0);
+        // but the two of its own functions of the damage: ZS_DEAD and ZS_UNCONSCIOUS (NPC_AISTATE_DEAD, NPC_AISTATE_UNCONSCIOUS)
+        const states = new Set();
+        const begin = (self, state) => {
+            const ptr = self - N.state, name = typeof state === "string" ? state.toUpperCase() : state;
+            if (name === -4 || name === "ZS_UNCONSCIOUS") return fall(ptr, false, 0);
+            if (name === -3 || name === "ZS_DEAD") return fall(ptr, true, 0);
+            if (!states.has(name) && states.size < 30) { states.add(name); log(`a plugin begins the state ${name} of ${character(ptr) ? character(ptr).name : "a character"}: not done here`); }
+            return 0;
+        };
+        answer("oCNpc_States::StartAIState", "(int", (self, state) => begin(self, state | 0));
+        answer("oCNpc_States::StartAIState", "(zSTRING", (self, name) => begin(self, textOf(name)));
+        answer("oCNpc::AssessDefeat_S", "", (self, by) => { const f = falls.get(self); if (f !== undefined) { if (by !== 0) f.by = by; f.tell = true; } return 0; });
+        // the game does these at the knock-out itself, and it has its own focus, conditions of the items and torch
+        for (const n of ["oCNpc::DropAllInHand", "oCNpcFocus::SetFocusMode", "oCNpc::SetFocusVob", "oCNpc::CheckAllCanUse", "oCNpc::CheckPutbackTorch", "zCEventManager::KillMessages", "oCNpc::AvoidShrink",
+            "zCModel::RemoveAllVobFX", "zCVob::ResetXZRotationsWorld"]) answer(n, "", () => 0);
+        // the blow and what comes after it: the model of the original is not here, the animations of the game tell it
+        const attacks = self => { const c = character(u32(self + fields.oCAniCtrl_Human.npc)); return bool(c && c.animation && (c.animation() || []).some(a => /ATTACK/i.test(String(a[0])))); };
+        answer("oCAniCtrl_Human::IsInCombo", "", attacks);
+        answer("oCAniCtrl_Human::IsInPostHit", "", () => 0);
+        // a character is turned to a place, to another one or in a direction. The hero turns as the player wants it
+        const turn = (self, x, z) => {
+            const c = character(self);
+            if (!c || c.isPlayer === true || c.dead === true || c.unconscious === true || !c.setRotation || (x === 0 && z === 0) || !Number.isFinite(x + z)) return 0;
+            const way = Math.atan2(z, x) * 180 / Math.PI;
+            if (Math.abs(((way - (c.rotation || 0)) % 360 + 540) % 360 - 180) < 1) return 0;
+            ++acts;
+            c.setRotation(way);
+            const a = way * Math.PI / 180, m = self + N.trafoObjToWorld;
+            [[0, Math.sin(a)], [8, Math.cos(a)], [0x20, -Math.cos(a)], [0x28, Math.sin(a)]].forEach(([o, v]) => f32(m + o, v));
+            paintedAt.delete(self);
+            shadows.delete(self);
+            return 0;
+        };
+        const spot = vob => [f32(vob + N.trafoObjToWorld + 0xC), f32(vob + N.trafoObjToWorld + 0x2C)];
+        const turnTo = (self, [x, z]) => { const [a, b] = spot(self); return turn(self, x - a, z - b); };
+        for (const n of ["zCVob::SetHeadingYWorld", "zCVob::SetHeadingWorld"]) {
+            answer(n, "(zVEC3", (self, at) => turnTo(self, [f32(at), f32(at + 8)]));
+            answer(n, "(zCVob", (self, vob) => vob === 0 ? 0 : turnTo(self, spot(vob)));
+        }
+        answer("zCVob::SetHeadingAtWorld", "", (self, way) => turn(self, f32(way), f32(way + 8)));
         for (const n of ["oCNpc::AssessQuietSound_S", "oCNpc::AssessFightSound_S"]) answer(n, "", () => 0);
         answer("zCVob::SetPositionWorld", "", (self, at) => { [0xC, 0x1C, 0x2C].forEach((o, i) => u32(self + N.trafoObjToWorld + o, u32(at + i * 4))); return 0; });
         answer("zCVob::GetEM", "", self => { if (!managers.has(self)) { const em = make("zCEventManager", 0x80); managers.set(self, em); hosts.set(em, self); } return managers.get(self); });
@@ -590,7 +680,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCNpc::ApplyTimedOverlayMds", "", (self, name, bits) => { const c = character(self); return bool(++acts && c && c.addOverlay && c.addOverlay(mds(textOf(name)), Math.max(1, toFloat(bits)))); });
         const setAttribute = (self, id, value) => {
             u32(self + N.attribute + id * 4, value);
-            if (id === 0 || id === 2) collect(self);
+            // no health left: at the end of the function, the plugin says first whether it is a knock-out or a death
+            if (id === 0 && (value | 0) <= 1) low.add(self); else if (id === 0 || id === 2) collect(self);
             return 0;
         };
         answer("oCNpc::SetAttribute", "", setAttribute);
@@ -948,11 +1039,13 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         heroUsesMob: () => usesMob(game.player),
         wears: (who, instance) => wears(typeof who === "number" ? character(who) : who, instance),
         ITM_CAT_ARMOR,
-        define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, paint, npcObject, itemObject, collectOf: collect,
+        define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, paint, npcObject, itemObject, hit: b => { blow = b; }, collectOf: ptr => { settle(ptr); collect(ptr); }, settleAll, fall,
+        /// the game knocks this character out now for a plugin: its places do not ask the hooks again
+        isFalling: c => falling !== null && sameOne(falling, c),
         /// the whole character again, also in a frame where it was painted: what the game has just done (a place of the hooks)
         repaint: (c, deep) => { const ptr = npcObject(c); paintedAt.delete(ptr); return paint(c, deep); },
         /// before and after a function of the scripts that a plugin calls: the game is right in both directions
-        collectAll: () => { for (const p of collectLater) collect(p); },
+        collectAll: () => { for (const p of collectLater) { settle(p); collect(p); } },
         again: () => { bagAt = -1; for (const p of collectLater) { const c = who.get(p); if (c !== undefined && c.valid !== false) paint(c, true); } },
         later: ptr => collectLater.add(ptr),
         /// a plugin has another factory now: true when the characters have to be made again

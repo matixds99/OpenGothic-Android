@@ -152,6 +152,8 @@ function onlyOwnConditions(npc, item) {
     return own;
 }
 
+// what the game does for a plugin that knocks out or kills a character itself
+const FALLS = new Set(["oCNpc::ChangeAttribute", "oCNpc::DropUnconscious", "oCNpc::DoDie"]);
 const SAVES = new Set(["CGameManager::Write_Savegame", "oCSavegameManager::SetAndWriteSavegame"]);
 
 function createHooks({ union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, beasts = null }) {
@@ -421,6 +423,9 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
                 if (own !== null) return own(...a);
                 // oCNpc::Equip called by a plugin itself (its hook of oCNpc::EV_EquipItem, AI_EquipArmor), not in the place of the game
                 if (s.name === "oCNpc::Equip" && objects.equip) return objects.equip(a[0], a[1]);
+                // a plugin that kills or knocks out itself (its own damage)
+                if (s.name === "oCNpc::DoDie" && objects.fall) return objects.fall(a[0], true, a[1]);
+                if (s.name === "oCNpc::DropUnconscious" && objects.fall) return objects.fall(a[0], false, a[2]);
                 return before ? before.fn(...a) : 0;
             });
         }
@@ -483,6 +488,13 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     /// the game is at a place: the same function of the engine with the hooks of the plugins. The game does its work when they call the
     /// original (`original()` of the place); a hook that does not call it keeps the game from doing it, and its result is given
     function fromPlace(s, self, args, original) {
+        // the game knocks this one out because a plugin has said so: its hooks have done their part already
+        if (FALLS.has(s.name) && objects.isFalling && objects.isFalling(self)) return undefined;
+        if (s.name === "oCNpc::ChangeAttribute" && ownHit !== null && isCharacter(self) && self.id === ownHit.id) {
+            const mine = (args[0] | 0) === 0 && (args[1] | 0) === -ownHit.value;
+            if (mine) { ownHit = null; return 0; }
+        }
+        if (s.name === "oCNpc::OnDamage_Hit") return hitPlace(s, self, args, original);
         const r = fromPlaceOf(s, self, args, original);
         // the game answers oCNpc::CanUse itself (no hook, or the hooks are skipped): a no only for the numbers of a mod is a yes
         if (r === undefined && s.name === "oCNpc::CanUse" && onlyOwnConditions(self, args[0]) && (original(Array.from(args)) | 0) === 0) return 1;
@@ -490,6 +502,30 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
         const failed = beasts === null ? undefined : s.name === "oCNpc::EV_RemoveWeapon" ? beasts.removeFailed : s.name === "oCNpc::EV_DrawWeapon" ? beasts.drawFailed : undefined;
         if (failed !== undefined && beasts.isBeast(self) && ((r === undefined ? original(Array.from(args)) : r) | 0) === 0 && failed(self)) return 1;
         return r;
+    }
+    /// oCNpc::OnDamage_Hit: a hook that takes the health itself (New Balance) does not call the original. The game learned nothing of the hit
+    /// then: no stumble, no blood, no sound, no words of the others. So the game does its hit after it, without its loss of health
+    let ownHit = null, hits = 0;
+    function hitPlace(s, self, args, original) {
+        ownHit = null;
+        const before = isCharacter(self) ? self.health : 0;
+        let ran = false;
+        let r;
+        if (objects.hit && before > 0 && isCharacter(args[0])) objects.hit({ victim: self, by: args[0], spares: (args[2 + DAMAGES] | 0) !== 0 });
+        try { r = fromPlaceOf(s, self, args, (...a) => { ran = true; return original(...a); }); }
+        finally { if (objects.hit) objects.hit(null); }
+        if (r === undefined || !isCharacter(self)) return r;
+        const down = self.dead === true || self.unconscious === true, lost = before - self.health;
+        if ((self.isPlayer === true || (isCharacter(args[0]) && args[0].isPlayer === true)) && hits < 60) {
+            ++hits;
+            const nameOf = c => !isCharacter(c) ? "?" : c.isPlayer === true ? "the hero" : c.name || c.instance;
+            log(`[hit] ${nameOf(args[0])} hits ${nameOf(self)}: health ${before} -> ${self.health}${self.dead === true ? ", dead" : self.unconscious === true ? ", unconscious" : ""}${ran ? " (the game takes it)" : lost === 0 ? " (the plugin took nothing)" : ""}`);
+        }
+        const change = byName.get("oCNpc::ChangeAttribute");
+        if (ran || down || lost <= 0 || change === undefined || !change.on) return r;
+        const value = original(Array.from(args)) | 0;
+        if (value > 0) ownHit = { id: self.id, value };
+        return value;
     }
     function fromPlaceOf(s, self, args, original) {
         if (!s.on || running.has(s) || running.size >= DEEPEST || (needsCharacter(s) && !isCharacter(self))) return undefined;
@@ -720,6 +756,8 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     /// a new frame: the questions are asked again
     function nextFrame() {
         const now = clock();
+        ownHit = null;
+        if (objects.settleAll) objects.settleAll();
         if (now - cleared >= OWN_MS) { answered.clear(); lastOften.clear(); cleared = now; }
         for (const s of sites) s.asked = 0;
         spent = 0;
