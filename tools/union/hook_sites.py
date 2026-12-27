@@ -17,6 +17,7 @@ SITES = {
     "oCNpc::GetAttitude": "", "oCNpc::GetPermAttitude": "", "oCNpc::IsDead": "", "oCNpc::CanSee": "", "oCNpc::GetTalentSkill": "",
     "oCNpc::GetTrueGuild": "", "oCNpc::EquipItem": "", "oCNpc::CanUse": "", "oCNpc::AssessEnemy_S": "",
     "oCNpc::AssessPlayer_S": "", "oCNpc::AssessBody_S": "", "oCNpc::IsInFightFocus": "",
+    "oCAniCtrl_Human::CanParade": "", "oCAniCtrl_Human::StartParadeEffects": "",
     "oCNpc::Equip": "", "oCNpc::EquipArmor": "", "oCNpc::EquipWeapon": "", "oCNpc::EquipFarWeapon": "", "oCNpc::UnequipItem": "",
     "oCNpc::AddItemEffects": "", "oCNpc::RemoveItemEffects": "", "oCNpc::ChangeAttribute": "",
     "oCNpc::IsHostile": "", "oCNpc::CanSense": "", "oCNpc::FreeLineOfSight": "(class zCVob *)", "oCNpc::IsMonster": "",

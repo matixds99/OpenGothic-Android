@@ -33,6 +33,9 @@ static Scripting::Place assessPlayerPlace("oCNpc::AssessPlayer_S","npc");
 static Scripting::Place assessBodyPlace  ("oCNpc::AssessBody_S",  "npc");
 // a blow lands only on a target in front of the character: whether it is there
 static Scripting::Place isInFightFocusPlace("oCNpc::IsInFightFocus","npc");
+// a blow meets a parade or a jump back: whether it is stopped, and what is seen and heard then
+static Scripting::Place canParadePlace         ("oCAniCtrl_Human::CanParade",         "npc");
+static Scripting::Place startParadeEffectsPlace("oCAniCtrl_Human::StartParadeEffects","npc");
 // oCNpc::ChangeAttribute(attribute, value) of the original: a hook may change the value or not let it be done
 static Scripting::Place changeAttributePlace("oCNpc::ChangeAttribute","int,int");
 // the questions of the original that the game asks too: whether another one is an enemy, what it senses of another one, whether it sees
@@ -2828,11 +2831,15 @@ void Npc::takeDamage(Npc &other, const Bullet* b) {
     }
   owner.sendPassivePerc(*this,other,*this,PERC_ASSESSFIGHTSOUND);
 
-  if(!(isBlock || isJumpb) || b!=nullptr) {
+  const bool stopped = b==nullptr && canParadePlace(*this,{&other},[&] { return int32_t(isBlock || isJumpb); })!=0;
+  if(!stopped) {
     takeDamage(other,b,COLL_DOEVERYTHING,0,false);
     } else {
-    if(invent.activeWeapon()!=nullptr)
-      visual.emitBlockEffect(*this,other);
+    startParadeEffectsPlace(other,{this},[&] {   // as in the original: of the one who strikes, with the one who parries
+      if(invent.activeWeapon()!=nullptr)
+        visual.emitBlockEffect(*this,other);
+      return 0;
+      });
     }
   }
 

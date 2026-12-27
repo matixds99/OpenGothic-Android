@@ -1,6 +1,8 @@
 #pragma once
 
 #include <functional>
+#include <memory>
+#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
@@ -36,7 +38,16 @@ class X86Cpu final {
       uint32_t mxcsr = 0x1F80;
       };
 
-    using Trap = std::function<void(X86Cpu&)>;
+    /// An answer of the host. A copy is the same answer: a run holds one, because the function may register others (also at its own
+    /// place), and what it keeps (the state of rand, a buffer that is made once) stays for the next call.
+    struct Trap final {
+      Trap() = default;
+      template<class F, class = std::enable_if_t<!std::is_same_v<std::decay_t<F>,Trap>>>
+      Trap(F&& f):fn(std::make_shared<std::function<void(X86Cpu&)>>(std::forward<F>(f))) {}
+      void operator()(X86Cpu& c) const { (*fn)(c); }
+
+      std::shared_ptr<std::function<void(X86Cpu&)>> fn;
+      };
 
     /// A call that can be given up: how the machine was before it (parts, see Vm::runParts)
     struct Part {

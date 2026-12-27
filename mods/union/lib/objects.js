@@ -20,7 +20,7 @@ const NEAR = 3000, SOME = 4, EVERY = 500;                    // cm around the he
 
 /// `game` has the objects of the game: {player, npcs, focus}. `makeText(ptr, text)` makes a zSTRING, `textOf(ptr)` reads one,
 /// `symbol(name)` looks into the scripts, `weaponMode(who)` is oCNpc::fmode, `effect(name, from, to)` lets the game play an effect (lib/scriptfx.js)
-function createObjects({ itemData = null, setText = null, union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log, sound, nameOf, effect = () => false, script = () => undefined, spawn = () => null, faint = () => false }) {
+function createObjects({ itemData = null, setText = null, union, gothic, engine, game, makeText, textOf, symbol, weaponMode, log, sound, nameOf, effect = () => false, particles = () => 0, script = () => undefined, spawn = () => null, faint = () => false }) {
     const { fields, vtables, classes, functions, own, variables, silent, empty, animations } = tables[gothic];
     const N = fields.oCNpc, I = fields.oCItem, G = fields.oCGame, W = fields.oCWorld, V = fields.oCNpcInventory, M = fields.oCMobInter;
     const u32 = union.u32, f32 = union.f32;
@@ -32,6 +32,9 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     function putFloat(ptr, s, at, value) { if (s.get(at) !== value) { s.set(at, value); f32(ptr + at, value); } }
     function putText(ptr, s, at, value) { if (at !== undefined && s.get(at) !== value) { s.set(at, value); makeText(ptr + at, value || ""); } }
 
+    // zCModel: numActiveAnis and the pointers behind it, zCModelAniActive: the frame, zCModelAni: the name and the number (both games)
+    const MODEL_ANIS = 0x34, ANIS = 6, ANI_FRAME = 0x0C, ANI_NAME = 0x24, ANI_ID = 0x4C, ANI_FPS = 25, PUFF_MS = 100;
+    let animated = (ptrs, fn) => fn();
     let acts = 0, equips = 0;                                            // how many times a plugin has changed something in the game
 
     // --- objects that are only there: a plugin asks for them, nothing of the game is in them
@@ -643,13 +646,14 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         const models = new Map(), managers = new Map();      // of a character -> address
         const hosts = new Map();                             // the manager of the messages -> its character
         const owners = new Map(), aniNames = new Map();      // a model -> its character, an animation -> its name
-        answer("oCNpc::GetModel", "", self => {
+        const modelOf = self => {
             withNumbers(self);
             if (!models.has(self)) { const m = make("zCModel", 0x400); models.set(self, m); owners.set(m, self); }
             return models.get(self);
-        });
+        };
+        answer("oCNpc::GetModel", "", modelOf);
         // the numbers of the animations are the same for all characters: the place in the list below
-        const names = [], anis = new Map();
+        const names = [], anis = new Map(), named = new Set();
         const numbers = animations.flatMap(([at, name, count]) => {
             if (count === 1) return [[at, names.push(name)]];
             const [begin, rest] = [name.slice(0, 2), name.slice(2)];        // S_RUNL with a sword is S_1HRUNL, T_RUN_2_RUNL is T_1HRUN_2_1HRUNL
@@ -679,6 +683,33 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             const c = character(owners.get(self)), name = aniNames.get(ani);
             return bool(name !== undefined && c && c.animation && (c.animation() || []).some(a => String(a[0]).toUpperCase() === name));
         });
+        // The animations that a character plays now, in its model as the original engine has them (oCAniCtrl_Human::IsParadeRunning looks
+        // through them), and the frame of each. Only while a hook of an oCAniCtrl_Human runs (`fn`), for the characters of its call
+        const layersOf = new Map();
+        const paintLayers = ptr => {
+            const c = character(ptr), ctrl = u32(ptr + N.anictrl), model = c === undefined || ctrl === 0 ? 0 : modelOf(ptr);
+            if (model === 0) return 0;
+            if (!layersOf.has(ptr)) layersOf.set(ptr, []);
+            const layers = layersOf.get(ptr), playing = (c.animation ? c.animation() || [] : []).slice(0, ANIS);
+            playing.forEach(([name, ms], i) => {
+                if (layers[i] === undefined) layers[i] = union.alloc(0x40);
+                const n = String(name).toUpperCase();
+                if (!anis.has(n)) { const a = union.alloc(0x100); anis.set(n, a); aniNames.set(a, n); }
+                const ani = anis.get(n);
+                if (!named.has(ani)) { named.add(ani); makeText(ani + ANI_NAME, n); u32(ani + ANI_ID, names.includes(n) ? names.indexOf(n) + 1 : names.push(n)); }
+                u32(layers[i], ani);
+                f32(layers[i] + ANI_FRAME, (ms || 0) * ANI_FPS / 1000);
+                u32(model + MODEL_ANIS + 4 + i * 4, layers[i]);
+            });
+            // oCAIHuman is an oCAniCtrl_Human too
+            for (const at of [ctrl, u32(ptr + N.human_ai)]) if (at !== 0) u32(at + fields.oCAniCtrl_Human.model, model);
+            u32(model + MODEL_ANIS, playing.length);
+            return model;
+        };
+        animated = (ptrs, fn) => {
+            const all = ptrs.map(paintLayers).filter(model => model !== 0);
+            try { return fn(); } finally { for (const model of all) u32(model + MODEL_ANIS, 0); }
+        };
         const skyPtr = make("zCSkyControler_Outdoor", 0x800);
         answer("zCWorld::GetActiveSkyControler", "", () => skyPtr);
         // (int& ingame): the place that it gets says whether the game runs. A plugin that asks before saving wants it (UNION_ABI of New
@@ -686,7 +717,6 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("CGameManager::MenuEnabled", "", (self, ingame) => { if (ingame !== 0) u32(ingame, game.player ? 1 : 0); return 1; });
         answer("vidGetFPSRate", "", () => Math.max(1, Math.round(1000 / Math.max(1, frameTime))));
         // the states of the characters are the ones of OpenGothic, a plugin does not begin one yet
-        answer("zCVob::SetVisual", "", () => 0);
         // but the two of its own functions of the damage: ZS_DEAD and ZS_UNCONSCIOUS (NPC_AISTATE_DEAD, NPC_AISTATE_UNCONSCIOUS)
         const states = new Set();
         const begin = (self, state) => {
@@ -740,8 +770,45 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             if (name !== "") { ++acts; c.play(name); }
             return 0;
         });
-        // the place of a node of the model (a hand, a weapon): the character, the model of the original engine is not here
-        answer("zCVob::GetTrafoModelNodeToWorld", "", (self, at) => { for (let i = 0; i < 64; i += 4) u32(at + i, u32(self + N.trafoObjToWorld + i)); return at; });
+        // the place of a node of the model: the character, the model of the original engine is not here. The hands and the head are where a man
+        // has them, before the body, as high as the character is
+        const nodes = new Map(), nodeNames = new Map(), HEIGHTS = { ZS_LEFTHAND: 110, ZS_RIGHTHAND: 110, ZS_HEAD: 165 }, BEFORE = 45, MAN = 180;
+        answer("zCModel::SearchNode", "", (self, name) => {
+            const n = textOf(name).toUpperCase();
+            if (HEIGHTS[n] === undefined || character(owners.get(self)) === undefined) return 0;
+            if (!nodes.has(n)) { const at = union.alloc(0x100); nodes.set(n, at); nodeNames.set(at, n); }
+            return nodes.get(n);
+        });
+        answer("zCVob::GetTrafoModelNodeToWorld", "", (self, at, node) => {
+            for (let i = 0; i < 64; i += 4) u32(at + i, u32(self + N.trafoObjToWorld + i));
+            const c = character(self), n = nodeNames.get(node) || (c === undefined || node === 0 || node === undefined ? "" : textOf(node).toUpperCase()), high = HEIGHTS[n];
+            if (c === undefined || high === undefined) return at;
+            const b = bodyOf(self, c), front = n === "ZS_HEAD" ? 0 : BEFORE;
+            f32(at + 0x0C, f32(at + 0x0C) + f32(at + 0x08) * front);
+            f32(at + 0x1C, f32(at + 0x1C) + high * (b === null ? 1 : b.height / MAN));
+            f32(at + 0x2C, f32(at + 0x2C) + f32(at + 0x28) * front);
+            return at;
+        });
+        // the particles that a plugin makes itself: a zCParticleFX with a name is the visual of a zCVob that is put into the world. The game
+        // plays them once at the place of the vob
+        const clouds = new Map(), cloudNames = new Map(), carriers = new Map(), puffs = new Map(), puffTold = new Set();
+        answer("zCParticleFX::Load", "", name => {
+            const n = textOf(name).toUpperCase().replace(/\.PFX$/, "");
+            if (n === "") return 0;
+            if (!clouds.has(n)) { const p = make("zCVob", 0x400); u32(p + 4, 0x10000); clouds.set(n, p); cloudNames.set(p, n); }
+            return clouds.get(n);
+        });
+        answer("zCVob::SetVisual", "", (self, visual) => { if (cloudNames.has(visual)) carriers.set(visual, self); return 0; });
+        answer("zCParticleFX::CreateParticles", "", self => {
+            const n = cloudNames.get(self), vob = carriers.get(self), now = Date.now();
+            if (n === undefined || vob === undefined) return 0;
+            carriers.delete(self);
+            if (now - (puffs.get(n) || 0) < PUFF_MS) return 0;
+            puffs.set(n, now);
+            const [x, y, z] = [0xC, 0x1C, 0x2C].map(o => f32(vob + N.trafoObjToWorld + o));
+            if (particles(n, x, y, z) && !puffTold.has(n) && puffTold.size < 40) { puffTold.add(n); log(`the game plays the particles ${n} of a plugin`); }
+            return 0;
+        });
         // the numbers of a damage; the name of its effect is a text with its own memory
         const D = layouts.oSDamageDescriptor, FX = gothic === "G1" ? 0x68 : 0x6C, TEXT = 0x14;
         answer("oCNpc::oSDamageDescriptor::operator=", "", (self, from) => {
@@ -1128,7 +1195,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         heroUsesMob: () => usesMob(game.player),
         wears: (who, instance) => wears(typeof who === "number" ? character(who) : who, instance),
         ITM_CAT_ARMOR,
-        define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, paint, npcObject, itemObject, weaponOf, reachOf, hit: b => { blow = b; }, collectOf: ptr => { settle(ptr); collect(ptr); }, settleAll, fall,
+        define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, animated: (ptrs, fn) => animated(ptrs, fn), ctrlOf: ptr => u32(ptr + N.anictrl), paint, npcObject, itemObject, weaponOf, reachOf, hit: b => { blow = b; }, collectOf: ptr => { settle(ptr); collect(ptr); }, settleAll, fall,
         /// the game knocks this character out now for a plugin: its places do not ask the hooks again
         isFalling: c => falling !== null && sameOne(falling, c),
         /// the whole character again, also in a frame where it was painted: what the game has just done (a place of the hooks)

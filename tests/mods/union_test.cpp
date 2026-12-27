@@ -875,8 +875,23 @@ void processAlone() {
     exe[at] = char(0xFF);
     try { Vm vm; vm.loadExe(fakeExe()); vm.load("A.DLL",exe); } catch(const Fault&) {}
     }
-  // the memory of the heap is given again
   GuestMem  mem;
+  // an answer keeps what it has from call to call (rand gave the same number for ever), also when it registers another one at its place
+  {
+  X86Cpu cpu(mem);
+  mem.map(0x1000,16); mem.map(0x8000,0x1000);
+  mem.write<uint16_t>(0x1000,0x0B0F);
+  const auto ask = [&] { cpu.s.r[X86Cpu::ESP] = 0x8800; mem.write<uint32_t>(0x8800,0x1008); cpu.s.eip = 0x1000; cpu.run(0x1008); return cpu.s.r[X86Cpu::EAX]; };
+  cpu.traps[0x1000] = [n = 0u](X86Cpu& c) mutable { c.s.r[X86Cpu::EAX] = ++n; c.ret(0); };
+  CHECK(ask()==1 && ask()==2 && ask()==3);
+  cpu.traps[0x1000] = [text = std::string(100,'x')](X86Cpu& c) {
+    c.traps[0x1000] = [](X86Cpu& c) { c.s.r[X86Cpu::EAX] = 7; c.ret(0); };
+    c.s.r[X86Cpu::EAX] = uint32_t(text.size());
+    c.ret(0);
+    };
+  CHECK(ask()==100 && ask()==7);
+  }
+  // the memory of the heap is given again
   GuestHeap heap(mem,0x20000000,0x10000);
   const auto a = heap.alloc(0x4000), b = heap.alloc(0x4000), c = heap.alloc(0x8000);
   CHECK(a!=0 && b!=0 && c!=0 && heap.alloc(16)==0);

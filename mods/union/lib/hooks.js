@@ -50,6 +50,10 @@ const CALLS = [
     { name: "oCNpc::AssessBody_S", place: "oCNpc::AssessBody_S", args: ["npc:0"], result: "bool" },
     // a blow lands: is the target in front of the one who strikes
     { name: "oCNpc::IsInFightFocus", place: "oCNpc::IsInFightFocus", args: ["npc:0"], result: "bool" },
+    // 0.9.57: a blow meets a parade or a jump back: whether it is stopped (`this` is the oCAniCtrl_Human of the one who parries), and the
+    // sparks and the sound of it (of the one who strikes, New Balance: the perfect parade)
+    { name: "oCAniCtrl_Human::CanParade", place: "oCAniCtrl_Human::CanParade", this: "anictrl", args: ["npc:0"], result: "bool" },
+    { name: "oCAniCtrl_Human::StartParadeEffects", place: "oCAniCtrl_Human::StartParadeEffects", this: "anictrl", args: ["npc:0"], result: "void" },
     { name: "oCNpc::Equip", place: "oCNpc::Equip", args: ["item:0"], result: "void", parts: ["oCNpc::EquipItem", "oCNpc::UnequipItem"] },
     { name: "oCNpc::EquipArmor", place: "oCNpc::EquipArmor", args: ["item:0"], result: "void", parts: ["oCNpc::EquipItem"] },
     { name: "oCNpc::EquipWeapon", place: "oCNpc::EquipWeapon", args: ["item:0"], result: "void", parts: ["oCNpc::EquipItem"] },
@@ -378,6 +382,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             return p;
         }
         if (kind === "mob") return mobOf(s, args);
+        if (kind === "anictrl") return objects.ctrlOf(selfPtr);
         return objects.engineObject ? objects.engineObject(kind) : 0;
     }
 
@@ -408,7 +413,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     const howOf = s => s.fast ? { args: Math.max(0, s.places - 1), fastcall: true } : { args: s.places };
     const givenOf = (s, a) => s.fast && s.places === 0 ? a.slice(0, 1) : a;
     /// the character of the call has to be there
-    const needsCharacter = s => s.this === undefined || s.this === "spell" || s.this === "trigger" || s.args.includes("self");
+    const needsCharacter = s => s.this === undefined || s.this === "spell" || s.this === "trigger" || s.this === "anictrl" || s.args.includes("self");
 
     /// before the plugins: their hooks call these answers as the original
     function define() {
@@ -640,7 +645,7 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
             if (tell) trace.list = [];
             let r;
             try {
-                r = callOf(s, thisPtr, values);
+                r = s.this === "anictrl" ? objects.animated([selfPtr, ...values], () => callOf(s, thisPtr, values)) : callOf(s, thisPtr, values);
             } finally {
                 pending = before;
                 if (tell) {

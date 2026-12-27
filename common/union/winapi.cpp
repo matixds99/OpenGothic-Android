@@ -649,7 +649,7 @@ void Vm::setupWindows2() {
   // --- more of them: what plugins with a newer C library ask for
   many(0,{{"AcquireSRWLockExclusive",4},{"ReleaseSRWLockExclusive",4},{"AcquireSRWLockShared",4},{"ReleaseSRWLockShared",4},{"WakeAllConditionVariable",4},{"WakeConditionVariable",4},
           {"Module32FirstW",8},{"Module32NextW",8},{"PeekMessageA",20},{"_Mtx_init_in_situ",0},{"_Mtx_destroy_in_situ",0},
-          {"keybd_event",16},{"RedrawWindow",16},{"SetFocus",4},{"SetActiveWindow",4},{"CoCreateInstance",20},{"CoUninitialize",0},{"CoInitializeEx",8},{"srand",0}});
+          {"keybd_event",16},{"RedrawWindow",16},{"SetFocus",4},{"SetActiveWindow",4},{"CoCreateInstance",20},{"CoUninitialize",0},{"CoInitializeEx",8}});
   many(1,{{"_Thrd_hardware_concurrency",0},{"SleepConditionVariableSRW",16},{"SetCurrentDirectoryA",4},{"DeleteObject",4},{"PostMessageA",16},{"ScreenToClient",8},{"__vcrt_InitializeCriticalSectionEx",0}});
   bind("CoCreateInstance",20,constant(0x80040154));        // there is no such class
   // the date is the one of the phone, but a plugin takes it only for logs and clocks
@@ -661,7 +661,10 @@ void Vm::setupWindows2() {
       mem.write<uint16_t>(c.arg(0)+i*2,uint16_t(v[i]));
     return 0;
     });
-  bind("rand",0,[n = uint32_t(1)](C&) mutable { n = n*214013u+2531011u; return (n>>16)&0x7FFF; });
+  // the same numbers as the C library of Windows for a seed; the first one is the time, so that every game has its own luck
+  const auto luck = std::make_shared<uint32_t>(uint32_t(std::time(nullptr)));
+  bind("rand",0,[luck](C&) -> uint32_t { *luck = *luck*214013u+2531011u; return (*luck>>16)&0x7FFF; });
+  bind("srand",0,[luck](C& c) -> uint32_t { *luck = c.arg(0); return 0; });
   bind("islower",0,[](C& c) -> uint32_t { const uint32_t v = c.arg(0); return v>='a' && v<='z' ? 1 : 0; });
   bind("strtof",0,[this](C& c) -> uint32_t {
     const auto s   = mem.cstr(c.arg(0),256);

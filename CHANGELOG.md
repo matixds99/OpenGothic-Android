@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.57: parowanie i prawdziwe losowanie
+
+Potrzebny nowy APK (parowanie i losowanie). Sprawdzone w testach i w emulatorze z prawdziwą wtyczką, w grze jeszcze nie.
+
+- Losowanie wtyczek: funkcja `rand()` dawała za każdym razem tę samą liczbę (41), więc wszystkie szanse liczone nią przez wtyczki wychodziły zawsze
+  tak samo. Winna była kopia odpowiedzi robiona przy każdym wywołaniu; teraz odpowiedź pamięta swój stan. `srand` też działa.
+- Nowe haki: `oCAniCtrl_Human::CanParade` (czy blok albo odskok zatrzymuje cios) i `oCAniCtrl_Human::StartParadeEffects` (iskry i dźwięk bloku).
+  Blok w pierwszej chwili animacji to idealne parowanie New Balance: wraca wytrzymałość, a kolejne pod rząd dają więcej.
+- Wtyczki widzą podczas tych haków animacje, które obie postacie naprawdę grają.
+- Cząsteczki tworzone przez wtyczki (np. iskry `DEFLECT_SPARKS`) pokazują się w grze, przy dłoni postaci. Ta część działa bez nowego APK.
+
 ### 0.9.56: długość broni i zasięg ciosów
 
 Potrzebny nowy APK (zasięg i trzy nowe haki). Na starszym APK działa reszta. Sprawdzone w testach i w emulatorze z prawdziwą wtyczką, w grze
