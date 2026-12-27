@@ -96,6 +96,13 @@ static Scripting::Place removeOverlayPlace   ("oCNpc::RemoveOverlay",   "text");
 static Scripting::Place isHumanPlace         ("oCNpc::IsHuman",         "");
 static Scripting::Place beamToPlace          ("oCNpc::BeamTo",          "text");
 static Scripting::Place equipBestWeaponPlace ("oCNpc::EquipBestWeapon", "int");
+// the function of a state: {-1: its begin, 0: its loop; the time of the world, ms; the function}
+static Scripting::Place doAiStatePlace       ("oCNpc_States::DoAIState","int,int,int");
+// a hit stops what the character does
+static Scripting::Place interruptPlace       ("oCNpc::Interrupt",       "int,int");
+// a dead body when the world is set up again: 0 = it stays (the first place), 0 = it stays where it lies (the second one)
+static Scripting::Place checkInsertNpcPlace  ("oCSpawnManager::CheckInsertNpc","");
+static Scripting::Place deadRoutinePosPlace  ("oCSpawnManager::UseDeadNpcRoutinePos","");
 
 // the subtypes of the messages of the original (oNpcMessages.h)
 enum : int32_t { EV_DRAWWEAPON=0, EV_REMOVEWEAPON=3, EV_ATTACKFORWARD=0, EV_ATTACKLEFT=1, EV_ATTACKRIGHT=2, EV_ATTACKRUN=3, EV_PARADE=5,
@@ -765,8 +772,12 @@ bool Npc::resetPositionToTA() {
   const bool isDragon = (g2 && guild()==GIL_DRAGON);
   const bool isDead   = this->isDead();
 
-  if(isDead && !invent.hasMissionItems() && !hasBodyMarker(owner,invent) && !isDragon)
-    return false;
+  if(isDead && !invent.hasMissionItems() && !hasBodyMarker(owner,invent) && !isDragon) {
+    if(checkInsertNpcPlace(*this,{},[] { return 1; })!=0)
+      return false;
+    attachToPoint(nullptr);
+    return true;
+    }
 
   invent.clearSlot(*this,"",currentInteract!=nullptr);
   if(!isPlayer())
@@ -785,6 +796,9 @@ bool Npc::resetPositionToTA() {
     }
 
   if(isPlayer())
+    return true;
+
+  if(isDead && deadRoutinePosPlace(*this,{},[] { return 1; })==0)
     return true;
 
   auto at = currentTaPoint();
@@ -3011,13 +3025,11 @@ void Npc::implTakeDamage(Npc& other, const Bullet* b, const CollideMask bMask, i
     if(interactive()==nullptr && ((state&BS_FLAG_INTERRUPTABLE)!=BS_NONE || state==BS_RUN || state==BS_NONE)) {
       //NONE/RUN requires for monsters like waran
       const bool noInter = (hnpc->bodystate_interruptable_override!=0);
-      if(!noInter) {
-        //NOTE: kepp rotation animation: this results in more accurate fight with trolls
-        // visual.setAnimRotate(*this,0);
-        visual.interrupt(); // TODO: put down in pipeline, at Pose and merge with setAnimAngGet
-        }
+      //NOTE: kepp rotation animation: this results in more accurate fight with trolls
+      // visual.setAnimRotate(*this,0);
+      const bool stumble = noInter || interruptByHit(); // TODO: put down in pipeline, at Pose and merge with setAnimAngGet
 
-      if((damageType & (1<<zenkit::DamageType::FLY))==0)
+      if(stumble && (damageType & (1<<zenkit::DamageType::FLY))==0)
         setAnimAngGet(lastHitType=='A' ? Anim::StumbleA  : Anim::StumbleB);
       }
     }
@@ -3062,6 +3074,12 @@ void Npc::implTakeDamage(Npc& other, const Bullet* b, const CollideMask bMask, i
       onDamageEventsPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType),events); else
       events();
     }
+  }
+
+bool Npc::interruptByHit() {
+  bool done = false;
+  interruptPlace(*this,{0,0},[&] { visual.interrupt(); done = true; return 0; });
+  return done;
   }
 
 void Npc::takeFallDamage(const Vec3& fallSpeed) {
@@ -3413,8 +3431,8 @@ void Npc::hurtBy(Npc& other, int32_t dmg) {
 
   const auto state = bodyStateMasked();
   if(interactive()==nullptr && ((state&BS_FLAG_INTERRUPTABLE)!=BS_NONE || state==BS_RUN || state==BS_NONE)) {
-    visual.interrupt();
-    setAnimAngGet(lastHitType=='A' ? Anim::StumbleA : Anim::StumbleB);
+    if(interruptByHit())
+      setAnimAngGet(lastHitType=='A' ? Anim::StumbleA : Anim::StumbleB);
     }
 
   currentOther = &other;
@@ -4557,7 +4575,7 @@ void Npc::tickRoutine() {
     aiState.loopNextTime = owner.tickCount();
     // WA: for gothic1 dialogs
     perceptionNextTime   = owner.tickCount();
-    sc.invokeState(this,currentOther,currentVictim,aiState.funcIni);
+    doAiStatePlace(*this,{-1,int32_t(owner.tickCount()),int32_t(aiState.funcIni.ptr)},[&] { sc.invokeState(this,currentOther,currentVictim,aiState.funcIni); return 0; });
     return;
     }
 
@@ -4608,7 +4626,8 @@ void Npc::tickRoutine() {
           talkEndTrace = 1;  // its end function too
         }
       else {
-        loop = sc.invokeState(this,currentOther,currentVictim,aiState.funcLoop);
+        loop = doAiStatePlace(*this,{0,int32_t(owner.tickCount()),int32_t(aiState.funcLoop.ptr)},
+                              [&] { return sc.invokeState(this,currentOther,currentVictim,aiState.funcLoop); });
         }
       } else {
       // ZS_DEATH   have no loop-function, in G1, G2-classic

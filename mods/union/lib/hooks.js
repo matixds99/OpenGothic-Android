@@ -10,6 +10,7 @@ const ESCAPE = 0x01;                                      // DIK_ESCAPE
 const SITES = require("./sites.js");
 const { createArmor } = require("./armor.js");
 const { entryOf } = require("./calls.js");
+const { createLife } = require("./life.js");
 
 /// How the game reaches a function of the engine:
 ///  external  the function of the scripts (scripts.watch); `self` is the place of the object among its arguments, `args` the arguments
@@ -44,6 +45,7 @@ const { entryOf } = require("./calls.js");
 /// does its work after the hooks, also when they have not called the original
 /// `every`: how long the answer to a question holds, when it is not QUESTION_MS or OWN_MS. `body`: the hero has the character at this place
 /// of the arguments in his focus while the hooks run (the dead body that he searches)
+/// `life`: the objects of the original that the hooks need there are made by lib/life.js
 const HELD_MS = 500;
 const CALLS = [
     { name: "oCNpc::GetAttitude", external: "Npc_GetAttitude", self: 0, args: ["npc:1"], result: "int" },
@@ -176,6 +178,13 @@ const CALLS = [
     // the work of a character in every frame of the original (the poisons, the bleeding, the frost, the regeneration of New Balance): the
     // game does its own, the hooks come in turns (`tick`, see turns())
     { name: "oCNpc::ProcessNpc", tick: true },
+    // 0.9.71: the life of the characters (lib/life.js): how often the loop of a state runs, whether a hit stops the one who is hit, the danger
+    // for the music, a dead body that stays when the world is set up again and where it lies then
+    { name: "oCNpc_States::DoAIState", place: "oCNpc_States::DoAIState", life: true, args: [], result: "int", deep: true, others: true },
+    { name: "oCNpc::Interrupt", place: "oCNpc::Interrupt", life: true, args: ["int:0", "int:1"], result: "int", deep: true },
+    { name: "oCAIHuman::GetEnemyThreat", place: "oCAIHuman::GetEnemyThreat", life: true, args: [], result: "int" },
+    { name: "oCSpawnManager::CheckInsertNpc", place: "oCSpawnManager::CheckInsertNpc", life: true, args: [], result: "int", deep: true },
+    { name: "oCSpawnManager::UseDeadNpcRoutinePos", place: "oCSpawnManager::UseDeadNpcRoutinePos", this: "spawnManager", args: ["self"], result: "bool", deep: true },
     { name: "oCSpawnManager::DeleteNpc", place: "oCSpawnManager::DeleteNpc", this: "spawnManager", args: ["npc:0"], result: "void", must: true },
 ];
 
@@ -204,7 +213,7 @@ const FALLS = new Set(["oCNpc::ChangeAttribute", "oCNpc::DropUnconscious", "oCNp
 const REACH = "oCNpc::GetFightRange", FIGHT_RANGE = "oCNpc::SetFightRange";
 const SAVES = new Set(["CGameManager::Write_Savegame", "oCSavegameManager::SetAndWriteSavegame"]);
 
-function createHooks({ shots = null, union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null, slots = {} }) {
+function createHooks({ symbols = null, shots = null, union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null, slots = {} }) {
     const { functions, fields, calls = {}, objects: layouts = {} } = SITES[gothic] || { functions: {}, fields: {} };
     // a __fastcall (the object in ECX, the first argument in EDX) needs union.callFast
     const canFast = union.version >= 6 && typeof union.callFast === "function";
@@ -261,6 +270,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             s.calls = (s.calls || 0) + 1;
         }
     }
+    const life = createLife({ union, objects, layouts, functions, answers, symbols, textOf, makeText, setText });
     let picture = "";                                        // of the loading that runs now
 
     // --- the objects that are made for a call: one for each place and its role, used again in the next call (the same place does not run
@@ -494,10 +504,11 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
 
     /// before the plugins: their hooks call these answers as the original
     function define() {
+        const given = new Map();
         for (const s of sites) {
             const before = answers.get(s.address);
             const own = s.name === "oCGame::OpenLoadscreen" ? openLoadscreen : null;
-            union.define(s.address, before ? before.how : howOf(s), (...all) => {
+            const how = before ? before.how : howOf(s), fn = (...all) => {
                 const a = givenOf(s, all);
                 if (pending !== null && pending.address === s.address && pending.values.length === a.length && pending.matches(a)) {
                     if (pending.run !== undefined && !pending.ran) { pending.ran = true; pending.result = pending.run(a) >>> 0; }
@@ -516,8 +527,11 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
                 if (s.name === "oCNpc::DoDie" && objects.fall) return objects.fall(a[0], true, a[1]);
                 if (s.name === "oCNpc::DropUnconscious" && objects.fall) return objects.fall(a[0], false, a[2]);
                 return before ? before.fn(...a) : 0;
-            });
+            };
+            given.set(s.address, { how, fn });
+            union.define(s.address, how, fn);
         }
+        life.define(given);
     }
 
     /// oCGame::OpenLoadscreen(gameStart, world) of the original: the window of the loading with its picture
@@ -727,10 +741,16 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
         return 0;
     }
     const PERC_DAMAGE = 8;                                   // PERC_ASSESSDAMAGE
+    const STATES = "oCNpc_States::DoAIState";
     function fromPlaceOf(s, self, args, original) {
         if (!s.on || running.has(s) || running.size >= DEEPEST || (needsCharacter(s) && !isCharacter(self))) return undefined;
         // while a world is being loaded there is no hero yet, and this hook asks him (it would be turned off after its faults)
         if (s.withHero && objects.hasHero && !objects.hasHero()) return undefined;
+        if (s.name === STATES) {
+            if (far(self)) return undefined;
+            const known = life.rhythm(self, args, depth === 0 && spent >= BUDGET);
+            if (known !== null) return known;
+        }
         if (canWait(s) && far(self)) { ++skipped; return undefined; }
         // the same for a small place that the scripts call for the whole world at once (60 overlays after the loading took more than a
         // second: every character that the plugins see for the first time has to be made by them)
@@ -801,7 +821,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             const selfPtr = isCharacter(self) ? paint(self) : 0;
             // who is around a character that looks for its next enemy
             if (s.result === "npc") painted.push(...objects.listAround(selfPtr, SENSES, true, LOOKS_AT));
-            const thisPtr = thisOf(s, self, selfPtr, args, ptrOf, backs);
+            const thisPtr = s.life === true ? life.self(s.name, self, selfPtr, args) : thisOf(s, self, selfPtr, args, ptrOf, backs);
             if (thisPtr === 0) return undefined;
             const kinds = s.args.map(a => a.split(":"));
             const values = s.args.map(a => argument(a, s.address, self, selfPtr, args, ptrOf, backs));
@@ -852,7 +872,8 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             if (tell) trace.list = [];
             let r;
             try {
-                r = s.moves === true ? objects.posting(selfPtr, posted, () => callOf(s, thisPtr, values)) : s.this === "anictrl" ? objects.animated([selfPtr, ...values.filter((v, i) => kinds[i][0] === "npc")], () => callOf(s, thisPtr, values)) : s.often === true && objects.inMessage ? objects.inMessage(() => callOf(s, thisPtr, values)) : callOf(s, thisPtr, values);
+                const own = () => { if (!call.ran) { call.ran = true; call.result = run(all) >>> 0; } return call.result; };
+                r = s.life === true ? life.around(s.name, self, selfPtr, args, own, () => callOf(s, thisPtr, values)) : s.moves === true ? objects.posting(selfPtr, posted, () => callOf(s, thisPtr, values)) : s.this === "anictrl" ? objects.animated([selfPtr, ...values.filter((v, i) => kinds[i][0] === "npc")], () => callOf(s, thisPtr, values)) : s.often === true && objects.inMessage ? objects.inMessage(() => callOf(s, thisPtr, values)) : callOf(s, thisPtr, values);
             } finally {
                 hit = outerHit;
                 pending = before;
@@ -882,6 +903,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             }
             for (const p of painted) objects.collectOf(p);
             ++s.used;
+            if (s.life === true) return life.gives(s.name, call.ran, call.result | 0, args, r | 0, self, thisPtr);
             if ((s.must || refused && !strict) && !call.ran) { call.ran = true; call.result = run(all) >>> 0; }
             // a message of the AI that the hook has done itself: its own animations of the model of the old engine are not here, the
             // game plays its own, and its result tells whether the message is over

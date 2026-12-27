@@ -90,7 +90,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const keyState = keysAt === 0 ? null : (key, value) => key < 0 || key > 0x240 ? 1 : value === undefined ? union.u8(keysAt + key) : union.u8(keysAt + key, value);
     const pointer = createPointer({ union, display, views, busy: () => objects.heroUsesMob(), opened, state: keyState });
     const beasts = createBeasts({ symbol, log });
-    const hooks = createHooks({ beasts, shots, union, gothic, slots: { "oCNpc::OnDamage": engine.npc.vtable + engine.npc.onDamageSlot }, objects, views, makeText, setText, textOf: zstring, answers, trace, nameOf: address => nameOf(address) || `0x${address.toString(16).toUpperCase()}`, watch, wrap, guarded: (place, value, fn) => guarded(place, value, fn), log,
+    const hooks = createHooks({ symbols, beasts, shots, union, gothic, slots: { "oCNpc::OnDamage": engine.npc.vtable + engine.npc.onDamageSlot }, objects, views, makeText, setText, textOf: zstring, answers, trace, nameOf: address => nameOf(address) || `0x${address.toString(16).toUpperCase()}`, watch, wrap, guarded: (place, value, fn) => guarded(place, value, fn), log,
         withKey: (key, fn) => pointer.withKey(key, fn), strictSaves: () => options.own("Union", "bPluginMayStopSaving", 0) !== 0,
         originalReach: () => options.own("Union", "bOriginalReach", 1) !== 0,
         say: text => { if (typeof screen !== "undefined" && typeof screen.print === "function") screen.print(text); } });

@@ -22,6 +22,7 @@ function game(gothic, work) {
         wrap: (name, fn) => { places.set(name, fn); return true; }, guarded: (place, value, fn) => fn(), log() { } });
     hooks.define(); hooks.refresh();
     const who = (id, more) => ({ id, serial: id, valid: true, name: `N${id}`, instance: `N${id}`, health: 100, x: 0, y: 0, z: 0, rotation: 0, weaponState: 0, ...more });
+    for (const [name, fn] of places) places.set(name, (...a) => { hooks.nextFrame(); return fn(...a); });     // each call in a frame of its own: a busy computer has time for all of them
     return { hero: who(1, { isPlayer: true }), man: who(2), places, calls: () => calls };
 }
 

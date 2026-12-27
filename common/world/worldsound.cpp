@@ -1,5 +1,6 @@
 #include "worldsound.h"
 #include "scripting/modhost.h"
+#include "scripting/engineplace.h"
 
 #include <Tempest/SoundEffect>
 
@@ -22,6 +23,9 @@
 
 const float WorldSound::maxDist   = 7000; // 70 meters
 const float WorldSound::talkRange = 2000;
+
+// the danger for the player, for the music: 0 none, 1 somebody attacks, 2 a fight; the room where the player is
+static Scripting::Place enemyThreatPlace("oCAIHuman::GetEnemyThreat","int,text");
 
 struct WorldSound::WSound final {
   Sound          current;
@@ -375,14 +379,10 @@ void WorldSound::tickSoundZone(Npc& player) {
   bool  isDay = (gtime(4,0)<=time && time<=gtime(21,0));
   bool  isFgt = owner.isTargeted(player) || player.isDead();
 
-  GameMusic::Tags mode = GameMusic::Std;
-  if(isFgt) {
-    if(player.weaponState()==WeaponState::NoWeapon) {
-      mode  = GameMusic::Thr;
-      } else {
-      mode = GameMusic::Fgt;
-      }
-    }
+  int32_t threat = !isFgt ? 0 : player.weaponState()==WeaponState::NoWeapon ? 1 : 2;
+  if(enemyThreatPlace.isWrapped() && !player.isDead())
+    threat = enemyThreatPlace(player,{threat,std::string(owner.roomAt(player.position()))},[threat] { return threat; });
+  GameMusic::Tags mode = threat==2 ? GameMusic::Fgt : threat==1 ? GameMusic::Thr : GameMusic::Std;
   GameMusic::Tags tags = GameMusic::mkTags(isDay ? GameMusic::Day : GameMusic::Ngt,mode);
 
   if(zoneInitialized && currentZone==zone && currentTags==tags)

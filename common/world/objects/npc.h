@@ -596,6 +596,7 @@ class Npc final {
     void       implCommitSpell();
     int32_t    investSpell();
     void       implFallDamage(const Tempest::Vec3& fallSpeed);
+    bool      interruptByHit();
     void       implAiAction(AiQueue& queue, AiQueue::AiAction&& act, uint64_t dt);
     bool       implIsMonster() const;
     bool       implCanSeeNpc(const Npc& oth, bool freeLos) const;

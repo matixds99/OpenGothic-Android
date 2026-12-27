@@ -103,21 +103,20 @@ wiedza o tym, co robi New Balance.
 
 `UNION_ABI` (New Balance) zmienia silnik w 308 miejscach. 241 z nich to całe funkcje z nazwą, reszta to adresy w środku funkcji. Hak działa,
 gdy gra ma w tym miejscu `Scripting::Place` (most w C++) albo zdarzenie, a `lib/hooks.js` ma go w `CALLS`, z adresem w `lib/sites.js`.
-Stan 0.9.69 dla 241 funkcji z nazwą:
+Stan 0.9.71 dla 241 funkcji z nazwą:
 
 | Grupa | Ile | Co to jest |
 |---|---|---|
-| **Działa** | **98** | wiersze `CALLS` w `lib/hooks.js`, tabela w docs/UNION.md |
+| **Działa** | **103** | wiersze `CALLS` w `lib/hooks.js`, tabela w docs/UNION.md |
 | Działa inaczej | 4 | zasięg ciosu: `SetFightRangeBase`, `SetFightRangeFist`, `SetFightRangeG`, `IsSameHeight` (liczy go `lib/objects.js`) |
-| Nic nie da | 20 | hak tylko woła oryginał, albo gra robi to samo lub nie ma tego wcale (`EV_DrawWeapon1`, `SetModelScale`, `EV_PlaySound`...) |
-| Zostało: SI i życie świata | 13 | `DoAIState`, `CheckRoutines` (plan dnia), `OnMessage` (2), `Interrupt`, `Fighting`, `CleanUp`, `IsOverlay`, `GetEnemyThreat` (muzyka walki), `CheckInsertNpc`, `UseDeadNpcRoutinePos`, `InsertInLists`, `GetWaypoint` |
+| Nic nie da | 26 | hak tylko woła oryginał, albo gra robi to samo lub nie ma tego wcale (`EV_DrawWeapon1`, `SetModelScale`, `EV_PlaySound`...). Z grupy SI: `CheckRoutines` (kto walczy, kończy walkę przed zmianą zajęcia: gra też tak robi), `IsOverlay` (kolejka gry trzyma kolejność), `oCNpc::OnMessage` (gra sama podnosi leżącego bohatera), `CleanUp`, `InsertInLists`, `GetWaypoint` |
+| Zostało: SI i życie świata | 2 | `Fighting` (troll rzuca kamieniami i goblinami: potrzebne są rzucane obiekty świata), `zCEventManager::OnMessage` (postać, która chwilowo nie słucha poleceń) |
 | Zostało: bohater | 29 | walka bronią, łukiem i czarem (`FightMelee`, `BowMode`, `MagicMode`, `HitCombo`...), cel w środku ekranu (`FocusCheck`, `CollectFocusVob`...), skoki i upadki |
 | Zostało: czary | 13 | efekty `oCVisualFX` (trafienie, start, koniec), `EV_DamagePerFrame`, `IsSpellActive` |
 | Zostało: ekwipunek i handel | 13 | `oCNpcInventory`, `oCItemContainer`, `oCViewDialogTrade::OnTransferRight`, opis przedmiotu |
 | Wnętrze starego silnika | 51 | kamera, menu, konsola, dźwięk, fizyka, pliki, mapa: OpenGothic robi to po swojemu, a okna i kamerę ma `mods/union` |
 
-Zostało więc 68 funkcji, które mają sens w grze. Małych już prawie nie ma: `IsOverlay`, `IsSpellActive`, `EV_DamagePerFrame`,
-`UseDeadNpcRoutinePos`, `EV_RemoveWeapon2`. Reszta to funkcje średnie i duże.
+Zostało więc 57 funkcji, które mają sens w grze. Małych już prawie nie ma: `IsSpellActive`, `EV_DamagePerFrame`, `EV_RemoveWeapon2`. Reszta to funkcje średnie i duże.
 
 ### Który kafelek
 
@@ -531,6 +530,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 | 27.12.2026 | 0.9.67 | opisy statystyk z `System/AB_Translation.lbr` (gra daje go wtyczkom), kolumna opisów i komunikaty nie nachodzą na ramkę i na siebie (`lib/textfit.js`); SI: `oCNpc::FindNextFightAction`, `oCNpc::FightAttackMelee` (kombinacje bossów), pętla stanów 10 razy na sekundę (`world.setLoopTime`), rzadsze pytania o moby; wymaga nowego APK | w grze: panel statystyk działa, Cavalorn stanął w walce z goblinami |
 | 27.12.2026 | 0.9.68 | zasięg ciosu po ziemi jak w oryginale (`oCNpc::IsSameHeight`), postać, która stoi w walce 4 s, dostaje nowe rozkazy i wpis `[fight] … has stood` w logu (`lib/standoff.js`), miejsce `oCNpc::OnDamage` (cały cios), `IsInFightFocus`, przewijanie o połowę mniej czułe; C++: miejsce `OnDamage` i ruchy walki bez animacji | testy, w grze jeszcze nie; przyczyna postoju Cavalorna nie jest potwierdzona, czeka na log |
 | 27.12.2026 | 0.9.69 | małe haki zasad gry: pajęczyna trzyma postać (`TurnDegrees`, `EV_RobustTrace`, `RbtGotoFollowPosition`), łowiectwo (`PutInInv`), koniec przemiany (`EndTimedEffect`); spis haków: 98 z 241 działa, 68 zostało; C++: pięć miejsc w `npc.cpp` | testy i wtyczka poza grą, w grze jeszcze nie |
+| 27.12.2026 | 0.9.71 | stany SI (`lib/life.js`): rytm pętli stanu (`DoAIState`, New Balance co 500–900 ms), atak specjalny, którego cios nie przerywa (`Interrupt`), muzyka walki (`GetEnemyThreat`), zwłoki, które zostają (`CheckInsertNpc`, `UseDeadNpcRoutinePos`). Pięć miejsc w C++ (`npc.cpp`, `worldsound.cpp`). Hak `CheckInsertNpc` podmienia wywołanie, nie początek funkcji (`CALLS` w `hook_sites.py`) | testy i wtyczka New Balance poza grą, w grze jeszcze nie |
 | 27.12.2026 | 0.9.70 | rozmowa rusza znowu (Xardas na początku nowej gry): rozkaz `AI_StartState` czekał za każdą szybką pętlą rutyny z 0.9.67. JS (`lib/looptime.js`) wyłącza szybkie pętle w APK 0.9.67–0.9.69, C++ (`npc.cpp`) czeka za pętlą tylko raz | testy, w grze jeszcze nie |
 | 27.12.2026 | 0.9.57 + APK | haki `oCAniCtrl_Human::CanParade`, `StartParadeEffects` (idealne parowanie New Balance), cząsteczki wtyczek (`zCParticleFX`), prawdziwe losowanie: `rand()` dawał wtyczkom zawsze 41 | czeka na test |
 | 27.12.2026 | 0.9.56 + APK | zasięg ciosu jak w oryginale (`oCNpc::GetFightRange`, `npc.body`), haki `IsInFightFocus`, `AssessPlayer_S`, `AssessBody_S`; haki w miejscach wywołań (`lib/calls.js`): dopiero teraz naprawdę działa `AssessEnemy_S`; broń w dłoni dla wtyczek (`GetWeapon`), śmierć tylko raz | czeka na test |

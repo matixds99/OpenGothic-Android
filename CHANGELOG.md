@@ -5,6 +5,20 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.71: stany SI i życie postaci
+
+Potrzebne jest nowe APK: w C++ doszło pięć miejsc, które pytają haki. Cała obsługa jest w JavaScripcie (`lib/life.js`). Sprawdzone w testach i na
+wtyczce New Balance poza grą, w grze jeszcze nie.
+
+- **Rytm zajęć jak na PC** (`DoAIState`): New Balance wykonuje pętlę większości zajęć co 500–900 ms. U nas po przyspieszeniu z 0.9.67 szła co
+  100 ms, więc losowe gesty i odzywki wypadały częściej niż na PC. Teraz rytm wyznacza wtyczka, a nowy stan zaczyna z czystym licznikiem.
+- **Cios nie zawsze przerywa** (`Interrupt`): przeciwnik w ataku specjalnym (np. boss) kończy go mimo trafienia. Pozostali reagują jak dotąd.
+- **Muzyka walki** (`GetEnemyThreat`): liczy się wróg w pobliżu, który atakuje bohatera. W miejscach o nazwie `WALD` gra muzyka zagrożenia.
+- **Zwłoki** (`CheckInsertNpc`, `UseDeadNpcRoutinePos`): ciała, które mod chce zachować, nie znikają po śnie ani po zmianie świata, a ciała do
+  wskrzeszenia zostają tam, gdzie postać zginęła.
+- **Rozliczona cała grupa 13 funkcji:** 5 działa, 6 nic by nie dało (gra robi to samo), zostały 2: rzucanie kamieniami przez trolle (`Fighting`)
+  i blokada poleceń postaci (`zCEventManager::OnMessage`).
+
 ### 0.9.70: rozmowa znowu się zaczyna
 
 Zip wystarcza na obecnym APK. Sprawdzone w testach, w grze jeszcze nie.

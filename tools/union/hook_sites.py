@@ -43,11 +43,16 @@ SITES = {
     "oCNpc::EV_InsertInteractItem": "", "oCNpc::EV_ExchangeInteractItem": "", "oCNpc::EV_DestroyInteractItem": "",
     "oCNpc::EV_EquipItem": "", "oCMobInter::InterruptInteraction": "", "oCSpawnManager::DeleteNpc": "",
     "CGameManager::HandleEvent": "", "oCGame::HandleEvent": "", "oCGame::CallScriptStartup": "", "zCMenu::HandleEvent": "",
+    # 0.9.71: the life of the characters (lib/life.js), and the functions that these hooks ask on their way
+    "oCNpc_States::DoAIState": "", "oCNpc::Interrupt": "", "oCAIHuman::GetEnemyThreat": "", "oCSpawnManager::CheckInsertNpc": "", "oCSpawnManager::UseDeadNpcRoutinePos": "",
+    "oCSpawnManager::CanDeadNpcBeRemoved": "", "oCNpc::IsScriptStateAIEnabled": "", "oCNpc::RbtReset": "", "oCNpc::IsConditionValid": "",
+    "zCEventManager::IsEmpty": "", "zCVob::GetSectorNameVobIsIn": "",
 }
 # Union can change the calls of a function in the program instead of its begin (Hook_CallPatch, all of them): one CALL of the program for each
 # function that is hooked so, found with `objdump -d` of Gothic2.exe 2.6 (fix). None for Gothic 1 yet
 CALLS = {"G2": {"oCNpc::AssessPlayer_S": 0x75E13D, "oCNpc::AssessEnemy_S": 0x75E151, "oCNpc::AssessBody_S": 0x75E177,
-                "oCNpc::SetFightRangeBase": 0x6A5528, "oCNpc::SetFightRangeFist": 0x6AAB48, "oCNpc::SetFightRangeG": 0x6A554D}, "G1": {}}
+                "oCNpc::SetFightRangeBase": 0x6A5528, "oCNpc::SetFightRangeFist": 0x6AAB48, "oCNpc::SetFightRangeG": 0x6A554D,
+                "oCSpawnManager::CheckInsertNpc": 0x777BA7}, "G1": {}}
 # the objects that are made for the hooks (lib/hooks.js): the fields of the class itself, its size and its table of virtual functions.
 # The fields of the base zCEventMessage (subType) are in its own row
 OBJECTS = {

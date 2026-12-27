@@ -107,6 +107,18 @@ function createSymbols({ union, scripts, answer, objects, makeText, setText, tex
         union.u32(resultPtr, typeof r === "number" ? (s.result === FLOAT ? fromFloat(r) : r) >>> 0 : typeof r === "string" ? given(r) : 0);
         return resultPtr;
     }
+    /// while `fn` runs a call of the function `index` of the scripts is `run` (a number): the game calls it there itself, with its characters
+    let own = null;
+    function instead(index, run, fn) {
+        const outer = own;
+        own = { index, run };
+        try { return fn(); } finally { own = outer; }
+    }
+    function runOwn() {
+        const o = own;
+        own = null;
+        try { nothing(); union.u32(resultPtr, o.run() >>> 0); return resultPtr; } finally { own = o; }
+    }
     const told = new Set();
     const nothing = () => { if (resultPtr === 0) resultPtr = union.alloc(8); union.u32(resultPtr, 0); return resultPtr; };
     let givenText = 0, resultPtr = 0;
@@ -131,6 +143,7 @@ function createSymbols({ union, scripts, answer, objects, makeText, setText, tex
             return 0;
         });
         const setInstance = (index, ptr) => {
+            if (own !== null) return 1;
             const c = ptr === 0 ? null : objects.character(ptr);
             if (index < 0 || c === undefined) return 0;
             const ok = scripts.instance(index, c) === true;
@@ -142,10 +155,10 @@ function createSymbols({ union, scripts, answer, objects, makeText, setText, tex
         answer("zCParser::SetInstance", "(int,", (self, index, ptr) => setInstance(index | 0, ptr));
         answer("zCParser::CallFunc", "zSTRING", (self, name) => call(indexOf(textOf(name)), []));
         // (parser, index, arguments...)
-        union.define(callFunc, { args: WORDS + 2, cdecl: true }, (self, index, ...words) => call(index | 0, words));
+        union.define(callFunc, { args: WORDS + 2, cdecl: true }, (self, index, ...words) => own !== null && (index | 0) === own.index ? runOwn() : call(index | 0, words));
     }
 
-    return { define, pull, push, restore, indexOf, count: () => known.size };
+    return { define, instead, pull, push, restore, indexOf, count: () => known.size };
 }
 
 exports.createSymbols = createSymbols;

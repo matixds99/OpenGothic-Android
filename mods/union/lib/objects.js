@@ -588,6 +588,13 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         u32(ticker + T.totalTime, ticks);
     }
 
+    /// ztimer says `ms` for the last frame while `fn` runs: a hook that the game asks less often than in every frame
+    function frameOf(ms, fn) {
+        const at = ticker + fields.zCTimer.frameTimeFloat, before = u32(at);
+        f32(at, ms);
+        try { return fn(); } finally { u32(at, before); }
+    }
+
     const HOUR = 250000;                                     // of the clock of the engine
     const time = () => (game.world && game.world.time ? game.world.time() : null) || { day: 0, hour: 12, minute: 0 }; // null: there is no world, in the menu
     function clock() {
@@ -1384,7 +1391,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         listAround: (self, far, deep = false, most = 64) => listAround(self, far, deep, most),
         /// the character of the number that the game gives (-2: the hero)
         byNumber: id => id === 0 ? undefined : id === HERO_ID ? game.player || undefined : [...around].find(c => c.id === id && c.valid !== false),
-        numberOf: c => c === undefined || c === null ? 0 : c.isPlayer === true ? HERO_ID : c.id | 0, ctrlOf: ptr => u32(ptr + N.anictrl), paint, fight: (ptr, c) => fightOf(ptr, c, 100), chanceOf: (ptr, talent) => (chances.get(ptr) || [])[talent], npcObject, itemObject, weaponOf, reachOf, hit: b => { const before = blow; blow = b; return before; }, tell: (name, ...args) => script(name, ...args),
+        numberOf: c => c === undefined || c === null ? 0 : c.isPlayer === true ? HERO_ID : c.id | 0, ctrlOf: ptr => u32(ptr + N.anictrl), humanOf: ptr => u32(ptr + N.human_ai), statesOf: ptr => N.state === undefined ? 0 : ptr + N.state, frameOf, paint, fight: (ptr, c) => fightOf(ptr, c, 100), chanceOf: (ptr, talent) => (chances.get(ptr) || [])[talent], npcObject, itemObject, weaponOf, reachOf, hit: b => { const before = blow; blow = b; return before; }, tell: (name, ...args) => script(name, ...args),
         /// the health and the protection that the plugin has now, and a blow that takes the health: without a hook of a plugin for it
         healthOf: ptr => union.i32(ptr + N.attribute), protectionOf: (ptr, i) => N.protection === undefined ? 0 : u32(ptr + N.protection + i * 4) | 0,
         takeHealth(ptr, value, spares, by) { const left = Math.max(spares ? 1 : 0, union.i32(ptr + N.attribute) - value); u32(ptr + N.attribute, left); if (left <= 0) fall(ptr, true, by); }, collectOf: ptr => { settle(ptr); collect(ptr); }, settleAll, fall,
