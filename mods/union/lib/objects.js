@@ -1379,6 +1379,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             c.useItem(i.instance);
             return 0;
         },
+        /// the item is worn or a spell is ready (ITEM_ACTIVE), as the plugin has left it
+        isActive: item => item !== 0 && (u32(item + I.flags) & ITEM_ACTIVE) !== 0,
         /// the character (or its address) wears the item: its armor, its weapon or its bow
         /// the hero uses a mob (a table of alchemy...)
         heroUsesMob: () => usesMob(game.player),

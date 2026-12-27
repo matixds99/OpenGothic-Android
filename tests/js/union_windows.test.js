@@ -79,11 +79,11 @@ test("a tap on a tab and a swipe to the side change the page", () => {
     p.finger([[500, 1500]]).frame(6); assert.equal(p.page, 1, "beside the window");
 });
 
-test("the text goes with the finger, and stops at its ends", () => {
+test("the text goes with the finger, a sixth of its way, and stops at its ends", () => {
     const p = plugin(), near = (a, b) => assert.ok(Math.abs(a - b) <= 80, `${a} is not about ${b}`);
     p.w.opens("MENU_STATUS"); p.frame();
-    p.finger([[4000, 6000], [4000, 5400], [4000, 4800]], 1000).frame(60); near(p.at, 1200);
-    p.finger([[4000, 4000], [4000, 4600]], 1000).frame(60); near(p.at, 600);
+    p.finger([[4000, 6000], [4000, 5400], [4000, 4800]], 1000).frame(60); near(p.at, 200);
+    p.finger([[4000, 4000], [4000, 4600]], 1000).frame(60); near(p.at, 100);
     assert.equal(p.page, 0);
     // a quick finger: it goes on, and a finger that comes down stops it
     const at = p.at; p.finger([[4000, 6000], [4000, 5000]], 50).frame(5);

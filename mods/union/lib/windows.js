@@ -1,12 +1,13 @@
 // Windows of the plugins that a key of the keyboard opens and that have no mouse: they are used with the arrows (the statistics of New Balance).
 // On a phone the button of the game that opens the same thing opens them, and a finger presses their keys: a swipe to the side or a tap
-// on a tab changes the page, a finger up or down moves the text with it, the button "back" closes them.
+// on a tab changes the page, a finger up or down moves the text slowly, the button "back" closes them.
 "use strict";
 
 const { combinationOf } = require("./keynames.js");
 
 const SHIFT = 0x2A;
 const SIDE = 700, TAP = 250;            // of 8192: a swipe to the side, a finger that has moved less than TAP is a tap
+const FINGER = 1 / 6;                   // how far the text goes for a move of the finger: with 1 the statistics ran away under it
 const NEAR = 60, FAR = 160;             // of 8192: the text is where the finger wants it; so far away the text goes faster
 const STILL = 5;                        // frames of a key without a move of the text: it is at the end
 const COAST = 220, COAST_MOST = 5000;   // ms that the text goes on after a quick finger, and how far at the most
@@ -121,12 +122,12 @@ function createWindows({ setting, press, has, drawn, phone = false, log = () => 
             if (sideways === false) {
                 const ms = Math.max(1, now - last.at);
                 // the last point comes twice, when the finger moves and when it goes up
-                if (phase !== "up" || y !== last.y) { speed = (y - last.y) / ms; travel += last.moved ? y - last.y : dy; last = { y, at: now, moved: true }; }
+                if (phase !== "up" || y !== last.y) { speed = (y - last.y) / ms; travel += (last.moved ? y - last.y : dy) * FINGER; last = { y, at: now, moved: true }; }
                 else if (ms > 80) speed = 0;
             }
             if (phase !== "up") return;
             from = null;
-            if (sideways === false) { travel += Math.max(-COAST_MOST, Math.min(COAST_MOST, speed * COAST)); return; }
+            if (sideways === false) { travel += Math.max(-COAST_MOST, Math.min(COAST_MOST, speed * COAST)) * FINGER; return; }
             if (sideways === true) { if (Math.abs(dx) >= SIDE) turn(dx < 0 ? 1 : -1); return; }
             const tab = tabAt(x, y);
             if (tab >= 0 && tab !== page) turn(tab - page);

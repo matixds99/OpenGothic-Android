@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.74: runy dają się założyć, spokojniejsze statystyki
+
+Wystarczy zip. Sprawdzone w testach i na wtyczce New Balance poza grą, w grze jeszcze nie.
+
+- **Nie dało się założyć runy** (`oCNpc::Equip`), niezależnie od kręgu magii. New Balance zakłada runy i zwoje samo, przez księgę czarów starego
+  silnika, której tu nie ma: zaznaczało runę u siebie, a gra nic nie robiła. Teraz gra robi to samo co wtyczka. Tak samo było z amuletami i
+  pasami, one też się zakładają i zdejmują.
+- **Przewijanie statystyk:** tekst przesuwa się o 1/6 drogi palca, także po szybkim machnięciu. Zmiana z 0.9.68 dotyczyła tylko okien z myszką,
+  statystyk nie objęła.
+
 ### 0.9.73: bossowie: teleport, lecące pociski i muzyka
 
 Muzyka bossa potrzebuje nowego APK, reszta działa po wgraniu samego zipa. Sprawdzone w testach i na wtyczce New Balance poza grą, w grze

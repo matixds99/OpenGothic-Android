@@ -898,6 +898,7 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
             const tell = ((s.parts !== undefined || s.must === true || s.name === "oCNpc::CanUse" || s.this === "mob") && isCharacter(self) && self.isPlayer === true || talk) && (s.told || 0) < (s.this === "mob" ? 40 : 12);
             const traceBefore = trace.list, posted = [];
             if (tell) trace.list = [];
+            const toggles = s.name === "oCNpc::Equip" && objects.isActive !== undefined, wasActive = toggles && objects.isActive(values[0]);
             let r;
             try {
                 const own = () => { if (!call.ran) { call.ran = true; call.result = run(all) >>> 0; } return call.result; };
@@ -928,6 +929,12 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
             if (refused) {
                 log(`the hook of ${s.name} did not let the game save: ${strict ? "the game is not saved" : "it is saved all the same"}`);
                 if (strict) say("A plugin does not allow saving here");
+            }
+            // A hook that has done oCNpc::Equip itself: it has put the rune into the spell book of the engine (a ring, an amulet or a belt: its
+            // effects) and has marked the item. There is no such book here, the mark tells what the game has to do
+            if (toggles && !call.ran && objects.isActive(values[0]) !== wasActive) {
+                if (tell) log(`${args[0].instance}: the plugin has ${wasActive ? "taken it off" : "put it on"} itself, the game does it too`);
+                call.ran = true; call.result = run(all) >>> 0;
             }
             for (const p of painted) objects.collectOf(p);
             ++s.used;

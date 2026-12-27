@@ -102,15 +102,15 @@ test("scriptfx: an effect at a place asks the app; an older one has none", () =>
 
 const NAMES = ["oCAIArrow::SetupAIVob", "oCAIArrow::CanThisCollideWith", "oCAIArrow::ReportCollisionToAI", "oCVisualFX::CanThisCollideWith", "oCNpc::GetNextEnemy", "oCNpc::OnDamage_Hit"];
 /// the places of the game with a plugin whose hooks are `work(name, address of `this`, ...arguments)`
-function game(work, hooked = NAMES) {
-    const m = memory(), at = new Map(NAMES.map(n => [G2.functions[n][0], n])), places = new Map(), people = new Map(), log = [], calls = [], asked = [];
+function game(work, hooked = NAMES, more = {}) {
+    const m = memory(), at = new Map([...NAMES, ...hooked].map(n => [G2.functions[n][0], n])), places = new Map(), people = new Map(), log = [], calls = [], asked = [];
     const npcObject = c => { const ptr = 0x100000 + c.id * 0x1000; people.set(ptr, c); return ptr; };
     m.union.isPatched = a => hooked.includes(at.get(a));
     m.union.call = (a, ptr, ...rest) => { asked.push(at.get(a)); return (work(at.get(a), ptr, rest, { ...m, original: () => m.union.answers.get(a)(ptr, ...rest), people, npcObject }) || 0) | 0; };
     const objects = { npcObject, paint: npcObject, repaint() { }, collectOf() { }, inFrame: () => [], character: p => people.get(p), hasHero: () => true, player: () => null, heightOf: () => 180,
         trafo: TRAFO, itemObject: () => 0x300000, freshItem() { }, intoWorld() { }, inBox: () => [], listAround: () => [], byNumber: () => undefined,
         numberOf: c => !c ? 0 : c.isPlayer ? -2 : c.id, hit: () => null, settle() { }, settleAll() { }, forgetNew() { }, protectionOf: (p, i) => i === 3 ? 20 : 0,
-        takeHealth: (p, v) => { people.get(p).health -= v; }, tell: (...a) => calls.push(a) };
+        takeHealth: (p, v) => { people.get(p).health -= v; }, tell: (...a) => calls.push(a), ...more };
     const shot = createShots({ union: m.union, gothic: "G2", objects, makeText: m.makeText, textOf: m.textOf, log() { } });
     const hooks = createHooks({ union: m.union, gothic: "G2", objects, shots: shot, views: { hasWindow: () => false }, makeText: m.makeText, setText: m.makeText, textOf: m.textOf, answers: new Map(),
         watch: () => true, wrap: (name, fn) => { places.set(name, fn); return true; }, guarded: (place, value, fn) => fn(), log: t => log.push(t) });
@@ -216,4 +216,15 @@ test("a projectile of a plugin flies with its damage, from its place to the othe
     // without the sign of a projectile and a damage it is played as before
     call("SetByScript(", fx, m.makeText(0x100, "SPELLFX_GLOW")); call("Init(zCVob const*,zCVob", fx, 0x5000, 0x6000, 0); call("Cast(", fx, 1);
     assert.deepEqual([flown.length, played.length], [2, 1]);
+});
+
+test("a plugin puts a rune on in the spell book of the engine and marks it: the game puts it on, once, and takes it off", () => {
+    let active = 0, does = "mark";
+    const rune = { instance: "ITRU_X", count: 1 }, g = game((n, p, a, { original }) => { if (does === "mark") active ^= 1; else if (does === "original") { original(); active ^= 1; } return 0; }, ["oCNpc::Equip"], { isActive: () => active === 1 });
+    let ran = 0;
+    const equip = () => { ran = 0; g.ask("oCNpc::Equip", hero(), [rune], () => { ++ran; return 0; }); return ran; };
+    assert.equal(equip(), 1, "put on");
+    assert.equal(equip(), 1, "taken off");
+    does = "original"; assert.equal(equip(), 1, "the hook has asked the game itself");
+    does = "nothing"; assert.equal(equip(), 0, "the plugin does not allow it");
 });
