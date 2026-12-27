@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.88** (27.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.89** (27.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -103,20 +103,20 @@ wiedza o tym, co robi New Balance.
 
 `UNION_ABI` (New Balance) zmienia silnik w 308 miejscach. 241 z nich to całe funkcje z nazwą, reszta to adresy w środku funkcji. Hak działa,
 gdy gra ma w tym miejscu `Scripting::Place` (most w C++) albo zdarzenie, a `lib/hooks.js` ma go w `CALLS`, z adresem w `lib/sites.js`.
-Stan 0.9.84 dla 241 funkcji z nazwą:
+Stan 0.9.89 dla 241 funkcji z nazwą:
 
 | Grupa | Ile | Co to jest |
 |---|---|---|
-| **Działa** | **110** | wiersze `CALLS` w `lib/hooks.js`, tabela w docs/UNION.md |
+| **Działa** | **111** | wiersze `CALLS` w `lib/hooks.js`, tabela w docs/UNION.md |
 | Działa inaczej | 4 | zasięg ciosu: `SetFightRangeBase`, `SetFightRangeFist`, `SetFightRangeG`, `IsSameHeight` (liczy go `lib/objects.js`) |
 | Nic nie da | 32 | hak tylko woła oryginał, albo gra robi to samo lub nie ma tego wcale (`EV_DrawWeapon1`, `SetModelScale`, `EV_PlaySound`...). Z grupy SI: `CheckRoutines` (kto walczy, kończy walkę przed zmianą zajęcia: gra też tak robi), `IsOverlay` (kolejka gry trzyma kolejność), `oCNpc::OnMessage` (gra sama podnosi leżącego bohatera), `CleanUp`, `InsertInLists`, `GetWaypoint`. Z bohatera, czarów i handlu: `EV_RemoveWeapon2`, `PC_JumpForward`, `InterpolateAim`, `IsSpellActive`, `EV_DamagePerFrame`, `OnTransferRight` |
 | Zostało: SI i życie świata | 1 | `zCEventManager::OnMessage` (postać, która chwilowo nie słucha poleceń): zostawione, przerwana sekwencja zostawiłaby ją zamrożoną |
-| Zostało: bohater | 23 | walka bronią i czarem (`FightMelee`, `MagicMode`, `HitCombo`...), zbieranie celów (`CollectFocusVob`...), skoki |
+| Zostało: bohater | 22 | walka bronią i czarem (`FightMelee`, `MagicMode`...), zbieranie celów (`CollectFocusVob`...), skoki |
 | Zostało: czary | 10 | efekty `oCVisualFX` (start, ruch, koniec) |
 | Zostało: ekwipunek i handel | 11 | `oCNpcInventory`, `oCItemContainer`, opis przedmiotu |
 | Wnętrze starego silnika | 50 | kamera, menu, konsola, dźwięk, fizyka, pliki, mapa: OpenGothic robi to po swojemu, a okna i kamerę ma `mods/union` |
 
-Zostało więc 45 funkcji, które mają sens w grze. Małych już nie ma, to funkcje średnie i duże.
+Zostały więc 44 funkcje, które mają sens w grze. Małych już nie ma, to funkcje średnie i duże.
 
 Trzy haki z grupy „działa” (`BowMode`, `zCRigidBody::SetVelocity`, `oCItem::RenderItem`) ruszają w oryginale modelem i oknami starego silnika. Mod nie
 uruchamia ich kodu, tylko robi to samo w JS (`made` w `lib/hooks.js`: `lib/aimwalk.js`, `lib/sidesteps.js`, `lib/itemsigns.js`), gdy wtyczka je zahaczy.
@@ -494,6 +494,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 27.12.2026 | 0.9.89 (zip) | strzały nie rosną po schowaniu łuku (`IsMunitionAvailable`, `HasMunitionInHand`), łucznicy mają swoje strzały, hak `HitCombo` (cios w kilku wrogów za wytrzymałość, `lib/hitframe.js`), odpowiedź `IsInFightFocus`, dziennik: temat z nowym wpisem na początku; wpis `[bag]` w logu | testy i prawdziwa `UNION_ABI.DLL` (schowanie łuku: stara wersja 20 → 21 strzał, nowa 20; cios: boczny wróg traci zdrowie, wytrzymałość 50 → 48); w grze jeszcze nie |
 | 27.12.2026 | 0.9.88 (zip) | ognik z amuletu albo płomyk, nigdy oba; Shift+F5 woła ostatnio wybranego | testy i prawdziwe wtyczki; w grze jeszcze nie |
 | 27.12.2026 | 0.9.87 (zip) | ognik z amuletu ma zasady przywoływania z moda `nb-wisp` (jeden na sesję, wraca po wczytaniu, śmierci i przemianie), Shift+F5 i zakładka *Ognik*; razem z płomykiem `Union_Ognik` na jednym skrócie | testy i prawdziwa `UNION_ABI.DLL`; w grze jeszcze nie |
 | 27.12.2026 | 0.9.86 (nowy APK) | klawiatura szukania w `Union_Adv_Inventory` miała ikony „użyj” zamiast liter: klawisze były rysowane jak przyciski ekwipunku (`Controls::itemButtons`) | testy; w grze jeszcze nie |

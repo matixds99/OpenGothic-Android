@@ -34,6 +34,8 @@ exports.G2 = {
         write: { bool: 0x461DE0, int: 0x461E30, dword: 0x461E60, float: 0x461F90, text: 0x461FD0 },
         writeNamed: { bool: 0x4638A0, int: 0x4638C0, dword: 0x4638E0, float: 0x463900, text: 0x463930 }, exists: [0x462950]
     },
+    // Log_AddEntry of the scripts
+    logAddEntry: 0x6E3DF0,
     parser: { object: 0xAB40C0, callFunc: 0x7929F0, defineExternal: 0x7A0190,
         // what a function of the scripts takes and gives back
         takeInt: 0x7A0760, takeFloat: 0x7A0770, takeText: 0x7A07B0, takeInstance: 0x7A08F0, takeInstanceIndex: 0x7A0920,

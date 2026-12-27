@@ -32,6 +32,7 @@ const { createWorn } = require("./lib/worn.js");
 const { createSummonedWisp } = require("./lib/summonedwisp.js");
 const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
+const { followJournal } = require("./lib/journal.js");
 const { createCamera } = require("./lib/camera.js");
 const { quickLoops } = require("./lib/looptime.js");
 const { createHotkeys } = require("./lib/hotkeys.js");
@@ -650,7 +651,7 @@ function start() {
             return;
         }
         const r = createRuntime({
-            scripts: scriptsOf(), owner: () => asking, watch: watchScripts, wrap: atPlace.hook, exists: name => typeof screen !== "undefined" && typeof screen.hasImage === "function" && screen.hasImage(name), failed: (plugin, name, why) => console.warn(`${plugin}: the function ${name} of the scripts is off: ${why}`),
+            scripts: scriptsOf(), owner: () => asking, watch: watchScripts, wrap: atPlace.hook, first: atPlace.first, exists: name => typeof screen !== "undefined" && typeof screen.hasImage === "function" && screen.hasImage(name), failed: (plugin, name, why) => console.warn(`${plugin}: the function ${name} of the scripts is off: ${why}`),
             union, engine, symbol, display, gothic: GothicJS.game, log: t => console.warn(t),
             // the objects of the game, they come with the first world
             game: {
@@ -698,6 +699,8 @@ function start() {
     if (typeof scripts !== "undefined") for (const { name, types } of runtime.externals.list()) scripts.define(name, (...args) => scriptCall(name, args), types);
     // the places of the engine that the plugins have hooked: the game asks them from now on
     runtime.hooks.refresh();
+    // zMiscUtils has a setting of its own for this rule
+    if (!addons.some(a => a.file === "ZMISCUTILS.DLL")) followJournal({ union, address: engine.logAddEntry, rules: has.rules ? rules : null, log: t => console.log(t) });
     for (const p of plugins) if (p.loaded) judge(p);
     time("their start");
     console.log(`the plugins that run as DLL have started in ${Date.now() - begin} ms: ${times.join(", ")}`);

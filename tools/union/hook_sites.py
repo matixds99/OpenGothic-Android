@@ -20,7 +20,7 @@ SITES = {
     "oCAIArrow::SetupAIVob": "", "oCAIArrow::CanThisCollideWith": "", "oCAIArrow::ReportCollisionToAI": "", "oCVisualFX::CanThisCollideWith": "",
     "oCNpc::GetNextEnemy": "",
     "oCNpc::FindNextFightAction": "", "oCNpc::FightAttackMelee": "",
-    "oCAniCtrl_Human::CanParade": "", "oCAniCtrl_Human::StartParadeEffects": "",
+    "oCAniCtrl_Human::HitCombo": "", "oCAniCtrl_Human::CanParade": "", "oCAniCtrl_Human::StartParadeEffects": "",
     "oCNpc::Equip": "", "oCNpc::EquipArmor": "", "oCNpc::EquipWeapon": "", "oCNpc::EquipFarWeapon": "", "oCNpc::UnequipItem": "",
     "oCNpc::AddItemEffects": "", "oCNpc::RemoveItemEffects": "", "oCNpc::ChangeAttribute": "",
     "oCNpc::IsHostile": "", "oCNpc::CanSense": "", "oCNpc::FreeLineOfSight": "(class zCVob *)", "oCNpc::IsMonster": "",
@@ -82,6 +82,8 @@ OBJECTS = {
     "zCCollisionReport": "m_oContactPoint m_poCollObject0 m_poCollObject1", "zCCollisionObject": "m_pvClientData", "zCRigidBody": "v", "zCVob": "rigidBody visual visualAlpha homeWorld", "zCWorld": "traceRayReport",
     "zCPolygon": "vertex material polyNumVert", "zCMaterial": "matGroup", "zCSndFX_MSS": "",
     "zCModel": "homeVob occuredAniEvents",
+    # the blow of a character and its frame that hits (lib/hitframe.js); the bits of the blow are in the 4 bytes before comboNr
+    "oCAniCtrl_Human": "comboNr lastHitAniFrame hitAniID hitTarget comboInfo",
     "oCMobBed": "addName", "oCMobLadder": "Interacting", "oCMobSwitch": "", "oCMobWheel": "",
 }
 # the virtual functions with an answer in lib/shots.js: the effects and the sounds that a plugin makes itself. {class: [names]}

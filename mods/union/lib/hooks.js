@@ -11,6 +11,7 @@ const SITES = require("./sites.js");
 const { createArmor } = require("./armor.js");
 const { entryOf } = require("./calls.js");
 const { createLife } = require("./life.js");
+const { createHitFrame } = require("./hitframe.js");
 const { wayOf, isDeep } = require("./falls.js");
 
 /// How the game reaches a function of the engine:
@@ -49,6 +50,7 @@ const { wayOf, isDeep } = require("./falls.js");
 /// `life`: the objects of the original that the hooks need there are made by lib/life.js
 /// `made`: what the function of the plugin does there is a file of this mod ({place(self, args, original), hooked(on)} of createHooks), it moves the
 /// model of the old engine or draws with its views. It works while a plugin has the function hooked
+/// `first`: the place where the hooks run before the ones of the place itself; the game does its work there as before (lib/hitframe.js)
 /// a thing that is used and not worn: no weapon, armor, rune or magic thing, no shield, belt, amulet or ring
 const isUsed = i => i !== null && typeof i === "object" && typeof i.category === "number" && ((i.category >>> 0) & 0x80000216) === 0 && ((i.flags >>> 0) & 0x01440800) === 0;
 const HELD_MS = 500;
@@ -66,6 +68,8 @@ const CALLS = [
     { name: "oCNpc::AssessBody_S", place: "oCNpc::AssessBody_S", args: ["npc:0"], result: "bool" },
     // a blow lands: is the target in front of the one who strikes
     { name: "oCNpc::IsInFightFocus", place: "oCNpc::IsInFightFocus", args: ["npc:0"], result: "bool" },
+    // 0.9.89: the same moment for the hero, before that question: the frame of his blow that hits (lib/hitframe.js)
+    { name: "oCAniCtrl_Human::HitCombo", first: "oCNpc::IsInFightFocus", args: ["npc:0"], result: "void" },
     // 0.9.57: a blow meets a parade or a jump back: whether it is stopped (`this` is the oCAniCtrl_Human of the one who parries), and the
     // sparks and the sound of it (of the one who strikes, New Balance: the perfect parade)
     { name: "oCAniCtrl_Human::CanParade", place: "oCAniCtrl_Human::CanParade", this: "anictrl", args: ["npc:0"], result: "bool" },
@@ -229,7 +233,7 @@ const FALLS = new Set(["oCNpc::ChangeAttribute", "oCNpc::DropUnconscious", "oCNp
 const REACH = "oCNpc::GetFightRange", FIGHT_RANGE = "oCNpc::SetFightRange";
 const SAVES = new Set(["CGameManager::Write_Savegame", "oCSavegameManager::SetAndWriteSavegame"]);
 
-function createHooks({ made = {}, symbols = null, shots = null, union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null, falls = null, slots = {} }) {
+function createHooks({ made = {}, symbols = null, shots = null, union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, first = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null, falls = null, slots = {} }) {
     const { functions, fields, calls = {}, objects: layouts = {} } = SITES[gothic] || { functions: {}, fields: {} };
     // a __fastcall (the object in ECX, the first argument in EDX) needs union.callFast
     const canFast = union.version >= 6 && typeof union.callFast === "function";
@@ -288,6 +292,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
         }
     }
     const life = createLife({ union, objects, layouts, functions, answers, symbols, textOf, makeText, setText, shots, clock });
+    const hitFrame = layouts.oCAniCtrl_Human === undefined ? null : createHitFrame({ union, objects, layout: layouts.oCAniCtrl_Human, log });
     let picture = "";                                        // of the loading that runs now
 
     // --- the objects that are made for a call: one for each place and its role, used again in the next call (the same place does not run
@@ -578,13 +583,23 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
             if (hooked === s.on) continue;
             if (s.external !== undefined && !watch(s.external, hooked ? (args, result) => fromScripts(s, args, result) : null)) continue;
             if (s.place !== undefined && !wrap(s.place, hooked ? (self, args, original) => s.made !== undefined ? madePlace(s, self, args, original) : fromPlace(s, self, args, original) : null)) continue;
+            if (s.first !== undefined && !first(s.first, hooked ? (self, args) => { blowLands(s, self, args); return undefined; } : null)) continue;
             s.on = hooked;
             if (s.made !== undefined) made[s.made].hooked?.(hooked);
-            if (hooked) log(`the hook of ${s.name} runs ${s.tick ? "for the characters near the hero" : `when the game ${s.external ? `calls ${s.external}` : s.place ? "does the same" : s.made ? "draws the bags" : s.event === "key:down" ? "gets a key" : s.event === "menu:open" ? "opens a menu" : "opens the loading screen"}`}`);
+            if (hooked) log(`the hook of ${s.name} runs ${s.tick ? "for the characters near the hero" : `when the game ${s.external ? `calls ${s.external}` : s.place || s.first ? "does the same" : s.made ? "draws the bags" : s.event === "key:down" ? "gets a key" : s.event === "menu:open" ? "opens a menu" : "opens the loading screen"}`}`);
         }
     }
 
     const isCharacter = c => c !== null && typeof c === "object" && c.valid !== false;
+
+    /// a blow of the hero lands: the hooks of the frame that hits, then the game goes on with its own hit
+    function blowLands(s, self, args) {
+        if (!s.on || hitFrame === null || running.has(s) || !isCharacter(self) || self.isPlayer !== true || !(self.weaponState >= 2 && self.weaponState <= 3)) return;
+        running.add(s);
+        const waits = pending;
+        pending = null;
+        try { guarded(s.name, undefined, () => { if (hitFrame.run(self, isCharacter(args[0]) ? args[0] : null, (...values) => timed(s, () => callOf(s, values[0], values.slice(1))))) ++s.used; }); } finally { pending = waits; running.delete(s); }
+    }
 
     /// a place whose work is a file of this mod: undefined and the game does it when that fails
     function madePlace(s, self, args, original) {
@@ -1166,6 +1181,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
         for (const s of sites) {
             if (s.on && s.external !== undefined) watch(s.external, null);
             if (s.on && s.place !== undefined) wrap(s.place, null);
+            if (s.on && s.first !== undefined) first(s.first, null);
             if (s.on && s.made !== undefined) made[s.made].hooked?.(false);
             s.on = false;
         }

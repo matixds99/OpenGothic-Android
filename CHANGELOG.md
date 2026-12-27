@@ -5,6 +5,20 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.89: strzały nie rosną, cios w kilku wrogów
+
+Wystarczy zip (na APK z 0.9.86). Sprawdzone w testach i z prawdziwą `UNION_ABI.DLL` poza grą, w grze jeszcze nie.
+
+- **Strzały:** po schowaniu łuku przybywała jedna strzała. Wtyczka pyta silnik, czy bohater ma strzały do tej broni (`oCNpc::IsMunitionAvailable`) i czy ma
+  jedną w dłoni (`oCNpc::HasMunitionInHand`). Obie funkcje nic nie robiły, więc wtyczka tworzyła nową strzałę. Teraz odpowiada na nie `lib/objects.js`.
+- **Łucznicy** poza celownikiem mają dla wtyczek swoje strzały (`oCNpcInventory::GetAmount`), więc nie dostają co chwilę nowych.
+- **Cios w kilku wrogów** (hak `oCAniCtrl_Human::HitCombo`, `lib/hitframe.js`): gdy cios bohatera bronią białą trafia, wtyczka może trafić też innych w zasięgu
+  i zabrać za to wytrzymałość. Główny cel trafia gra, jak dotąd, i tylko raz. Bez celu w celowniku hak nie działa.
+- **`oCNpc::IsInFightFocus`** wołane przez wtyczkę daje prawdziwą odpowiedź; dotąd zawsze „nie”.
+- **Dziennik:** temat z nowym wpisem trafia na początek, gdy wtyczka zmienia `Log_AddEntry` (`lib/journal.js`). Z `zMiscUtils` decyduje jej ustawienie.
+- **Log:** `[bag] a plugin gives the hero ...` mówi, co wtyczka włożyła bohaterowi do plecaka, a `[fight] a blow of the hero lands ...`, że hak ciosu działa.
+- Nowy test pilnuje, żeby żadna funkcja z odpowiedzią nie była na liście tych, które nic nie robią.
+
 ### 0.9.88: jeden ognik naraz
 
 Wystarczy zip. Sprawdzone w testach i z prawdziwymi wtyczkami poza grą, w grze jeszcze nie.

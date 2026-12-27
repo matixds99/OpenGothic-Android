@@ -13,7 +13,7 @@ const { entryOf } = require("./calls.js");
 // zTVobType
 const VOB = { npc: 130, item: 129, mob: 133, inter: 134, door: 137, container: 136 };
 const MOB_CLASS = m => m.container ? "oCMobContainer" : m.door ? "oCMobDoor" : "oCMobInter";
-const DEXTERITY = 5;
+const DEXTERITY = 5, BOW_DRAWN = 4, CROSSBOW_DRAWN = 5;             // npc.weaponState
 const WEAPONS = ["", "FIST", "1H", "1H", "2H", "BOW", "CBOW", "MAG", "", ""];   // the kinds of oCNpc::fmode in the names of the animations
 const BODY = { stand: 0, unconscious: 24, dead: 23 };        // BS_* without the flags
 const NEAR = 3000, SOME = 4, EVERY = 500;                    // cm around the hero; characters in a frame; ms between two looks around
@@ -46,7 +46,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     let aniName = () => "";                                  // the name of an animation by its number
     let blowOf = () => -1;                                   // the number of the animation of a blow
     let inMessage = false;                                   // a hook of a message of the AI runs (message(), lib/hooks.js)
-    let animated = (ptrs, fn) => fn(), listAround = () => [];
+    let animated = (ptrs, fn) => fn(), playing = () => [], listAround = () => [];
     let posted = 0;                                          // the animations that the plugins have asked for with a message
     let acts = 0, equips = 0;                                            // how many times a plugin has changed something in the game
 
@@ -854,6 +854,10 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             u32(model + MODEL_ANIS, playing.length);
             return model;
         };
+        playing = ptr => {
+            const model = modelOf(ptr);
+            return Array.from({ length: Math.min(ANIS, u32(model + MODEL_ANIS)) }, (_, i) => { const at = u32(model + MODEL_ANIS + 4 + i * 4), ani = u32(at); return { name: aniNames.get(ani) || "", id: u32(ani + ANI_ID), frame: f32(at + ANI_FRAME) }; });
+        };
         animated = (ptrs, fn) => {
             for (const ptr of ptrs) paintLayers(ptr);
             return fn();
@@ -1074,18 +1078,41 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCNpc::RemoveFromInv", "oCItem *", (self, item, n) => items.has(item) ? take(self, find(self, i => sameName(i, items.get(item).instance)), n) : 0);
         answer("oCNpc::RemoveFromInv", "(int,", (self, index, n) => take(self, find(self, byIndex(index)), n));
         answer("oCNpc::RemoveFromInv", "zSTRING", (self, name, n) => { const t = textOf(name); return take(self, find(self, i => sameName(i, t)), n); });
-        const add = (self, instance, n) => { const c = character(self); if (c && c.addItem && instance !== "") { c.addItem(instance, Math.max(1, n | 0)); bagAt = -1; ++acts; } };
+        let gifts = 0;                                       // told in the log: a thing that the hero gets again and again is seen there
+        const add = (self, instance, n) => {
+            const c = character(self);
+            if (!c || !c.addItem || instance === "") return;
+            c.addItem(instance, Math.max(1, n | 0));
+            bagAt = -1; ++acts;
+            if (c.isPlayer === true && gifts < 40) { ++gifts; log(`[bag] a plugin gives the hero ${instance} x${Math.max(1, n | 0)}`); }
+        };
         answer("oCNpc::PutInInv", "oCItem *", (self, item) => { if (items.has(item)) add(self, items.get(item).instance, u32(item + I.amount)); return item; });
         answer("oCNpc::PutInInv", "zSTRING", (self, name, n) => { const t = textOf(name); add(self, t, n); return enough(find(self, i => sameName(i, t)), 1); });
         // the list of the things of a character: only the ones of the hero and of the one in the focus are known
         answer("oCItemContainer::GetContents", "", self => { bagOf(self - N.inventory2); return self + V.inventory; });
         answer("oCNpcInventory::UnpackAllItems", "", self => { bagOf(self - N.inventory2); return 0; });
         answer("oCNpcInventory::UnpackCategory", "", self => { bagOf(self - N.inventory2); return 0; });
-        answer("oCNpcInventory::GetAmount", "", (self, index) => { const i = find(self - N.inventory2, byIndex(index)); return i === undefined ? 0 : i.count; });
+        // the bags of the hero and of the one in his focus are known whole, another character is asked for the one thing: an archer had no arrows,
+        // and a plugin gave him new ones each time
+        const countOf = (self, index) => {
+            const i = find(self, byIndex(index)), c = character(self);
+            if (i !== undefined) return i.count;
+            const name = isHero(self) || c === undefined || typeof c.itemCount !== "function" ? "" : nameOf(index | 0);
+            return name === "" ? 0 : c.itemCount(name) | 0;
+        };
+        answer("oCNpcInventory::GetAmount", "", (self, index) => countOf(self - N.inventory2, index));
         answer("oCNpcInventory::GetItem", "", (self, n) => { const all = bagOf(self - N.inventory2); return n < all.length ? all[n].ptr : 0; });
         answer("oCNpcInventory::IsEmpty", "", self => bool(bagOf(self - N.inventory2).length === 0));
         answer("oCNpcInventory::IsIn", "(int,", (self, index, n) => enough(find(self - N.inventory2, byIndex(index)), n));
         answer("oCNpcInventory::IsIn", "zSTRING", (self, name, n) => { const t = textOf(name); return enough(find(self - N.inventory2, i => sameName(i, t)), n); });
+        // The arrows for the weapon, in the bag, and the one in the hand while the bow is drawn. The original has that one in a slot of the model,
+        // which is empty here: a plugin that found none there made a new one (New Balance: one arrow more each time the bow was put away)
+        const ammoOf = (self, weapon) => weapon === 0 ? 0 : countOf(self, u32(weapon + I.munition));
+        answer("oCNpc::IsMunitionAvailable", "", (self, weapon) => bool(ammoOf(self, weapon) > 0));
+        answer("oCNpc::HasMunitionInHand", "", (self, weapon) => {
+            const c = character(self);
+            return bool(c !== undefined && (c.weaponState === BOW_DRAWN || c.weaponState === CROSSBOW_DRAWN) && ammoOf(self, weapon) > 0);
+        });
         answer("oCNpc::CreateItems", "", (self, index, n) => { const s = nameOf(index | 0); if (s !== "") add(self, s, n); return 0; });
         answer("oCNpcInventory::GetNumItemsInCategory", "", self => bagOf(self - N.inventory2).length);
         for (const n of ["oCNpc::GetSlotItem", "oCNpc::GetRightHand", "oCNpc::GetLeftHand"]) answer(n, "", () => 0);
@@ -1431,7 +1458,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         heroUsesMob: () => usesMob(game.player),
         wears: (who, instance) => wears(typeof who === "number" ? character(who) : who, instance),
         ITM_CAT_ARMOR,
-        define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, animated: (ptrs, fn) => animated(ptrs, fn), begun: () => begun, speedOf: self => speedOf(self),
+        define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, animated: (ptrs, fn) => animated(ptrs, fn), playing: ptr => playing(ptr), begun: () => begun, speedOf: self => speedOf(self),
         /// the hooks have stopped: the normal speed for everybody
         normalSpeeds() { for (const ptr of speeds.keys()) { const c = who.get(ptr); try { if (c !== undefined && c.valid !== false) c.setModelSpeed(1); } catch (e) { } } speeds.clear(); },
         blowOf: (self, kind) => blowOf(self, kind),

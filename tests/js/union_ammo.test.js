@@ -1,0 +1,84 @@
+// The arrows that a plugin asks for (mods/union/lib/objects.js): New Balance made a new arrow each time the bow was put away, because the hero
+// had none for it, in the bag and in the hand; the archers got new ones too. And every function that has an answer must be in the tables
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("node:fs"), path = require("node:path");
+const { createObjects } = require("../../mods/union/lib/objects.js");
+const { followJournal } = require("../../mods/union/lib/journal.js");
+const tables = require("../../mods/union/lib/tables.js");
+const engines = require("../../mods/union/lib/engines.js");
+
+const ARROW = 601, NAMES = { 600: "ITRW_BOW", [ARROW]: "ITRW_ARROW" };
+
+function world(gothic, player) {
+    const words = new Map(), texts = new Map(), at = new Map(), log = [];
+    let next = 0x20000000;
+    const u32 = (a, v) => v === undefined ? words.get(a) || 0 : void words.set(a, v >>> 0), i32 = a => u32(a) | 0;
+    const f = new DataView(new ArrayBuffer(4)), f32 = (a, v) => { if (v === undefined) { f.setUint32(0, u32(a)); return f.getFloat32(0); } f.setFloat32(0, v); u32(a, f.getUint32(0)); };
+    const union = { version: 6, u32, i32, f32, u16: () => 0, str: () => "", ints: (a, n) => Array.from({ length: n }, (_, i) => i32(a + i * 4)), alloc(n) { const a = next; next += (n + 15) & ~15; return a; }, free() { }, allow() { },
+        define: (a, how, fn) => at.set(a, fn), isPatched: () => false, call: () => 0 };
+    const objects = createObjects({ union, gothic, engine: engines[gothic], game: { player }, makeText: (p, t) => texts.set(p, t), textOf: p => texts.get(p) || "", setText: (p, t) => texts.set(p, t),
+        symbol: n => { const i = Object.keys(NAMES).find(k => NAMES[k] === String(n).toUpperCase()); return i === undefined ? null : { index: Number(i), name: NAMES[i] }; },
+        weaponMode: () => 0, log: t => log.push(t), sound() { }, nameOf: i => NAMES[i] || "", script: () => undefined, particles: () => [], exists: () => false });
+    objects.define();
+    const T = tables[gothic], ask = (name, ...args) => at.get(T.functions[name][0][0])(...args);
+    const bow = union.alloc(0x400);
+    u32(bow + T.fields.oCItem.munition, ARROW);
+    return { objects, ask, bow, log, u32, inventory: T.fields.oCNpc.inventory2 };
+}
+/// a character of the game with a bag
+function archer(id, arrows, weaponState, isPlayer) {
+    const bag = new Map([["ITRW_ARROW", arrows]]);
+    return { id, serial: id, valid: true, isPlayer, name: "Archer", instance: "ARCHER", weaponState, weaponItem: "", rangedItem: "", health: 10, x: 0, y: 0, z: 0, rotation: 0, bag,
+        itemCount: n => bag.get(String(n).toUpperCase()) || 0, addItem(n, k) { bag.set(n, (bag.get(n) || 0) + k); return true; },
+        get inventory() { return [...bag].filter(([, n]) => n > 0).map(([instance, count]) => ({ instance, instanceId: ARROW, count, name: instance })); } };
+}
+
+for (const gothic of ["G2", "G1"]) test(`${gothic}: the hero has his arrows in the bag, and one in the hand while the bow is drawn`, () => {
+    const hero = archer(1, 20, 4, true), w = world(gothic, hero), ptr = w.objects.npcObject(hero);
+    assert.equal(w.ask("oCNpc::IsMunitionAvailable", ptr, w.bow), 1);
+    assert.equal(w.ask("oCNpc::HasMunitionInHand", ptr, w.bow), 1);
+    hero.weaponState = 0;
+    assert.equal(w.ask("oCNpc::HasMunitionInHand", ptr, w.bow), 0, "the bow is on the back");
+    assert.equal(w.ask("oCNpc::IsMunitionAvailable", ptr, w.bow), 1);
+    assert.equal(w.ask("oCNpc::IsMunitionAvailable", ptr, 0), 0, "no weapon");
+    assert.ok(!w.log.some(t => /Munition.*not done here/.test(t)));
+    const empty = archer(1, 0, 4, true), e = world(gothic, empty), p = e.objects.npcObject(empty);
+    assert.equal(e.ask("oCNpc::IsMunitionAvailable", p, e.bow), 0);
+    assert.equal(e.ask("oCNpc::HasMunitionInHand", p, e.bow), 0);
+});
+
+test("an archer who is not in the focus has his arrows too, so he needs no new ones", () => {
+    const hero = archer(1, 0, 0, true), other = archer(2, 7, 4, false), w = world("G2", hero);
+    w.objects.npcObject(hero);
+    const ptr = w.objects.npcObject(other);
+    assert.equal(w.ask("oCNpcInventory::GetAmount", ptr + w.inventory, ARROW), 7);
+    other.bag.set("ITRW_ARROW", 0);
+    assert.equal(w.ask("oCNpcInventory::GetAmount", ptr + w.inventory, ARROW), 0);
+});
+
+test("what a plugin puts into the bag of the hero is told in the log", () => {
+    const hero = archer(1, 20, 0, true), w = world("G2", hero), ptr = w.objects.npcObject(hero);
+    w.ask("oCNpc::CreateItems", ptr, ARROW, 3);
+    assert.equal(hero.bag.get("ITRW_ARROW"), 23);
+    assert.ok(w.log.includes("[bag] a plugin gives the hero ITRW_ARROW x3"));
+});
+
+test("no function with an answer is in the list of the ones that do nothing: its answer would never be used", () => {
+    const text = fs.readFileSync(path.join(__dirname, "../../mods/union/lib/objects.js"), "utf8");
+    const names = new Set([...text.matchAll(/\banswer\(\s*"([\w:~]+)"/g)].map(m => m[1]));
+    assert.ok(names.size > 150);
+    for (const gothic of ["G2", "G1"]) assert.deepEqual(tables[gothic].empty.map(e => e[2]).filter(n => names.has(n) && tables[gothic].functions[n] === undefined), []);
+    assert.deepEqual([...names].filter(n => tables.G2.functions[n] === undefined), []);
+});
+
+test("Log_AddEntry of a plugin is a rule of the game", () => {
+    const given = [], rules = { configure: r => given.push(r) }, address = engines.G2.logAddEntry;
+    assert.equal(followJournal({ union: { isPatched: () => false }, address, rules }), false);
+    assert.equal(followJournal({ union: { isPatched: () => true }, address: engines.G1.logAddEntry, rules }), false);
+    assert.equal(followJournal({ union: { isPatched: () => true }, address, rules: null }), false);
+    assert.deepEqual(given, []);
+    assert.equal(followJournal({ union: { isPatched: (a, n) => a === 0x6E3DF0 && n === 5 }, address, rules }), true);
+    assert.deepEqual(given, [{ newTopicFirst: true }]);
+});
