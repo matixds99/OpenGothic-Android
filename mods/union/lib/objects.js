@@ -515,6 +515,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             names.add(address);
             union.define(address, args < 0 ? { args: -args - 1, cdecl: true, float: isFloat } : { args, float: isFloat }, fn);
         }
+        return (functions[name] || []).map(([address]) => address);
     }
     const character = ptr => who.get(ptr);
     const bool = v => v ? 1 : 0;

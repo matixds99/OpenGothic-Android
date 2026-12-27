@@ -16,7 +16,7 @@ test("the keys of the keyboard are the keys of DirectInput of the plugins", () =
         assert.strictEqual(dikOf("Enter?"), 0);
         const p = createPointer({ union: {}, display: { size: () => ({}) }, views: { hasCursor: () => false, hasWindow: () => false } });
         assert.ok(p.isDown(0x10), "Q is down");
-        assert.ok(p.isDown(0x36), "the right Shift is the Shift");
+        assert.ok(p.isDown(0x2A) && !p.isDown(0x36), "a Shift is the left one: \"LSHIFT + G\" wants the right one up");
         assert.ok(!p.isDown(0x11), "W is up");
         // zCInput::GetState has numbers of actions of the game: 1 is GAME_LEFT, not Escape, 14 is GAME_END, 18 the step to the left
         assert.ok(!p.isActive(1) && !p.isActive(14) && !p.isActive(18));
@@ -25,7 +25,7 @@ test("the keys of the keyboard are the keys of DirectInput of the plugins", () =
         down.delete("Escape");
         assert.ok(p.withKey(0x01, () => p.isActive(14)));
         assert.ok(!p.isActive(14), "only for the call");
-        assert.ok(p.isActive(0x36), "the numbers after the actions are keys");
+        assert.ok(p.isActive(0x2A), "the numbers after the actions are keys");
         // a key pressed: toggled in the next frame of the plugins only, and not a key of a window
         assert.strictEqual(p.key("E"), false);
         assert.ok(!p.isToggled(0x12));

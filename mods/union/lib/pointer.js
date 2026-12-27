@@ -9,6 +9,7 @@ const ACTIONS = new Map([[1, [0xCB]], [2, [0xCD]], [3, [0xC8, 0x11]], [4, [0xD0,
     [11, [0x38, 0xB8]], [14, [0x01]], [15, [0x0F]], [17, [0x2D]], [18, [0xD3, 0x1E]], [19, [0xD1, 0x20]], [20, [0x30, 0x2E]], [21, [0x31, 0x26]],
     [22, [0x32]], [23, [0x21]], [28, [0x19]], [29, [0x23]]]);
 const LAST_ACTION = 29;
+const MODIFIERS = new Set([0x1D, 0x9D, 0x2A, 0x36, 0x38, 0xB8]);
 const VIRTUAL = 8192;
 const TAP = 250, STEP = 450;            // of 8192: a finger that has moved less is a tap; one step of the wheel
 const PATIENCE = 20;                    // frames that a plugin has to close its window
@@ -26,11 +27,14 @@ const DIK = (() => {
     for (let i = 1; i <= 10; ++i) m.set(`F${i}`, [0x3A + i]);
     return m;
 })();
-const NAME_OF = new Map([...DIK].flatMap(([name, codes]) => codes.map(c => [c, name])));
+// a key that is there twice (Shift) counts as the left one: "LSHIFT + G" of a plugin wants the right Shift up
+const NAME_OF = new Map([...DIK].map(([name, codes]) => [codes[0], name]));
 /// the key of DirectInput of a key of the game, 0 for the other keys
 const dikOf = name => { const c = DIK.get(name); return c === undefined ? 0 : c[0]; };
 
-function createPointer({ union, display, views, busy = () => false }) {
+/// `state(key[, value])`: the byte of the original for a key that is down. A plugin that has used the key makes it 0 itself, then the key is up for
+/// everyone until it is pressed again. Without it (a program that nobody knows) nothing is used up
+function createPointer({ union, display, views, busy = () => false, state = null }) {
     let down = new Set(), waiting = [];                 // keys of this frame, and the ones of the next frames
     let from = null, wheelAt = 0, moved = false, closing = 0, on = false, wasBusy = false;
     let moveX = 0, moveY = 0, last = null;             // how far the finger has moved since the plugins asked (zCInput::GetMousePos)
@@ -39,7 +43,18 @@ function createPointer({ union, display, views, busy = () => false }) {
     /// a key of the keyboard is down now (the game keeps them, lib/game_input)
     const held = key => { const name = NAME_OF.get(key); return name !== undefined && keyboard !== null && keyboard.isDown(name); };
 
-    const isDown = key => down.has(key) || held(key);
+    const told = new Set();                             // the keys that the plugins have been told are down, see `state`
+    let combination = null;                             // the keys that a button on the screen presses now
+    function isDown(key) {
+        // the plugins want every other modifier up, and on the screen walking is Shift and the action is Control
+        const up = combination !== null && MODIFIERS.has(key) && !combination.includes(key);
+        if (up || !down.has(key) && !held(key)) { if (told.delete(key) && state !== null) state(key, 0); return false; }
+        const first = !told.has(key);
+        told.add(key);
+        if (state === null) return true;
+        if (first) state(key, 1);
+        return state(key) !== 0;
+    }
 
     /// a mouse is shown: a window with the picture of a cursor, or the mouse of Windows (ShowCursor: the windows of New Balance,
     /// crafting, alchemy, the runes, the statistics). An APK without union.cursorShown knows only the first
@@ -85,7 +100,17 @@ function createPointer({ union, display, views, busy = () => false }) {
         /// `fn` runs as if the key were down
         withKey(key, fn) { const before = down; down = new Set([...before, key]); try { return fn(); } finally { down = before; } },
         /// zCInput::KeyToggled: pressed in this frame of the plugins
-        isToggled: key => down.has(key) || toggled.has(key),
+        isToggled: key => (down.has(key) || toggled.has(key)) && !(told.has(key) && state !== null && state(key) === 0),
+        /// a button on the screen presses keys (["LSHIFT", "G"] as DIK_*, the last one is the key itself): they are down until the frame of the
+        /// plugins that comes next is over. `event(key)`: the hooks of HandleEvent get it now, as the original sends a key before the frame.
+        /// Gives back whether a plugin has asked for the key in it
+        press(keys, event) {
+            const key = keys[keys.length - 1];
+            combination = keys;
+            for (const k of keys) { if (told.delete(k) && state !== null) state(k, 0); down.add(k); }
+            event(key);
+            return told.has(key);
+        },
         isOn: () => on,
         busy: () => busy(),
         /// zCInput::GetMousePos: the move of the mouse since the last question, in pixels
@@ -105,6 +130,8 @@ function createPointer({ union, display, views, busy = () => false }) {
             if (closing > 0 && --closing === 0) { views.close(); on = shown(); }
             down = down.size > 0 || waiting.length === 0 ? new Set() : new Set([waiting.shift()]);
             toggled = fresh; fresh = new Set();
+            combination = null;
+            for (const key of told) isDown(key);        // the ones that are up now can be pressed again
         }
     };
 }

@@ -3,6 +3,8 @@
 // (lib/autorun.js, as the ones of lib/scriptfx.js), and JavaScript calls them.
 "use strict";
 
+const attack = state => `var int r; Npc_ClearAIQueue(a); Npc_SetTarget(a, b); r = Npc_GetTarget(a); AI_StartState(a, ${state}, 0, "");`;
+const FIGHT = ["NPC_CLEARAIQUEUE", "NPC_SETTARGET", "NPC_GETTARGET", "AI_STARTSTATE"];
 // name -> [what it gives, its parameters, its code, the functions of the engine that it needs]
 const CALLS = {
     UNION_CAN_SEE: ["int", "var C_NPC a, var C_NPC b", "return Npc_CanSeeNpc(a, b);", ["NPC_CANSEENPC"]],
@@ -10,6 +12,9 @@ const CALLS = {
     UNION_STAND_UP: ["void", "var C_NPC a", "AI_StandUpQuick(a);", ["AI_STANDUPQUICK"]],
     UNION_SEND_PERC: ["void", "var C_NPC a, var int perc, var C_NPC b, var C_NPC c", "Npc_SendPassivePerc(a, perc, b, c);", ["NPC_SENDPASSIVEPERC"]],
     UNION_SINGLE_PERC: ["void", "var C_NPC a, var C_NPC b, var int perc", "Npc_SendSinglePerc(a, b, perc);", ["NPC_SENDSINGLEPERC"]],
+    // a character begins the fight with another one: a human, a monster. Npc_GetTarget puts the target into OTHER for the state
+    UNION_ATTACK: ["void", "var C_NPC a, var C_NPC b", attack("ZS_Attack"), ["ZS_ATTACK", ...FIGHT]],
+    UNION_ATTACK_BEAST: ["void", "var C_NPC a, var C_NPC b", attack("ZS_MM_Attack"), ["ZS_MM_ATTACK", ...FIGHT]],
     UNION_TALENT_VALUE: ["void", "var C_NPC a, var int talent, var int value", "Npc_SetTalentValue(a, talent, value);", ["NPC_SETTALENTVALUE"]]
 };
 

@@ -465,7 +465,7 @@ Osobny silnik New Balance (`nb/`) to inny projekt. Union go nie używa i nie zmi
 | Wytwarzanie przedmiotu w oknie | niesprawdzone | |
 | Zmienne postaci w zapisie gry | do zrobienia | |
 | Walka i ekwipunek liczone przez DLL | do zrobienia | |
-| Klawisze New Balance w trakcie gry (przyciski na ekranie) | do zrobienia | |
+| Klawisze New Balance w trakcie gry (przyciski na ekranie) | bieg, przywołańce, strzały i bełty: od 0.9.59 (`lib/hotkeys.js`), czeka na test; reszta klawiszy do zrobienia | |
 | Przycięcia w grze (20–45 kl./s) | według logu 0.9.8 zwalnia ruch świata (50–78 ms), nie wtyczki; nowy APK rozbije go na części w linii `[frames]` | |
 | Biały ekran wczytywania nowej gry | `LOADING.TGA` wczytuje się (512x512); nowy APK rysuje go z przezroczystością na czarnym tle | |
 | Czarny ekran w rozmowie z Xardasem (New Balance) | kamera `EVT_START_CAM` bez punktów celu miała kąty NaN; działa na telefonie | APK 25.12 |
@@ -543,6 +543,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 | 26.12.2026 | 0.9.46 | log: każde `oCNpc::Equip` wtyczki dla bohatera, zmiany zbroi bohatera, okna z kursorem wtyczki, ustawienia myszy wtyczek (`bToggleCraftMouse`) | wtyczka czyta `bToggleCraftMouse=0` (z Gothic.ini), zakładka pokazywała 1; zbroję zdejmuje `Mdl_SetVisualBody(NO_ARMOR)` zaraz po `AI_EquipArmor(ITAR_HER_M)` u Xardasa, a ochrona zakładała starą z początku klatki |
 | 26.12.2026 | 0.9.47 | zakładka Union pokazuje wartość, którą wtyczka naprawdę czyta, i zapisuje wybór także równy domyślnemu; po `Mdl_SetVisualBody(NO_ARMOR)` wraca zbroja sprzed skryptu (z haka bohatera w tej klatce) | nie działa: zbroję zapamiętaną w `oCNpc::UnequipItem` zerował hak `oCNpc::RemoveItemEffects` w jego środku; `bToggleCraftMouse` dalej 0 z Gothic.ini |
 | 27.12.2026 | 0.9.58 + APK | haki strzałów i bełtów (`oCAIArrow::SetupAIVob`, `CanThisCollideWith`, `ReportCollisionToAI`), czarów (`oCVisualFX::CanThisCollideWith`), przywołańców (`oCSpawnManager::SummonNpc`) i celów (`oCNpc::GetNextEnemy`); efekty, dźwięki i obrażenia, które wtyczka robi sama (wybuchowe bełty New Balance) | czeka na test |
+| 27.12.2026 | 0.9.59 | przyciski na ekranie w JS: bieg, przywołańce, strzały i bełty (`lib/hotkeys.js`); nazwy klawiszy dla wtyczek (`lib/keynames.js`), bez nich żaden klawisz z ustawień New Balance nie działał | czeka na test |
 | 27.12.2026 | 0.9.57 + APK | haki `oCAniCtrl_Human::CanParade`, `StartParadeEffects` (idealne parowanie New Balance), cząsteczki wtyczek (`zCParticleFX`), prawdziwe losowanie: `rand()` dawał wtyczkom zawsze 41 | czeka na test |
 | 27.12.2026 | 0.9.56 + APK | zasięg ciosu jak w oryginale (`oCNpc::GetFightRange`, `npc.body`), haki `IsInFightFocus`, `AssessPlayer_S`, `AssessBody_S`; haki w miejscach wywołań (`lib/calls.js`): dopiero teraz naprawdę działa `AssessEnemy_S`; broń w dłoni dla wtyczek (`GetWeapon`), śmierć tylko raz | czeka na test |
 | 27.12.2026 | 0.9.55 | samo JS: nokaut i śmierć zadane przez wtyczkę (`DropUnconscious`, `DoDie`, `ZS_Unconscious`) robi gra, trafienie liczone przez wtyczkę widać w grze, kierunek postaci dla wtyczek jak w grze, `IsInCombo`, `IsInPostHit`, `SetHeading*`, `AssessDefeat_S`, linie `[hit]` w logu | działa: wilk zabija bohatera, bohater rani wilka; ta sama śmierć powtórzyła się w logu ok. 40 razy (poprawione w 0.9.56) |
@@ -581,7 +582,7 @@ Starsze wersje: [CHANGELOG.md](CHANGELOG.md).
 3. Dodać do modułu Union funkcje silnika z zParserExtender, których używają skrypty z modyfikacji (`scripts.define`).
 4. Usunąć przycięcia według linii `[frames]`.
 5. Zapisywać zmienne postaci z New Balance razem z zapisem gry.
-6. Dodać przyciski dla klawiszy New Balance.
+6. Dodać przyciski dla dalszych klawiszy New Balance (statystyki, przepisy, szybkie mikstury). Miejsc na przyciski modów jest na ekranie cztery, więcej wymaga nowego APK.
 7. Odtwarzać funkcje silnika, które log wymienia jako `not done here`, zaczynając od walki i ekwipunku.
 8. Dodawać miejsca haków niezależnych od gry (`lib/hooks.js`) według nazw z `missing: ...`: zbroja (`oCNpc::EquipArmor`), inne percepcje (`AssessPlayer_S`, `AssessBody_S`), obiekty (`oCMobInter::*`).
 9. Kroniki Myrtany: według logu `[talk]` z odczytanymi zmiennymi ustalić, dlaczego `ISHEROINVISIBLE` daje 1.

@@ -26,6 +26,8 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/engines.js` | the addresses and the layouts of the engines |
 | `mods/union/lib/views.js` | zCView, the windows, pictures and texts of a plugin: they become `screen.draw` |
 | `mods/union/lib/pointer.js` | a finger as the mouse of the plugins, while one of them shows a cursor |
+| `mods/union/lib/keynames.js` | the names of the keys (`LSHIFT + G`) for the plugins |
+| `mods/union/lib/hotkeys.js` | buttons on the screen that press the keys of the plugins: the sprint, the summoned creatures, the arrows |
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
 | `mods/union/lib/gamesettings.js` | the settings that a plugin draws itself over an empty page of the options (New Balance: *Ustawienia gry*), as a page of the mod |
@@ -130,6 +132,25 @@ the game does not have (a message of the AI, a spell, a damage descriptor, an in
 the fields of the original (`objects` of `lib/sites.js`, from the headers of gothic-api), with the table of the virtual functions of their class.
 A place of the game itself (a savegame, a dialog) has no character: the object of the function is the one of the engine (the game, its manager). The hooks that the game
 does not ask yet are in the state of a plugin with the names of their functions (`missing: oCNpc::EV_DrawWeapon, ...`), the log has all of them once.
+
+### The keys of the plugins and their buttons on the screen
+
+A plugin asks `zCInput::GetControlValueByName` for the key of a name in its settings. The table of the original is made with its input, which does not
+run here, so `lib/keynames.js` answers with the English names of the original and with the ones that a plugin has added to the table itself. On a phone
+the keys that the buttons of the game send (`A B C D L M Q X Z` and the digits) have no name: sneaking (`C`) would open a window of New Balance.
+
+`lib/hotkeys.js` puts up to three buttons on the screen (`touch.buttons`, four places for all mods; a button whose place is taken goes to a free one):
+
+| Button | There when | What it does |
+|---|---|---|
+| sprint | the scripts have `B_HOTKEY_SPRINT` | presses `KEY_SPRINT`; lit while `SPRINT_ACTIVE` is 1. When no plugin asks for the key in `HandleEvent`, it calls `B_HOTKEY_SPRINT` |
+| summons | a living creature with aivar 91 = `RX_SUMMON_ID` is within 60 m | a list: `KEY_ATTACK_SUMMONS`, `KEY_SUMMON_CHANGEMOD`, `KEY_SUMMON_TELEPORT`, `KEY_RESET_SUMMONS`. The plugin keeps its own list of the creatures, and not every creature of this engine is in it: what has not happened after 300 ms is done by the module |
+| arrows, bolts | the hero wears a bow or a crossbow and the scripts have `EQUIPARROW`, `EQUIPBOLT` | a list of the kinds with their numbers, calls the function of the scripts |
+
+`pointer.press(keys, event)` holds the keys down until the next frame of the plugins is over, with every other modifier up; the hooks of `HandleEvent`
+get the key first. A key that a plugin has used (it clears the byte of the key itself) is up until the next press. Another key: `KEY_SPRINT` and the
+others in `[KEYS]` of `Gothic.ini`; a button is turned off by `bButtonSprint`, `bButtonSummons`, `bButtonAmmo` = 0 in `[Union]` or in the page of
+`UNION_ABI.DLL`. The log has `[button]` lines.
 
 ### Effects and animations of the plugins
 

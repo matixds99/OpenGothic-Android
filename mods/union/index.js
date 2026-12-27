@@ -22,6 +22,7 @@ const { callScript } = require("./lib/scriptcalls.js");
 const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
 const { createCamera } = require("./lib/camera.js");
+const { createHotkeys } = require("./lib/hotkeys.js");
 const ADDONS = ["rules", "hackchest", "quickloot", "markitems", "miscutils", "torch", "speech"].flatMap(n => require(`./lib/addons/${n}.js`));
 let runtime = null, message = "", plugins = [];
 
@@ -390,19 +391,55 @@ function startAddons() {
     each("inventory:close", "closed", e => e);
     each("dialog:line", "line", e => e);
     each("world:change", "newGame", e => e);
-    if (typeof touch !== "undefined" && touch.buttons) events.on("touch:button", e => {
-        const at = e.id.indexOf(" "), a = addons.find(x => x.file === e.id.slice(0, at));
-        if (a !== undefined) a.run.press(e.id.slice(at + 1));
-    });
 }
 
+/// the buttons for the keys of the plugins (lib/hotkeys.js); the player may turn each of them off
+const HOTKEYS = "KEYS", HOTKEY_SETTINGS = { sprint: "bButtonSprint", summons: "bButtonSummons", ammo: "bButtonAmmo" };
+const hotkeyWanted = name => { const v = settingOf("Union", HOTKEY_SETTINGS[name]); return v === null || v === undefined || Number(v) !== 0; };
+const number = name => { const s = typeof world === "undefined" ? null : world.symbol(name); return s === null || s === undefined || s.value === undefined ? null : s.value; };
+const hotkeys = typeof touch === "undefined" || !touch.buttons ? null : createHotkeys({
+    setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key),
+    press: keys => runtime.pointer.press(keys, key => runtime.hooks.key(key)),
+    call: (name, ...args) => { try { return scriptsOf().call(name, ...args); } catch (e) { console.warn(`${name}: ${e.message}`); return undefined; } },
+    has: name => scriptsOf().symbol(name) !== null,
+    variable: number, hero, around: radius => typeof npcs === "undefined" ? [] : npcs.nearby(radius),
+    focus: () => { const f = typeof focus === "undefined" ? null : focus.get(); return f && f.kind === "npc" && f.npc && !f.npc.dead ? f.npc : null; },
+    attack(c, target) {
+        const s = scriptsOf(), other = s.instance("OTHER"), humans = number("GIL_SEPERATOR_HUM");
+        try { s.call(c.guild < (humans === null ? 16 : humans) ? "UNION_ATTACK" : "UNION_ATTACK_BEAST", c, target); }
+        catch (e) { console.warn(`the attack of ${c.name}: ${e.message}`); }
+        if (other) s.instance("OTHER", other);
+    },
+    screen: typeof screen === "undefined" ? null : screen, language: () => language, say: t => screen.print(t), wanted: hotkeyWanted, log: t => console.log(t)
+});
+/// their switches are with the plugin that has the keys
+const HOTKEY_LABELS = {
+    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"] },
+    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], summons: ["Button: summons", "commands for the summoned creatures"], ammo: ["Button: arrows and bolts", "choose the kind"] }
+};
+const hotkeyRows = name => hotkeys === null || name.toUpperCase() !== "UNION_ABI.DLL" ? [] : Object.entries(HOTKEY_LABELS[language] || HOTKEY_LABELS.en).map(([id, [label, hint]]) => (
+    { id: `hotkey ${id}`, type: "switch", label, hint, value: hotkeyWanted(id), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }));
+
+if (hotkeys !== null) events.on("world:change", () => hotkeys.newGame());
+if (typeof touch !== "undefined" && touch.buttons) events.on("touch:button", e => {
+    const at = e.id.indexOf(" "), file = e.id.slice(0, at), a = addons.find(x => x.file === file);
+    if (file === HOTKEYS && hotkeys !== null) hotkeys.press(e.id.slice(at + 1));
+    else if (a !== undefined) a.run.press(e.id.slice(at + 1));
+});
+
 let shown = "[]";
-/// The buttons on the screen of a phone. Every one has a place of its own, the first plugin that wants it has it
+/// The buttons on the screen of a phone. Every one has a place of its own, the first plugin that wants it has it; the ones for the keys go to
+/// another place when theirs is taken
+const PLACES = 4;
 function showButtons() {
-    if (!addons.some(a => a.run.buttons) || !touch.buttons) return;
+    if (typeof touch === "undefined" || !touch.buttons) return;
     const places = [];
     for (const { file, run } of addons) for (const b of run.buttons ? run.buttons() : [])
         if (!places[b.slot]) places[b.slot] = { id: `${file} ${b.id}`, text: b.text, image: b.image && screen.hasImage(b.image) ? b.image : "", on: b.on };
+    for (const b of hotkeys !== null ? hotkeys.buttons() : []) {
+        const slot = [b.slot, 0, 1, 2, 3].find(i => i < PLACES && !places[i]);
+        if (slot !== undefined) places[slot] = { id: `${HOTKEYS} ${b.id}`, text: b.text, image: "", on: b.on };
+    }
     const list = Array.from(places, b => b || null), now = JSON.stringify(list);
     if (now === shown) return;
     shown = now;
@@ -655,7 +692,9 @@ events.on("tick", e => {
     if (wisp !== null) picture.push(...wisp.tick(e && e.dt || 0));
     if (tools !== null) picture.push(...tools.tick(e && e.dt || 0));
     for (const { run } of addons) if (run.tick) picture.push(...run.tick(e && e.dt || 0));
-    if (typeof touch !== "undefined" && touch.pointer) { const on = runtime !== null && inWorld !== "" && runtime.pointer.isOn(); if (on !== pointing) { pointing = on; touch.pointer(on); console.log(on ? "a window of a plugin wants the mouse: a finger moves it, a tap is a click" : "the window of a plugin has no mouse any more"); } }
+    const ofPlugin = runtime !== null && inWorld !== "" && runtime.pointer.isOn();
+    if (hotkeys !== null) picture.push(...hotkeys.tick(e && e.dt || 0, runtime !== null && inWorld !== "" && !ofPlugin && !(world.isPaused && world.isPaused())));
+    if (typeof touch !== "undefined" && touch.pointer) { const on = ofPlugin || (hotkeys !== null && hotkeys.isOpen()); if (on !== pointing) { pointing = on; touch.pointer(on); console.log(on ? "a window of a plugin wants the mouse: a finger moves it, a tap is a click" : "the window of a plugin has no mouse any more"); } }
     showButtons();
     // a window of a plugin is open: nothing else is drawn over it
     // what a big window of a plugin shows, once when it opens: a menu without a mouse for the finger (crafting, alchemy) is found by this
@@ -668,14 +707,15 @@ events.on("tick", e => {
         if (busy !== busyHero || list !== drawnPictures) { busyHero = busy; drawnPictures = list; if (busy) console.log(`the hero uses a mob; the big pictures of the plugins: ${list || "none"}; the cursor of a plugin: ${runtime.views.hasCursor() ? "yes" : "no"} (${runtime.views.cursors ? runtime.views.cursors() : ""})`); }
     }
     if (runtime !== null && runtime.pointer.state) { const st = runtime.pointer.state(); if (st.big !== bigWindow) { bigWindow = st.big; console.log(st.big ? `a big window of a plugin is open: ${st.text}` : "the big window of a plugin is closed"); } }
-    if (typeof screen !== "undefined" && (picture.length > 0 || drawn)) screen.draw(pointing ? windows : picture);
+    if (typeof screen !== "undefined" && (picture.length > 0 || drawn)) screen.draw(ofPlugin ? windows : picture);
     drawn = picture.length > 0;
 });
 
 // a window of a plugin with a mouse: a finger is the mouse, the button "back" is Escape
-events.on("touch:pointer", e => { if (runtime !== null) runtime.pointer.touch(e); });
+events.on("touch:pointer", e => { if (hotkeys !== null && hotkeys.isOpen()) hotkeys.touch(e); else if (runtime !== null) runtime.pointer.touch(e); });
 
 events.on("key:down", ({ key }) => {
+    if (key === "Escape" && hotkeys !== null && hotkeys.close()) return;
     if (runtime !== null && runtime.pointer.key(key)) return;
     // the keys of the plugins (CGameManager::HandleEvent, oCGame::HandleEvent): a key that a hook has used is not a key of the mods
     if (runtime !== null && runtime.hooks.key(dikOf(key))) return;
@@ -736,7 +776,7 @@ if (typeof menu !== "undefined") {
         isOff, setOff,
         value: settingOf,
         set: (section, key, value) => setSetting(`${section.toUpperCase()}.${key}`, value),
-        extra: name => name === SPEED ? [{ id: "", type: "text", label: language === "pl" ? "Prędkość" : "Speed", hint: language === "pl" ? "zmienisz ją w ustawieniach dotyku: Przyspieszenie. Na klawiaturze Z" : "it is in the settings of the touch interface: Fast forward. The key Z" }] : wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : tools !== null && name.toUpperCase() === TOOLS ? tools.rows() : addonRows(name),
+        extra: name => name === SPEED ? [{ id: "", type: "text", label: language === "pl" ? "Prędkość" : "Speed", hint: language === "pl" ? "zmienisz ją w ustawieniach dotyku: Przyspieszenie. Na klawiaturze Z" : "it is in the settings of the touch interface: Fast forward. The key Z" }] : wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : tools !== null && name.toUpperCase() === TOOLS ? tools.rows() : [...addonRows(name), ...hotkeyRows(name)],
         translate: (row, l) => {
             const small = ADDONS.reduce((r, d) => r === null || !d.translate ? r : d.translate(r, l), row), r = small === null ? null : translateInventory(small, l);
             return r === null ? null : translate(r, l);
@@ -746,6 +786,7 @@ if (typeof menu !== "undefined") {
                 const [file, section, key] = id.slice(6).split("|"), a = addons.find(x => x.file === file);
                 if (a !== undefined) setSetting(`${section.toUpperCase()}.${key}`, valueOf(a.def.table, section, key, now));
             }
+            else if (id.startsWith("hotkey ")) setSetting(`UNION.${HOTKEY_SETTINGS[id.slice(7)]}`, now ? 1 : 0);
             else if (id === "wisp call") wisp.call(!!now);
             else if (id === "tools reminder") setSetting(`${TOOLS_SECTION.toUpperCase()}.SaveReminder`, tools.reminder(now));
             else if (id === "wisp light") setSetting(`${WISP_SECTION.toUpperCase()}.Light`, now ? 1 : 0);

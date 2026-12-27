@@ -14,6 +14,7 @@ const { createShots } = require("./shots.js");
 const { createBeasts } = require("./beasts.js");
 const { createScriptCalls } = require("./scriptcalls.js");
 const { createFiles } = require("./files.js");
+const { defineKeyNames } = require("./keynames.js");
 const tables = require("./tables.js");
 
 const ATR_STRENGTH = 4, ATR_DEXTERITY = 5;
@@ -83,7 +84,10 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         if (display.models === true) return views.model(view, item);
         if (!toldModels) { toldModels = true; log("the pictures of the things in the windows of the plugins need a newer app (screen.models)"); }
     };
-    const pointer = createPointer({ union, display, views, busy: () => objects.heroUsesMob() });
+    // the bytes of the keys are read by zCInput::KeyPressed itself: movzx eax, byte [eax + keys]
+    const keysAt = union.u8(engine.game.keyPressed + 4) === 0x0F && union.u8(engine.game.keyPressed + 5) === 0xB6 ? union.u32(engine.game.keyPressed + 7) : 0;
+    const keyState = keysAt === 0 ? null : (key, value) => key < 0 || key > 0x240 ? 1 : value === undefined ? union.u8(keysAt + key) : union.u8(keysAt + key, value);
+    const pointer = createPointer({ union, display, views, busy: () => objects.heroUsesMob(), state: keyState });
     const beasts = createBeasts({ symbol, log });
     const hooks = createHooks({ beasts, shots, union, gothic, objects, views, makeText, setText, textOf: zstring, answers, trace, nameOf: address => nameOf(address) || `0x${address.toString(16).toUpperCase()}`, watch, wrap, guarded: (place, value, fn) => guarded(place, value, fn), log,
         withKey: (key, fn) => pointer.withKey(key, fn), strictSaves: () => options.own("Union", "bPluginMayStopSaving", 0) !== 0,
@@ -139,6 +143,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         union.define(game.keyToggled, { args: 1 }, (self, key) => pointer.isToggled(key) ? 1 : 0);
         objects.answer("zCInput_Win32::GetMouseButtonPressedLeft", "", () => pointer.isDown(LEFT) ? 1 : 0);
         objects.answer("zCInput_Win32::GetMouseButtonPressedRight", "", () => 0);
+        defineKeyNames({ union, answer: objects.answer, text: zstring, makeText, touch });
         // zCInput::GetMousePos(x, y, wheel): how far the mouse has moved, the finger on the window of a plugin
         objects.answer("zCInput_Win32::GetMousePos", "", (self, x, y, z) => {
             const [dx, dy] = pointer.move();

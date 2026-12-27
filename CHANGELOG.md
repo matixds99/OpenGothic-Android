@@ -5,6 +5,19 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.59: przyciski na ekranie do biegu, przywołańców i strzał
+
+Bez nowego APK, sam JavaScript. Sprawdzone w testach i w emulatorze z prawdziwą wtyczką, w grze jeszcze nie.
+
+- Trzy przyciski na ekranie dotykowym, widoczne tylko wtedy, gdy mają co robić (w podstawce i w modach bez tych funkcji nie ma żadnego):
+  - **BIEG**: włącza i wyłącza sprint moda, świeci się w trakcie.
+  - **STWORY** (gdy masz przywołańców): atak na wybrany cel, tryb aktywny/pasywny, przywołanie do bohatera (co 30 s), odesłanie.
+  - **STRZAŁY / BEŁTY** (gdy nosisz łuk albo kuszę): lista rodzajów z liczbą sztuk.
+- Przyciski naciskają klawisze wtyczki, więc działają jej własne warunki. Gdy rozkaz dla stworów nie zadziała we wtyczce, wykonuje go moduł.
+- Każdy przycisk można wyłączyć w ustawieniach wtyczki `UNION_ABI.DLL` (Ustawienia, Pluginy).
+- Poprawka: wtyczki znają nazwy klawiszy (`LSHIFT + G`). Dotąd tabela nazw była pusta i żaden klawisz z ich ustawień nie działał, także na
+  klawiaturze. Na telefonie klawisze, które wysyłają przyciski gry (np. skradanie to `C`), dalej nie uruchamiają funkcji wtyczek.
+
 ### 0.9.58: strzały, czary, przywołańce i cele wrogów
 
 Potrzebny nowy APK (wszystkie sześć haków). Sprawdzone w testach i w emulatorze z prawdziwą wtyczką, w grze jeszcze nie.
