@@ -127,7 +127,7 @@ test("the bar of the stamina: the scripts show it, over the bar of the experienc
     e.BAR_SETSHOW(1, 1); e.BAR_SETBARTEX(1, "BAR_Stamina.tga"); e.BAR_SETVALUE(1, 245); e.BAR_SETMAXRANGE(1, 500);
     assert.equal(e.BAR_GETSHOW(1), 1);
     const [back, bar, shadow, text] = b.tick();
-    assert.deepEqual([back.image, bar.image, text.text, shadow.text], ["BAR_BACK.TGA", "BAR_STAMINA.TGA", "25/50", "25/50"]);
+    assert.deepEqual([back.image, bar.image, text.text, shadow.text], ["BAR_BACK.TGA", "BAR_STAMINA.TGA", "245/500", "245/500"]);
     assert.ok(back.y + back.height < size.gap.y - 160 * 1.5, "not over the text of the experience");
     assert.ok(back.x > size.gap.x && back.x + back.width < size.gap.x + size.gap.width);
     assert.ok(Math.abs(bar.width / (back.width * 0.9) - 0.49) < 0.01);

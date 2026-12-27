@@ -51,6 +51,9 @@ module.exports = [{
             return c.length === 4 && c.every(v => v >= 0 && v <= 255) ? c : [255, 255, 255, 255];
         }
 
+        // a place of its own in the newer programs, in an older one the first that is free. Green, so it is not taken for the others
+        const button = () => ({ slot: 4, id: "loot", text: language() === "pl" ? "ZBIERZ" : "LOOT", on: true, color: "#3CB44B" });
+
         return {
             tick(dt) {
                 if (held > 0 && (held -= dt) <= 0) game.input.hold("action", false);
@@ -67,7 +70,8 @@ module.exports = [{
                 });
             },
             key: name => { if (name === "V") loot(); },
-            buttons: () => can ? [{ slot: 0, id: "loot", text: language() === "pl" ? "ZBIERZ" : "LOOT", on: true }] : [],
+            buttons: () => can ? [button()] : [],
+            all: () => [button()],
             press: loot,
             newGame: () => { lines = []; can = false; if (held > 0) { held = 0; game.input.hold("action", false); } }
         };

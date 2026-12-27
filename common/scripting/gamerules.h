@@ -31,6 +31,8 @@ struct GameRules {
 struct TouchButton {
   std::string id, image, text;            // UTF-8
   bool        on = false;
+  bool        colored = false;            // `color` 0xRRGGBB, else the look of the other buttons
+  uint32_t    color   = 0;
   bool operator==(const TouchButton&) const = default;
   };
 

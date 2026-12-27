@@ -95,7 +95,11 @@ class Controller {
         bool                      dim   = false;   // nothing is in the category
         };
       std::vector<Picture> inventoryTabs, inventoryExtras;
-      std::vector<Picture> modButtons;      // `dim`: the button is off
+      struct ModButton : Picture {
+        bool            colored = false;
+        Tempest::Color  color;
+        };
+      std::vector<ModButton> modButtons;    // `dim`: the button is off
       bool  inventoryTransfer = false;
       std::string useLabel;           // action of the selected item in the inventory
       bool  targetLocked = false;

@@ -9,7 +9,6 @@ const MOST = 8;                         // bars of the plugin: 0..5
 const DESK = { x: 3546, y: 7900, width: 1100, height: 150 };       // without a touch interface, 0..8192 is the whole screen
 const TEXT = 0.62;                      // of the height of a bar: the letters
 const XP_TEXT = 2.1;                    // lines of the text over the bar of the experience
-const POINTS = 10;                      // the value of the scripts for one point of the character sheet
 
 /// `display` is {size, textSize} of the screen, `player()` the hero or null, `under()`: a bar of the experience is in the gap between the
 /// life and the mana
@@ -34,7 +33,7 @@ function createStatusBars({ display, player, under = () => false, digits = () =>
             { image: b.image || NORMAL, x: x + side, y: y + Math.trunc(height * 0.15), width: Math.trunc((width - 2 * side) * part), height: Math.trunc(height * 0.7), color: WHITE }
         ];
         if (!digits()) return out;
-        const text = `${Math.max(0, Math.ceil(b.value / POINTS))}/${Math.round(b.most / POINTS)}`, size = display.textSize(text, FONT), scale = height * TEXT / Math.max(1, size.height);
+        const text = `${Math.max(0, b.value)}/${b.most}`, size = display.textSize(text, FONT), scale = height * TEXT / Math.max(1, size.height);
         const t = { text, font: FONT, x: x + (width - size.width * scale) / 2, y: y + (height - size.height * scale) / 2, color: WHITE, scale };
         return [...out, { ...t, x: t.x + 8, y: t.y + 12, color: BLACK }, t];
     }

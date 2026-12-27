@@ -105,7 +105,7 @@ enum Setting : int {
 constexpr int CategoryCount = 9;
 constexpr int MaxTabs       = 24;
 constexpr int MaxExtras     = 4;
-constexpr int MaxModButtons = 4;
+constexpr int MaxModButtons = 5;
 
 /// The tabs of the categories and the buttons that a mod has added
 struct InventoryTabs {
@@ -139,7 +139,7 @@ inline float hotbarSlot(float buttons) {
 constexpr const char* HudIds[] = {
   "menu", "character", "speed", "log", "map", "sneak", "walk", "stepleft", "stepright", "stepforward", "stepback",
   "action", "hitleft", "hitright", "block", "jump", "inventory", "target", "spells", "weapon", "quicksave", "human",
-  "mod1", "mod2", "mod3", "mod4"
+  "mod1", "mod2", "mod3", "mod4", "mod5"
   };
 constexpr int HudIdCount = int(sizeof(HudIds)/sizeof(HudIds[0]));
 

@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.93** (27.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.94** (27.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -497,7 +497,8 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
-| 27.12.2026 | 0.9.93 + APK | ZBIERZ przy skrzyniach z funkcją skryptu, wyzwalaczem i kluczem; rozmiar okna ekwipunku w *Ustawieniach gry* (`lib/inventorysize.js`, `inventory.layout`) | testy; w grze jeszcze nie, przyczyna ZBIERZ wzięta z kodu, nie z logu |
+| 27.12.2026 | 0.9.94 + APK | ZBIERZ na własnym, zielonym miejscu (`lib/buttons.js`, `touch.places`, `color`), liczby wytrzymałości bez dzielenia przez 10 | czeka na test |
+| 27.12.2026 | 0.9.93 + APK | ZBIERZ przy skrzyniach z funkcją skryptu, wyzwalaczem i kluczem; rozmiar okna ekwipunku w *Ustawieniach gry* (`lib/inventorysize.js`, `inventory.layout`) | działa: ZBIERZ i rozmiar ekwipunku; ZBIERZ zajmował miejsce BIEGU (0.9.94) |
 | 27.12.2026 | 0.9.92 | samo JS: pętla wtyczek krótsza o 44–51% na komputerze, spokojny rytm (`lib/rhythm.js`, `bSavePower`), hak `oCNpc::OnDamage_Sound`: krzyk postaci trafionej przez wtyczkę. Sprawdzone i niepotrzebne: `SetInteractItem` (wyciek pamięci starego silnika), `CopyTransformSpellInvariantValuesTo` (OpenGothic zostawia ten sam obiekt bohatera), `AssessFighter_S` (gra nie wysyła tej percepcji) | czeka na test |
 | 27.12.2026 | 0.9.91 + APK | zamki skrzyń siłą, runą i zręcznością: znacznik „zamknięta” na swoim miejscu, odpowiedź `oCMobLockable::SetLocked`, akcja przy skrzyni naciska klawisz wtyczki (`lib/locks.js`), skrzynia w celowniku z bronią i runą w ręku; kamera przy runie teleportu zostaje za bohaterem | testy i prawdziwa `UNION_ABI.DLL` w udawanym świecie (`Mob_SetBrakeChest`: stara wersja nie otwiera, nowa otwiera); w grze jeszcze nie |
 | 27.12.2026 | 0.9.90 (zip) | przywołańcy odchodzą przy przemianie, zmianie świata i wczytaniu (`lib/summons.js`), ich liczniki w skryptach są zerowane; ognik z amuletu po zmianie świata i wczytaniu przychodzi nowy | działa: przemiana, zmiana świata, wczytanie, *Odeślij*, ognik |
@@ -670,6 +671,7 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/summons.js` | przywołańcy bohatera: odchodzą przy przemianie, zmianie świata i wczytaniu |
 | `mods/union/lib/locks.js` | zamknięte skrzynie: akcja naciska klawisz wtyczki dla siły, runy albo wytrychów |
 | `mods/union/lib/rhythm.js` | jak często pracują wtyczki: pełne tempo, gdy coś się dzieje, inaczej połowa |
+| `mods/union/lib/buttons.js` | miejsca przycisków wtyczek na ekranie telefonu |
 | `mods/union/lib/inventorysize.js` | strona *Rozmiar ekwipunku*: kolumny, wiersze, kratki, opis i napisy (`[Union] iInventory…`) |
 | `mods/union/lib/worldsearch.js` | `oCWorld::SearchVobByName` dla wtyczek: punkty świata OpenGothic jako voby |
 

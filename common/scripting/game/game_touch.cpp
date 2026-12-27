@@ -18,8 +18,8 @@ JSValue isFastForward(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   return JS_NewBool(ctx,js::mod(ctx).fastForward);
   }
 
-/// touch.buttons([{id, text, image, on}]): buttons of the mod on the screen of the game, at most 4 of all mods. A tap is the event
-/// touch:button with the id. `on: false` is a dim button. No argument: no buttons.
+/// touch.buttons([{id, text, image, on, color}]): buttons of the mod on the screen of the game, at most touch.places of all mods. A tap is
+/// the event touch:button with the id. `on: false` is a dim button, `color` "#RRGGBB" of the button. No argument: no buttons.
 /// null in the list: the place of this button is free now, the others stay where they are
 JSValue buttons(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto& all = js::mod(ctx).buttons;
@@ -43,6 +43,7 @@ JSValue buttons(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
         b.text  = str("text");
         b.on    = true;
         js::getBool(ctx,e,"on",b.on);
+        b.colored = js::getColor(ctx,e,"color",b.color);
         if(b.text.empty())
           b.text = b.id;
         if(!b.id.empty())
@@ -110,6 +111,7 @@ void game::installTouch(JSContext* ctx) {
   js::fn(ctx,touch,"toggleSpeed",   toggleSpeed,   0);
   js::fn(ctx,touch,"buttons",       buttons,       1);
   js::fn(ctx,touch,"pointer",       pointer,       1);
+  JS_SetPropertyStr(ctx,touch,"places",JS_NewInt32(ctx,int32_t(ModHost::MaxTouchButtons)));
   JS_SetPropertyStr(ctx,global,"touch",touch);
   JS_FreeValue(ctx,global);
   }

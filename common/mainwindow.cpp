@@ -2777,8 +2777,14 @@ void MainWindow::updateMobileOverlay() {
   hud.inventoryTransfer = inventory.isOpen()!=InventoryMenu::State::Equip;
   hud.targetLocked = player.hasLock();
   hud.fastForward  = fastForward;
-  for(auto& b:Scripting::ModHost::inst().touchButtons())
-    hud.modButtons.push_back({b.image.empty() ? nullptr : Resources::loadTexture(b.image),!b.on});
+  for(auto& b:Scripting::ModHost::inst().touchButtons()) {
+    AndroidInput::Controller::Hud::ModButton m;
+    m.image   = b.image.empty() ? nullptr : Resources::loadTexture(b.image);
+    m.dim     = !b.on;
+    m.colored = b.colored;
+    m.color   = Color(float((b.color>>16)&0xFF)/255.f,float((b.color>>8)&0xFF)/255.f,float(b.color&0xFF)/255.f,1.f);
+    hud.modButtons.push_back(m);
+    }
   if(mobileContext()==Mobile::Mode::Inventory)
     hud.useLabel = std::string(inventory.mobileActionLabel());
 

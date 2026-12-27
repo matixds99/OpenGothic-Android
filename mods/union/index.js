@@ -40,6 +40,7 @@ const { createHotkeys } = require("./lib/hotkeys.js");
 const { createLocks, lockScript } = require("./lib/locks.js");
 const { createRhythm, SHORTEST } = require("./lib/rhythm.js");
 const { createInventorySize } = require("./lib/inventorysize.js");
+const { placeButtons } = require("./lib/buttons.js");
 const { combinationOf } = require("./lib/keynames.js");
 const { createWindows } = require("./lib/windows.js");
 const { createMenuPage } = require("./lib/menupage.js");
@@ -524,22 +525,17 @@ if (typeof touch !== "undefined" && touch.buttons) events.on("touch:button", e =
 });
 
 let shown = "[]", buttonsAt = 50;       // ms since the buttons were looked at
-/// The buttons on the screen of a phone. Every one has a place of its own, the first plugin that wants it has it; the ones for the keys go to
-/// another place when theirs is taken
-const PLACES = 4;
+/// The buttons on the screen of a phone, see lib/buttons.js
 function showButtons() {
     if (typeof touch === "undefined" || !touch.buttons) return;
-    const places = [];
-    for (const { file, run } of addons) for (const b of run.buttons ? run.buttons() : [])
-        if (!places[b.slot]) places[b.slot] = { id: `${file} ${b.id}`, text: b.text, image: b.image && screen.hasImage(b.image) ? b.image : "", on: b.on };
     // The game stands still: its menu may open the editor of the buttons, which shows the ones that are given now. All of them are given then, each
     // in its place, or there was nothing to move
-    const still = hotkeys !== null && runtime !== null && inWorld !== "" && !!(world.isPaused && world.isPaused());
-    for (const b of still ? hotkeys.all() : hotkeys !== null ? hotkeys.buttons() : []) {
-        const slot = [b.slot, 0, 1, 2, 3].find(i => i < PLACES && !places[i]);
-        if (slot !== undefined) places[slot] = { id: `${HOTKEYS} ${b.id}`, text: b.text, image: "", on: b.on };
-    }
-    const list = Array.from(places, b => b || null), now = JSON.stringify(list);
+    const still = runtime !== null && inWorld !== "" && !!(world.isPaused && world.isPaused());
+    const all = [];
+    for (const { file, run } of addons) for (const b of still && run.all ? run.all() : run.buttons ? run.buttons() : [])
+        all.push({ ...b, id: `${file} ${b.id}`, image: b.image && screen.hasImage(b.image) ? b.image : "" });
+    if (hotkeys !== null) for (const b of still ? hotkeys.all() : hotkeys.buttons()) all.push({ ...b, id: `${HOTKEYS} ${b.id}`, image: "" });
+    const list = placeButtons(all, touch.places || 4), now = JSON.stringify(list);
     if (now === shown) return;
     shown = now;
     touch.buttons(list);

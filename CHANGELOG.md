@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.94: osobny zielony ZBIERZ, prawdziwe liczby wytrzymałości
+
+**Potrzebny nowy APK i zip.** Na starszym APK ZBIERZ stoi w pierwszym wolnym miejscu i nie jest zielony, liczby wytrzymałości działają z samym zipem.
+Sprawdzone w testach, w grze jeszcze nie.
+
+- **ZBIERZ** ma własne, piąte miejsce i zielony kolor, więc nie zasłania już przycisku BIEG. Można go przesunąć w edytorze przycisków, osobno
+  dla eksploracji i walki (`lib/buttons.js`).
+- **Pasek wytrzymałości** pokazuje te same liczby co karta postaci (120/120). Dotąd były dzielone przez 10.
+- **Dla modów:** `touch.places` (ile jest miejsc na przyciski) i `color` w `touch.buttons`.
+
 ### 0.9.93: przycisk ZBIERZ, rozmiar ekwipunku
 
 **Potrzebny nowy APK i zip.** Na starszym APK ZBIERZ otwiera skrzynię zwykłą akcją, a ustawień rozmiaru nie ma. Sprawdzone w testach

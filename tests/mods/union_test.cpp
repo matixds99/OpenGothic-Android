@@ -384,7 +384,7 @@ lock(); hack.press("strength"); lock({ name: "Drzwi" }); hack.tick(2000); check(
 
 const loot = make("UNION_QUICKLOOT.DLL").run;
 lock(); chest = ["ITMI_GOLD", "ITFO_APPLE"]; loot.tick(200); check("locked", loot.buttons(), []);
-lock({ locked: false }); loot.tick(200); check("open", loot.buttons().map(b => b.slot), [0]);
+lock({ locked: false }); loot.tick(200); check("open", loot.buttons().map(b => b.slot), [4]);
 loot.press(); const lines = loot.tick(300); check("taken", lines.map(l => l.text), ["+ itmi_gold x1", "+ itfo_apple x1"]);
 check("one under the other", lines[0].y < lines[1].y, true);
 loot.tick(100); for (let i = 0; i < 50; ++i) loot.tick(100); check("gone", loot.tick(100), []);

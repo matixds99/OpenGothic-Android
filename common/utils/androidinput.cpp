@@ -274,10 +274,11 @@ int textWidth(Font& font, const std::string& label) {
   return pen;
   }
 
-void disc(Painter& p, float cx, float cy, float radius, const Color& color) {
+/// `overlap` of the triangles hides the seams, a transparent disc has to do without it
+void disc(Painter& p, float cx, float cy, float radius, const Color& color, float overlap=0.02f) {
   p.setBrush(Brush(color));
   for(int i=0; i<24; ++i) {
-    const float t0 = float(i)*float(M_PI)/12.f, t1 = float(i+1)*float(M_PI)/12.f+0.02f;
+    const float t0 = float(i)*float(M_PI)/12.f, t1 = float(i+1)*float(M_PI)/12.f+overlap;
     p.drawTriangle(cx,cy,0.f,0.f, cx+std::cos(t0)*radius,cy+std::sin(t0)*radius,0.f,0.f, cx+std::cos(t1)*radius,cy+std::sin(t1)*radius,0.f,0.f);
     }
   }
@@ -1010,13 +1011,17 @@ void AndroidInput::Controller::paintHotbarSlot(Painter& p, Font&, size_t index) 
 void AndroidInput::Controller::paintModButton(Painter& p, Font& font, size_t index) {
   const auto&  b     = controls.buttons()[index];
   const size_t i     = size_t(b.special-Mobile::Special::FirstModButton);
-  const auto   pic   = i<hud.modButtons.size() ? hud.modButtons[i] : Hud::Picture();
+  const auto   pic   = i<hud.modButtons.size() ? hud.modButtons[i] : Hud::ModButton();
   const auto&  r     = b.rect;
   const float  rad   = std::min(r.w,r.h)/2;
   const float  cx    = r.x+r.w/2, cy = r.y+r.h/2;
   const float  ghost = b.dimmed ? 0.3f : float(preferences().opacity)/100.f;
   const bool   lit   = controls.pressed(index) || (pic.image==nullptr && !pic.dim);
   paintSprite(p,lit ? IconButtonPressed : IconButton,{cx-rad,cy-rad,rad*2,rad*2},ghost);
+  if(pic.colored) {
+    const auto& c = pic.color;
+    disc(p,cx,cy,rad*0.94f,Color(c.r(),c.g(),c.b(),(controls.pressed(index) ? 0.85f : pic.dim ? 0.3f : 0.6f)*ghost),0.f);
+    }
   if(pic.image!=nullptr) {
     const float side = rad*1.25f;
     p.setBrush(Brush(*pic.image,Color(1.f,1.f,1.f,(pic.dim ? 0.55f : 0.95f)*ghost),Painter::Alpha));
