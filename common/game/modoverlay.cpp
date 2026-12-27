@@ -74,6 +74,14 @@ void ModOverlay::paint(Painter& p) {
     }
   }
 
+void ModOverlay::paintTalk(Painter& p) {
+  std::vector<Item> items;
+  for(auto& [mod,pic]:pictures)
+    if(isFresh(pic))
+      std::copy_if(pic.items.begin(),pic.items.end(),std::back_inserter(items),[](const Item& i){ return i.talk; });
+  paint(p,items);
+  }
+
 void ModOverlay::paint(Painter& p, const std::vector<Item>& items) {
   const float sx = float(w)/Virtual, sy = float(h)/Virtual;
   for(auto& i:items) {

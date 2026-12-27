@@ -274,6 +274,8 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         fn("printCX", 2, (self, y, s) => print(self, null, y | 0, text(s)));
         fn("printCY", 2, (self, x, s) => print(self, x | 0, null, text(s)));
         fn("printCXY", 1, (self, s) => print(self, null, null, text(s)));
+        // the lines in the middle of the top, where Print of the scripts writes (AI_PrintClr, AI_PrintMiddle): the game has them
+        fn("printwin", 1, (self, s) => { const line = text(s).trim(); if (line !== "" && display.print) display.print(line); });
         fn("printTimed", 5, (self, x, y, s, time, color) => print(self, x | 0, y | 0, text(s), timed(time, color)));
         fn("printTimedCX", 4, (self, y, s, time, color) => print(self, null, y | 0, text(s), timed(time, color)));
         fn("printTimedCY", 4, (self, x, s, time, color) => print(self, x | 0, null, text(s), timed(time, color)));

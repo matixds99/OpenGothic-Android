@@ -52,7 +52,7 @@ exports.G2 = {
             getSize: 0x7A7810, getPixelSize: 0x7A7830, getViewport: 0x43D4F0, printTimed: 0x7A7D20, printTimedCX: 0x7A7DB0,
             printTimedCY: 0x7A7F00, printTimedCXY: 0x7A7FC0, setFontColor: 0x7A9910, setFont: 0x7A9920,
             getFontName: 0x7A9960, fontY: 0x7A99F0, fontSize: 0x7A9A10, print: 0x7A9A40, printCX: 0x7A9E50,
-            printCY: 0x7A9F40, printCXY: 0x7AA030, clear: 0x7AA140, insertItem: 0x7ABAD0, removeItem: 0x7ABD10
+            printCY: 0x7A9F40, printCXY: 0x7AA030, printwin: 0x7AA8D0, clear: 0x7AA140, insertItem: 0x7ABAD0, removeItem: 0x7ABD10
         }
     },
     game: { pointer: 0xAB0884, input: 0x8D1650, inputVtable: 0x830B64,
@@ -115,7 +115,7 @@ exports.G1 = {
             getSize: 0x6FDC70, getPixelSize: 0x6FDC90, getViewport: 0x439A70, printTimed: 0x6FE1A0, printTimedCX: 0x6FE230,
             printTimedCY: 0x6FE380, printTimedCXY: 0x6FE440, setFontColor: 0x6FFD80, setFont: 0x6FFD90,
             getFontName: 0x6FFDD0, fontY: 0x6FFE60, fontSize: 0x6FFE80, print: 0x6FFEB0, printCX: 0x700280,
-            printCY: 0x700370, printCXY: 0x700460, clear: 0x700570, insertItem: 0x701EA0, removeItem: 0x7020E0
+            printCY: 0x700370, printCXY: 0x700460, printwin: 0x700D20, clear: 0x700570, insertItem: 0x701EA0, removeItem: 0x7020E0
         }
     },
     game: { pointer: 0x8DA6BC, input: 0x86CCA0, inputVtable: 0x7D2A0C,

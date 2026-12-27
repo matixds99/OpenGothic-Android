@@ -1269,6 +1269,8 @@ void MainWindow::drawTouchBars(Painter& p, Npc& pl) {
     ModOverlay::inst().paint(p);
     return;
     }
+  if(dialogs.isActive() || (mode==Mobile::Mode::Game && !androidControls.settingsVisible() && !androidControls.editingHud() && !androidControls.movementAvailable()))
+    ModOverlay::inst().paintTalk(p);
   if(mode!=Mobile::Mode::Game)
     return;
   // the bars go with the controls: no stick and no hotbar in a cutscene, on a pause, when the player is down, in the settings

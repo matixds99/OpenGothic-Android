@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.66: komunikaty na ekranie i widoczne statystyki
+
+Zip wystarcza na statystyki i na większość komunikatów. Komunikaty w trakcie rozmowy wymagają nowego APK. Sprawdzone w testach i na wtyczce
+New Balance poza grą, w grze jeszcze nie.
+
+- Napisy pierwszej strony statystyk miały kolor zupełnie przezroczysty: nazwane kolory silnika (`GFX_WHITE` i 40 innych) były zerami, bo
+  nadaje je kod gry, który u nas nie działa. Teraz wpisuje je `lib/colors.js`, dla obu części Gothica.
+- `AI_PrintClr` i `AI_PrintMiddle` ("brak strzał", "nie znasz tej umiejętności") nie pokazywały nic. Ich tekst (`zCView::Printwin`) jest teraz
+  komunikatem gry.
+- Misja zaczęta, ukończona i nieudana, doświadczenie, premie i otrzymane przedmioty: na telefonie to, co rysują wtyczki, znikało na czas rozmowy,
+  a w rozmowach dostaje się je najczęściej. `screen.draw` ma znacznik `talk: true`, z nim rzecz widać też w rozmowie i w scence.
+
 ### 0.9.65: napisy w oknie statystyk mieszczą się w ramce
 
 Sam zip, na programie z 0.9.64. Sprawdzone w testach, w grze jeszcze nie.

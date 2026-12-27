@@ -31,6 +31,7 @@ class ModOverlay final {
       uint32_t    color = 0xFFFFFFFF;   // ARGB
       bool        add   = false;
       bool        fill  = false;        // no picture, only the color
+      bool        talk  = false;        // seen in a conversation and in a cutscene of the touch interface too
       float       scale = 1.f;          // of a text
       // a place in the world: x and y are added to where it is seen, `side` is to the right of the camera (cm)
       bool          inWorld = false;
@@ -45,6 +46,8 @@ class ModOverlay final {
     void setScreen(int w, int h, const Tempest::Rect& gap);
     void setCamera(const Tempest::Matrix4x4& viewProj, const Tempest::Matrix4x4& view);
     void paint(Tempest::Painter& p);
+    /// only what a mod wants to be seen in a conversation too (`talk`): the messages of a quest
+    void paintTalk(Tempest::Painter& p);
     /// the pictures and the texts of a list, at once (a page of the menu that a mod draws)
     void paint(Tempest::Painter& p, const std::vector<Item>& items);
     /// the things that this frame has shown, the list is empty afterwards

@@ -25,6 +25,7 @@ They are only read, and they are never a part of this repository.
 | `common/scripting/api/api_union.cpp` | the object `union` for the scripts |
 | `mods/union/lib/engines.js` | the addresses and the layouts of the engines |
 | `mods/union/lib/views.js` | zCView, the windows, pictures and texts of a plugin: they become `screen.draw` |
+| `mods/union/lib/colors.js` | the named colors of the engine (`GFX_WHITE`...), which the program of the game sets when it starts |
 | `mods/union/lib/pointer.js` | a finger as the mouse of the plugins, while one of them shows a cursor |
 | `mods/union/lib/keynames.js` | the names of the keys (`LSHIFT + G`) for the plugins |
 | `mods/union/lib/hotkeys.js` | buttons on the screen that press the keys of the plugins: the sprint, the summoned creatures, the arrows |

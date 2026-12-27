@@ -73,7 +73,7 @@ std::string string(JSContext* ctx, JSValueConst obj, const char* key) {
 
 /// screen.draw(items): the picture of the mod for this frame, it must be given again in every frame (in "tick").
 /// {image, x, y, width, height, color, add}, {model, category, flags, material, rotX, rotY, rotZ, x, y, width, height} (a thing as the bag shows it) or {text, font, x, y, color, scale}; world: {x, y, z, side} puts it at a place of the world; 0..8192 is the whole screen, color is 0xAARRGGBB
-/// {fill: true, x, y, width, height, color} is a plate without a picture
+/// {fill: true, x, y, width, height, color} is a plate without a picture. `talk: true` of any of them: it is seen in a conversation and in a cutscene too
 std::vector<ModOverlay::Item> readItems(JSContext* ctx, JSValueConst list) {
   std::vector<ModOverlay::Item> items;
   int64_t                       size = 0;
@@ -91,6 +91,7 @@ std::vector<ModOverlay::Item> readItems(JSContext* ctx, JSValueConst list) {
       JS_FreeValue(ctx,c);
       it.name         = string(ctx,o,"image");
       js::getBool(ctx,o,"fill",it.fill);
+      js::getBool(ctx,o,"talk",it.talk);
       it.model.visual = string(ctx,o,"model");
       if(!it.model.visual.empty()) {
         it.name.clear();

@@ -15,6 +15,7 @@ const { createBeasts } = require("./beasts.js");
 const { createScriptCalls } = require("./scriptcalls.js");
 const { createFiles } = require("./files.js");
 const { defineKeyNames } = require("./keynames.js");
+const { setColors } = require("./colors.js");
 const tables = require("./tables.js");
 
 const ATR_STRENGTH = 4, ATR_DEXTERITY = 5;
@@ -130,6 +131,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
 
         options.define();
         views.define();
+        setColors({ gothic, read: at => union.u32(at), write: (at, v) => union.u32(at, v) });
         try { objects.makeBars(); } catch (e) { log(`the bars of the screen are not made: ${e.message}`); }
 
         union.define(game.information, { cdecl: true }, () => objects.infoPtr());

@@ -217,6 +217,7 @@ function settingOf(section, key) {
 
 // without the game (the tests) there is no screen
 const display = {
+    print: line => screen.print(line),
     size: () => typeof screen === "undefined" ? { width: 800, height: 600, gap: null } : screen.size(),
     textSize: (text, font) => typeof screen === "undefined" ? { width: text.length * 90, height: 230 } : screen.textSize(text, font),
     /// the pictures that are drawn soon are read in the background
@@ -702,6 +703,8 @@ function frame(dt) {
     if (frames % 300 === 0) for (const p of plugins) if (p.loaded && runtime.externals.used(p.name) !== p.asked) { p.asked = runtime.externals.used(p.name); judge(p); }
     if (++frames === SOON || frames === LONG) for (const p of plugins) if (doesNothing(p, frames === LONG)) setUseless(p.name, p.detail);
     lastPicture = runtime.views.end().slice();
+    // the messages of the quests and of what one gets come in the middle of a conversation
+    for (const i of lastPicture) i.talk = true;
     windows.after(lastPicture);
     runtime.pointer.next();
     cost += (Math.min(200, Date.now() - start) - cost) * 0.05;
