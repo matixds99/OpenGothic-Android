@@ -11,7 +11,7 @@ const ROLES = new Set(["SELF", "OTHER", "HERO", "VICTIM", "ITEM"]);
 const WORDS = 14;                                        // of the arguments of CallFunc
 
 /// `scripts` is the object of the game, `answer(name, part, fn)` defines a function of the engine by its name
-function createSymbols({ union, scripts, answer, objects, makeText, setText, textOf, parserPtr, callFunc, bases = {}, shots = null }) {
+function createSymbols({ union, scripts, answer, objects, makeText, setText, textOf, parserPtr, callFunc, bases = {}, shots = null, log = () => { } }) {
     // the places of the fields of the classes in the objects of the engine, not the ones of the game
     const members = createMembers({ at: i => scripts.symbol(i), find: n => scripts.symbol(n), bases });
     const known = new Map();                             // index -> {ptr, s, texts: address, kept: [text]}
@@ -85,6 +85,8 @@ function createSymbols({ union, scripts, answer, objects, makeText, setText, tex
     function call(index, words) {
         const s = scripts.symbol(index);
         if (s === null || s.type !== FUNC) return nothing();
+        // once for each function: the phases and the death of a boss are functions that only a plugin calls (AI_OnTick_..., AI_OnDead_...)
+        if (!told.has(index) && told.size < 300) { told.add(index); log(`[script] a plugin calls ${s.name}`); }
         // the arguments follow the symbol of the function, a text lies on the stack itself
         const args = [];
         let at = 0;
@@ -105,6 +107,7 @@ function createSymbols({ union, scripts, answer, objects, makeText, setText, tex
         union.u32(resultPtr, typeof r === "number" ? (s.result === FLOAT ? fromFloat(r) : r) >>> 0 : typeof r === "string" ? given(r) : 0);
         return resultPtr;
     }
+    const told = new Set();
     const nothing = () => { if (resultPtr === 0) resultPtr = union.alloc(8); union.u32(resultPtr, 0); return resultPtr; };
     let givenText = 0, resultPtr = 0;
     const given = t => { if (givenText === 0) makeText(givenText = union.alloc(ZSTRING), ""); setText(givenText, t); return givenText; };

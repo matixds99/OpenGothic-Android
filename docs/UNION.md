@@ -179,6 +179,14 @@ game, and so do the knock-out and the death that the plugin decides (`oCNpc::Dro
 `ZS_UNCONSCIOUS` or `ZS_DEAD`): the game does them when the function of the plugin is over. After such a hit the game also does its own hit,
 for the stumble, the blood and the sound, and its loss of health is left out. The log has a line `[hit]` for the hits of and on the hero.
 
+Such a hook counts the damage from the object of the attacker, so the object has `hitChance`, `damagetype` and `guildTrue`. JavaScript cannot ask
+the game for the first and the last one: the small function `UNION_FIGHT` in the scripts gives them (`lib/scriptcalls.js`), read again after a
+second and before a hit. Gothic 1 has no chances in `C_NPC`. `pItemWeapon` of the descriptor is the weapon in the hand for a blow; it is 0 for a
+fist, a spell and a shot, whose damages are in `aryDamage` already. A blow that misses its chance does only a small part of the damage, as in Gothic 2.
+
+The scripts for the death of a boss (`AI_OnDead_<instance>`, `AI_OnDead_Common`) are called by the plugin: `ZS_DEAD` calls its function
+`RX_CallOnDead(other, self)`. The first call of each function of the scripts by a plugin is in the log: `[script] a plugin calls ...`.
+
 ### The files of the engine
 
 A plugin makes a file of the engine (`zfactory->CreateZFile(name)`, `new zFILE_VDFS(name)`, a `zFILE_FILE` on its stack) and asks

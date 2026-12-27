@@ -325,6 +325,20 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         for (let i = 0; i < now.length; ++i) if (old === undefined || old[i] !== now[i]) u32(ptr + N.aiscriptvars + i * 4, now[i]);
         vars.set(ptr, now);
     }
+    // --- the chance to hit with the talents and the true guild (oCNpc::hitChance, guildTrue): a plugin that counts the damage itself reads
+    // them in the memory. With zeros every blow was a weak one, a tenth of the strength (New Balance), and a monster hit as a man
+    const fights = new Map(), chances = new Map(), FIGHT_MS = 1000;      // address -> when they were read, the chances to hit
+    function fightOf(ptr, c, age = FIGHT_MS) {
+        const now = Date.now(), at = fights.get(ptr);
+        if (N.hitChance === undefined || at !== undefined && now - at < age) return;
+        fights.set(ptr, now);
+        const line = script("UNION_FIGHT", c), v = typeof line === "string" ? line.split(" ").map(n => parseInt(n, 10)) : [];
+        if (v.length !== 6 || v.some(Number.isNaN)) return;
+        chances.set(ptr, v.slice(1));
+        const s = shadowOf(ptr);
+        if (s.get(N.guildTrue) !== v[0]) { s.set(N.guildTrue, v[0]); union.u8(ptr + N.guildTrue, v[0] & 0xFF); }
+        for (let i = 0; i < 5; ++i) put(ptr, s, N.hitChance + i * 4, v[1 + i]);
+    }
     const written = new Map();                               // address -> the attributes that were painted
     /// everything of a character that a plugin may read
     function paint(c, deep) {
@@ -347,6 +361,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         for (const [at, v] of [[N.instanz, c.instanceId], [N.guild, c.guild || 0], [N.level, c.level || 0], [N.fmode, weaponMode(c)], [N.npcType, c.npcType || 0], [N.enemy, target ? npcObject(target) : 0],
                                [N.experience_points, c.experience || 0], [N.experience_points_next_level, c.experienceNext || 0], [N.learn_points, c.learningPoints || 0]]) if (at !== undefined) put(ptr, s, at, v);
         if (c.flags) put(ptr, s, N.variousFlags, c.flags());
+        if (N.damagetype !== undefined && c.damageType) put(ptr, s, N.damagetype, c.damageType);
+        if (deep) fightOf(ptr, c);
         (c.protection || []).forEach((v, i) => put(ptr, s, N.protection + i * 4, v));
         putText(ptr, s, N.objectName, c.instance);
         putText(ptr, s, N.name, c.name);
@@ -768,6 +784,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             [[0, Math.sin(a)], [8, Math.cos(a)], [0x20, -Math.cos(a)], [0x28, Math.sin(a)]].forEach(([o, v]) => f32(m + o, v));
             paintedAt.delete(self);
             shadows.delete(self);
+            fights.delete(self);
             return 0;
         };
         const spot = vob => [f32(vob + N.trafoObjToWorld + 0xC), f32(vob + N.trafoObjToWorld + 0x2C)];
@@ -1249,7 +1266,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         listAround: (self, far, deep = false, most = 64) => listAround(self, far, deep, most),
         /// the character of the number that the game gives (-2: the hero)
         byNumber: id => id === 0 ? undefined : id === HERO_ID ? game.player || undefined : [...around].find(c => c.id === id && c.valid !== false),
-        numberOf: c => c === undefined || c === null ? 0 : c.isPlayer === true ? HERO_ID : c.id | 0, ctrlOf: ptr => u32(ptr + N.anictrl), paint, npcObject, itemObject, weaponOf, reachOf, hit: b => { const before = blow; blow = b; return before; }, tell: (name, ...args) => script(name, ...args),
+        numberOf: c => c === undefined || c === null ? 0 : c.isPlayer === true ? HERO_ID : c.id | 0, ctrlOf: ptr => u32(ptr + N.anictrl), paint, fight: (ptr, c) => fightOf(ptr, c, 100), chanceOf: (ptr, talent) => (chances.get(ptr) || [])[talent], npcObject, itemObject, weaponOf, reachOf, hit: b => { const before = blow; blow = b; return before; }, tell: (name, ...args) => script(name, ...args),
         /// the health and the protection that the plugin has now, and a blow that takes the health: without a hook of a plugin for it
         healthOf: ptr => union.i32(ptr + N.attribute), protectionOf: (ptr, i) => N.protection === undefined ? 0 : u32(ptr + N.protection + i * 4) | 0,
         takeHealth(ptr, value, spares, by) { const left = Math.max(spares ? 1 : 0, union.i32(ptr + N.attribute) - value); u32(ptr + N.attribute, left); if (left <= 0) fall(ptr, true, by); }, collectOf: ptr => { settle(ptr); collect(ptr); }, settleAll, fall,
@@ -1289,12 +1306,12 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
                 if (c !== undefined && c.valid !== false && (c.serial === undefined ? c.id : c.serial) === key) continue;
                 people.delete(key);
                 unbind(ptr);
-                for (const m of [who, written, paintedAt, vars, shadows]) m.delete(ptr);
+                for (const m of [who, written, paintedAt, vars, shadows, fights, chances]) m.delete(ptr);
                 for (const at of [N.anictrl, N.human_ai]) union.free(u32(ptr + at));
             }
         },
         /// all of them are made again
-        forget() { for (const ptr of [...bound.keys()]) unbind(ptr); people.clear(); who.clear(); written.clear(); paintedAt.clear(); vars.clear(); mobs.clear(); around = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear(); }
+        forget() { for (const ptr of [...bound.keys()]) unbind(ptr); people.clear(); who.clear(); written.clear(); fights.clear(); chances.clear(); paintedAt.clear(); vars.clear(); mobs.clear(); around = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear(); }
     };
 }
 

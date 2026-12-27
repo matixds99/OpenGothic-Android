@@ -4,6 +4,8 @@
 "use strict";
 
 const attack = state => `var int r; Npc_ClearAIQueue(a); Npc_SetTarget(a, b); r = Npc_GetTarget(a); AI_StartState(a, ${state}, 0, "");`;
+const joined = parts => parts.slice(1).reduce((a, b) => `ConcatStrings(${a}, ConcatStrings(" ", ${b}))`, parts[0]);
+const HIT_CHANCES = 5;
 const FIGHT = ["NPC_CLEARAIQUEUE", "NPC_SETTARGET", "NPC_GETTARGET", "AI_STARTSTATE"];
 // name -> [what it gives, its parameters, its code, the functions of the engine that it needs]
 const CALLS = {
@@ -15,13 +17,16 @@ const CALLS = {
     // a character begins the fight with another one: a human, a monster. Npc_GetTarget puts the target into OTHER for the state
     UNION_ATTACK: ["void", "var C_NPC a, var C_NPC b", attack("ZS_Attack"), ["ZS_ATTACK", ...FIGHT]],
     UNION_ATTACK_BEAST: ["void", "var C_NPC a, var C_NPC b", attack("ZS_MM_Attack"), ["ZS_MM_ATTACK", ...FIGHT]],
+    // what a character fights with, that JavaScript cannot ask: "true guild, chance to hit with the talents 0..4" (in percent, Gothic 2)
+    UNION_FIGHT: ["string", "var C_NPC a", `return ${joined(["Npc_GetTrueGuild(a)", ...Array.from({ length: HIT_CHANCES }, (_, i) => `a.hitchance[${i}]`)].map(v => `IntToString(${v})`))};`,
+        ["CONCATSTRINGS", "INTTOSTRING", "NPC_GETTRUEGUILD", "C_NPC.HITCHANCE"]],
     UNION_TALENT_VALUE: ["void", "var C_NPC a, var int talent, var int value", "Npc_SetTalentValue(a, talent, value);", ["NPC_SETTALENTVALUE"]]
 };
 
 /// the functions for the scripts that are being loaded, "" for the ones that they cannot have. `sc`: the Script of compiler.js
 function callScript(sc) {
     if (sc.find("C_NPC") === null) return "";
-    return Object.entries(CALLS).filter(([name, [, , , needs]]) => sc.find(name) === null && needs.every(n => sc.find(n) !== null))
+    return Object.entries(CALLS).filter(([name, [, , , needs]]) => sc.find(name) === null && needs.every(n => sc.find(n) !== null && (n !== "C_NPC.HITCHANCE" || sc.find(n).count === HIT_CHANCES)))
         .map(([name, [type, args, code]]) => `func ${type} ${name}(${args}) { ${code} };`).join("\n");
 }
 

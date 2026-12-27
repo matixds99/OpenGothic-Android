@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.60: obrażenia zależą od siły i umiejętności
+
+Bez nowego APK, sam JavaScript. Sprawdzone w testach i w emulatorze z prawdziwą wtyczką, w grze jeszcze nie.
+
+- Wtyczka, która sama liczy obrażenia (New Balance), dostaje szansę trafienia postaci (umiejętności walki w procentach), rodzaj obrażeń,
+  prawdziwą gildię i broń, którą zadano cios. Dotąd szansa trafienia wynosiła zawsze 0, więc każdy cios był słaby, bez względu na siłę.
+- Cios, który nie trafi w szansę, dalej jest słaby: to zasada Gothic 2. Przy umiejętności 10% to większość ciosów.
+- W logu przy ciosach bohatera: siła, zręczność i szansa trafienia (`[hit] ...; strength 81, dexterity 30, chance to hit 40 %`).
+- Skrypty śmierci bossów (`AI_OnDead_...`): sprawdzone, wtyczka woła je sama, raz na śmierć. Nic nie trzeba było naprawiać. W logu widać
+  każdą funkcję skryptów, którą woła wtyczka: `[script] a plugin calls AI_ONDEAD_...`.
+
 ### 0.9.59: przyciski na ekranie do biegu, przywołańców i strzał
 
 Bez nowego APK, sam JavaScript. Sprawdzone w testach i w emulatorze z prawdziwą wtyczką, w grze jeszcze nie.

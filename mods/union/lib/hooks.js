@@ -319,9 +319,15 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
         if (what === "damage") {
             const C = "oSDamageDescriptor", p = keep(`${key} damage`, (layouts[C] || { size: 0x100 }).size);
             const attacker = ptrOf(args[0]), d = Array.from({ length: DAMAGES }, (_, i) => args[1 + i] | 0);
-            set(p, C, "dwFieldsValid", 1 | 2 | 32 | 64 | 128 | 512);
-            set(p, C, "pVobAttacker", attacker); set(p, C, "pNpcAttacker", attacker); set(p, C, "pItemWeapon", 0);
-            set(p, C, "nSpellID", args[1 + DAMAGES] | 0); set(p, C, "nSpellLevel", 1); set(p, C, "enuModeDamage", args[3 + DAMAGES] | 0);
+            set(p, C, "pVobAttacker", attacker); set(p, C, "pNpcAttacker", attacker);
+            // what the attacker fights with: the weapon in his hand, the chance to hit, the true guild. Not for a shot: a hook adds the damage
+            // of the thing that has hit, and the damages of an arrow are in the list already
+            const spell = args[1 + DAMAGES] | 0, by = args[0], melee = attacker !== 0 && spell === 0 && (by.weaponState === 2 || by.weaponState === 3);
+            const weapon = melee && objects.weaponOf ? objects.weaponOf(attacker) : 0;
+            set(p, C, "pItemWeapon", weapon);
+            set(p, C, "dwFieldsValid", 1 | 2 | (weapon !== 0 ? 8 : 0) | 32 | 64 | 128 | 512);
+            if (objects.fight) { if (attacker !== 0) objects.fight(attacker, args[0]); if (isCharacter(self)) objects.fight(ptrOf(self), self); }
+            set(p, C, "nSpellID", spell); set(p, C, "nSpellLevel", 1); set(p, C, "enuModeDamage", args[3 + DAMAGES] | 0);
             const ary = at(p, C, "aryDamage");
             if (ary !== 0) d.forEach((v, i) => union.u32(ary + i * 4, v >>> 0));
             set(p, C, "fDamageTotal", floatBits(d.reduce((a, b) => a + b, 0)));
@@ -598,7 +604,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
     }
     /// oCNpc::OnDamage_Hit: a hook that takes the health itself (New Balance) does not call the original. The game learned nothing of the hit
     /// then: no stumble, no blood, no sound, no words of the others. So the game does its hit after it, without its loss of health
-    let ownHit = null, hits = 0;
+    let ownHit = null, hits = 0, heroHits = 0;
     function hitPlace(s, self, args, original) {
         ownHit = null;
         const before = isCharacter(self) ? self.health : 0;
@@ -609,10 +615,13 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
         finally { if (objects.hit) objects.hit(null); }
         if (r === undefined || !isCharacter(self)) return r;
         const down = self.dead === true || self.unconscious === true, lost = before - self.health;
-        if ((self.isPlayer === true || (isCharacter(args[0]) && args[0].isPlayer === true)) && hits < 60) {
-            ++hits;
+        const byHero = isCharacter(args[0]) && args[0].isPlayer === true;
+        if (byHero ? ++heroHits <= 120 : self.isPlayer === true && ++hits <= 40) {
+            // what the damage comes from, for the blows of the hero: a blow that misses its chance does only a small part
+            const talent = byHero ? { 2: 1, 3: 2, 4: 3, 5: 4 }[args[0].weaponState] : undefined;
+            const chance = talent !== undefined && objects.chanceOf ? objects.chanceOf(objects.npcObject(args[0]), talent) : undefined;
             const nameOf = c => !isCharacter(c) ? "?" : c.isPlayer === true ? "the hero" : c.name || c.instance;
-            log(`[hit] ${nameOf(args[0])} hits ${nameOf(self)}: health ${before} -> ${self.health}${self.dead === true ? ", dead" : self.unconscious === true ? ", unconscious" : ""}${ran ? " (the game takes it)" : lost === 0 ? " (the plugin took nothing)" : ""}`);
+            log(`[hit] ${nameOf(args[0])} hits ${nameOf(self)}: health ${before} -> ${self.health}${self.dead === true ? ", dead" : self.unconscious === true ? ", unconscious" : ""}${ran ? " (the game takes it)" : lost === 0 ? " (the plugin took nothing)" : ""}${byHero ? `; strength ${args[0].strength}, dexterity ${args[0].dexterity}${chance === undefined ? "" : `, chance to hit ${chance} %`}` : ""}`);
         }
         const change = byName.get("oCNpc::ChangeAttribute");
         if (ran || down || lost <= 0 || change === undefined || !change.on) return r;
