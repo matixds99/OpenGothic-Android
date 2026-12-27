@@ -200,7 +200,7 @@ test("the attack in the scripts: a human and a monster, the target is OTHER for 
     assert.deepEqual([got[1].slice(1), got[3][2], got[7][2]], [[a, b], sc.find("ZS_ATTACK").index, sc.find("ZS_MM_ATTACK").index]);
 });
 
-test("the combo: one press holds the step to the left for a second, presses the blow and lets both go; a press while it runs is one more", () => {
+test("the combo: one press holds the step to the left for 200 ms, presses the blow and lets both go; a press while it runs is one more", () => {
     assert.deepEqual((g => { g.hero.weaponState = 2; return g.ids(); })(game()), ["sprint"], "an older app cannot hold a control");
     const start = () => {
         const g = game(), held = new Set(), did = []; let at = 0;
@@ -214,7 +214,7 @@ test("the combo: one press holds the step to the left for a second, presses the 
     assert.deepEqual([of(g).slot, of(g).on, g.held.size], [3, false, 0]);
     g.h.press("combo"); g.run(20); assert.ok(of(g).on); g.run(4000);
     assert.equal(g.what(), ONE, "once, and nothing after it");
-    assert.deepEqual(g.did.map(d => d[0] - g.did[0][0]), [0, 1000, 1100, 1100]);
+    assert.deepEqual(g.did.map(d => d[0] - g.did[0][0]), [0, 200, 300, 300]);
     assert.equal(of(g).on, false);
     g.h.press("combo"); g.run(2000); assert.equal(g.what(), ONE + " " + ONE);
     // three presses while it runs: one more; what the hero plays is only for the log

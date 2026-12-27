@@ -5,6 +5,12 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.81: COMBO trzyma krok w lewo przez 200 ms
+
+Wystarczy zip (na apce z przyciskiem COMBO).
+
+- **COMBO**: krok w lewo trwa 200 ms zamiast sekundy, potem cios i puszczenie obu przycisków.
+
 ### 0.9.80: COMBO trzyma krok w lewo przez sekundę
 
 Wystarczy zip (na apce z przyciskiem COMBO).

@@ -12,7 +12,7 @@ const AIV_SUMMONED = 91;                // aivar of a summoned creature: RX_SUMM
 const NOT_COMMANDED = /^(WISP_DETECTOR|NIXDOG|PET_JINA|HERO_TOTEM_VOB)/;    // they follow the hero, the commands are not for them
 const PATIENCE = 300;                   // ms that a plugin has for a command before the button does it itself
 const CALL_AGAIN = 30, CALL_SOONER = 15;        // s between two calls of the creatures, the second one with the talent of the necromancer
-const COMBO = { step: 1000, press: 100 };        // ms: how long the step to the left is held before the blow, how long the button of the blow is down
+const COMBO = { step: 200, press: 100 };         // ms: how long the step to the left is held before the blow, how long the button of the blow is down
 const NEAR = 600, PLACE = 180;          // cm: a creature that has come, how far from the hero it is put
 const LEAST = 520, TEXT_PART = 0.5;     // of 8192: the least height of a row for a finger, how much of it the letters take
 
@@ -72,7 +72,7 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
     }
     const kindsOf = kind => AMMO[kind].kinds.map(([item, constant]) => ({ item, type: variable(constant), count: hero().itemCount(item) })).filter(k => k.type !== null);
 
-    /// The combo, as the player does it by hand: the step to the left is held for a second, the blow is pressed while it is held, then both are
+    /// The combo, as the player does it by hand: the step to the left is held for a moment, the blow is pressed while it is held, then both are
     /// let go. One press of the button is one of it; a press while it runs is remembered: one more after it.
     const armed = h => alive(h) && h.weaponState >= 1 && h.weaponState <= 3;
     /// what the hero plays, null: an older app does not say

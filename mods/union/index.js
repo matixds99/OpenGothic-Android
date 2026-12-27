@@ -440,8 +440,8 @@ const windows = createWindows({
 events.on("world:change", () => windows.newGame());
 /// their switches are with the plugin that has the keys
 const HOTKEY_LABELS = {
-    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo przez sekundę i cios, gdy broń jest w ręku"] },
-    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], summons: ["Button: summons", "commands for the summoned creatures"], ammo: ["Button: arrows and bolts", "choose the kind"], combo: ["Button: combo", "one tap: a second of the step to the left and a blow, with a weapon in the hand"] }
+    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"] },
+    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], summons: ["Button: summons", "commands for the summoned creatures"], ammo: ["Button: arrows and bolts", "choose the kind"], combo: ["Button: combo", "one tap: a step to the left and a blow, with a weapon in the hand"] }
 };
 const hotkeyRows = name => hotkeys === null || name.toUpperCase() !== "UNION_ABI.DLL" ? [] : Object.entries(HOTKEY_LABELS[language] || HOTKEY_LABELS.en).map(([id, [label, hint]]) => (
     { id: `hotkey ${id}`, type: "switch", label, hint, value: hotkeyWanted(id), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }));
