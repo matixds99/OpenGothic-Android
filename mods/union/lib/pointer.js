@@ -11,7 +11,7 @@ const ACTIONS = new Map([[1, [0xCB]], [2, [0xCD]], [3, [0xC8, 0x11]], [4, [0xD0,
 const LAST_ACTION = 29;
 const MODIFIERS = new Set([0x1D, 0x9D, 0x2A, 0x36, 0x38, 0xB8]);
 const VIRTUAL = 8192;
-const TAP = 250, STEP = 450;            // of 8192: a finger that has moved less is a tap; one step of the wheel
+const TAP = 250, STEP = 900;            // of 8192: a finger that has moved less is a tap; one step of the wheel
 const PATIENCE = 20;                    // frames that a plugin has to close its window
 
 /// the keys of the keyboard of the game (input, the names of key:down) as the keys of DirectInput that the plugins ask (DIK_*)

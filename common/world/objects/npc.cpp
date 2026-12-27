@@ -69,6 +69,8 @@ static Scripting::Place evEquipItemPlace     ("oCNpc::EV_EquipItem",     "int,np
 static Scripting::Place evInsertInteractItemPlace  ("oCNpc::EV_InsertInteractItem",  "int,npc,text,int,int,text");
 static Scripting::Place evExchangeInteractItemPlace("oCNpc::EV_ExchangeInteractItem","int,npc,text,int,int,text");
 static Scripting::Place evDestroyInteractItemPlace ("oCNpc::EV_DestroyInteractItem", "int,npc,text,int,int,text");
+// a whole hit, oCNpc::OnDamage: {the attacker, the 8 damages, the spell, do not kill, the kinds of the damage}, then its parts
+static Scripting::Place onDamagePlace       ("oCNpc::OnDamage",         "npc,int,int,int,int,int,int,int,int,int,int,int");
 // the parts of oCNpc::OnDamage: {the attacker, the 8 damages, the spell, do not kill, the kinds of the damage}
 static Scripting::Place onDamageScriptPlace ("oCNpc::OnDamage_Script",  "npc,int,int,int,int,int,int,int,int,int,int,int");
 static Scripting::Place onDamageHitPlace    ("oCNpc::OnDamage_Hit",     "npc,int,int,int,int,int,int,int,int,int,int,int");
@@ -2353,13 +2355,14 @@ bool Npc::implAttack(uint64_t dt) {
 
     switch(ws) {
       case WeaponState::Fist: {
-        if(blockFist())
+        // a model without the animation: the original throws the message away, here the character waited for it for ever
+        if(blockFist() || !hasAnim(Npc::Anim::AttackBlock))
           fghAlgo.consumeAction();
         break;
         }
       case WeaponState::W1H:
       case WeaponState::W2H: {
-        if(blockSword())
+        if(blockSword() || !hasAnim(Npc::Anim::AttackBlock))
           fghAlgo.consumeAction();
         break;
         }
@@ -2517,6 +2520,9 @@ bool Npc::implAttack(uint64_t dt) {
       }
     if(setAnim(Npc::Anim::MoveBack)) {
       implFaiWait(visual.pose().animationTotalTime());
+      fghAlgo.consumeAction();
+      }
+    else if(!hasAnim(Npc::Anim::MoveBack)) {
       fghAlgo.consumeAction();
       }
     return true;
@@ -2863,6 +2869,46 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, int32_t s
   }
 
 void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32_t splId, bool isSpell, const DamageCalculator::Damage* custom) {
+  if(!onDamagePlace.isWrapped()) {
+    implTakeDamage(other,b,bMask,splId,isSpell,custom,nullptr);
+    return;
+    }
+  // the same numbers as in implTakeDamage, for the hooks before the hit
+  DamageCalculator::Damage dmg   = {};
+  int32_t                  kinds = DamageCalculator::damageTypeMask(other);
+  if(custom!=nullptr) {
+    dmg = *custom;
+    }
+  else if(isSpell) {
+    auto& spl = owner.script().spellDesc(splId);
+    kinds = spl.damage_type;
+    for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
+      if((kinds&(1<<i))!=0)
+        dmg[i] = spl.damage_per_level;
+    }
+  else if(b!=nullptr) {
+    dmg = b->damage();
+    }
+  else {
+    for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
+      dmg[i] = other.handle().damage[i];
+    }
+  const bool dontKill = custom==nullptr && ((b==nullptr && splId==0) || (bMask & COLL_DONTKILL)) && !isSwim();
+  onDamagePlace(*this,damageArgs(other,dmg,splId,dontKill,kinds),[&](const std::vector<Scripting::Place::Arg>& a) {
+    // only what a hook has changed: the hit of the game stays as it is without that
+    DamageCalculator::Damage given   = dmg;
+    bool                     changed = false;
+    for(size_t i=0; i<zenkit::DamageType::NUM; ++i) {
+      given[i] = Scripting::Place::intOf(a,1+i,dmg[i]);
+      changed |= given[i]!=dmg[i];
+      }
+    implTakeDamage(other,b,bMask,splId,isSpell,custom,changed ? &given : nullptr);
+    return 1;
+    });
+  }
+
+void Npc::implTakeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32_t splId, bool isSpell, const DamageCalculator::Damage* custom,
+                         const DamageCalculator::Damage* given) {
   float a  = angleDir(other.x-x,other.z-z);
   float da = a-angle;
   if(std::cos(da*M_PI/180.0)<0)
@@ -2912,6 +2958,8 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
   else if(!isSpell)
     for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
       dmg[i] = other.handle().damage[i];
+  if(given!=nullptr)
+    dmg = *given;
   auto dmaDamage = owner.script().dmaDamageBegin(*this,other,isSpell,splId,b!=nullptr && !isSpell,dontKill,dmg);
   dontKill       = dmaDamage.dontKill;
   if(isSpell)

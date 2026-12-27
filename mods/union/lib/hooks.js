@@ -104,6 +104,9 @@ const CALLS = [
     { name: "oCNpc::EV_StandUp", place: "oCNpc::EV_StandUp", args: ["msg:oCMsgMovement"], result: "int", often: true },
     { name: "oCNpc::EV_GotoVob", place: "oCNpc::EV_GotoVob", args: ["msg:oCMsgMovement"], result: "int", often: true },
     { name: "oCNpc::EV_UseItemToState", place: "oCNpc::EV_UseItemToState", args: ["msg:oCMsgManipulate"], result: "int", often: true },
+    // 0.9.68: a whole hit, with its parts (the four below) inside of the original. Before it a hook says who may hurt whom, after it it sees
+    // what has come of it (New Balance: the dodge, a camp that becomes hostile, the health for a kill, the summoned ones of a dead caster)
+    { name: "oCNpc::OnDamage", place: "oCNpc::OnDamage", args: ["damage"], result: "void", deep: true },
     { name: "oCNpc::OnDamage_Script", place: "oCNpc::OnDamage_Script", args: ["damage"], result: "void" },
     { name: "oCNpc::OnDamage_Hit", place: "oCNpc::OnDamage_Hit", args: ["damage"], result: "void" },
     { name: "oCNpc::OnDamage_Anim", place: "oCNpc::OnDamage_Anim", args: ["damage"], result: "void" },
@@ -190,7 +193,7 @@ const FALLS = new Set(["oCNpc::ChangeAttribute", "oCNpc::DropUnconscious", "oCNp
 const REACH = "oCNpc::GetFightRange", FIGHT_RANGE = "oCNpc::SetFightRange";
 const SAVES = new Set(["CGameManager::Write_Savegame", "oCSavegameManager::SetAndWriteSavegame"]);
 
-function createHooks({ shots = null, union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null }) {
+function createHooks({ shots = null, union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null, slots = {} }) {
     const { functions, fields, calls = {}, objects: layouts = {} } = SITES[gothic] || { functions: {}, fields: {} };
     // a __fastcall (the object in ECX, the first argument in EDX) needs union.callFast
     const canFast = union.version >= 6 && typeof union.callFast === "function";
@@ -206,6 +209,10 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
     // EquipArmor and AddItemEffects), but not the same place again
     const running = new Set();
     const DEEPEST = 8;
+    /// the hit whose hooks run now {victim, attacker, ptr}: its parts have the same oSDamageDescriptor. `askedHit`: the game without this
+    /// place asks only whether a hit is let through (isHitAllowed of lib/runtime.js)
+    const WHOLE_HIT = "oCNpc::OnDamage", askedHit = { on: false, reached: false };
+    let hit = null;
     const SENSES = 3000, LOOKS_AT = 16;                      // cm, characters: among whom one looks for its next enemy
     const QUESTIONS = 120;                                  // in a frame, for each place
     const QUESTION_MS = 250;                                 // how long an answer to a question holds
@@ -327,29 +334,34 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
         if (what === "report") return shots.report(key, [1, 2, 3].map(i => Number(args[i]) || 0), shot.vob, ptrOf(args[4]));
         if (what === "msg") return message(rest, key, args, ptrOf, self, selfPtr);
         if (what === "damage") {
-            const C = "oSDamageDescriptor", p = keep(`${key} damage`, (layouts[C] || { size: 0x100 }).size);
-            const attacker = ptrOf(args[0]), d = Array.from({ length: DAMAGES }, (_, i) => args[1 + i] | 0);
+            const C = "oSDamageDescriptor", attacker = ptrOf(args[0]);
+            // a part of a hit that a hook of the whole hit has now: the same object, with what the hook has written there
+            const whole = hit !== null && hit.victim === selfPtr && hit.attacker === attacker;
+            const p = whole ? hit.ptr : keep(`${key} damage`, (layouts[C] || { size: 0x100 }).size);
+            const first = whole ? () => {} : set;
+            if (!whole) { setText2(p, C, "strVisualFX", ""); for (const f of ["fTimeDuration", "fTimeInterval", "fDamagePerInterval"]) set(p, C, f, 0); }
+            const d = Array.from({ length: DAMAGES }, (_, i) => args[1 + i] | 0);
             set(p, C, "pVobAttacker", attacker); set(p, C, "pNpcAttacker", attacker);
             // what the attacker fights with: the weapon in his hand, the chance to hit, the true guild. Not for a shot: a hook adds the damage
             // of the thing that has hit, and the damages of an arrow are in the list already
             const spell = args[1 + DAMAGES] | 0, by = args[0], melee = attacker !== 0 && spell === 0 && (by.weaponState === 2 || by.weaponState === 3);
             const weapon = melee && objects.weaponOf ? objects.weaponOf(attacker) : 0;
             set(p, C, "pItemWeapon", weapon);
-            set(p, C, "dwFieldsValid", 1 | 2 | (weapon !== 0 ? 8 : 0) | 32 | 64 | 128 | 512);
+            first(p, C, "dwFieldsValid", 1 | 2 | (weapon !== 0 ? 8 : 0) | 32 | 64 | 128 | 512);
             if (objects.fight) { if (attacker !== 0) objects.fight(attacker, args[0]); if (isCharacter(self)) objects.fight(ptrOf(self), self); }
-            set(p, C, "nSpellID", spell); set(p, C, "nSpellLevel", 1); set(p, C, "enuModeDamage", args[3 + DAMAGES] | 0);
+            set(p, C, "nSpellID", spell); first(p, C, "nSpellLevel", 1); set(p, C, "enuModeDamage", args[3 + DAMAGES] | 0);
             const ary = at(p, C, "aryDamage");
             if (ary !== 0) d.forEach((v, i) => union.u32(ary + i * 4, v >>> 0));
             set(p, C, "fDamageTotal", floatBits(d.reduce((a, b) => a + b, 0)));
-            set(p, C, "fDamageMultiplier", floatBits(1));
+            first(p, C, "fDamageMultiplier", floatBits(1));
             set(p, C, "bDamageDontKill", args[2 + DAMAGES] | 0);
-            set(p, C, "fDamageReal", 0); set(p, C, "fDamageEffective", 0);
+            first(p, C, "fDamageReal", 0); first(p, C, "fDamageEffective", 0);
             backs.push(given => {
                 if (ary !== 0) for (let i = 0; i < DAMAGES; ++i) given[1 + i] = union.u32(ary + i * 4) | 0;
                 const keepAlive = at(p, C, "bDamageDontKill");
                 if (keepAlive !== 0) given[2 + DAMAGES] = union.u32(keepAlive) | 0;
             });
-            backs.after = r => { set(p, C, "fDamageReal", floatBits(r)); set(p, C, "fDamageEffective", floatBits(r)); };
+            if (key !== (byName.get(WHOLE_HIT) || {}).address) backs.after = r => { set(p, C, "fDamageReal", floatBits(r)); set(p, C, "fDamageEffective", floatBits(r)); };
             return p;
         }
         if (what === "info") {
@@ -485,6 +497,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
                 // oCNpc::Equip called by a plugin itself (its hook of oCNpc::EV_EquipItem, AI_EquipArmor), not in the place of the game
                 if (s.name === "oCNpc::Equip" && objects.equip) return objects.equip(a[0], a[1]);
                 // a plugin that kills or knocks out itself (its own damage)
+                if (s.name === WHOLE_HIT) { if (askedHit.on) { askedHit.reached = true; return 0; } return blow(a[0], a[1]); }
                 if (s.name === "oCNpc::DoDie" && objects.fall) return objects.fall(a[0], true, a[1]);
                 if (s.name === "oCNpc::DropUnconscious" && objects.fall) return objects.fall(a[0], false, a[2]);
                 return before ? before.fn(...a) : 0;
@@ -504,6 +517,8 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
         if (!reaching && gothic === "G2" && objects.reachOf && originalReach()) reaching = wrap(REACH, fightRange);
         for (const s of sites) {
             s.entry = entryOf(union, gothic, s.name, s.address);
+            // a hook in the table of the virtual functions
+            if (slots[s.name] !== undefined && s.entry === s.address) s.entry = union.u32(slots[s.name]) || s.address;
             const hooked = s.entry !== s.address || union.isPatched(s.address, 5);
             if (hooked === s.on) continue;
             if (s.external !== undefined && !watch(s.external, hooked ? (args, result) => fromScripts(s, args, result) : null)) continue;
@@ -520,6 +535,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
     /// now (it has done something else: the spells of a boss): the character waits a moment
     const STEPS = 6, NOTHING = 10, STEP = { forward: 4, left: 5, right: 6, run: 4, parade: 9, strafeL: 7, strafeR: 8, strafes: 15, back: 3, wait: 11 };
     let toldMoves = 0;
+    const lastMoves = new Map(), whoIs = c => c.serial === undefined ? c.id : c.serial;    // a character -> its last move {move, steps, at}, for lib/standoff.js
     function stepsOf(self, posted) {
         if (posted.length === 0) return NOTHING;
         const steps = posted.flatMap(m => m === "strafeL" || m === "strafeR" ? [STEP[m], STEP.strafes] : [STEP[m]]).slice(0, STEPS);
@@ -585,6 +601,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             const mine = (args[0] | 0) === 0 && (args[1] | 0) === -ownHit.value;
             if (mine) { ownHit = null; return 0; }
         }
+        if (s.name === WHOLE_HIT) return wholeHitPlace(s, self, args, original);
         if (s.name === "oCNpc::OnDamage_Hit") return hitPlace(s, self, args, original);
         if (s.others === true && isCharacter(self) && self.isPlayer === true) return undefined;
         if (s.name === SHOOT) return shootPlace(s, self, args, original);
@@ -623,6 +640,18 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
         const r = fromPlaceOf(s, self, args, (...a) => { const done = original(...a); if (shot !== null) shots.landed(shot, isCharacter(args[4])); return done; });
         if (r === undefined || shot === null) return undefined;
         return shots.isStill(shot.vob) ? 0 : 1;
+    }
+    /// oCNpc::OnDamage: a hook that does not call the original has stopped the hit (a dodge, a friend, a boss that is safe now)
+    let stopped = 0;
+    function wholeHitPlace(s, self, args, original) {
+        let ran = false;
+        const r = fromPlaceOf(s, self, args, (...a) => { ran = true; return original(...a); });
+        if (r !== undefined && !ran && stopped < 40 && isCharacter(self) && isCharacter(args[0])) {
+            ++stopped;
+            const nameOf = c => c.isPlayer === true ? "the hero" : c.name || c.instance;
+            log(`[hit] a plugin does not let ${nameOf(args[0])} hurt ${nameOf(self)}`);
+        }
+        return r;
     }
     /// oCNpc::OnDamage_Hit: a hook that takes the health itself (New Balance) does not call the original. The game learned nothing of the hit
     /// then: no stumble, no blood, no sound, no words of the others. So the game does its hit after it, without its loss of health
@@ -795,6 +824,8 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             // the armor of the hero before a hook of him: a script that takes the armor off in this frame (Mdl_SetVisualBody with
             // NO_ARMOR) gets back the one he had then, not the one of the start of the frame
             if (isCharacter(self) && self.isPlayer === true) armor.seen(self);
+            const outerHit = hit;
+            if (s.name === WHOLE_HIT) hit = { victim: thisPtr, attacker: values[0] === 0 ? 0 : union.u32(at(values[0], "oSDamageDescriptor", "pNpcAttacker")), ptr: values[0] };
             const before = pending, began = objects.begun ? objects.begun() : 0;
             pending = call;
             // the hero: what the hook does with the game's work is told in the log, with the functions of the engine that it calls
@@ -807,6 +838,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             try {
                 r = s.moves === true ? objects.posting(selfPtr, posted, () => callOf(s, thisPtr, values)) : s.this === "anictrl" ? objects.animated([selfPtr, ...values], () => callOf(s, thisPtr, values)) : s.often === true && objects.inMessage ? objects.inMessage(() => callOf(s, thisPtr, values)) : callOf(s, thisPtr, values);
             } finally {
+                hit = outerHit;
                 pending = before;
                 if (tell) {
                     const asked = trace.list.filter(([at]) => at !== s.address).map(([at, v]) => `${engineName(at)}=${v | 0}`);
@@ -839,7 +871,12 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             // game plays its own, and its result tells whether the message is over
             if (newBlow && !call.ran && objects.begun && objects.begun() === began) return REFUSED;
             if (s.often && !call.ran) { call.ran = true; call.result = run(all) >>> 0; return call.result | 0; }
-            if (s.moves === true) return call.ran ? 0 : stepsOf(self, posted);
+            if (s.moves === true) {
+                const steps = call.ran ? 0 : stepsOf(self, posted);
+                if (lastMoves.size > 500) lastMoves.clear();
+                lastMoves.set(whoIs(self), { move: args[1] | 0, steps, at: Date.now() });
+                return steps;
+            }
             if (s.gives !== undefined) return 1;
             if (s.result === "npc") return objects.numberOf(objects.character(r >>> 0));
             if (s.result === "void") return call.ran ? call.result | 0 : 0;
@@ -992,7 +1029,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
     }
 
     return {
-        define, blow, refresh, stop, isServed, loading, key, menu, activeMenu: () => activeMenu ? menuPtr : 0, nextFrame, turns,
+        define, blow, moveOf: c => lastMoves.get(whoIs(c)), askedHit, isOn: name => byName.get(name) !== undefined && byName.get(name).on === true, refresh, stop, isServed, loading, key, menu, activeMenu: () => activeMenu ? menuPtr : 0, nextFrame, turns,
         /// the armor that the hero wears, for Mdl_SetVisualBody (lib/armor.js)
         armor,
         /// {name, on, used} of every place

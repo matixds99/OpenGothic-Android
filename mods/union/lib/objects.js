@@ -317,8 +317,13 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         if (own === null || bodyOf(target, b) === null) return undefined;
         const range = union.call(engine.npc.fight[3], ptr) | 0;       // oCNpc::GetFightRange
         if (range <= 0 || union.i32(ptr + N.fightRangeBase) <= 0) return undefined;
-        return Math.round(range + (walking ? union.i32(ptr + N.fightRangeG) : 0) + depthOf(target, a.x || 0, a.z || 0));
+        const reach = range + (walking ? union.i32(ptr + N.fightRangeG) : 0) + depthOf(target, a.x || 0, a.z || 0);
+        return Math.round(union.call(engine.npc.fight[4], ptr, target) !== 0 ? Math.hypot(reach, middleOf(a, own) - middleOf(b, bodyOf(target, b))) : reach);
     }
+    /// The original measures the way of a blow on the ground, and asks for the height apart (oCNpc::IsSameHeight). The game measures it from
+    /// the middle of one body to the middle of the other one, with the height: a man and a goblin on a slope pushed each other, and neither
+    /// of them was near enough to strike. While the original calls it the same height, this height is added to the reach
+    const middleOf = (c, body) => (c.y || 0) + body.height / 2;
 
     let gameMan = 0, docs = 0, spawns = 0;
     const settingsOf = { find: () => undefined };             // options.js
@@ -1091,6 +1096,13 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             const d = Math.hypot(f32(vob + m + 0xC) - x, f32(vob + m + 0x2C) - z) - depthOf(vob, x, z);
             if (distance !== 0) f32(distance, d);
             return bool(union.call(engine.npc.fight[4], self, vob) !== 0 && (union.call(engine.npc.fight[3], self) | 0) >= d);
+        });
+        // the other one is in front of it, 30 degrees to each side as in the game (FightAlgo::isInFocusAngle)
+        answer("oCNpc::IsInFightFocus", "", (self, vob) => {
+            if (vob === 0) return 0;
+            const m = N.trafoObjToWorld, x = f32(vob + m + 0xC) - f32(self + m + 0xC), z = f32(vob + m + 0x2C) - f32(self + m + 0x2C);
+            const right = f32(self + m) * x + f32(self + m + 0x20) * z, front = f32(self + m + 8) * x + f32(self + m + 0x28) * z;
+            return bool(Math.abs(Math.atan2(right, front)) <= Math.PI / 6);
         });
         answer("oCNpc::GetAngles", "", (self, vob, turn, up) => {
             const m = N.trafoObjToWorld, at = p => [0xC, 0x1C, 0x2C].map(o => f32(p + m + o)), a = at(self), b = at(vob);

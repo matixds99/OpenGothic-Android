@@ -704,6 +704,8 @@ class Npc final {
     bool      prepareTurn();
     void      stopWalkAnimation();
     void      takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32_t splId, bool isSpell, const DamageCalculator::Damage* custom=nullptr);
+    void      implTakeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32_t splId, bool isSpell, const DamageCalculator::Damage* custom,
+                             const DamageCalculator::Damage* given);
     void      tickEffectHits();
     void      tickLooseWeapon();
     void      takeFallDamage(const Tempest::Vec3& fallSpeed);

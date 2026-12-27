@@ -28,7 +28,7 @@ SITES = {
     "oCNpc::EV_DrawWeapon": "", "oCNpc::EV_RemoveWeapon": "", "oCNpc::EV_AttackForward": "", "oCNpc::EV_AttackLeft": "",
     "oCNpc::EV_AttackRight": "", "oCNpc::EV_AttackRun": "", "oCNpc::EV_Parade": "", "oCNpc::EV_ShootAt": "", "oCNpc::EV_CastSpell": "",
     "oCNpc::EV_PlayAni": "", "oCNpc::EV_StandUp": "", "oCNpc::EV_GotoVob": "", "oCNpc::EV_UseItemToState": "",
-    "oCNpc::OnDamage_Script": "", "oCNpc::OnDamage_Hit": "", "oCNpc::OnDamage_Anim": "", "oCNpc::OnDamage_Events": "",
+    "oCNpc::OnDamage": "(struct oCNpc::oSDamageDescriptor &)", "oCNpc::OnDamage_Script": "", "oCNpc::OnDamage_Hit": "", "oCNpc::OnDamage_Anim": "", "oCNpc::OnDamage_Events": "",
     "oCNpc::DropUnconscious": "", "oCNpc::CreateFallDamage": "", "oCSpell::Invest": "", "oCSpell::Cast": "",
     "oCGame::LoadGame": "", "oCGame::LoadSavegame": "", "CGameManager::Write_Savegame": "", "oCSavegameManager::SetAndWriteSavegame": "",
     "oCGame::CallScriptInit": "", "oCTriggerChangeLevel::TriggerTarget": "", "oCInformationManager::CollectChoices": "",
@@ -54,7 +54,7 @@ OBJECTS = {
     "oCMsgMagic": "what level manaInvested target activeSpell", "oCMsgConversation": "text name target ani",
     "oCMsgMovement": "targetName targetVob targetMode ani", "oCMsgState": "function", "oCMsgManipulate": "name slot targetVob flag",
     "oCSpell": "spellCaster spellCasterNpc spellTarget spellTargetNpc manaInvested spellLevel spellStatus spellID spellEnabled",
-    "oSDamageDescriptor": "dwFieldsValid pVobAttacker pNpcAttacker pItemWeapon nSpellID nSpellLevel enuModeDamage enuModeWeapon aryDamage fDamageTotal fDamageMultiplier bDamageDontKill fDamageReal fDamageEffective",
+    "oSDamageDescriptor": "dwFieldsValid pVobAttacker pNpcAttacker pItemWeapon nSpellID nSpellLevel enuModeDamage enuModeWeapon aryDamage fDamageTotal fDamageMultiplier strVisualFX fTimeDuration fTimeInterval fDamagePerInterval bDamageDontKill fDamageReal fDamageEffective",
     "oCInfo": "name pd told instance listChoices", "Tpd": "npc nr important description trade permanent", "oCInfoChoice": "Text Function",
     "oCTriggerChangeLevel": "levelName startVob", "oCSavegameInfo": "m_SlotNr m_Name m_WorldName",
     # a mob (lib/hooks.js `this: "mob"`): the name of the object, the focus name, the fields of oCMobInter and of the locks

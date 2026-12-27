@@ -5,6 +5,21 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.68: walka na zboczu, postać, która stoi w walce, i hak całego ciosu
+
+Zip wystarcza na przewijanie, zasięg ciosu i nowe rozkazy w walce. Hak `oCNpc::OnDamage` i ruchy bez animacji wymagają nowego APK. Sprawdzone
+w testach i na wtyczce New Balance poza grą, w grze jeszcze nie.
+
+- **Zasięg ciosu na zboczu.** Oryginał mierzy drogę ciosu po ziemi, a różnicę wysokości sprawdza osobno (`oCNpc::IsSameHeight`). Gra liczyła
+  jedno i drugie razem, więc człowiek i goblin na pochyłym terenie mogli stać obok siebie i żaden nie sięgał.
+- **Postać, która stoi w walce i nic nie robi** (Cavalorn): po 4 sekundach bez ruchu i ciosu dostaje nowe rozkazy, a log pisze, co ją
+  zatrzymało: cel, odległość, wysokość, zasięg, animacje i ostatni ruch (`lib/standoff.js`, wyłącza to `[Union] bNewOrders=0`).
+- Zasłona i odskok postaci, której model nie ma takiej animacji, kończą się od razu. Wcześniej postać czekała na nie bez końca.
+- **Cały cios** (`oCNpc::OnDamage`): haki wtyczek działają teraz przed ciosem i po nim. New Balance ma tam uniki, ochronę przyjaciół, wrogość
+  obozu, nagrody za zabicie i zasady bossów. Wcześniej wtyczka mogła tylko powiedzieć "nie" przed ciosem.
+- `oCNpc::IsInFightFocus`: wtyczka dostaje prawdziwą odpowiedź, gdy pyta, czy cel jest przed postacią.
+- **Przewijanie okien wtyczek** jest o połowę mniej czułe.
+
 ### 0.9.67: opisy w statystykach, walka i rutyny postaci
 
 Wymaga nowego APK (miejsca walki, czas pętli stanów i odczyt pliku tłumaczeń są w C++, reszta to JavaScript). Sprawdzone w testach i na

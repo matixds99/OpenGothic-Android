@@ -27,7 +27,7 @@ function world(gothic, scales = false) {
             if (a === SET_BASE || a === HOOK) u32(ptr + N.fightRangeBase, v);
             if (a === SET_FIST) u32(ptr + N.fightRangeFist, v);
             if (a === SET_G) u32(ptr + N.fightRangeG, v);
-            if (a === SAME_HEIGHT) return 1;
+            if (a === SAME_HEIGHT) return w_.apart ? 0 : 1;
             if (a !== GET_RANGE) return 0;
             const w = w_.objects.weaponOf(ptr);
             return i32(ptr + N.fightRangeBase) + (w === 0 ? i32(ptr + N.fightRangeFist) : i32(w + tables[gothic].fields.oCItem.range));
@@ -43,23 +43,34 @@ const MAN = { visual: "HUMANS.MDH", scale: [1, 1, 1], box: [-17, -90, -15, 17, 3
 const WOLF = { visual: "WOLF.MDH", scale: [1, 1, 1], box: [-15, -40, -64, 15, 42, 32], bounds: [-20, -45, -80, 20, 45, 75], fightRange: [170, 30, 100], weaponRange: 0 };
 const person = (id, body, o) => ({ serial: id, id, valid: true, name: `${id}`, x: 0, y: 0, z: 0, rotation: 90, armor: "", weaponItem: "", rangedItem: "", weaponState: 1, health: 100, maxHealth: 100, anims: [], animation: () => [], body, ...o });
 
+/// the way on the ground as the game measures it: from the middle of one body to the middle of the other one, `up` cm higher or lower
+const MIDDLES = (90 + 95) / 2 - (45 + 45) / 2, over = (way, up = MIDDLES) => Math.round(Math.hypot(way, up));
+
 test("a blow reaches the box of the target: the range of the one who strikes and nothing of the other one", () => {
     const w = world("G2"), hero = person(1, MAN), wolf = person(2, WOLF, { z: 200, rotation: 270 });
-    assert.equal(w.objects.reachOf(wolf, hero, false), 170 + 30 + 30);
-    assert.equal(w.objects.reachOf(wolf, hero, true), 170 + 30 + 30 + 100, "with FIGHT_RANGE_G");
-    assert.equal(w.objects.reachOf(hero, wolf, false), 60 + 50 + 80, "the head of the wolf");
+    assert.equal(w.objects.reachOf(wolf, hero, false), over(170 + 30 + 30));
+    assert.equal(w.objects.reachOf(wolf, hero, true), over(170 + 30 + 30 + 100), "with FIGHT_RANGE_G");
+    assert.equal(w.objects.reachOf(hero, wolf, false), over(60 + 50 + 80), "the head of the wolf");
     // from the side the wolf is thin
     const side = person(3, WOLF, { z: 200, rotation: 0 });
-    assert.equal(w.objects.reachOf(hero, side, false), 60 + 50 + 20);
+    assert.equal(w.objects.reachOf(hero, side, false), over(60 + 50 + 20));
     // a weapon takes the place of the fists at once
     hero.weaponState = 2; hero.weaponItem = "ITMW_A"; hero.body = { ...MAN, weaponRange: 70 };
-    assert.equal(w.objects.reachOf(hero, wolf, false), 60 + 70 + 80);
+    assert.equal(w.objects.reachOf(hero, wolf, false), over(60 + 70 + 80));
+});
+
+test("on a slope the height does not take the reach away, while the original calls it the same height", () => {
+    const w = world("G2"), hero = person(1, MAN), wolf = person(2, WOLF, { z: 200, rotation: 270, y: -80 });
+    assert.equal(w.objects.reachOf(hero, wolf, false), over(60 + 50 + 80, MIDDLES + 80));
+    assert.equal(w.objects.reachOf(wolf, hero, false), over(170 + 30 + 30, MIDDLES + 80), "from below too");
+    w.apart = true;
+    assert.equal(w.objects.reachOf(hero, wolf, false), 60 + 50 + 80, "on a rock: the game sees that it is too far");
 });
 
 test("a plugin that changes the calls of SetFightRangeBase makes the reach of a big monster longer", () => {
     const hero = person(1, MAN), big = person(2, { ...WOLF, scale: [1.5, 1.5, 1.5] }, { z: 200, rotation: 270 });
-    assert.equal(world("G2", false).objects.reachOf(big, hero, false), 230);
-    assert.equal(world("G2", true).objects.reachOf(big, hero, false), 213 + 30 + 30);
+    assert.equal(world("G2", false).objects.reachOf(big, hero, false), over(230, 92.5 - 67.5));
+    assert.equal(world("G2", true).objects.reachOf(big, hero, false), over(213 + 30 + 30, 92.5 - 67.5));
 });
 
 test("an older program, Gothic 1 and a monster without a range: the game counts itself", () => {
