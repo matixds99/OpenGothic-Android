@@ -24,6 +24,7 @@ const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
 const { createCamera } = require("./lib/camera.js");
 const { createHotkeys } = require("./lib/hotkeys.js");
+const { createWindows } = require("./lib/windows.js");
 const ADDONS = ["rules", "hackchest", "quickloot", "markitems", "miscutils", "torch", "speech"].flatMap(n => require(`./lib/addons/${n}.js`));
 let runtime = null, message = "", plugins = [];
 
@@ -423,8 +424,14 @@ const hotkeys = typeof touch === "undefined" || !touch.buttons ? null : createHo
         catch (e) { console.warn(`the attack of ${c.name}: ${e.message}`); }
         if (other) s.instance("OTHER", other);
     },
-    screen: typeof screen === "undefined" ? null : screen, language: () => language, say: t => screen.print(t), wanted: hotkeyWanted, log: t => console.log(t)
+    screen: typeof screen === "undefined" ? null : screen, language: () => language, say: t => screen.print(t), phone: GothicJS.platform === "android", wanted: hotkeyWanted, log: t => console.log(t)
 });
+/// the windows of the plugins that a key opens: the button of the game "character" opens the one of a mod (the statistics of New Balance)
+const windows = createWindows({
+    setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key), press: keys => runtime.pointer.press(keys, () => { }),
+    has: name => scriptsOf().symbol(name) !== null, drawn: () => runtime.views.drawn(), phone: GothicJS.platform === "android", log: t => console.log(t)
+});
+events.on("world:change", () => windows.newGame());
 /// their switches are with the plugin that has the keys
 const HOTKEY_LABELS = {
     pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"] },
@@ -520,7 +527,7 @@ function start() {
                 get player() { return hero(); }, get npcs() { return typeof npcs === "undefined" ? null : npcs; },
                 get focus() { return typeof focus === "undefined" ? null : focus; }, get world() { return typeof world === "undefined" ? null : world; }
             },
-            touch: GothicJS.platform === "android", instead: statusBars.externals,
+            touch: GothicJS.platform === "android", instead: statusBars.externals, opened: () => windows.isOpen(),
             store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], set: (id, v) => { storage.set("settings", { ...settings(), [sameId(settings(), id)]: v }); storage.save(); }, seen: (id, normal) => { if (!askedBy.has(id)) askedBy.set(id, asking); seen(id, normal); } }
         });
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
@@ -683,6 +690,7 @@ function frame(dt) {
     owed = 0;
     if (!refresh(passed)) { lastPicture = []; return []; }
     runtime.views.begin();
+    windows.before();
     if (optionsChanged) { optionsChanged = false; send(APPLY_OPTIONS); }
     for (const id of [PRE_LOOP, GAME_LOOP, POST_LOOP]) send(id);
     runtime.options.keep();
@@ -693,6 +701,7 @@ function frame(dt) {
     if (frames % 300 === 0) for (const p of plugins) if (p.loaded && runtime.externals.used(p.name) !== p.asked) { p.asked = runtime.externals.used(p.name); judge(p); }
     if (++frames === SOON || frames === LONG) for (const p of plugins) if (doesNothing(p, frames === LONG)) setUseless(p.name, p.detail);
     lastPicture = runtime.views.end().slice();
+    windows.after(lastPicture);
     runtime.pointer.next();
     cost += (Math.min(200, Date.now() - start) - cost) * 0.05;
     if (!told && frames >= 600) { told = true; console.log(`the plugins that run as DLL take ${cost.toFixed(1)} ms of a frame`); }
@@ -700,7 +709,7 @@ function frame(dt) {
 }
 
 events.on("tick", e => {
-    const picture = frame(e && e.dt || 0), windows = picture.slice();
+    const picture = frame(e && e.dt || 0), ofPlugins = picture.slice();
     if (bar !== null) picture.push(...bar.tick(e && e.dt || 0));
     if (runtime !== null && inWorld !== "") picture.push(...statusBars.tick());
     if (wisp !== null) picture.push(...wisp.tick(e && e.dt || 0));
@@ -721,12 +730,22 @@ events.on("tick", e => {
         if (busy !== busyHero || list !== drawnPictures) { busyHero = busy; drawnPictures = list; if (busy) console.log(`the hero uses a mob; the big pictures of the plugins: ${list || "none"}; the cursor of a plugin: ${runtime.views.hasCursor() ? "yes" : "no"} (${runtime.views.cursors ? runtime.views.cursors() : ""})`); }
     }
     if (runtime !== null && runtime.pointer.state) { const st = runtime.pointer.state(); if (st.big !== bigWindow) { bigWindow = st.big; console.log(st.big ? `a big window of a plugin is open: ${st.text}` : "the big window of a plugin is closed"); } }
-    if (typeof screen !== "undefined" && (picture.length > 0 || drawn)) screen.draw(ofPlugin ? windows : picture);
+    if (typeof screen !== "undefined" && (picture.length > 0 || drawn)) screen.draw(ofPlugin ? ofPlugins : picture);
     drawn = picture.length > 0;
 });
 
 // a window of a plugin with a mouse: a finger is the mouse, the button "back" is Escape
-events.on("touch:pointer", e => { if (hotkeys !== null && hotkeys.isOpen()) hotkeys.touch(e); else if (runtime !== null) runtime.pointer.touch(e); });
+events.on("touch:pointer", e => { if (hotkeys !== null && hotkeys.isOpen()) hotkeys.touch(e); else if (windows.isOpen()) windows.touch(e); else if (runtime !== null) runtime.pointer.touch(e); });
+
+// A menu of the game opens. A plugin has a window of its own for it, or its hooks want to know the name (the difficulty of a new game). The game
+// shows the settings of the plugins then, so they are in its file before
+events.on("menu:open", e => {
+    if (runtime === null) return;
+    if (inWorld !== "" && plugins.some(p => p.loaded) && windows.opens(e.name)) { e.open = false; return; }
+    runtime.hooks.refresh();
+    runtime.hooks.menu(e.name);
+    runtime.options.flush();
+});
 
 events.on("key:down", ({ key }) => {
     if (key === "Escape" && hotkeys !== null && hotkeys.close()) return;

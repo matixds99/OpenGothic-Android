@@ -714,10 +714,12 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         });
         // How fast the animations of a character go (zCModel::timeScale): what the hooks of oCNpc::ProcessNpc have written there goes to the
         // game (npc.setModelSpeed, a new APK). In steps of 2 %, the game keeps every change for its clock of the animations
+        // A model that stands still for ever is no speed of a plugin: the number is not made yet (New Balance while a world loads)
+        const SLOWEST = 0.05;
         speedOf = self => {
             const c = character(self);
             if (modelSpeed === 0 || c === undefined || typeof c.setModelSpeed !== "function" || !models.has(self)) return;
-            const now = f32(models.get(self) + modelSpeed), speed = now > 0 && now < 100 ? Math.round(now * 50) / 50 : 1;
+            const now = f32(models.get(self) + modelSpeed), speed = now >= SLOWEST && now < 100 ? Math.round(now * 50) / 50 : 1;
             const last = speeds.get(self);
             if (last === speed) return;
             speeds.set(self, speed);

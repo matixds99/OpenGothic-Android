@@ -137,7 +137,8 @@ does not ask yet are in the state of a plugin with the names of their functions 
 
 A plugin asks `zCInput::GetControlValueByName` for the key of a name in its settings. The table of the original is made with its input, which does not
 run here, so `lib/keynames.js` answers with the English names of the original and with the ones that a plugin has added to the table itself. On a phone
-the keys that the buttons of the game send (`A B C D L M Q X Z` and the digits) have no name: sneaking (`C`) would open a window of New Balance.
+the letters that the buttons of the game send (`A B C D L M Q X Z` and the digits) are for the plugins keys that no keyboard has: sneaking (`C`) would
+open a window of New Balance. A button of the module can still press them (`combinationOf(text, true)`).
 
 `lib/hotkeys.js` puts up to three buttons on the screen (`touch.buttons`, four places for all mods; a button whose place is taken goes to a free one):
 
@@ -151,6 +152,24 @@ the keys that the buttons of the game send (`A B C D L M Q X Z` and the digits) 
 get the key first. A key that a plugin has used (it clears the byte of the key itself) is up until the next press. Another key: `KEY_SPRINT` and the
 others in `[KEYS]` of `Gothic.ini`; a button is turned off by `bButtonSprint`, `bButtonSummons`, `bButtonAmmo` = 0 in `[Union]` or in the page of
 `UNION_ABI.DLL`. The log has `[button]` lines.
+
+### A window that is used with the arrows
+
+Some windows of the plugins have no mouse. `lib/windows.js` has a table of them: the menu of the game that the window stands in for, its key, the pictures it
+is known by and the keys it is used with. Now there is one row, the statistics of New Balance (`KEY_MAINSTATS`, normally `B`). When the game is about to open
+`MENU_STATUS` (`menu:open`) and the scripts have `REFRESHSTATUSMENUDATA`, the menu stays closed and the plugin gets its key. The plugin has its own
+conditions (no weapon in the hand, no mob). When its window does not come in 40 frames, the next press opens the menu of the game. A finger is turned into keys:
+
+- a tap on a tab, or a swipe to the side: the arrows left and right
+- up and down: the arrows up and down, with Shift when the way is long, until the texts on the screen have moved as far as the finger
+- the button "back": Escape
+
+### The menus of a new game
+
+New Balance writes the difficulty in its hook of `zCMenu::HandleEvent`, by the name of the menu that is open (`MENU_OPTIONS_GOTHIC`,
+`MENU_OPTIONS_NIGHTMARE`...). At `menu:open` the module makes a `zCMenu` with this name, answers `zCMenu::GetActive` with it and calls the hooks with the key 0.
+Then the settings of the plugins are written to `Gothic.ini` at once, because the menu shows them from there. After that the file has the word: what the
+player changes in the menu comes after what a plugin has written.
 
 ### Effects and animations of the plugins
 

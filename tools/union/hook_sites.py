@@ -40,7 +40,7 @@ SITES = {
     "oCMobLockable::PickLock": "", "oCMobContainer::Open": "",
     "oCNpc::EV_InsertInteractItem": "", "oCNpc::EV_ExchangeInteractItem": "", "oCNpc::EV_DestroyInteractItem": "",
     "oCNpc::EV_EquipItem": "", "oCMobInter::InterruptInteraction": "", "oCSpawnManager::DeleteNpc": "",
-    "CGameManager::HandleEvent": "", "oCGame::HandleEvent": "", "oCGame::CallScriptStartup": "",
+    "CGameManager::HandleEvent": "", "oCGame::HandleEvent": "", "oCGame::CallScriptStartup": "", "zCMenu::HandleEvent": "",
 }
 # Union can change the calls of a function in the program instead of its begin (Hook_CallPatch, all of them): one CALL of the program for each
 # function that is hooked so, found with `objdump -d` of Gothic2.exe 2.6 (fix). None for Gothic 1 yet
@@ -57,7 +57,7 @@ OBJECTS = {
     "oCInfo": "name pd told instance listChoices", "Tpd": "npc nr important description trade permanent", "oCInfoChoice": "Text Function",
     "oCTriggerChangeLevel": "levelName startVob", "oCSavegameInfo": "m_SlotNr m_Name m_WorldName",
     # a mob (lib/hooks.js `this: "mob"`): the name of the object, the focus name, the fields of oCMobInter and of the locks
-    "zCObject": "objectName", "oCMOB": "name",
+    "zCObject": "objectName", "oCMOB": "name", "zCMenu": "name",
     "oCMobInter": "triggerTarget useWithItem sceme conditionFunc onStateFuncName state state_num state_target",
     "oCMobLockable": "keyInstance pickLockStr", "oCMobContainer": "contains", "oCMobDoor": "addName", "oCMobFire": "fireSlot",
     # an arrow in flight and its body, the effect of a spell, what they have met (lib/shots.js)

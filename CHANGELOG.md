@@ -5,10 +5,28 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.63: ustawienia nowej gry i okno statystyk pod palcem
+
+Wymaga nowego APK (nowe zdarzenie `menu:open` i układ strony ustawień są w C++), reszta to JavaScript. Sprawdzone w testach, a okno
+i poziom trudności także w emulatorze z prawdziwą wtyczką. W grze jeszcze nie, APK nie był jeszcze zbudowany.
+
+- Okno statystyk New Balance (pięć tarcz) otwiera przycisk postaci, w miejsce prawie pustego ekranu gry. Stuknięcie w tarczę albo
+  przesunięcie palcem w bok zmienia zakładkę, przesunięcie w górę i w dół przewija tekst, „wstecz” zamyka okno. Otwiera się na tych
+  warunkach, które ma sama wtyczka (np. bez broni w ręku). Gdy odmówi, następne naciśnięcie otwiera zwykły ekran gry.
+- Poziom trudności nowej gry działa: wejście na stronę Gothic, Nightmare albo Nightmare+ zapisuje go tak jak na PC. Dotąd każda nowa gra
+  była „Gothic”.
+- To, co gracz zmieni w menu gry, jest ważniejsze od tego, co wtyczka zapisała wcześniej. Dotąd taka zmiana działała dopiero po
+  ponownym uruchomieniu.
+- Strony ustawień z długimi nazwami: przełączniki są przy prawej krawędzi, nazwa ma całe miejsce przed nimi i w razie potrzeby dwa
+  wiersze. Strony, na których wszystko się mieści (także menu podstawowej gry), wyglądają jak dotąd.
+- Wtyczki dostają prawdziwy rozmiar ekranu (`zVidResFullscreenX/Y`), więc ich okna mają właściwą wielkość.
+- Naprawione: klawisz naciśnięty w menu głównym wyłączał klawisze wtyczki na całą sesję, a animacje bohatera szły przez chwilę z
+  szybkością 0%.
+
 ### 0.9.62: wytrzymałość, jej pasek i szybkość animacji
 
 Wytrzymałość i pasek działają z samym zipem (JavaScript). Szybkość animacji wymaga nowego APK, bo doszła mała funkcja w C++.
-Sprawdzone w testach i w emulatorze z prawdziwą wtyczką, w grze jeszcze nie; APK nie był jeszcze zbudowany.
+Sprawdzone w testach, w emulatorze z prawdziwą wtyczką i w grze: pasek, sprint i wolniejsze ciosy po spadku wytrzymałości do zera działają.
 
 - Wytrzymałość New Balance: sprint, skok, ciosy i blok ją zużywają, chód i odpoczynek przywracają. Liczy ją sama wtyczka, dostała tylko
   prawdziwe numery animacji (dotąd były puste albo z błędnymi nazwami).

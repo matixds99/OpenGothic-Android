@@ -75,6 +75,7 @@ A script that works for longer than 400 ms in one call (or 4 s at the start) is 
 | `player:death` | the player died | - |
 | `key:down`, `key:up` | the keyboard | `{key}`, like `"A"`, `"F1"`, `"Space"`, `"Return"`, `"Up"` |
 | `game:loading` | the loading screen opens: a new game, a savegame or another world. `gameStart` is `false` for all of them, as the original gives it (it is true there only at the start of the program). The handler may set `picture` to another one that the game has. `world` is the file of the world in capitals (`NEWWORLD.ZEN`) | `{world, gameStart, picture}` |
+| `menu:open` | a menu of `MENU.DAT` is about to open: by a key or a button of the game (`MENU_MAIN`, `MENU_LOG`, `MENU_STATUS`), or from another menu. `open = false`: it does not open, the mod shows something of its own | `{name, open}` |
 | `combat:hit` | a hit (a weapon, an arrow, a spell that hurts) before it does anything. The handler may set `allowed` to `false`: then the hit does nothing. `type` is the mask of the damage | `{attacker, victim, type, allowed}` |
 | `combat:damage` | a hit, just before the health falls. `value` is 0 when the protection has stopped it, `type` the mask of the damage, `x, y, z` the feet of the victim | `{attacker, victim, value, type, critical, height, x, y, z}` |
 | `player:use` | the player has read a book or used a thing | `{function}`: the function of the scripts in upper case |

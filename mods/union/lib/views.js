@@ -136,7 +136,7 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         if (v.back) {
             const alpha = Math.max(0, Math.min(255, get(ptr, "alpha")));
             const p = alpha === 0 ? null : place(ptr);
-            if (p !== null) { drawn.push({ back: v.back, area: Math.max(0, p.width) * Math.max(0, p.height) }); if (isRead(texture(v.back))) items.push({ image: texture(v.back), x: p.x, y: p.y, width: p.width, height: p.height, color: withAlpha(union.u32(ptr + view.tint), alpha), add: get(ptr, "blend") === BLEND_ADD }); }
+            if (p !== null) { drawn.push({ back: v.back, area: Math.max(0, p.width) * Math.max(0, p.height), ...p }); if (isRead(texture(v.back))) items.push({ image: texture(v.back), x: p.x, y: p.y, width: p.width, height: p.height, color: withAlpha(union.u32(ptr + view.tint), alpha), add: get(ptr, "blend") === BLEND_ADD }); }
         }
         blitText(ptr);
     }
@@ -324,6 +324,8 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
             const big = lastDrawn.filter(i => i.area > VIRTUAL * VIRTUAL / 64).sort((a, b) => b.area - a.area);
             return [...new Set(big.map(i => `${i.back} ${Math.round(i.area * 100 / (VIRTUAL * VIRTUAL))}%`))].slice(0, 6);
         },
+        /// all of them with their places, of the frame that has just been drawn: [{back, x, y, width, height}]
+        drawn: () => drawn,
         describe,
         /// a window of a plugin with a picture covers a part of the screen (a menu of New Balance: alchemy, crafting, the runes)
         /// a black or white picture over the screen is a fade (the start of a game, a cutscene), not a window to click in

@@ -10,21 +10,31 @@ const FOR_TOUCH = new Map([["AST.BTOGGLECRAFTMOUSE", "1"]]);
 // The menu of the game hides an entry by these (HIDEIFOPTIONSET: "Save the game" of New Balance). The plugin writes them in the moment when the
 // menu of the original engine opens, here the file is later than the menu: the entry stays, and the hook of the saving says no itself
 const FOR_MENU = new Map([["AST.BCANSAVEGAME", "1"]]);
+// the size of the screen: on a PC the file has it, here the screen of the phone is what it is. A plugin makes its windows with these pixels
+const SCREEN = new Map([["VIDEO.ZVIDRESFULLSCREENX", "width"], ["VIDEO.ZVIDRESFULLSCREENY", "height"]]);
 const DIR_SYSTEM = 0, DIR_SAVEGAMES = 2;
 
 /// `store` keeps {"SECTION.key": value} and what the plugins take without one (seen)
-function createOptions({ union, option, text, makeText, store, log = null, touch = false }) {
+function createOptions({ union, option, text, makeText, store, log = null, touch = false, size = null }) {
     const known = new Map();            // "SECTION.key" -> {section, key, kind, normal, value}
     const bits = new DataView(new ArrayBuffer(4));
     const toFloat = v => { bits.setUint32(0, v); return bits.getFloat32(0); };
 
     const written = new Map(), waiting = new Map();      // "SECTION.KEY" -> the text; the ones that are not in the file yet
+    const kept = new Map();             // "SECTION.KEY" -> the text that this mod has put into the file
     const nameOf = (section, key) => `${section}.${key}`.toUpperCase();
     /// the text of a setting, undefined when it is nowhere
     function find(section, key) {
-        const own = written.get(nameOf(section, key));
+        const side = SCREEN.get(nameOf(section, key)), pixels = side !== undefined && size !== null ? size()[side] : 0;
+        if (pixels > 0) return String(pixels);
+        const id = nameOf(section, key), own = written.get(id);
         if (own !== undefined) return own;
-        const set = store.get(`${section.toUpperCase()}.${key}`);
+        let set = store.get(`${section.toUpperCase()}.${key}`);
+        // the menu of the game has another value since it was put into the file: the player has chosen it there, that is the later choice
+        if (set !== undefined && kept.has(id) && store.set) {
+            const file = union.setting ? union.setting(section, key) : null;
+            if (file !== null && file !== kept.get(id)) { kept.set(id, file); store.set(`${section.toUpperCase()}.${key}`, file); set = file; }
+        }
         if (set !== undefined) return set === true ? "1" : set === false ? "0" : String(set);
         if (forced(section, key)) return FOR_TOUCH.get(nameOf(section, key));
         const file = union.setting ? union.setting(section, key) : null;
@@ -75,7 +85,13 @@ function createOptions({ union, option, text, makeText, store, log = null, touch
     function keep(now = Date.now()) {
         if (waiting.size === 0 || now - last < 10000) return;
         last = now;
-        if (union.keepSettings) union.keepSettings([...waiting.values()]);
+        flush();
+    }
+    /// at once: a menu of the game opens and shows what the plugins have written. From now on the file has the word, the player may change it there
+    function flush() {
+        if (waiting.size === 0 || !union.keepSettings) return;
+        union.keepSettings([...waiting.values()]);
+        for (const [id, [, , value]] of waiting) { kept.set(id, value); if (!FOR_MENU.has(id)) written.delete(id); }
         waiting.clear();
     }
 
@@ -116,7 +132,7 @@ function createOptions({ union, option, text, makeText, store, log = null, touch
     /// a setting of this mod itself, it is in the tab Union with the ones of the plugins
     const own = (section, key, normal) => read("int", section, key, normal);
 
-    return { define, find, own, keep, changed: id => written.delete(id.toUpperCase()), list: () => [...known.values()] };
+    return { define, find, own, keep, flush, changed: id => { written.delete(id.toUpperCase()); shown.delete(id.toUpperCase()); }, list: () => [...known.values()] };
 }
 
 exports.createOptions = createOptions;

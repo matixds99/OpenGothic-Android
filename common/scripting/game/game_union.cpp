@@ -268,6 +268,27 @@ std::string game::loadingPicture(std::string_view world, bool gameStart, std::st
   return picture;
   }
 
+bool game::menuOpening(std::string_view name) {
+  auto& host = ModHost::inst();
+  if(!host.hasHandlers("menu:open"))
+    return true;
+  bool open = true;
+  const std::string n(name);
+  host.filter("menu:open",[&](JSContext* ctx) {
+    JSValue o = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx,o,"name",JS_NewString(ctx,n.c_str()));
+    JS_SetPropertyStr(ctx,o,"open",JS_NewBool(ctx,open));
+    return o;
+    },
+    [&](JSContext* ctx, JSValueConst o) {
+      JSValue v = JS_GetPropertyStr(ctx,o,"open");
+      if(JS_IsBool(v))
+        open = JS_ToBool(ctx,v)!=0;
+      JS_FreeValue(ctx,v);
+      });
+  return open;
+  }
+
 bool game::canDamage(Npc& attacker, Npc& victim, int32_t damageType) {
   auto& host = ModHost::inst();
   if(!host.hasHandlers("combat:hit"))

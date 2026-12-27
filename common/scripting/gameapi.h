@@ -59,6 +59,8 @@ void installTts   (JSContext* ctx);   // tts, the speech synthesizer of the phon
 /// The event game:loading, when the screen of the loading opens: the mods may give another picture. `gameStart` as the original gives
 /// it: true only at the start of the program, false for a new game, a savegame and another world. See game_union.cpp
 std::string loadingPicture(std::string_view world, bool gameStart, std::string picture);
+/// The event menu:open, before a menu of MENU.DAT opens (its name): false when a mod shows something of its own in its place
+bool        menuOpening(std::string_view name);
 
 // --- characters
 constexpr uint32_t PlayerId = 0xFFFFFFFEu;

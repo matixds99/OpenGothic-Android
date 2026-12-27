@@ -103,7 +103,7 @@ for (const gothic of ["G2", "G1"]) {
         assert.deepEqual(told, [], "no model yet");
         const scale = g.fn("oCNpc::GetModel")(ptr) + (gothic === "G2" ? 0x1FC : 0x1D0);
         assert.equal(g.f32(scale), 1);
-        for (const v of [1, 1.004, 1.25, 1.251, 0.85, 0]) { g.f32(scale, v); g.objects.speedOf(ptr); }
+        for (const v of [1, 1.004, 1.25, 1.251, 0.85, 0, 0.004]) { g.f32(scale, v); g.objects.speedOf(ptr); }
         assert.deepEqual(told, [1, 1.26, 0.86, 1]);
         g.f32(scale, 1.5); g.objects.speedOf(ptr); g.objects.normalSpeeds();
         assert.deepEqual(told.slice(4), [1.5, 1], "the hooks have stopped");

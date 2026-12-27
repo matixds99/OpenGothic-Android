@@ -4,6 +4,7 @@
 #include <Tempest/Log>
 
 #include "ui/gamemenu.h"
+#include "scripting/gameapi.h"
 #include "world/world.h"
 #include "gothic.h"
 
@@ -63,6 +64,8 @@ void MenuRoot::setMenu(std::string_view menuEv, KeyCodec::Action key) {
     Log::e("invalid menu-id: ",menuEv);
     return;
     }
+  if(!Scripting::game::menuOpening(menuEv))
+    return;
   mainMenuOpen = (menuEv==Gothic::inst().menuMain());
   setMenu(new GameMenu(*this,keyCodec,*vm,menuEv,key));
   }

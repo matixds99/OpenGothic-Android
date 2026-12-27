@@ -34,7 +34,7 @@ const dikOf = name => { const c = DIK.get(name); return c === undefined ? 0 : c[
 
 /// `state(key[, value])`: the byte of the original for a key that is down. A plugin that has used the key makes it 0 itself, then the key is up for
 /// everyone until it is pressed again. Without it (a program that nobody knows) nothing is used up
-function createPointer({ union, display, views, busy = () => false, state = null }) {
+function createPointer({ union, display, views, busy = () => false, opened = () => false, state = null }) {
     let down = new Set(), waiting = [];                 // keys of this frame, and the ones of the next frames
     let from = null, wheelAt = 0, moved = false, closing = 0, on = false, wasBusy = false;
     let moveX = 0, moveY = 0, last = null;             // how far the finger has moved since the plugins asked (zCInput::GetMousePos)
@@ -60,8 +60,8 @@ function createPointer({ union, display, views, busy = () => false, state = null
     /// crafting, alchemy, the runes, the statistics). An APK without union.cursorShown knows only the first
     /// only with a window of the plugin on the screen: a plugin shows the mouse of Windows for other things too (the window of the game is
     /// not in the front), and the controls of the game must not be gone then
-    // a big window of a plugin while the hero uses a mob (the menus of alchemy, of the runes): the hero cannot walk then, the finger is for the window
-    const shown = () => views.hasCursor() || (views.hasWindow() && ((typeof union.cursorShown === "function" && union.cursorShown()) || busy()));
+    // `opened`: a window that is used with keys is open (lib/windows.js); `busy`: a big window of a plugin while the hero uses a mob (the menus of alchemy, of the runes): the hero cannot walk then, the finger is for the window
+    const shown = () => views.hasCursor() || (views.hasWindow() && ((typeof union.cursorShown === "function" && union.cursorShown()) || busy() || opened()));
 
     function moveTo(x, y) {
         const s = display.size();

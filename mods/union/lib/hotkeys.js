@@ -49,12 +49,12 @@ const SUMMONS = [["attack", "KEY_ATTACK_SUMMONS"], ["mode", "KEY_SUMMON_CHANGEMO
 /// `setting(key)`: the text of a key that the player has set in [KEYS] of Gothic.ini, undefined without it. `press([keys])`: the plugins get them pressed, true:
 /// one of them has asked for it at once. `call(name, ...)`, `has(name)`: a function of the scripts; `variable(name)`: a number of them or null.
 /// `attack(creature, target)`: the creature begins to fight. `wanted(name)`: the player has not turned the button off
-function createHotkeys({ setting, press, call, has, variable, hero, around, focus, attack, screen, language, say, wanted = () => true, log = () => { } }) {
+function createHotkeys({ setting, press, call, has, variable, hero, around, focus, attack, screen, language, say, phone = false, wanted = () => true, log = () => { } }) {
     const t = key => (TEXTS[language()] || TEXTS.en)[key];
     let list = [], since = Infinity, panel = null, shape = null, told = 0, clock = 0, callAt = 0, later = [];
 
     const textOf = name => { const own = setting(name); return own === undefined || own === null ? NORMAL[name] : own; };
-    const keysOf = name => combinationOf(textOf(name));
+    const keysOf = name => combinationOf(textOf(name), phone);
     const alive = h => h !== null && h.valid !== false && !h.dead && !h.unconscious && !h.talking;
 
     /// the creatures that the commands are for

@@ -100,6 +100,7 @@ exports.G2 = {
         "CGameManager::HandleEvent": [0x42AD50, 1, "(int)"],
         "oCGame::HandleEvent": [0x6FC170, 1, "(int)"],
         "oCGame::CallScriptStartup": [0x6C1C70, 0, "(void)"],
+        "zCMenu::HandleEvent": [0x4DBB70, 1, "(int)"],
     },
     // a CALL of the function in the program: a plugin may change the calls and not the begin of the function
     calls: { "oCNpc::AssessPlayer_S": 0x75E13D, "oCNpc::AssessEnemy_S": 0x75E151, "oCNpc::AssessBody_S": 0x75E177, "oCNpc::SetFightRangeBase": 0x6A5528, "oCNpc::SetFightRangeFist": 0x6AAB48, "oCNpc::SetFightRangeG": 0x6A554D },
@@ -122,6 +123,7 @@ exports.G2 = {
         oCSavegameInfo: { vtable: 0x82F2D8, size: 0xB4, m_SlotNr: 0x3C, m_Name: 0x40, m_WorldName: 0x54 },
         zCObject: { vtable: 0x82E89C, size: 0x24, objectName: 0x10 },
         oCMOB: { vtable: 0x83D4D4, size: 0x188, name: 0x120 },
+        zCMenu: { vtable: 0x830C3C, size: 0xCC4, name: 0xC28 },
         oCMobInter: { vtable: 0x83D58C, size: 0x234, triggerTarget: 0x190, useWithItem: 0x1A4, sceme: 0x1B8, conditionFunc: 0x1CC, onStateFuncName: 0x1E0, state: 0x1F4, state_num: 0x1F8, state_target: 0x1FC },
         oCMobLockable: { vtable: 0x83CCBC, size: 0x260, keyInstance: 0x238, pickLockStr: 0x24C },
         oCMobContainer: { vtable: 0x83CB64, size: 0x284, contains: 0x260 },
@@ -251,6 +253,7 @@ exports.G1 = {
         "CGameManager::HandleEvent": [0x4293C0, 1, "(int)"],
         "oCGame::HandleEvent": [0x65EEE0, 1, "(int)"],
         "oCGame::CallScriptStartup": [0x637C10, 0, "(void)"],
+        "zCMenu::HandleEvent": [0x4CEE10, 1, "(int)"],
     },
     // a CALL of the function in the program: a plugin may change the calls and not the begin of the function
     calls: { },
@@ -273,6 +276,7 @@ exports.G1 = {
         oCSavegameInfo: { vtable: 0x7D122C, size: 0x90, m_SlotNr: 0x3C, m_Name: 0x40, m_WorldName: 0x54 },
         zCObject: { vtable: 0x7D0894, size: 0x24, objectName: 0x10 },
         oCMOB: { vtable: 0x7DDCFC, size: 0x168, name: 0x100 },
+        zCMenu: { vtable: 0x7D2ACC, size: 0xCC4, name: 0xC28 },
         oCMobInter: { vtable: 0x7DDDB4, size: 0x210, triggerTarget: 0x170, useWithItem: 0x184, sceme: 0x198, conditionFunc: 0x1AC, onStateFuncName: 0x1C0, state: 0x1D4, state_num: 0x1D8, state_target: 0x1DC },
         oCMobLockable: { vtable: 0x7DD544, size: 0x23C, keyInstance: 0x214, pickLockStr: 0x228 },
         oCMobContainer: { vtable: 0x7DD3FC, size: 0x260, contains: 0x23C },

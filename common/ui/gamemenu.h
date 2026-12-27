@@ -203,6 +203,10 @@ class GameMenu : public Tempest::Widget {
     std::vector<uint32_t>                 touchRows() const;
     int                                   touchRowAt(float x, float y) const;
     void                                  paintTouch(Tempest::Painter& p);
+    bool                                  touchValued(uint32_t row) const;
+    bool                                  touchWide() const;
+    void                                  paintTouchWideRow(Tempest::Painter& p, uint32_t index, uint32_t controlId, int yy, float ms, const GthFont& row);
+    void                                  paintTouchNotes(Tempest::Painter& p, const std::vector<uint32_t>& rows, std::string_view heading, float ms);
 #endif
     bool                                  exitFlag=false;
     bool                                  closeFlag=false;

@@ -24,9 +24,10 @@ test("the names of the keys: the ones of the original and the ones that a plugin
     assert.equal(fn["zCInput::GetControlValueByName"](3), 0x08);
     assert.equal(fn["zCInput::GetControlValueByName"](4), 0x57);
     for (const [key, name] of [[0x4E, "NUM PLUS"], [0x22, "G"], [0x4F, "NUM 1"], [0x0B, "0"], [0xEE, ""]]) { fn["zCInput::GetNameByControlValue"](9, key); assert.equal(texts.get(9), name); }
-    // on a phone the buttons of the game are keys too: they are not keys of the plugins
+    // on a phone the buttons of the game are keys too: for the plugins their names are keys that no keyboard has
     defineKeyNames({ union: { u8: () => 0, u16: () => 0, u32: () => 0 }, answer: (n, part, f) => { fn[n] = f; return [0x100]; }, text: p => p, makeText() { }, touch: true });
-    assert.deepEqual(["C", "Z", "1", "G", "E", "R", "GRAVE ACCENT"].map(fn["zCInput::GetControlValueByName"]), [0, 0, 0, 0x22, 0x12, 0x13, 0x29]);
+    assert.deepEqual(["C", "Z", "1", "G", "E", "R", "GRAVE ACCENT"].map(fn["zCInput::GetControlValueByName"]), [0x5C, 0x62, 0x63, 0x22, 0x12, 0x13, 0x29]);
+    assert.deepEqual([combinationOf("LSHIFT + C", true), combinationOf("C"), combinationOf("G", true)], [[0x2A, 0x5C], [0x2E], [0x22]]);
     for (const game of ["G2", "G1"]) for (const name of Object.keys(fn)) assert.equal(tables[game].functions[name].length, 1, `${game} ${name}`);
 });
 

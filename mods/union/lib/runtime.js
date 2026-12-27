@@ -29,7 +29,7 @@ const weaponMode = who => who.weaponState < 2 ? who.weaponState : who.weaponStat
 /// `symbol(name)` looks into the scripts of the game: {index, value} or null. `watch(name, fn)` is scripts.watch, `wrap(name, fn)`
 /// places.wrap (false without them).
 /// `exists(name)`: the game has a file of the name, in its volumes or its folders (the files of the engine, lib/files.js)
-function createRuntime({ union: process, engine, log, symbol, display, store, gothic, game: world, scripts, owner, failed, watch = () => false, wrap = () => false, exists = () => false, touch = false, instead = {} }) {
+function createRuntime({ union: process, engine, log, symbol, display, store, gothic, game: world, scripts, owner, failed, watch = () => false, wrap = () => false, exists = () => false, touch = false, instead = {}, opened = () => false }) {
     // what is answered for a function of the engine, by its address: lib/hooks.js gives it to a hook as the original
     const answers = new Map();
     // the functions of the engine that the hooks call while `trace.list` is an array: [address, result] (lib/hooks.js tells them in the log)
@@ -77,7 +77,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         exists: played.exists, play: played.play, playAt: played.playAt, stop: played.stop, sound: (...a) => sound !== null && sound(...a) !== false } });
     const symbols = createSymbols({ shots, union, scripts, answer: objects.answer, objects, makeText, setText, textOf: zstring, parserPtr: engine.parser.object, callFunc: engine.parser.callFunc, bases: classBases(gothic), log });
     const externals = createExternals({ instead, union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed });
-    const options = createOptions({ union, option: engine.option, text: zstring, makeText, store, log, touch });
+    const options = createOptions({ union, option: engine.option, text: zstring, makeText, store, log, touch, size: () => display.size() });
     objects.settings.find = options.find;
     let toldModels = false;
     objects.settings.showItem = (view, item) => {
@@ -87,7 +87,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     // the bytes of the keys are read by zCInput::KeyPressed itself: movzx eax, byte [eax + keys]
     const keysAt = union.u8(engine.game.keyPressed + 4) === 0x0F && union.u8(engine.game.keyPressed + 5) === 0xB6 ? union.u32(engine.game.keyPressed + 7) : 0;
     const keyState = keysAt === 0 ? null : (key, value) => key < 0 || key > 0x240 ? 1 : value === undefined ? union.u8(keysAt + key) : union.u8(keysAt + key, value);
-    const pointer = createPointer({ union, display, views, busy: () => objects.heroUsesMob(), state: keyState });
+    const pointer = createPointer({ union, display, views, busy: () => objects.heroUsesMob(), opened, state: keyState });
     const beasts = createBeasts({ symbol, log });
     const hooks = createHooks({ beasts, shots, union, gothic, objects, views, makeText, setText, textOf: zstring, answers, trace, nameOf: address => nameOf(address) || `0x${address.toString(16).toUpperCase()}`, watch, wrap, guarded: (place, value, fn) => guarded(place, value, fn), log,
         withKey: (key, fn) => pointer.withKey(key, fn), strictSaves: () => options.own("Union", "bPluginMayStopSaving", 0) !== 0,
@@ -154,6 +154,9 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         });
         // zCInput::GetState(action): how much the key of an action of the game (GAME_*) is pressed, 1 or 0 for the keys of the keyboard
         objects.answer("zCInput_Win32::GetState", "", (self, action) => pointer.isActive(action & 0xFFFF) ? 1 : 0, true);
+
+        // the menu that is open now, while its hooks run
+        objects.answer("zCMenu::GetActive", "", () => hooks.activeMenu());
 
         // the scripts of the game
         symbols.define();

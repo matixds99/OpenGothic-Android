@@ -1,0 +1,127 @@
+// Windows of the plugins that a key of the keyboard opens and that have no mouse: they are used with the arrows (the statistics of New Balance).
+// On a phone the button of the game that opens the same thing opens them, and a finger presses their keys: a swipe to the side or a tap
+// on a tab changes the page, a finger up or down moves the text with it, the button "back" closes them.
+"use strict";
+
+const { combinationOf } = require("./keynames.js");
+
+const SHIFT = 0x2A;
+const SIDE = 700, TAP = 250;            // of 8192: a swipe to the side, a finger that has moved less than TAP is a tap
+const NEAR = 60, FAR = 160;             // of 8192: the text is where the finger wants it; so far away the text goes faster
+const STILL = 5;                        // frames of a key without a move of the text: it is at the end
+const COAST = 220, COAST_MOST = 5000;   // ms that the text goes on after a quick finger, and how far at the most
+const PATIENCE = 40;                    // frames that a plugin has to open its window
+
+/// menu: the menu of the game that it stands in for. key: its name in [KEYS] of Gothic.ini and what the plugin takes itself. script: a function of
+/// the scripts that only a mod with this window has. frame, page: the pictures it is known by, the page has its number.
+/// tabs: where the tabs are, parts of the frame. keys: the ones of the window; the fast one is held with the others
+const WINDOWS = [{
+    menu: "MENU_STATUS", key: "KEY_MAINSTATS", normal: "B", script: "REFRESHSTATUSMENUDATA", frame: /^ASTMENU(\.TGA)?$/, page: /^ASTBACKINFO(\d+)(\.TGA)?$/,
+    tabs: { count: 5, first: 0.162, step: 0.167, top: 0.08, bottom: 0.31 }, keys: { previous: 0xCB, next: 0xCD, up: 0xC8, down: 0xD0, fast: SHIFT }
+}];
+
+/// `setting(key)`: the text of a key in [KEYS], undefined without it. `press(keys)`: down in the next frame of the plugins (DIK_*).
+/// `phone`: the letters of the buttons on the screen are other keys (lib/keynames.js). `has(name)`: a function of the scripts. `drawn()`: {back, x, y, width, height} of the pictures of the last frame, also of the ones that are read now
+function createWindows({ setting, press, has, drawn, phone = false, log = () => { } }) {
+    let open = null, page = 0, box = null, waiting = 0, failed = false, asked = null;
+    let steps = [], travel = 0, still = 0, held = 0, texts = new Map();
+    let from = null, last = null, sideways = null, speed = 0, told = 0;
+    const note = t => { if (told < 30) { ++told; log(`[window] ${t}`); } };
+
+    const keysOf = w => { const own = setting(w.key); return combinationOf(own === undefined || own === null ? w.normal : own, phone); };
+    const rest = () => { steps = []; travel = 0; still = 0; held = 0; from = null; };
+
+    /// the texts that are there once, with their height
+    function heights(picture) {
+        const all = new Map();
+        for (const p of picture) if (p.text !== undefined && String(p.text).trim() !== "") all.set(p.text, all.has(p.text) ? null : p.y);
+        return all;
+    }
+    /// how far the text has moved since the last frame: the middle one of the moves
+    function moved(now) {
+        const all = [];
+        for (const [text, y] of now) { const before = texts.get(text); if (y !== null && before !== undefined && before !== null && y !== before) all.push(y - before); }
+        return all.length === 0 ? 0 : all.sort((a, b) => a - b)[all.length >> 1];
+    }
+
+    function tabAt(x, y) {
+        const { tabs } = open;
+        if (box === null) return -1;
+        const u = (x - box.x) / box.width, v = (y - box.y) / box.height, i = Math.round((u - tabs.first) / tabs.step);
+        return v >= tabs.top && v <= tabs.bottom && u >= 0 && u <= 1 && i >= 0 && i < tabs.count ? i : -1;
+    }
+    const turn = n => { rest(); for (let i = 0; i < Math.abs(n); ++i) steps.push(n < 0 ? open.keys.previous : open.keys.next); };
+
+    return {
+        /// the game is about to open one of its menus: true when a window of a plugin comes in its place
+        opens(menu) {
+            const w = WINDOWS.find(x => x.menu === String(menu).toUpperCase());
+            if (w === undefined || open !== null || !has(w.script)) return false;
+            const keys = keysOf(w);
+            if (keys === null) return false;
+            // the plugin has not opened it the last time (its conditions): the player gets the menu of the game
+            if (failed) { failed = false; note(`${w.menu}: the menu of the game, the plugin did not open its window`); return false; }
+            asked = w; steps = [keys]; waiting = PATIENCE;
+            return true;
+        },
+        isOpen: () => open !== null,
+        /// a window that has not come yet
+        isWaited: () => asked !== null,
+
+        /// just before a frame of the plugins: the keys of the finger
+        before() {
+            if (steps.length > 0) { const k = steps.shift(); press(Array.isArray(k) ? k : [k]); return; }
+            if (open === null || Math.abs(travel) < NEAR) { held = 0; return; }
+            // the text goes up when the window goes down
+            const key = travel < 0 ? open.keys.down : open.keys.up;
+            held = Math.sign(travel);
+            press(Math.abs(travel) > FAR ? [open.keys.fast, key] : [key]);
+        },
+        /// after it: what the plugins have drawn
+        after(picture) {
+            const list = drawn();
+            let now = null, at = null;
+            for (const w of WINDOWS) for (const p of list) { const m = w.page.exec(p.back); if (m !== null) { now = w; page = Number(m[1]); } }
+            if (now !== null) at = list.find(p => now.frame.test(p.back));
+            if (now === null) {
+                if (open !== null) { note(`${open.key} is closed`); open = null; rest(); texts = new Map(); }
+                if (asked !== null && --waiting <= 0) { failed = true; note(`${asked.key}: the plugin has not opened its window`); asked = null; }
+                return;
+            }
+            if (open === null) { open = now; rest(); failed = false; asked = null; note(`${now.key} is open, page ${page}`); }
+            if (at !== undefined && at !== null) box = at;
+            const next = heights(picture), d = moved(next);
+            texts = next;
+            if (held === 0) { still = 0; return; }
+            if (d === 0) { if (++still >= STILL) { travel = 0; still = 0; } return; }
+            still = 0;
+            travel = Math.sign(travel - d) === held ? travel - d : 0;
+        },
+
+        /// a finger on the open window, 0..8192
+        touch({ x, y, phase }, now = Date.now()) {
+            if (open === null) return;
+            if (phase === "down") { rest(); from = { x, y }; last = { y, at: now }; sideways = null; speed = 0; return; }
+            if (from === null) return;
+            const dx = x - from.x, dy = y - from.y;
+            // the first move decides: to the side or up and down
+            if (sideways === null && Math.max(Math.abs(dx), Math.abs(dy)) > TAP) sideways = Math.abs(dx) > Math.abs(dy);
+            if (sideways === false) {
+                const ms = Math.max(1, now - last.at);
+                // the last point comes twice, when the finger moves and when it goes up
+                if (phase !== "up" || y !== last.y) { speed = (y - last.y) / ms; travel += last.moved ? y - last.y : dy; last = { y, at: now, moved: true }; }
+                else if (ms > 80) speed = 0;
+            }
+            if (phase !== "up") return;
+            from = null;
+            if (sideways === false) { travel += Math.max(-COAST_MOST, Math.min(COAST_MOST, speed * COAST)); return; }
+            if (sideways === true) { if (Math.abs(dx) >= SIDE) turn(dx < 0 ? 1 : -1); return; }
+            const tab = tabAt(x, y);
+            if (tab >= 0 && tab !== page) turn(tab - page);
+        },
+        /// another world, another game
+        newGame() { open = null; asked = null; failed = false; rest(); texts = new Map(); }
+    };
+}
+
+module.exports = { createWindows, WINDOWS };

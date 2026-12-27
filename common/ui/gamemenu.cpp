@@ -27,6 +27,7 @@
 #include "resources.h"
 #include "build.h"
 #include "scripting/modhost.h"
+#include "scripting/gameapi.h"
 
 using namespace Tempest;
 
@@ -474,6 +475,11 @@ constexpr float TouchControlX   = 0.49f; // sliders react to touches on the righ
 constexpr float TouchSliderX    = 0.52f;
 constexpr float TouchSliderW    = 0.30f;
 constexpr float TouchChoiceMid  = 0.66f; // a tap on the left of it selects the previous value
+// a page with long names (the new game of New Balance): the controls are at the right edge, see touchWide
+constexpr float TouchWideX      = 0.69f;
+constexpr float TouchWideW      = 0.22f;
+constexpr float TouchWideMid    = 0.82f;
+constexpr float TouchWideText   = 0.80f;
 }
 
 // Label and value of a row are separate items, linked through the EFFECTS flag
@@ -614,7 +620,7 @@ void GameMenu::mobileTouch(float px, float py, int phase) {
     touch.startY   = py;
 
     const int row = touchRowAt(px,py);
-    if(row<0 || !isEnabled(hItems[row].handle) || px<(embedded ? float(panelGeom().trackX0)-float(h())*0.04f : float(w())*TouchControlX))
+    if(row<0 || !isEnabled(hItems[row].handle) || px<(embedded ? float(panelGeom().trackX0)-float(h())*0.04f : float(w())*(touchWide() ? TouchWideX-0.03f : TouchControlX)))
       return;
     const auto id = touchControl(uint32_t(row));
     auto&      h  = hItems[id].handle;
@@ -643,7 +649,8 @@ void GameMenu::mobileTouch(float px, float py, int phase) {
       const auto g = panelGeom();
       touch.preview = std::clamp((px-float(g.trackX0))/float(std::max(1,g.trackX1-g.trackX0)),0.f,1.f);
       } else {
-      touch.preview = std::clamp((px/float(w())-TouchSliderX)/TouchSliderW,0.f,1.f);
+      const bool wide = touchWide();
+      touch.preview = std::clamp((px/float(w())-(wide ? TouchWideX : TouchSliderX))/(wide ? TouchWideW : TouchSliderW),0.f,1.f);
       }
     }
   update();
@@ -708,9 +715,10 @@ void GameMenu::mobileTap(float px, float py) {
   if(control.handle->type==zenkit::MenuItemType::SLIDER)
     return;
   if(control.handle->type==zenkit::MenuItemType::CHOICEBOX) {
-    const float mid = embedded ? float(panelGeom().valueR)-float(w())*0.12f : float(w())*TouchChoiceMid;
-    int         dir = px<mid ? -1 : 1;
-    if(embedded && strEnumSize(control.handle->text[0])==2) {
+    const bool  wide = !embedded && touchWide();
+    const float mid  = embedded ? float(panelGeom().valueR)-float(w())*0.12f : float(w())*(wide ? TouchWideMid : TouchChoiceMid);
+    int         dir  = px<mid ? -1 : 1;
+    if((embedded || wide) && strEnumSize(control.handle->text[0])==2) {
       // a switch: a tap changes it, whatever the place
       const bool on = Gothic::settingsGetI(control.handle->on_chg_set_option_section,control.handle->on_chg_set_option)!=0;
       dir = on ? -1 : 1;
@@ -769,6 +777,195 @@ void touchFrame(Painter& p, int x, int y, int w, int h, int th, const Color& bor
   }
 }
 
+/// a row with a value (slider, choice, key) is an option, the rest is a button
+bool GameMenu::touchValued(uint32_t row) const {
+  const auto& h = hItems[touchControl(row)].handle;
+  return h->type==zenkit::MenuItemType::SLIDER || h->type==zenkit::MenuItemType::CHOICEBOX ||
+         (h->type==zenkit::MenuItemType::INPUT && h->on_chg_set_option_section=="KEYS");
+  }
+
+/// The names of the options of a mod may be sentences ("Natychmiastowa regeneracja mikstur (Rekomendowane 'Nie')"): when one of them has no
+/// room on the left half of the screen, all the controls of the page go to the right edge. The pages of the game itself stay as they are
+bool GameMenu::touchWide() const {
+  if(!touch.list || embedded || h()<=0)
+    return false;
+  const float ms    = std::min(float(w())/1000.f,float(h())/540.f)*Gothic::interfaceScale(this);
+  const float space = float(w())*(TouchLeft+0.44f-TouchLabelX);
+  const float rowH  = float(h())*TouchRowHeight*0.80f;
+  for(auto r:touchRows()) {
+    if(!touchValued(r))
+      continue;
+    auto  font = Resources::font(hItems[r].handle->fontname,Resources::FontType::Normal,ms*0.95f);
+    float tw   = float(font.textSize(touchRowLabel(r,touchControl(r))).w);
+    if(float(font.pixelSize())>rowH)
+      tw *= rowH/float(font.pixelSize());
+    if(tw>space)
+      return true;
+    }
+  return false;
+  }
+
+/// A row of a page with long names: the control at the right edge, the name has all the room before it and takes two lines when it has to
+void GameMenu::paintTouchWideRow(Painter& p, uint32_t index, uint32_t controlId, int yy, float ms, const GthFont& row) {
+  auto&       control = hItems[controlId];
+  const auto& ch      = *control.handle;
+  const int   W       = w();
+  const int   rowH    = int(float(h())*TouchRowHeight);
+  const int   left    = int(float(W)*TouchLabelX);
+  const int   yc      = yy+rowH/2;
+  const float base    = ms*TouchWideText;
+
+  auto font = row;
+  font.setScale(base);
+  const int   yText   = yc+font.pixelSize()/2;
+  const int   x1      = int(float(W)*TouchWideX);
+  const int   ww      = int(float(W)*TouchWideW);
+  const int   xR      = x1+ww+int(6*ms);
+
+  // the longest name of the values
+  int  count = 0, widest = 0;
+  if(ch.type==zenkit::MenuItemType::CHOICEBOX) {
+    std::vector<char> name;
+    count = int(strEnumSize(ch.text[0]));
+    for(int i=0; i<std::min(count,64); ++i) {
+      strEnum(ch.text[0],i,name);
+      widest = std::max(widest,font.textSize(name.data()).w);
+      }
+    }
+  // a switch is as wide as its names need; with long ones it is a box with arrows, as the lists
+  const int  swW      = std::max(int(float(W)*0.105f),2*(widest+int(16*ms)));
+  const bool toggle   = count==2 && swW<=int(float(W)*0.17f);
+  const int  boxW     = std::clamp(widest+int(120*ms),int(float(W)*0.13f),int(float(W)*0.28f));
+  const int  ctrlLeft = ch.type!=zenkit::MenuItemType::CHOICEBOX ? x1 : xR-(toggle ? swW : boxW);
+
+  {
+    const std::string label  = touchRowLabel(index,controlId);
+    const int         availW = std::max(40,ctrlLeft-int(24*ms)-left);
+    const int         tw     = font.textSize(label).w;
+    auto              lf     = font;
+    if(tw<=availW || float(availW)/float(tw)>=0.74f) {
+      if(tw>availW)
+        lf.setScale(base*float(availW)/float(tw));
+      lf.drawText(p,left,yc+lf.pixelSize()/2,label);
+      } else {
+      std::string l1, l2;
+      for(float k=0.74f; k>=0.40f; k-=0.03f) {
+        lf.setScale(base*k);
+        l1.clear();
+        l2.clear();
+        for(size_t at=0; at<=label.size();) {
+          const size_t      end  = std::min(label.find(' ',at),label.size());
+          const std::string word = label.substr(at,end-at);
+          if(!l2.empty())
+            l2 += " "+word;
+          else if(l1.empty())
+            l1 = word;
+          else if(lf.textSize(l1+" "+word).w<=availW)
+            l1 += " "+word;
+          else
+            l2 = word;
+          at = end+1;
+          }
+        if(lf.textSize(l1).w<=availW && lf.textSize(l2).w<=availW && lf.pixelSize()*2<=rowH-int(ms))
+          break;
+        }
+      lf.drawText(p,left,l2.empty() ? yc+lf.pixelSize()/2 : yc-int(ms),l1);
+      if(!l2.empty())
+        lf.drawText(p,left,yc+lf.pixelSize()+int(ms),l2);
+      }
+  }
+
+  const int th = std::max(2,int(2*ms));
+  if(ch.type==zenkit::MenuItemType::SLIDER) {
+    const float value = int(controlId)==touch.slider ? touch.preview : Gothic::settingsGetF(ch.on_chg_set_option_section,ch.on_chg_set_option);
+    const float v     = std::clamp(value,0.f,1.f);
+    const int   bar   = std::max(5,int(7*ms));
+    p.setBrush(Brush(Color(0.02f,0.03f,0.05f,0.90f)));
+    p.drawRect(x1,yc-bar/2-1,ww,bar+2);
+    p.setBrush(Brush(Gold));
+    p.drawRect(x1,yc-bar/2,int(float(ww)*v),bar);
+    touchDiamond(p,float(x1)+float(ww)*v,float(yc),11.f*ms,Color(0.98f,0.86f,0.50f,1.f));
+    }
+  else if(ch.type==zenkit::MenuItemType::INPUT) {
+    font.drawText(p,x1,yText,KeyCodec::keysStr(Gothic::settingsGetS(ch.on_chg_set_option_section,ch.on_chg_set_option)));
+    }
+  else {
+    getText(control,textBuf);
+    const std::string value = textBuf.data();
+    if(toggle) {
+      // a plate with a block that slides: the block covers one half, the name is in the other one
+      const bool on  = Gothic::settingsGetI(ch.on_chg_set_option_section,ch.on_chg_set_option)!=0;
+      const int  swX = xR-swW;
+      const int  ph  = int(float(rowH)*0.52f);
+      const int  pad = th+int(2*ms);
+      const int  kw  = swW/2-pad;
+      const int  kx  = on ? swX+swW-pad-kw : swX+pad;
+      touchFrame(p,swX,yc-ph/2,swW,ph,th,on ? Gold : GoldSoft,on ? Color(0.34f,0.25f,0.08f,0.92f) : Color(0.02f,0.03f,0.05f,0.82f));
+      touchFrame(p,kx,yc-ph/2+pad,kw,ph-2*pad,std::max(1,int(1.5f*ms)),on ? Color(1.00f,0.92f,0.62f,1.f) : Color(0.66f,0.68f,0.74f,1.f),
+                 on ? Gold : Color(0.34f,0.36f,0.42f,1.f));
+      const int freeX = on ? swX+th : swX+swW/2;
+      font.drawText(p,freeX+(swW/2-th-font.textSize(value).w)/2,yText,value);
+      } else {
+      const int ph = int(float(rowH)*0.58f);
+      const int px = xR-boxW;
+      touchFrame(p,px,yc-ph/2,boxW,ph,th,GoldSoft,Color(0.02f,0.03f,0.05f,0.82f));
+      auto      vf    = font;
+      const int avail = boxW-int(60*ms);
+      const int vw    = font.textSize(value).w;
+      if(vw>avail && avail>0)
+        vf.setScale(base*float(avail)/float(vw));
+      vf.drawText(p,px+boxW/2-vf.textSize(value).w/2,yText,value);
+      font.drawText(p,px+int(14*ms),yText,"<");
+      font.drawText(p,px+boxW-int(14*ms)-font.textSize(">").w,yText,">");
+      }
+    }
+  touchDivider(p,left,xR+int(10*ms),yy+rowH,ms,Hairline,3.f);
+  }
+
+/// What a page with long names says beside its options: the texts of the script that are no rows, and the hint of the chosen row
+void GameMenu::paintTouchNotes(Painter& p, const std::vector<uint32_t>& rows, std::string_view heading, float ms) {
+  const int W = w();
+  const int H = h();
+  auto line = [&](const std::string& text, float scale, int baseline) {
+    auto      font = Resources::font(Resources::FontType::Normal,scale);
+    const int maxW = int(float(W)*0.9f);
+    const int tw   = font.textSize(text).w;
+    if(tw>maxW)
+      font.setScale(scale*std::max(0.5f,float(maxW)/float(tw)));
+    font.drawText(p,(W-font.textSize(text).w)/2,baseline,text);
+    };
+
+  std::vector<const Item*> notes;
+  for(const auto& i:hItems) {
+    if(!i.handle || !i.visible || i.handle->type!=zenkit::MenuItemType::TEXT || i.handle->text[0].empty() ||
+       isSelectable(i.handle) || i.handle->text[0]==heading)
+      continue;
+    const bool label = std::any_of(rows.begin(),rows.end(),[&](uint32_t r){ return touchRowLabel(r,touchControl(r))==i.handle->text[0]; });
+    if(!label)
+      notes.push_back(&i);
+    }
+  std::stable_sort(notes.begin(),notes.end(),[](const Item* a, const Item* b) { return a->handle->pos_y<b->handle->pos_y; });
+
+  if(rows.size()>=8) {
+    if(!notes.empty())
+      line(notes.front()->handle->text[0],ms*0.62f,int(float(H)*0.197f));
+    } else {
+    // there is room under the rows
+    float y = float(H)*(TouchTop+float(rows.size())*TouchRowHeight+0.05f);
+    for(auto* n:notes) {
+      if(y>float(H)*0.90f)
+        break;
+      line(n->handle->text[0],ms*0.75f,int(y));
+      y += float(H)*0.045f;
+      }
+    }
+  if(auto sel=selectedItem()) {
+    const auto& hint = sel->handle->text[1];
+    if(sel->handle->type==zenkit::MenuItemType::TEXT && !hint.empty())
+      line(hint,ms*0.7f,int(float(H)*0.925f));
+    }
+  }
+
 void GameMenu::paintTouch(Painter& p) {
   if(isButtonList()) {
     paintMainList(p);
@@ -788,16 +985,9 @@ void GameMenu::paintTouch(Painter& p) {
   p.setBrush(Brush(Color(0.f,0.f,0.f,0.42f)));
   p.drawRect(0,0,W,H);
 
-  // rows with a value (slider, choice) are options, the rest is a list of buttons
-  auto isValued = [&](uint32_t index) {
-    const auto id = touchControl(index);
-    const auto t  = hItems[id].handle->type;
-    return t==zenkit::MenuItemType::SLIDER || t==zenkit::MenuItemType::CHOICEBOX ||
-           (t==zenkit::MenuItemType::INPUT && hItems[id].handle->on_chg_set_option_section=="KEYS");
-    };
-  bool options = false;
-  for(auto r:rows)
-    options = options || isValued(r);
+  // rows with a value are options, the rest is a list of buttons
+  const bool options = std::any_of(rows.begin(),rows.end(),[this](uint32_t r){ return touchValued(r); });
+  const bool wide    = options && touchWide();
 
   // title: the heading of the menu, or the game
   std::string heading;
@@ -837,6 +1027,10 @@ void GameMenu::paintTouch(Painter& p) {
     const bool hasValue  = sliderRow || choiceRow || keysRow;
 
     const std::string label = touchRowLabel(index,controlId);
+    if(hasValue && wide) {
+      paintTouchWideRow(p,index,controlId,int(float(H)*(TouchTop+float(row)*TouchRowHeight)),ms,font);
+      continue;
+      }
 
     // The text fits its row: the fonts of the mods are bigger than the ones of the game, and the scale follows the width of the
     // screen, on a screen of 4:3 (a foldable, a tablet) the buttons ran into each other ("Dalej" over "Wroc" of New Balance) and
@@ -928,6 +1122,9 @@ void GameMenu::paintTouch(Painter& p) {
       }
     touchDivider(p,left,int(float(W)*0.88f),yy+rowH,ms,Hairline,3.f);
     }
+
+  if(wide)
+    paintTouchNotes(p,rows,heading,ms);
 
   // description of the selected button and the version
   if(!options) {
@@ -1934,7 +2131,7 @@ void GameMenu::execSingle(Item &it, int slideDx, KeyCodec::Action hint) {
         exitFlag = true;
         break;
       case zenkit::MenuItemSelectAction::START_MENU:
-        if(vm->find_symbol_by_name(onSelAction_S[i]) != nullptr)
+        if(vm->find_symbol_by_name(onSelAction_S[i]) != nullptr && Scripting::game::menuOpening(onSelAction_S[i]))
           owner.pushMenu(new GameMenu(owner,keyCodec,*vm,onSelAction_S[i],keyClose()));
         break;
       case zenkit::MenuItemSelectAction::START_ITEM:

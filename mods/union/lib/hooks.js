@@ -122,6 +122,8 @@ const CALLS = [
     // as in the original; a hook that gives 1 has used the key. The game does its own work of the key as before
     { name: "CGameManager::HandleEvent", event: "key:down" },
     { name: "oCGame::HandleEvent", event: "key:down" },
+    // 0.9.63: a menu of the game opens (the pages of a new game: New Balance writes the difficulty when a key comes to its page)
+    { name: "zCMenu::HandleEvent", event: "menu:open" },
     // 0.9.38: small places that a player sees: a talk, a dead body, a dropped item, a teleport, the best weapon, an overlay, the pause
     { name: "oCNpc::CanBeTalkedTo", place: "oCNpc::CanBeTalkedTo", args: [], result: "bool" },
     { name: "oCNpc::OpenDeadNpc", place: "oCNpc::OpenDeadNpc", args: [], result: "void" },
@@ -499,7 +501,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             if (s.external !== undefined && !watch(s.external, hooked ? (args, result) => fromScripts(s, args, result) : null)) continue;
             if (s.place !== undefined && !wrap(s.place, hooked ? (self, args, original) => fromPlace(s, self, args, original) : null)) continue;
             s.on = hooked;
-            if (hooked) log(`the hook of ${s.name} runs ${s.tick ? "for the characters near the hero" : `when the game ${s.external ? `calls ${s.external}` : s.place ? "does the same" : s.event === "key:down" ? "gets a key" : "opens the loading screen"}`}`);
+            if (hooked) log(`the hook of ${s.name} runs ${s.tick ? "for the characters near the hero" : `when the game ${s.external ? `calls ${s.external}` : s.place ? "does the same" : s.event === "key:down" ? "gets a key" : s.event === "menu:open" ? "opens a menu" : "opens the loading screen"}`}`);
         }
     }
 
@@ -822,7 +824,9 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
     function key(dik) {
         if (dik === 0) return false;
         const game = objects.gamePtr();
-        if (game === 0) return false;
+        // The scripts are bound to the plugins with the world and its hero. A key in the main menu before that ran into nothing (New Balance
+        // writes a variable of the scripts), and the hook was off for the whole game
+        if (game === 0 || objects.hasHero && !objects.hasHero()) return false;
         for (const [name, self] of [["CGameManager::HandleEvent", () => objects.engineObject ? objects.engineObject("gameManager") : 0], ["oCGame::HandleEvent", () => game]]) {
             const s = byName.get(name);
             if (s === undefined || !s.on) continue;
@@ -835,6 +839,21 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             if (used !== 0) return true;
         }
         return false;
+    }
+
+    /// menu:open: the menu of the game with this name is the active one (zCMenu::GetActive), and the hooks of zCMenu::HandleEvent get a key that
+    /// is none: they look at the name. In the main menu too, no world is needed
+    let menuPtr = 0, activeMenu = false;
+    function menu(name) {
+        const s = byName.get("zCMenu::HandleEvent"), layout = layouts.zCMenu;
+        if (s === undefined || !s.on || layout === undefined || layout.name === undefined) return false;
+        guarded(s.name, null, () => {
+            if (menuPtr === 0) { menuPtr = union.alloc(layout.size); union.u32(menuPtr, layout.vtable); makeText(menuPtr + layout.name, ""); }
+            setText(menuPtr + layout.name, String(name).toUpperCase());
+            activeMenu = true;
+            try { union.call(s.address, menuPtr, 0); ++s.used; } finally { activeMenu = false; }
+        });
+        return true;
     }
 
     /// In every frame of the plugins, after they have run: the hooks of oCNpc::ProcessNpc for the hero and the characters around him. The
@@ -945,7 +964,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
     }
 
     return {
-        define, blow, refresh, stop, isServed, loading, key, nextFrame, turns,
+        define, blow, refresh, stop, isServed, loading, key, menu, activeMenu: () => activeMenu ? menuPtr : 0, nextFrame, turns,
         /// the armor that the hero wears, for Mdl_SetVisualBody (lib/armor.js)
         armor,
         /// {name, on, used} of every place
