@@ -54,6 +54,16 @@ float real(JSContext* ctx, JSValueConst obj, const char* key) {
   return std::isfinite(d) ? float(std::clamp(d,-1e6,1e6)) : 0.f;
   }
 
+/// a whole number, all 32 bits of it (a float has not enough of them)
+uint32_t bits(JSContext* ctx, JSValueConst obj, const char* key) {
+  JSValue  v = JS_GetPropertyStr(ctx,obj,key);
+  uint32_t r = 0;
+  if(JS_IsNumber(v))
+    JS_ToUint32(ctx,&r,v);
+  JS_FreeValue(ctx,v);
+  return r;
+  }
+
 std::string string(JSContext* ctx, JSValueConst obj, const char* key) {
   JSValue     v = JS_GetPropertyStr(ctx,obj,key);
   std::string s = JS_IsString(v) ? js::str(ctx,v) : std::string();
@@ -62,7 +72,7 @@ std::string string(JSContext* ctx, JSValueConst obj, const char* key) {
   }
 
 /// screen.draw(items): the picture of the mod for this frame, it must be given again in every frame (in "tick").
-/// {image, x, y, width, height, color, add} or {text, font, x, y, color, scale}; world: {x, y, z, side} puts it at a place of the world; 0..8192 is the whole screen, color is 0xAARRGGBB
+/// {image, x, y, width, height, color, add}, {model, category, flags, material, rotX, rotY, rotZ, x, y, width, height} (a thing as the bag shows it) or {text, font, x, y, color, scale}; world: {x, y, z, side} puts it at a place of the world; 0..8192 is the whole screen, color is 0xAARRGGBB
 JSValue draw(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   std::vector<ModOverlay::Item> items;
   int64_t                       size = 0;
@@ -78,7 +88,19 @@ JSValue draw(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
       if(JS_IsNumber(c))
         JS_ToUint32(ctx,&it.color,c);
       JS_FreeValue(ctx,c);
-      it.name = string(ctx,o,"image");
+      it.name         = string(ctx,o,"image");
+      it.model.visual = string(ctx,o,"model");
+      if(!it.model.visual.empty()) {
+        it.name.clear();
+        it.w = real(ctx,o,"width");
+        it.h = real(ctx,o,"height");
+        it.model.category = bits(ctx,o,"category");
+        it.model.flags    = bits(ctx,o,"flags");
+        it.model.material = int(bits(ctx,o,"material"));
+        it.model.rot[0]   = int(bits(ctx,o,"rotX"));
+        it.model.rot[1]   = int(bits(ctx,o,"rotY"));
+        it.model.rot[2]   = int(bits(ctx,o,"rotZ"));
+        } else
       if(it.name.empty()) {
         it.name = utf8ToGame(string(ctx,o,"text"));
         it.font = string(ctx,o,"font");
@@ -100,7 +122,7 @@ JSValue draw(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
         it.side    = real(ctx,at,"side");
         }
       JS_FreeValue(ctx,at);
-      if(!it.name.empty())
+      if(!it.name.empty() || !it.model.visual.empty())
         items.push_back(std::move(it));
       }
     JS_FreeValue(ctx,o);
@@ -175,6 +197,7 @@ void game::installScreen(JSContext* ctx) {
   js::fn(ctx,screen,"size",size,0);
   js::fn(ctx,screen,"hasImage",hasImage,1);
   js::fn(ctx,screen,"preload",preload,1);
+  JS_SetPropertyStr(ctx,screen,"models",JS_TRUE);
   JS_SetPropertyStr(ctx,global,"screen",screen);
   JS_FreeValue(ctx,global);
   }

@@ -15,6 +15,9 @@ const tables = require("./tables.js");
 const ATR_STRENGTH = 4, ATR_DEXTERITY = 5;
 const POINT = 64;                       // DAM_POINT
 
+/// where the fields of the scripts begin in an object of the engine (lib/members.js)
+const classBases = gothic => { const f = (tables[gothic] || {}).fields; return f === undefined ? {} : { C_NPC: f.oCNpc.idx, C_ITEM: f.oCItem.idx }; };
+
 /// npc.weaponState -> the weapon mode of the engine, which has a dagger at 2
 const weaponMode = who => who.weaponState < 2 ? who.weaponState : who.weaponState + 1;
 
@@ -58,10 +61,15 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const itemData = createItemData({ scripts, hero: () => world.player && world.player.valid !== false ? world.player : null, log });
     const objects = createObjects({ itemData, setText, union, gothic, engine, game: world, makeText, textOf: zstring, symbol, weaponMode, log, nameOf: index => { const s = scripts.symbol(index); return s === null ? "" : s.name; }, sound: typeof effects !== "undefined" && effects.sound ? name => effects.sound(name) : null });
     const characters = { get: ptr => objects.character(ptr), has: ptr => objects.character(ptr) !== undefined };
-    const symbols = createSymbols({ union, scripts, answer: objects.answer, objects, makeText, setText, textOf: zstring, parserPtr: engine.parser.object, callFunc: engine.parser.callFunc });
+    const symbols = createSymbols({ union, scripts, answer: objects.answer, objects, makeText, setText, textOf: zstring, parserPtr: engine.parser.object, callFunc: engine.parser.callFunc, bases: classBases(gothic) });
     const externals = createExternals({ union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed });
     const options = createOptions({ union, option: engine.option, text: zstring, makeText, store, log, touch });
     objects.settings.find = options.find;
+    let toldModels = false;
+    objects.settings.showItem = (view, item) => {
+        if (display.models === true) return views.model(view, item);
+        if (!toldModels) { toldModels = true; log("the pictures of the things in the windows of the plugins need a newer app (screen.models)"); }
+    };
     const pointer = createPointer({ union, display, views, busy: () => objects.heroUsesMob() });
     const hooks = createHooks({ union, gothic, objects, views, makeText, setText, textOf: zstring, answers, trace, nameOf: address => nameOf(address) || `0x${address.toString(16).toUpperCase()}`, watch, wrap, guarded: (place, value, fn) => guarded(place, value, fn), log,
         withKey: (key, fn) => pointer.withKey(key, fn), strictSaves: () => options.own("Union", "bPluginMayStopSaving", 0) !== 0,

@@ -32,6 +32,7 @@ void ModOverlay::setScreen(int iw, int ih, const Rect& gap) {
   w    = iw;
   h    = ih;
   free = gap;
+  models.clear();
   }
 
 void ModOverlay::setCamera(const Matrix4x4& vp, const Matrix4x4& view) {
@@ -90,6 +91,14 @@ void ModOverlay::paint(Painter& p) {
         continue;
         }
       const int  iw  = int(i.w*sx), ih = int(i.h*sy);
+      if(!i.model.visual.empty()) {
+        if(iw>0 && ih>0) {
+          models.push_back(i.model);
+          auto& m = models.back();
+          m.x = int(ox); m.y = int(oy); m.w = iw; m.h = ih;
+          }
+        continue;
+        }
       const auto tex = iw>0 && ih>0 ? Resources::loadTexture(i.name) : nullptr;
       if(tex==nullptr)
         continue;

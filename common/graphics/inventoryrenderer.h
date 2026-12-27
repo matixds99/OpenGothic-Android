@@ -3,6 +3,9 @@
 #include <Tempest/Device>
 #include <Tempest/Matrix4x4>
 
+#include <cstdint>
+#include <string_view>
+
 #include "meshobjects.h"
 #include "sceneglobals.h"
 #include "visualobjects.h"
@@ -17,6 +20,13 @@ class InventoryRenderer {
 
     void reset(bool full=false);
     bool isEmpty() const { return items.empty(); }
+    /// what a thing looks like: the mesh and its place in a slot come from these fields of the scripts
+    struct Look {
+      std::string_view visual;
+      uint32_t         mainFlag = 0, flags = 0;
+      int32_t          material = 0, rotX = 0, rotY = 0, rotZ = 0;
+      };
+    void drawItem(int x, int y, int w, int h, const Look &item, const Tempest::Rect* clip=nullptr);
     /// clip: only this part of the screen is drawn
     void drawItem(int x, int y, int w, int h, const Item &item, const Tempest::Rect* clip=nullptr);
 

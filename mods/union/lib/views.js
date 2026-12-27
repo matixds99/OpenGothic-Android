@@ -288,6 +288,12 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
             set(ptr, "texture", v.backAt);
             return ptr;
         },
+        /// a thing as the bag shows it, in the middle of a window (oCItem::RenderItem). `item` is {model, category, flags, material, rotX, rotY,
+        /// rotZ}. An app without `screen.models` leaves it out
+        model(ptr, item) {
+            const p = place(ptr), s = size(), side = Math.min(p.width * s.width, p.height * s.height), w = side / s.width, h = side / s.height;
+            if (side > 0) items.push({ ...item, x: p.x + (p.width - w) / 2, y: p.y + (p.height - h) / 2, width: w, height: h });
+        },
         /// the picture of a window (zCView::InsertBack), "" without one
         backOf: ptr => views.has(ptr) ? state(ptr).back : "",
         /// the frame begins: the engine clears the texts of the screen

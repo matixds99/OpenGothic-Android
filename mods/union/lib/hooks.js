@@ -102,7 +102,7 @@ const CALLS = [
     { name: "oCNpc::DoDropVob", place: "oCNpc::DoDropVob", args: ["item:0"], result: "bool" },
     { name: "oCNpc::BeamTo", place: "oCNpc::BeamTo", args: ["text:0"], result: "bool" },
     { name: "oCNpc::EquipBestWeapon", place: "oCNpc::EquipBestWeapon", args: ["int:0"], result: "void" },
-    { name: "oCNpc::RemoveOverlay", place: "oCNpc::RemoveOverlay", args: ["text:0"], result: "void" },
+    { name: "oCNpc::RemoveOverlay", place: "oCNpc::RemoveOverlay", args: ["text:0"], result: "void", withHero: true },
     { name: "oCNpc::IsHuman", place: "oCNpc::IsHuman", args: [], result: "bool", question: true },
     { name: "oCGame::Pause", place: "oCGame::Pause", this: "game", args: ["int:0"], result: "void" },
     { name: "oCGame::Unpause", place: "oCGame::Unpause", this: "game", args: [], result: "void" },
@@ -485,6 +485,8 @@ function createHooks({ union, gothic, objects, views, makeText, setText = makeTe
     }
     function fromPlaceOf(s, self, args, original) {
         if (!s.on || running.has(s) || running.size >= DEEPEST || (needsCharacter(s) && !isCharacter(self))) return undefined;
+        // while a world is being loaded there is no hero yet, and this hook asks him (it would be turned off after its faults)
+        if (s.withHero && objects.hasHero && !objects.hasHero()) return undefined;
         if (canWait(s) && far(self)) { ++skipped; return undefined; }
         let question = null;
         if (s.question) {

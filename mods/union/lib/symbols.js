@@ -2,6 +2,8 @@
 // the parser for one and then reads and writes the number at its place. The numbers go both ways: pull() before the plugins run, push() after.
 "use strict";
 
+const { createMembers } = require("./members.js");
+
 const FLOAT = 1, INT = 2, TEXT = 3, FUNC = 5, INSTANCE = 7;
 // zCPar_Symbol
 const AT = { content: 0x18, offset: 0x1C, bits: 0x20, size: 0x3C }, ZSTRING = 0x14;
@@ -9,7 +11,9 @@ const ROLES = new Set(["SELF", "OTHER", "HERO", "VICTIM", "ITEM"]);
 const WORDS = 14;                                        // of the arguments of CallFunc
 
 /// `scripts` is the object of the game, `answer(name, part, fn)` defines a function of the engine by its name
-function createSymbols({ union, scripts, answer, objects, makeText, setText, textOf, parserPtr, callFunc }) {
+function createSymbols({ union, scripts, answer, objects, makeText, setText, textOf, parserPtr, callFunc, bases = {} }) {
+    // the places of the fields of the classes in the objects of the engine, not the ones of the game
+    const members = createMembers({ at: i => scripts.symbol(i), find: n => scripts.symbol(n), bases });
     const known = new Map();                             // index -> {ptr, s, texts: address, kept: [text]}
     const byPtr = new Map(), names = new Map();          // address -> the same; NAME -> index, -1: there is none
     const instances = [];                                // the symbols of characters and things: who it is changes all the time
@@ -26,7 +30,7 @@ function createSymbols({ union, scripts, answer, objects, makeText, setText, tex
         makeText(ptr, s.name);
         const member = (s.flags & 4) !== 0;
         union.u32(ptr + AT.bits, (s.count & 0xFFF) | (s.type & 15) << 12 | (s.flags & 63) << 16);
-        union.u32(ptr + AT.offset, member ? s.offset : s.type === FUNC ? s.result : 0);
+        union.u32(ptr + AT.offset, member ? members.offsetOf(s) : s.type === FUNC ? s.result : 0);
         union.u32(ptr + AT.content, member || s.type === INT || s.type === FLOAT ? 0 : s.address);
         // SELF, OTHER, HERO, VICTIM and ITEM have no elements in the compiled scripts ("instance self(C_NPC);"), so their count is 0
         if (s.type === INSTANCE) {

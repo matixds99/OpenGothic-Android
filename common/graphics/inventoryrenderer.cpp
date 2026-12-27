@@ -59,12 +59,24 @@ void InventoryRenderer::reset(bool full) {
   }
 
 void InventoryRenderer::drawItem(int x, int y, int w, int h, const ::Item& item, const Tempest::Rect* clip) {
-  auto& itData = item.handle();
+  auto& it = item.handle();
+  Look  look;
+  look.visual   = it.visual;
+  look.mainFlag = uint32_t(item.mainFlag());
+  look.flags    = uint32_t(it.flags);
+  look.material = it.material;
+  look.rotX     = it.inv_rot_x;
+  look.rotY     = it.inv_rot_y;
+  look.rotZ     = it.inv_rot_z;
+  drawItem(x,y,w,h,look,clip);
+  }
+
+void InventoryRenderer::drawItem(int x, int y, int w, int h, const Look& itData, const Tempest::Rect* clip) {
   if(auto mesh = Resources::loadMesh(itData.visual)) {
     auto     bbox = mesh->bbox();
     float    sz   = (bbox[1]-bbox[0]).length();
     auto     mv   = (bbox[1]+bbox[0])*0.5f;
-    ItmFlags flg  = ItmFlags(item.mainFlag());
+    ItmFlags flg  = ItmFlags(itData.mainFlag);
 
     mv = Vec3(mv.x,mv.y,mv.z);
 
@@ -75,9 +87,9 @@ void InventoryRenderer::drawItem(int x, int y, int w, int h, const ::Item& item,
     Tempest::Matrix4x4 mat;
     mat.identity();
 
-    float rotx = float(itData.inv_rot_x);
-    float roty = float(itData.inv_rot_y);
-    float rotz = float(itData.inv_rot_z);
+    float rotx = float(itData.rotX);
+    float roty = float(itData.rotY);
+    float rotz = float(itData.rotZ);
 
     if(flg&(ITM_CAT_NF | ITM_CAT_FF | ITM_CAT_MUN)) {
       static const float invX = -45;

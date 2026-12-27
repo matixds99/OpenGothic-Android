@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.51: nazwy i obrazki przedmiotów w oknach New Balance
+
+- Nazwy: pola klas skryptów (`C_ITEM.NAME`, `C_NPC.ID`...) mają po wczytaniu gry miejsca z klas OpenGothic, a nie z oryginalnego silnika.
+  Dane przedmiotu trafiały więc w złe miejsca pamięci wtyczki: przepisy nie miały nazw ani opisów, a przy stole runicznym wtyczka
+  czytała zły adres i okno znikało. Teraz miejsca liczy `lib/members.js`, jak kompilator Gothica. To samo dostaje
+  `zCParser::GetSymbol` dla pól klas.
+- Obrazki: `oCItem::RenderItem` rysuje przedmiot w oknie wtyczki. **Potrzebne nowe APK**: `screen.draw` przyjmuje `{model, ...}`,
+  przedmiot narysowany jak w plecaku (`screen.models` mówi, że aplikacja to umie). W starszym APK okno działa bez obrazków.
+- Haki `InterruptInteraction` (łóżko) i `StopInteraction` (drzwi) nie wyłączają się: funkcje obiektów `oCMobInter::Reset`,
+  `oCMobDoor::GetScemeName` i podobne mają odpowiedź. Hak `RemoveOverlay` czeka, aż po wczytaniu świata jest bohater.
+
 ### 0.9.50: zapis gry i zakładki rzemiosła w New Balance
 
 - Zapis: hak `CGameManager::Write_Savegame` pyta silnik `CGameManager::MenuEnabled(int&)`, czy gra trwa. Odpowiedź nie wpisywała nic do

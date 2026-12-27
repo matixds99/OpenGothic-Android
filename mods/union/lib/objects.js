@@ -642,6 +642,15 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCNpc::GetEquippedMeleeWeapon", "", worn(ITM_CAT_NF));
         answer("oCNpc::GetEquippedRangedWeapon", "", worn(ITM_CAT_FF));
         answer("oCNpc::GetEquippedArmor", "", worn(ITM_CAT_ARMOR));
+        // the picture of a thing in a window. What it looks like is told by its instance in the scripts (C_ITEM.VISUAL...)
+        answer("oCItem::RenderItem", "", (self, world, view) => {
+            const data = self === 0 || view === 0 || !settingsOf.showItem ? null : dataOf(u32(self + I.instanz), ITEM_MS);
+            if (!data) return 0;
+            const of = name => data.fields.find(f => f.field === name) || { text: "", number: 0 };
+            if (of("VISUAL").text) settingsOf.showItem(view, { model: of("VISUAL").text, category: u32(self + I.mainflag), flags: u32(self + I.flags), material: of("MATERIAL").number,
+                rotX: of("INV_ROTX").number, rotY: of("INV_ROTY").number, rotZ: of("INV_ROTZ").number });
+            return 0;
+        });
         answer("oCItem::GetName", "", (self, at) => give(at, textOf(self + I.name)));
         answer("oCItem::GetInstanceName", "", (self, at) => give(at, items.has(self) ? items.get(self).instance : ""));
 
@@ -847,7 +856,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         later: ptr => collectLater.add(ptr),
         /// a plugin has another factory now: true when the characters have to be made again
         renewed: () => { const now = madeBy(), other = now !== lastMade; lastMade = now; return other; }, acts: () => acts,
-        character, gamePtr: () => gamePtr, infoPtr: () => infoPtr, player: () => game.player || null,
+        character, hasHero: () => heroPtr !== 0, gamePtr: () => gamePtr, infoPtr: () => infoPtr, player: () => game.player || null,
         /// the objects of the engine that a hook gets as `this`: the game, its manager, the manager of the savegames, the dialog, the
         /// window of its choices, the documents (0 when there is none yet)
         engineObject(name) {

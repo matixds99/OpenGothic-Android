@@ -16,6 +16,14 @@ class ModOverlay final {
   public:
     static ModOverlay& inst();
 
+    /// a thing as the bag shows it (`model` of screen.draw): the renderer of the bag draws it over the pictures and the texts
+    struct Model {
+      std::string visual;
+      uint32_t    category = 0, flags = 0;
+      int         material = 0, rot[3] = {};
+      int         x = 0, y = 0, w = 0, h = 0;   // pixels, set by paint()
+      };
+
     struct Item {
       std::string name;                 // the texture, or the text in the code page of the game
       std::string font;                 // a text when there is one
@@ -27,6 +35,8 @@ class ModOverlay final {
       bool          inWorld = false;
       Tempest::Vec3 at;
       float         side = 0;
+      // a thing in place of a picture: `name` is empty then
+      Model         model;
       };
 
     void set(const std::string& mod, std::vector<Item>&& items);
@@ -34,6 +44,8 @@ class ModOverlay final {
     void setScreen(int w, int h, const Tempest::Rect& gap);
     void setCamera(const Tempest::Matrix4x4& viewProj, const Tempest::Matrix4x4& view);
     void paint(Tempest::Painter& p);
+    /// the things that this frame has shown, the list is empty afterwards
+    std::vector<Model> takeModels() { return std::move(models); }
     /// something is drawn at the place between the bars
     bool isGapUsed() const;
 
@@ -51,6 +63,7 @@ class ModOverlay final {
     bool isFresh(const Picture& p) const;
 
     std::map<std::string,Picture> pictures;
+    std::vector<Model>            models;
     Tempest::Rect                 free;
     int                           w = 0, h = 0;
     Tempest::Matrix4x4            viewProj;

@@ -1,20 +1,22 @@
 // An item that nobody has: a plugin makes it from the number of its instance (oCWorld::CreateVob, oCObjectFactory::CreateItem) to read its
 // name, its picture and its texts, as a window of crafting does for what a recipe gives. The original engine runs the instance of the
 // scripts on the new object. Here a small function of Daedalus reads all fields of the class C_ITEM of an item of the hero, one that he has
-// or gets for this moment. The fields lie in the object of the engine as in the class of the scripts, so nothing about them is known here.
+// or gets for this moment. The fields lie in the object of the engine as in the class of the scripts (lib/members.js), so nothing about them
+// is known here.
 "use strict";
 
 const { T } = require("./compiler.js");
+const { createMembers } = require("./members.js");
 
 const CLASS = "C_ITEM", FUNCTION = "UNION_ITEM_FIELDS", MARK = "UNION_ITEM_MARK", BETWEEN = "<|>";
 
-/// the numbers and the texts of the class, in the order of the scripts: [{field, type, count, offset}]. `at(i)` gives a symbol
+/// the numbers and the texts of the class, in the order of the scripts: [{field, type, count, symbol}]. `at(i)` gives a symbol
 function fieldsOf(first, at) {
     const out = [];
     for (let i = first + 1; ; ++i) {
         const s = at(i);
         if (s === null || s === undefined || !s.name.toUpperCase().startsWith(CLASS + ".")) return out;
-        if (s.type === T.INT || s.type === T.STRING) out.push({ field: s.name.slice(CLASS.length + 1), type: s.type, count: s.count, offset: s.offset });
+        if (s.type === T.INT || s.type === T.STRING) out.push({ field: s.name.slice(CLASS.length + 1), type: s.type, count: s.count, symbol: s });
     }
 }
 
@@ -40,6 +42,7 @@ func string ${FUNCTION}(var int instance) {
 /// `scripts` the object of the game, `hero()` the player or null
 function createItemData({ scripts, hero, log }) {
     const known = new Map();                                 // index of the instance -> its fields
+    const members = createMembers({ at: i => scripts.symbol(i), find: n => scripts.symbol(n) });
     let layout = null, told = false;
 
     function read(index) {
@@ -51,7 +54,7 @@ function createItemData({ scripts, hero, log }) {
         }
         if (layout === null) {
             const all = fieldsOf(scripts.symbol(CLASS).index, i => scripts.symbol(i));
-            layout = all.flatMap(({ type, count, offset }) => Array.from({ length: count }, (_, i) => ({ text: type === T.STRING, at: offset - all[0].offset + i * (type === T.STRING ? 20 : 4) })));
+            layout = all.flatMap(({ field, type, count, symbol }) => Array.from({ length: count }, (_, i) => ({ field, text: type === T.STRING, at: members.offsetOf(symbol) + i * (type === T.STRING ? 20 : 4) })));
         }
         const has = c.itemCount(s.name) > 0;
         if (!has && !c.addItem(s.name, 1)) return null;
@@ -59,12 +62,12 @@ function createItemData({ scripts, hero, log }) {
         try { line = scripts.call(f.index, index) || ""; }
         finally { if (!has) c.removeItem(s.name, 1); }
         const values = line.split(BETWEEN);
-        if (values.length !== layout.length) return null;
-        return { instance: s.name.toUpperCase(), fields: layout.map((l, i) => ({ at: l.at, text: l.text ? values[i] : null, number: l.text ? 0 : parseInt(values[i], 10) | 0 })) };
+        if (values.length !== layout.length) { log(`the item ${s.name} cannot be read: ${values.length} fields of ${layout.length}`); return null; }
+        return { instance: s.name.toUpperCase(), fields: layout.map((l, i) => ({ field: l.field, at: l.at, text: l.text ? values[i] : null, number: l.text ? 0 : parseInt(values[i], 10) | 0 })) };
     }
 
     return {
-        /// {instance, fields: [{at: the place behind the first field of the class, text or null, number}]}, null without one
+        /// {instance, fields: [{field: its name, at: the place behind the first field of the class, text or null, number}]}, null without one
         of(index) {
             let r = known.get(index);
             if (r === undefined) {
@@ -77,7 +80,7 @@ function createItemData({ scripts, hero, log }) {
         /// it has been read already
         has: index => known.has(index),
         /// another game: the scripts are loaded again
-        forget() { known.clear(); layout = null; }
+        forget() { known.clear(); members.forget(); layout = null; }
     };
 }
 

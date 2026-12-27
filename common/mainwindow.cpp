@@ -376,6 +376,12 @@ void MainWindow::paintEvent(PaintEvent& event) {
 
   renderer.dbgDraw(p);
 
+  // the things in the windows of the mods (screen.draw with `model`)
+  for(auto& m:ModOverlay::inst().takeModels()) {
+    InventoryRenderer::Look look{m.visual,m.category,m.flags,m.material,m.rot[0],m.rot[1],m.rot[2]};
+    dmaModels[cmdId].drawItem(m.x,m.y,m.w,m.h,look);
+    }
+
   const float scale = Gothic::interfaceScale(this);
   if(Gothic::inst().doFrate() && !Gothic::inst().isDesktop()) {
     char fpsT[64]={};
