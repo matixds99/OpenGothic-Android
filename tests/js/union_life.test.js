@@ -6,12 +6,12 @@ const assert = require("node:assert");
 const { createHooks } = require("../../mods/union/lib/hooks.js");
 const { createSymbols } = require("../../mods/union/lib/symbols.js");
 const SITES = require("../../mods/union/lib/sites.js");
-const LOOP = "oCNpc_States::DoAIState", STOP = "oCNpc::Interrupt", DANGER = "oCAIHuman::GetEnemyThreat", BODY = "oCSpawnManager::CheckInsertNpc", WHERE = "oCSpawnManager::UseDeadNpcRoutinePos";
+const LOOP = "oCNpc_States::DoAIState", STOP = "oCNpc::Interrupt", DANGER = "oCAIHuman::GetEnemyThreat", BODY = "oCSpawnManager::CheckInsertNpc", WHERE = "oCSpawnManager::UseDeadNpcRoutinePos", FIGHT = "oCNpc::Fighting", EVENT = "zCModel::DoAniEvents";
 const CALL_FUNC = 0x7777, FN = 101, STATES = 0x400, PHASE = 0x30;
 
 function game(gothic, work) {
-    const S = SITES[gothic], names = [LOOP, STOP, DANGER, BODY, WHERE].filter(n => S.functions[n]), at = new Map(names.map(n => [S.functions[n][0], n])), words = new Map(), places = new Map(), defined = new Map();
-    let next = 0x50000, frame = 16;
+    const S = SITES[gothic], names = [LOOP, STOP, DANGER, BODY, WHERE, FIGHT, EVENT].filter(n => S.functions[n]), at = new Map(names.map(n => [S.functions[n][0], n])), words = new Map(), places = new Map(), defined = new Map();
+    let next = 0x50000, frame = 16, plays = 0;
     const u32 = (a, v) => v === undefined ? words.get(a) || 0 : void words.set(a, v >>> 0);
     const people = new Map(), npcObject = c => { const ptr = 0x10000 + c.id * 0x1000; people.set(ptr, c); return ptr; };
     // a call that is patched in the program instead of the begin of the function
@@ -20,11 +20,12 @@ function game(gothic, work) {
         define: (a, how, fn) => defined.set(a, fn),
         call(a, ptr, ...args) {
             const engine = (name, ...x) => S.functions[name] ? defined.get(S.functions[name][0])(...x) | 0 : 0;
-            return work({ name: at.get(a), ptr, args, u32, engine, frame, script: i => u32(defined.get(CALL_FUNC)(0, i)), original: () => defined.get(a)(ptr, ...args) }) | 0;
+            return work({ play: () => { ++plays; }, text: p => texts.get(p), at: S.objects.zCModel, name: at.get(a), ptr, args, u32, engine, frame, script: i => u32(defined.get(CALL_FUNC)(0, i)), original: () => defined.get(a)(ptr, ...args) }) | 0;
         } };
     assert.ok(calls.every(a => !at.has(a)));
     const objects = { npcObject, paint: npcObject, repaint() { }, collectOf() { }, collectAll() { }, again() { }, inFrame: () => [], character: p => people.get(p), hasHero: () => true, player: () => null, itemObject: () => 0x4000,
-        statesOf: p => p + STATES, humanOf: p => p + 0x800, frameOf: (ms, fn) => { const b = frame; frame = ms; try { return fn(); } finally { frame = b; } }, engineObject: () => 0x9000 };
+        statesOf: p => p + STATES, humanOf: p => p + 0x800, frameOf: (ms, fn) => { const b = frame; frame = ms; try { return fn(); } finally { frame = b; } }, engineObject: () => 0x9000,
+        posted: () => plays, lastFrame: () => 16, modelOf: p => p + 0x600 };
     const texts = new Map(), makeText = (p, t) => texts.set(p, t);
     const symbols = createSymbols({ union, objects, makeText, setText: makeText, textOf: p => texts.get(p) || "", answer() { }, parserPtr: 1, callFunc: CALL_FUNC,
         scripts: { symbol: () => null, call: () => assert.fail("the game calls the function of the state itself") } });
@@ -110,3 +111,27 @@ test("where a body lies: the answer of the hook", () => {
     assert.equal(stays.ask(WHERE, stays.man, []).r, 0);
     assert.equal(goes.ask(WHERE, goes.man, []).r, 1);
 });
+
+for (const gothic of ["G2", "G1"]) {
+    test(`a fighter for whom a hook does nothing is asked seldom, one who throws something waits, ${gothic}`, t => {
+        if (SITES[gothic].functions[FIGHT] === undefined) return t.skip("not in this game");
+        t.mock.timers.enable({ apis: ["Date"], now: 100000 });
+        let asked = 0; const times = [];
+        const g = game(gothic, ({ frame, play }) => { ++asked; times.push(frame); if (asked === 5) play(); return 0; }), got = [];
+        for (let i = 0; i < 300; ++i) { t.mock.timers.tick(16); got.push(g.ask(FIGHT, g.man, [g.hero], 1).r); }
+        assert.ok(asked >= 8 && asked <= 11, `${asked} times in 4.8 s`);
+        assert.equal(got.filter(r => r === 0).length, 1);
+        assert.ok(times.slice(1).every(v => v >= 500 && v < 600), `the time that has passed: ${times}`);
+    });
+
+    test(`an event of an animation with the name of a plugin, ${gothic}`, () => {
+        const seen = [], g = game(gothic, ({ ptr, args, u32, text, at }) => {
+            const list = u32(ptr + at.occuredAniEvents), event = u32(list);
+            seen.push([text(event + 8), u32(ptr + at.occuredAniEvents + 8), text(u32(args[0]) + 0x24), u32(event), u32(ptr + at.homeVob) !== 0]);
+            return 1;
+        });
+        const troll = { ...g.man, animation: () => [["T_STONETHROW", 0.5]] };
+        for (const tag of ["TRO_STONETAKE", "TRO_STONETHROW"]) g.ask(EVENT, troll, [tag], 1);
+        assert.deepEqual(seen, [["TRO_STONETAKE", 1, "T_STONETHROW", 0, true], ["TRO_STONETHROW", 1, "T_STONETHROW", 0, true]]);
+    });
+}

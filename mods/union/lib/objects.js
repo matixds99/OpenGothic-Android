@@ -37,13 +37,14 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     // zCModel: numActiveAnis and the pointers behind it, zCModelAniActive: the frame, zCModelAni: the name and the number (both games)
     const MODEL_ANIS = 0x34, ANIS = 6, ANI_FRAME = 0x0C, ANI_NAME = 0x24, ANI_ID = 0x4C, ANI_LAYER = 0x6C, ANI_FPS = 25, PUFF_MS = 100;
     const speeds = new Map();                                // address of a character -> the speed of its animations that the game has
-    let speedOf = () => { }, toldSpeeds = 0;
+    let speedOf = () => { }, toldSpeeds = 0, modelAt = () => 0, lastDt = 16;
     let begun = 0;                                           // how many animations the hooks of the messages have begun: none, and the hook has refused the work
     let posts = null;                                        // {ptr, list}: what a hook posts for the character of its place
     let aniName = () => "";                                  // the name of an animation by its number
     let blowOf = () => -1;                                   // the number of the animation of a blow
     let inMessage = false;                                   // a hook of a message of the AI runs (message(), lib/hooks.js)
     let animated = (ptrs, fn) => fn(), listAround = () => [];
+    let posted = 0;                                          // the animations that the plugins have asked for with a message
     let acts = 0, equips = 0;                                            // how many times a plugin has changed something in the game
 
     // --- objects that are only there: a plugin asks for them, nothing of the game is in them
@@ -578,7 +579,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     }
     function tickTimer(dt) {
         const T = fields.zCTimer;
-        total += dt;
+        total += dt; lastDt = dt;
         ticks = Math.round(total);
         f32(ticker + T.factorMotion, 1);
         f32(ticker + T.frameTimeFloat, dt);
@@ -736,6 +737,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         // game (npc.setModelSpeed, a new APK). In steps of 2 %, the game keeps every change for its clock of the animations
         // A model that stands still for ever is no speed of a plugin: the number is not made yet (New Balance while a world loads)
         const SLOWEST = 0.05;
+        modelAt = modelOf;
         speedOf = self => {
             const c = character(self);
             if (modelSpeed === 0 || c === undefined || typeof c.setModelSpeed !== "function" || !models.has(self)) return;
@@ -876,7 +878,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("zCVob::SetPositionWorld", "", (self, at) => { [0xC, 0x1C, 0x2C].forEach((o, i) => u32(self + N.trafoObjToWorld + o, u32(at + i * 4))); return 0; });
         answer("zCVob::GetEM", "", self => { if (!managers.has(self)) { const em = make("zCEventManager", 0x80); managers.set(self, em); hosts.set(em, self); } return managers.get(self); });
         // a message of a plugin for a character: the game plays the animation of EV_PLAYANI, it has its own AI for the others
-        const layouts = LAYOUTS[gothic], SAY = layouts.oCMsgConversation, EV_PLAYANI = 1;
+        const layouts = LAYOUTS[gothic], SAY = layouts.oCMsgConversation, EV_PLAYANI = 1, EV_PLAYANI_NOOVERLAY = 14, EV_TURNTOVOB = 6;
         // the messages of a fight, which a hook posts in the place of oCNpc::FightAttackMelee
         const BLOWS = ["forward", "left", "right", "run"], EV_PARADE = 5, EV_STRAFE = 13, EV_DODGE = 15, EV_WAIT = 1;
         const moveOf = (ptr, message) => {
@@ -890,17 +892,25 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("zCEventManager::OnMessage", "", (self, message) => {
             const host = hosts.get(self), c = character(host);
             if (message !== 0 && posts !== null && host === posts.ptr) { const m = moveOf(host, message); if (m !== undefined) posts.list.push(m); }
-            if (message === 0 || !c || !c.play || c.valid === false || u32(message) !== SAY.vtable) return 0;
-            if ((u32(message + layouts.zCEventMessage.subType) & 0xFFFF) !== EV_PLAYANI) return 0;
+            if (message === 0 || !c || !c.play || c.valid === false) return 0;
+            const kind = u32(message), sub = u32(message + layouts.zCEventMessage.subType) & 0xFFFF;
+            // a hook of a fight turns the character to its target before the animation of its own
+            if (kind === layouts.oCMsgMovement.vtable && sub === EV_TURNTOVOB && posts === null) {
+                const vob = u32(message + layouts.oCMsgMovement.targetVob);
+                if (vob !== 0 && c.isPlayer !== true) turnTo(host, spot(vob));
+                return 0;
+            }
+            if (kind !== SAY.vtable || sub !== EV_PLAYANI && sub !== EV_PLAYANI_NOOVERLAY) return 0;
             const name = textOf(message + SAY.name);
-            if (name !== "") { ++acts; c.play(name); }
+            if (name !== "") { ++acts; if (c.play(name) !== false) ++posted; }
             return 0;
         });
         // the place of a node of the model: the character, the model of the original engine is not here. The hands and the head are where a man
         // has them, before the body, as high as the character is
-        const nodes = new Map(), nodeNames = new Map(), HEIGHTS = { ZS_LEFTHAND: 110, ZS_RIGHTHAND: 110, ZS_HEAD: 165 }, BEFORE = 45, MAN = 180;
+        const nodes = new Map(), nodeNames = new Map(), HEIGHTS = { ZS_LEFTHAND: 110, ZS_RIGHTHAND: 110, ZS_HEAD: 165 }, HANDS = /^BIP01 [LR] (HAND|FINGER\d*)$/, BEFORE = 45, MAN = 180;
         answer("zCModel::SearchNode", "", (self, name) => {
             const n = textOf(name).toUpperCase();
+            if (HANDS.test(n)) HEIGHTS[n] = HEIGHTS.ZS_RIGHTHAND;
             if (HEIGHTS[n] === undefined || character(owners.get(self)) === undefined) return 0;
             if (!nodes.has(n)) { const at = union.alloc(0x100); nodes.set(n, at); nodeNames.set(at, n); }
             return nodes.get(n);
@@ -1405,7 +1415,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         again: () => { bagAt = -1; for (const p of collectLater) { const c = who.get(p); if (c !== undefined && c.valid !== false) paint(c, true); } },
         later: ptr => collectLater.add(ptr),
         /// a plugin has another factory now: true when the characters have to be made again
-        renewed: () => { const now = madeBy(), other = now !== lastMade; lastMade = now; return other; }, acts: () => acts,
+        renewed: () => { const now = madeBy(), other = now !== lastMade; lastMade = now; return other; }, acts: () => acts, posted: () => posted, lastFrame: () => lastDt, modelOf: ptr => modelAt(ptr),
         /// the characters that the plugins have whole in this frame, the hero first: [address]
         inFrame: () => [...collectLater],
         character, hasHero: () => heroPtr !== 0, gamePtr: () => gamePtr, infoPtr: () => infoPtr, player: () => game.player || null,

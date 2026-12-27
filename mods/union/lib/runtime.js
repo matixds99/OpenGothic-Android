@@ -11,6 +11,7 @@ const { createSymbols } = require("./symbols.js");
 const { createHooks } = require("./hooks.js");
 const { createEffects } = require("./scriptfx.js");
 const { createShots } = require("./shots.js");
+const { createThings } = require("./things.js");
 const { createBeasts } = require("./beasts.js");
 const { createStandoff } = require("./standoff.js");
 const { createScriptCalls } = require("./scriptcalls.js");
@@ -76,6 +77,10 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const characters = { get: ptr => objects.character(ptr), has: ptr => objects.character(ptr) !== undefined };
     const shots = createShots({ union, gothic, objects, makeText, setText, textOf: zstring, log, effects: {
         exists: played.exists, play: played.play, playAt: played.playAt, stop: played.stop, sound: (...a) => sound !== null && sound(...a) !== false } });
+    const things = createThings({ union, gothic, objects, answers, makeText, textOf: zstring, log, near: cm => world.npcs && world.npcs.nearby ? [...world.npcs.nearby(cm), ...(hero ? [hero] : [])] : [],
+        show: typeof effects !== "undefined" && typeof effects.mesh === "function" ? effects : null,
+        // `world` is the game here, the ray is of the global one
+        ray: globalThis.world && typeof globalThis.world.ray === "function" ? (...a) => globalThis.world.ray(...a) : null });
     const symbols = createSymbols({ shots, union, scripts, answer: objects.answer, objects, makeText, setText, textOf: zstring, parserPtr: engine.parser.object, callFunc: engine.parser.callFunc, bases: classBases(gothic), log });
     const externals = createExternals({ instead, union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed });
     const options = createOptions({ union, option: engine.option, text: zstring, makeText, store, log, touch, size: () => display.size() });
@@ -163,6 +168,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         // the scripts of the game
         symbols.define();
         shots.define();
+        things.define();
         externals.define();
 
         attackerPtr = union.alloc(npc.size);
@@ -205,6 +211,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     function refresh(dt, who) {
         hero = who;
         objects.refresh(dt);
+        things.frame();
     }
 
     /// a world is there or not: the plugins look at the pointer of the game
@@ -224,6 +231,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         beasts.newGame();
         standoff.newGame();
         played.forget();
+        things.clear();
         hero = null;
         union.u32(engine.npc.player, 0);
     }

@@ -166,6 +166,39 @@ JSValue remove(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return JS_NewBool(ctx,world->modEffects().remove(js::mod(ctx).manifest.id,id));
   }
 
+/// 16 numbers, a matrix as in the original engine (its rows: right.x, up.x, at.x, x, ...)
+bool matrix(JSContext* ctx, JSValueConst from, Tempest::Matrix4x4& out) {
+  for(int i=0; i<16; ++i) {
+    JSValue v  = JS_GetPropertyUint32(ctx,from,uint32_t(i));
+    double  d  = 0;
+    bool    ok = JS_ToFloat64(ctx,&d,v)==0 && std::isfinite(d);
+    JS_FreeValue(ctx,v);
+    if(!ok)
+      return false;
+    out.set(i%4,i/4,float(d));
+    }
+  return true;
+  }
+
+/// effects.mesh(visual, matrix): a mesh of the game ("STONE.3DS") in the world, only to be seen. Its number, or 0
+JSValue mesh(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto*              world = Gothic::inst().world();
+  Tempest::Matrix4x4 at    = Tempest::Matrix4x4::mkIdentity();
+  if(world==nullptr || argc<2 || !JS_IsObject(argv[1]) || !matrix(ctx,argv[1],at))
+    return JS_NewUint32(ctx,0);
+  return JS_NewUint32(ctx,world->modEffects().mesh(js::mod(ctx).manifest.id,js::str(ctx,argv[0]),at));
+  }
+
+/// effects.place(id, matrix): moves and turns the mesh, false if it is gone
+JSValue place(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto*              world = Gothic::inst().world();
+  uint32_t           id    = 0;
+  Tempest::Matrix4x4 at    = Tempest::Matrix4x4::mkIdentity();
+  if(world==nullptr || argc<2 || JS_ToUint32(ctx,&id,argv[0])<0 || !JS_IsObject(argv[1]) || !matrix(ctx,argv[1],at))
+    return JS_FALSE;
+  return JS_NewBool(ctx,world->modEffects().place(js::mod(ctx).manifest.id,id,at));
+  }
+
 /// effects.visual(name, x, y, z): an effect of the scripts (C_VISUALFX: SPELLFX_FIREBALL_COLLIDE) at a place, once. Only the name:
 /// whether the game knows such an effect
 JSValue visual(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
@@ -205,6 +238,8 @@ void game::installEffects(JSContext* ctx) {
   js::fn(ctx,effects,"particles",particles,2);
   js::fn(ctx,effects,"add",      add,      5);
   js::fn(ctx,effects,"move",     move,     4);
+  js::fn(ctx,effects,"mesh",     mesh,     2);
+  js::fn(ctx,effects,"place",    place,    2);
   js::fn(ctx,effects,"remove",   remove,   1);
   js::fn(ctx,effects,"visual",   visual,   4);
   js::fn(ctx,effects,"sound",    sound,    4);

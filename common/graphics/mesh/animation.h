@@ -37,6 +37,7 @@ class Animation final {
       zenkit::MdsFightMode weaponCh = zenkit::MdsFightMode::INVALID;
       std::vector<EvTimed> timed;
       std::vector<EvMorph> morph;
+      std::vector<std::string> tags;    // the events of a plugin of the original engine, by their names
       };
 
     struct MdsParticleEffect : zenkit::MdsParticleEffect {

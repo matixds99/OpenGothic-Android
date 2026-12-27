@@ -11,7 +11,7 @@ Only numbers are taken from the headers of gothic-api (Names.txt and the offsets
 import os, re, sys
 
 GAMES = {"G2": "Gothic_II_Addon", "G1": "Gothic_I_Classic"}
-# name: a part of the signature that tells which of the functions with the name it is ("" when there is one)
+# name (two functions of one name: "name#more"): a part of the signature that tells which of the functions with the name it is ("" when there is one)
 SITES = {
     "oCGame::OpenLoadscreen": "",
     "oCNpc::GetAttitude": "", "oCNpc::GetPermAttitude": "", "oCNpc::IsDead": "", "oCNpc::CanSee": "", "oCNpc::GetTalentSkill": "",
@@ -47,6 +47,12 @@ SITES = {
     "oCNpc_States::DoAIState": "", "oCNpc::Interrupt": "", "oCAIHuman::GetEnemyThreat": "", "oCSpawnManager::CheckInsertNpc": "", "oCSpawnManager::UseDeadNpcRoutinePos": "",
     "oCSpawnManager::CanDeadNpcBeRemoved": "", "oCNpc::IsScriptStateAIEnabled": "", "oCNpc::RbtReset": "", "oCNpc::IsConditionValid": "",
     "zCEventManager::IsEmpty": "", "zCVob::GetSectorNameVobIsIn": "",
+    # 0.9.72: what the hooks of a spell call (lib/spells.js)
+    "oCSpell::CallScriptInvestedMana": "", "oCSpell::SetReleaseStatus": "", "oCSpell::DoLogicInvestEffect": "", "oCSpell::StopTargetEffects": "",
+    "oCSpell::CastSpecificSpell": "",
+    # what a plugin calls for a thing of its own in the world (lib/things.js), and where a fighter begins it (lib/life.js)
+    "oCNpc::Fighting": "", "zCModel::DoAniEvents": "", "zCVisual::LoadVisual": "", "zCParticleFX::Load": "", "zCWorld::AddVob": "",
+    "zCVob::RemoveVobFromWorld": "", "zCVob::RotateWorld": "", "zCVob::SetVisual": "(class zCVisual *)", "zCVob::SetVisual#text": "zSTRING", "zCWorld::TraceRayNearestHit": "zCArray",
 }
 # Union can change the calls of a function in the program instead of its begin (Hook_CallPatch, all of them): one CALL of the program for each
 # function that is hooked so, found with `objdump -d` of Gothic2.exe 2.6 (fix). None for Gothic 1 yet
@@ -59,7 +65,7 @@ OBJECTS = {
     "zCEventMessage": "subType", "oCMsgWeapon": "targetMode ani", "oCMsgAttack": "combo target hitAni",
     "oCMsgMagic": "what level manaInvested target activeSpell", "oCMsgConversation": "text name target ani",
     "oCMsgMovement": "targetName targetVob targetMode ani", "oCMsgState": "function", "oCMsgManipulate": "name slot targetVob flag",
-    "oCSpell": "spellCaster spellCasterNpc spellTarget spellTargetNpc saveNpc manaInvested spellLevel spellStatus spellID spellEnabled",
+    "oCSpell": "effect manaTimer spellInitDone spellEnergy manaInvestTime isMultiEffect spellCaster spellCasterNpc spellTarget spellTargetNpc saveNpc manaInvested spellLevel spellStatus spellID spellEnabled",
     "oSDamageDescriptor": "dwFieldsValid pVobAttacker pNpcAttacker pItemWeapon nSpellID nSpellLevel enuModeDamage enuModeWeapon aryDamage fDamageTotal fDamageMultiplier strVisualFX fTimeDuration fTimeInterval fDamagePerInterval bDamageDontKill fDamageReal fDamageEffective",
     "oCInfo": "name pd told instance listChoices", "Tpd": "npc nr important description trade permanent", "oCInfoChoice": "Text Function",
     "oCTriggerChangeLevel": "levelName startVob", "oCSavegameInfo": "m_SlotNr m_Name m_WorldName",
@@ -69,7 +75,8 @@ OBJECTS = {
     "oCMobLockable": "keyInstance pickLockStr", "oCMobContainer": "contains", "oCMobDoor": "addName", "oCMobFire": "fireSlot",
     # an arrow in flight and its body, the effect of a spell, what they have met (lib/shots.js)
     "oCAIArrow": "arrow owner removeVob targetNPC", "oCAIArrowBase": "collisionOccured vob hasHit", "oCVisualFX": "origin inflictor target fxName",
-    "zCCollisionReport": "m_oContactPoint m_poCollObject0 m_poCollObject1", "zCCollisionObject": "m_pvClientData", "zCRigidBody": "v", "zCVob": "rigidBody",
+    "zCCollisionReport": "m_oContactPoint m_poCollObject0 m_poCollObject1", "zCCollisionObject": "m_pvClientData", "zCRigidBody": "v", "zCVob": "rigidBody visual visualAlpha homeWorld", "zCWorld": "traceRayReport",
+    "zCModel": "homeVob occuredAniEvents",
     "oCMobBed": "addName", "oCMobLadder": "Interacting", "oCMobSwitch": "", "oCMobWheel": "",
 }
 # the virtual functions with an answer in lib/shots.js: the effects and the sounds that a plugin makes itself. {class: [names]}
@@ -182,7 +189,7 @@ def main():
         text.append(f"exports.{key} = {{")
         text.append("    functions: {")
         for name, part in SITES.items():
-            found = [(a, s) for a, s in sigs if re.search(r"[ *]" + re.escape(name) + r"\(", s) and part in s]
+            found = [(a, s) for a, s in sigs if re.search(r"[ *]" + re.escape(name.split("#")[0]) + r"\(", s) and part in s]
             if len(found) == 0:
                 print(f"{key}: {name} is not in the game")
                 continue

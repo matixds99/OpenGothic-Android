@@ -7,13 +7,13 @@
 
 using namespace Tempest;
 
+// a number of an effect of the last world is never the one of another effect
+static uint32_t next = 0;
+
 ModEffects::ModEffects(World& owner):owner(owner) {
   }
 
 uint32_t ModEffects::add(const std::string& mod, std::string_view particles, const Vec3& pos, const Options& opt) {
-  // a number of an effect of the last world is never the one of another effect
-  static uint32_t next = 0;
-
   const ParticleFx* decl = Gothic::inst().loadParticleFx(particles,true);
   if(decl==nullptr || owner.view()==nullptr || items.size()>=MaxEffects)
     return 0;
@@ -45,6 +45,32 @@ uint32_t ModEffects::add(const std::string& mod, std::string_view particles, con
   it.left = std::max<uint64_t>(it.pfx.effectPrefferedTime(),500);
   items.push_back(std::move(it));
   return next;
+  }
+
+uint32_t ModEffects::mesh(const std::string& mod, std::string_view visual, const Matrix4x4& at) {
+  if(owner.view()==nullptr || items.size()>=MaxEffects)
+    return 0;
+  auto view = owner.addView(visual);
+  if(view.isEmpty())
+    return 0;
+  view.setObjMatrix(at);
+
+  Item it;
+  if(++next==0)
+    ++next;
+  it.id   = next;
+  it.mod  = mod;
+  it.view = std::move(view);
+  items.push_back(std::move(it));
+  return next;
+  }
+
+bool ModEffects::place(const std::string& mod, uint32_t id, const Matrix4x4& at) {
+  auto it = find(mod,id);
+  if(it==items.end())
+    return false;
+  it->view.setObjMatrix(at);
+  return true;
   }
 
 std::vector<ModEffects::Item>::iterator ModEffects::find(const std::string& mod, uint32_t id) {

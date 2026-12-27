@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Tempest/Matrix4x4>
 #include <Tempest/Vec>
 
 #include <cstdint>
@@ -8,6 +9,7 @@
 #include <vector>
 
 #include "graphics/lightgroup.h"
+#include "graphics/meshobjects.h"
 #include "world/objects/pfxemitter.h"
 
 class World;
@@ -25,6 +27,9 @@ class ModEffects final {
 
     /// 0: there is no such particle effect
     uint32_t add   (const std::string& mod, std::string_view particles, const Tempest::Vec3& pos, const Options& opt);
+    /// a mesh with its matrix (a thing that a mod makes fly), 0: there is no such mesh
+    uint32_t mesh  (const std::string& mod, std::string_view visual, const Tempest::Matrix4x4& at);
+    bool     place (const std::string& mod, uint32_t id, const Tempest::Matrix4x4& at);
     bool     move  (const std::string& mod, uint32_t id, const Tempest::Vec3& pos);
     bool     remove(const std::string& mod, uint32_t id);
     void     clear (const std::string& mod);
@@ -40,6 +45,7 @@ class ModEffects final {
       std::string       mod;
       PfxEmitter        pfx;
       LightGroup::Light light;
+      MeshObjects::Mesh view;
       bool              loop = true;
       uint64_t          left = 0;
       };

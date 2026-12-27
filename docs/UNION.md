@@ -34,6 +34,8 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/gamesettings.js` | the settings that a plugin draws itself over an empty page of the options (New Balance: *Ustawienia gry*), as a page of the mod |
 | `mods/union/lib/itemdata.js` | the fields of an item from the scripts, for the items that a plugin makes from the number of an instance |
 | `mods/union/lib/life.js` | the state loop, the interruption by a hit, the danger for the music, the dead bodies: the objects of the original that these hooks need |
+| `mods/union/lib/spells.js` | a step of the mana and the cast of a spell: the oCSpell that these hooks need, and their answer |
+| `mods/union/lib/things.js` | the things that a plugin puts into the world itself (the stone of a troll): the mesh, its matrix, the rays |
 | `mods/union/lib/members.js` | the places of the fields of the classes of the scripts in the objects of the original engine |
 | `mods/union/lib/tab.js` | the tab *Union* in the window of the mods: a tab for every plugin with its state and its settings |
 | `mods/union/lib/menus.js`, `daedalus.js` | the menus that the plugins bring (`.D` with `Parser = Menu`), and the part of Daedalus that they need |
@@ -99,6 +101,8 @@ in the program and leave the function as it is, `Hook_CallPatch`, see `lib/calls
 | `oCAniCtrl_Human::TurnDegrees`, `oCNpc::EV_RobustTrace`, `oCNpc::RbtGotoFollowPosition` | a character of the game turns, walks to a point, walks after another one. A hook that does not call the original holds it there (New Balance: the web of a spider); asked twice a second for each character |
 | `oCNpc::PutInInv` | the hero has taken something from another character, which is in his focus then (New Balance: the skill of hunting) |
 | `oCNpc_States::DoAIState` | the function of a state is called: its begin and its loop, not for the hero (New Balance: the loop of most routines every 500 to 900 ms, `lib/life.js`) |
+| `oCNpc::Fighting` | a character with an enemy, before its next move; when the hook has begun an animation the fight waits for its end (New Balance: a troll throws a stone, `lib/life.js`) |
+| `zCModel::DoAniEvents` | an animation has come to an `*eventTag` that the game does not know (New Balance: `TRO_STONETHROW`) |
 | `oCNpc::Interrupt` | a hit stops what the character does; a hook that does not do the work of the original keeps it going (a special attack) |
 | `oCAIHuman::GetEnemyThreat` | the danger for the music: 0 none, 1 somebody attacks, 2 a fight |
 | `oCSpawnManager::CheckInsertNpc` | the world is set up again (sleep, another world): a dead body goes away, or a hook keeps it |

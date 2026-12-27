@@ -3,12 +3,14 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <map>
 
 #include "game/gametime.h"
 #include "gothic.h"
 #include "world/objects/item.h"
 #include "world/objects/npc.h"
+#include "physics/dynamicworld.h"
 #include "world/waypoint.h"
 #include "world/world.h"
 
@@ -235,6 +237,28 @@ JSValue visuals(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return arr;
   }
 
+/// world.ray(x, y, z, x, y, z): what is first between two places, the mesh of the world or a thing: {x, y, z, nx, ny, nz}, or null
+JSValue ray(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto*  world = Gothic::inst().world();
+  double v[6]  = {};
+  if(world==nullptr || argc<6)
+    return JS_NULL;
+  for(int i=0; i<6; ++i)
+    if(JS_ToFloat64(ctx,&v[i],argv[i])<0 || !std::isfinite(v[i]))
+      return JS_NULL;
+  const auto hit = world->physic()->ray(Tempest::Vec3(float(v[0]),float(v[1]),float(v[2])),Tempest::Vec3(float(v[3]),float(v[4]),float(v[5])));
+  if(!hit.hasCol)
+    return JS_NULL;
+  JSValue r = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx,r,"x", JS_NewFloat64(ctx,hit.v.x));
+  JS_SetPropertyStr(ctx,r,"y", JS_NewFloat64(ctx,hit.v.y));
+  JS_SetPropertyStr(ctx,r,"z", JS_NewFloat64(ctx,hit.v.z));
+  JS_SetPropertyStr(ctx,r,"nx",JS_NewFloat64(ctx,hit.n.x));
+  JS_SetPropertyStr(ctx,r,"ny",JS_NewFloat64(ctx,hit.n.y));
+  JS_SetPropertyStr(ctx,r,"nz",JS_NewFloat64(ctx,hit.n.z));
+  return r;
+  }
+
 }
 
 /// world: the name of the world, the time, the way points
@@ -252,6 +276,7 @@ void game::installWorld(JSContext* ctx) {
   js::fn(ctx,world,"shoot",   shoot,7);
   js::fn(ctx,world,"setHiddenVisuals",setHiddenVisuals,1);
   js::fn(ctx,world,"visuals", visuals,2);
+  js::fn(ctx,world,"ray",     ray,6);
   js::fn(ctx,world,"setFarTicks",setFarTicks,2);
   js::fn(ctx,world,"setLoopTime",setLoopTime,1);
   JS_SetPropertyStr(ctx,global,"world",world);

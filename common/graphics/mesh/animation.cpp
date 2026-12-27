@@ -515,6 +515,10 @@ void Animation::Sequence::processEvent(const zenkit::MdsEventTag& e, Animation::
       ev.timed.push_back(ex);
       break;
       }
+    case zenkit::MdsEventType::UNKNOWN:
+      if(!e.slot.empty())
+        ev.tags.push_back(e.slot);
+      break;
     default:
       break;
     }

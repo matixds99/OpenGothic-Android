@@ -118,8 +118,8 @@ const CALLS = [
     { name: "oCNpc::OnDamage_Events", place: "oCNpc::OnDamage_Events", args: ["damage"], result: "void" },
     { name: "oCNpc::DropUnconscious", place: "oCNpc::DropUnconscious", args: ["float:0", "npc:1"], result: "void" },
     { name: "oCNpc::CreateFallDamage", place: "oCNpc::CreateFallDamage", args: ["float:0"], result: "void" },
-    { name: "oCSpell::Invest", place: "oCSpell::Invest", this: "spell", args: [], result: "int" },
-    { name: "oCSpell::Cast", place: "oCSpell::Cast", this: "spell", args: [], result: "int" },
+    { name: "oCSpell::Invest", place: "oCSpell::Invest", this: "spell", life: true, args: [], result: "int" },
+    { name: "oCSpell::Cast", place: "oCSpell::Cast", this: "spell", life: true, args: [], result: "int" },
     // 0.9.69: small places of the rules. A transformation ends (New Balance: the hero stays where the animal was, the scroll may be used
     // again); a character that is held neither turns nor walks (the web of a spider): 0 for the game when the hooks do not call the
     // original; the hero takes something from a dead body (the skill of hunting: the furs)
@@ -181,6 +181,10 @@ const CALLS = [
     // 0.9.71: the life of the characters (lib/life.js): how often the loop of a state runs, whether a hit stops the one who is hit, the danger
     // for the music, a dead body that stays when the world is set up again and where it lies then
     { name: "oCNpc_States::DoAIState", place: "oCNpc_States::DoAIState", life: true, args: [], result: "int", deep: true, others: true },
+    // 0.9.72: a character in a fight before its next move, and the events of the animations that only a plugin knows (New Balance: a troll
+    // takes a stone and throws it)
+    { name: "oCNpc::Fighting", place: "oCNpc::Fighting", life: true, args: [], result: "int", deep: true, others: true },
+    { name: "zCModel::DoAniEvents", place: "zCModel::DoAniEvents", life: true, args: [], result: "int", deep: true },
     { name: "oCNpc::Interrupt", place: "oCNpc::Interrupt", life: true, args: ["int:0", "int:1"], result: "int", deep: true },
     { name: "oCAIHuman::GetEnemyThreat", place: "oCAIHuman::GetEnemyThreat", life: true, args: [], result: "int" },
     { name: "oCSpawnManager::CheckInsertNpc", place: "oCSpawnManager::CheckInsertNpc", life: true, args: [], result: "int", deep: true },
@@ -270,7 +274,7 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
             s.calls = (s.calls || 0) + 1;
         }
     }
-    const life = createLife({ union, objects, layouts, functions, answers, symbols, textOf, makeText, setText });
+    const life = createLife({ union, objects, layouts, functions, answers, symbols, textOf, makeText, setText, shots, clock });
     let picture = "";                                        // of the loading that runs now
 
     // --- the objects that are made for a call: one for each place and its role, used again in the next call (the same place does not run
@@ -741,7 +745,7 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
         return 0;
     }
     const PERC_DAMAGE = 8;                                   // PERC_ASSESSDAMAGE
-    const STATES = "oCNpc_States::DoAIState";
+    const STATES = "oCNpc_States::DoAIState", FIGHTS = "oCNpc::Fighting";
     function fromPlaceOf(s, self, args, original) {
         if (!s.on || running.has(s) || running.size >= DEEPEST || (needsCharacter(s) && !isCharacter(self))) return undefined;
         // while a world is being loaded there is no hero yet, and this hook asks him (it would be turned off after its faults)
@@ -750,6 +754,15 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
             if (far(self)) return undefined;
             const known = life.rhythm(self, args, depth === 0 && spent >= BUDGET);
             if (known !== null) return known;
+        }
+        if (s.name === FIGHTS) {
+            const time = clock();
+            if (far(self) || life.rests(self, time) || spent >= BUDGET && depth === 0) { ++skipped; return undefined; }
+            const before = trace.list, asked = trace.list = [];
+            let r;
+            try { r = timed(s, () => askPlace(s, self, args, original)); } finally { trace.list = before; }
+            life.fought(self, time, asked.filter(([at]) => at !== s.address).length);
+            return r;
         }
         if (canWait(s) && far(self)) { ++skipped; return undefined; }
         // the same for a small place that the scripts call for the whole world at once (60 overlays after the loading took more than a
@@ -821,10 +834,10 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
             const selfPtr = isCharacter(self) ? paint(self) : 0;
             // who is around a character that looks for its next enemy
             if (s.result === "npc") painted.push(...objects.listAround(selfPtr, SENSES, true, LOOKS_AT));
-            const thisPtr = s.life === true ? life.self(s.name, self, selfPtr, args) : thisOf(s, self, selfPtr, args, ptrOf, backs);
+            const made = thisOf(s, self, selfPtr, args, ptrOf, backs), thisPtr = s.life === true ? life.self(s.name, self, made, args) : made;
             if (thisPtr === 0) return undefined;
             const kinds = s.args.map(a => a.split(":"));
-            const values = s.args.map(a => argument(a, s.address, self, selfPtr, args, ptrOf, backs));
+            const values = [...s.args.map(a => argument(a, s.address, self, selfPtr, args, ptrOf, backs)), ...(s.life === true ? life.values(s.name) : [])];
             const all = [thisPtr, ...values];
             // the original of the place: the same objects, the numbers may be others
             const free = kind => kind === "int" || kind === "float";
@@ -873,7 +886,7 @@ function createHooks({ symbols = null, shots = null, union, gothic, objects, vie
             let r;
             try {
                 const own = () => { if (!call.ran) { call.ran = true; call.result = run(all) >>> 0; } return call.result; };
-                r = s.life === true ? life.around(s.name, self, selfPtr, args, own, () => callOf(s, thisPtr, values)) : s.moves === true ? objects.posting(selfPtr, posted, () => callOf(s, thisPtr, values)) : s.this === "anictrl" ? objects.animated([selfPtr, ...values.filter((v, i) => kinds[i][0] === "npc")], () => callOf(s, thisPtr, values)) : s.often === true && objects.inMessage ? objects.inMessage(() => callOf(s, thisPtr, values)) : callOf(s, thisPtr, values);
+                r = s.life === true ? life.around(s.name, self, selfPtr, args, own, () => callOf(s, thisPtr, values), thisPtr) : s.moves === true ? objects.posting(selfPtr, posted, () => callOf(s, thisPtr, values)) : s.this === "anictrl" ? objects.animated([selfPtr, ...values.filter((v, i) => kinds[i][0] === "npc")], () => callOf(s, thisPtr, values)) : s.often === true && objects.inMessage ? objects.inMessage(() => callOf(s, thisPtr, values)) : callOf(s, thisPtr, values);
             } finally {
                 hit = outerHit;
                 pending = before;

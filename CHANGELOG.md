@@ -5,6 +5,20 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.72: czary przy New Balance i trolle rzucające kamieniami
+
+Potrzebne jest nowe APK. Sprawdzone w testach i na wtyczce New Balance poza grą, w grze jeszcze nie.
+
+- **Nikt nie mógł rzucić czaru** (`oCSpell::Invest`, `oCSpell::Cast`): boss mag stał i nic nie robił, bohater miał to samo. Haki New Balance
+  same wykonują całą pracę czaru, a nasz obiekt czaru nie miał efektu, więc od razu się poddawały i gra słyszała „brak many”. Teraz obiekt
+  jest pełny, a odpowiedź haka trafia do gry (`lib/spells.js`). Czary ładowane biorą tyle many na krok, ile chce wtyczka.
+- **Trolle rzucają kamieniami** (`Fighting`, `DoAniEvents`): z ponad 8 metrów troll bierze zamach, a kamień leci łukiem, rani, odbija się od
+  ziemi i się toczy. Lot, trafienie i obrażenia liczy sama wtyczka, gra tylko pokazuje kamień (`lib/things.js`, `lib/life.js`).
+- **Czego przy trollu brakuje:** kamienia nie widać w ręce przed rzutem, a rzut goblinem to na razie sama animacja.
+- **Nowe dla modów:** `effects.mesh`, `effects.place`, `world.ray` i miejsca `oCNpc::Fighting` oraz `zCModel::DoAniEvents`.
+- **Zostawione:** `zCEventManager::OnMessage`. Blokada poleceń trwa tam przez kilka etapów jednej sekwencji, a przerwana sekwencja zostawiłaby
+  postać zamrożoną.
+
 ### 0.9.71: stany SI i życie postaci
 
 Potrzebne jest nowe APK: w C++ doszło pięć miejsc, które pytają haki. Cała obsługa jest w JavaScripcie (`lib/life.js`). Sprawdzone w testach i na

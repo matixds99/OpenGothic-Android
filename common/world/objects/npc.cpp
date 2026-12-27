@@ -98,6 +98,10 @@ static Scripting::Place beamToPlace          ("oCNpc::BeamTo",          "text");
 static Scripting::Place equipBestWeaponPlace ("oCNpc::EquipBestWeapon", "int");
 // the function of a state: {-1: its begin, 0: its loop; the time of the world, ms; the function}
 static Scripting::Place doAiStatePlace       ("oCNpc_States::DoAIState","int,int,int");
+// a character with an enemy, before its next move: 0, a hook has begun something else (an animation of its own), the fight waits for it
+static Scripting::Place fightingPlace        ("oCNpc::Fighting",        "npc");
+// an event of an animation that the game does not know (*eventTag with the name of a plugin)
+static Scripting::Place aniEventPlace        ("zCModel::DoAniEvents",   "text");
 // a hit stops what the character does
 static Scripting::Place interruptPlace       ("oCNpc::Interrupt",       "int,int");
 // a dead body when the world is set up again: 0 = it stays (the first place), 0 = it stays where it lies (the second one)
@@ -2345,6 +2349,15 @@ bool Npc::implAttack(uint64_t dt) {
     return true;
     }
 
+  if(fightingPlace.isWrapped() && !isInAir() && bs!=BS_LIE && faiWaitTime<owner.tickCount()) {
+    if(fightingPlace(*this,{currentTarget},[] { return 1; })==0) {
+      implFaiWait(visual.pose().animationTotalTime());
+      return true;
+      }
+    if(currentTarget==nullptr || isDown())
+      return false;
+    }
+
   if(!fghAlgo.hasInstructions())
     return false;
 
@@ -3583,6 +3596,9 @@ void Npc::tickAnimationTags() {
     commitDamage();
   implSetFightMode(ev);
   tickTimedEvt(ev);
+  if(aniEventPlace.isWrapped())
+    for(auto& i:ev.tags)
+      aniEventPlace(*this,{i},[] { return 1; });
   }
 
 void Npc::tickModelSpeed() {
@@ -4899,7 +4915,8 @@ int32_t Npc::investSpell() {
   auto*         active = currentSpellCast!=size_t(-1) ? invent.getItem(currentSpellCast) : nullptr;
   const int32_t spell  = active!=nullptr ? active->spellId() : 0;
   const int32_t level  = int32_t(castLevel)>=int32_t(CS_Invest_0) ? int32_t(castLevel)-int32_t(CS_Invest_0)+1 : 1;
-  return spellInvestPlace(*this,{spell,currentTarget,level,manaInvested},[&] {
+  return spellInvestPlace(*this,{spell,currentTarget,level,manaInvested},[&](const std::vector<Scripting::Place::Arg>& a) {
+    manaInvested = Scripting::Place::intOf(a,3,manaInvested);     // a plugin may give more mana in one step
     return owner.script().invokeMana(*this,currentTarget,manaInvested);
     });
   }

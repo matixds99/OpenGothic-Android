@@ -1022,6 +1022,26 @@ index 0462c4a..4ea667e 100644
  
  				    std::vector<std::shared_ptr<Texture>> lightmap_textures {};
  				    lightmap_textures.resize(texture_count);
+diff --git a/src/ModelScript.cc b/src/ModelScript.cc
+index 71907dd..a6b554d 100644
+--- a/src/ModelScript.cc
++++ b/src/ModelScript.cc
+@@ -84,6 +84,7 @@ namespace zenkit {
+ 
+ 			if (auto tp = event_types.find(type); tp == event_types.end()) {
+ 				evt.type = MdsEventType::UNKNOWN;
++				evt.slot = type; // the name of an event of a plugin
+ 				ZKLOGW("ModelScript", "Unexpected value for MdsEventType: \"%s\"", type.c_str());
+ 			} else {
+ 				evt.type = tp->second;
+@@ -303,6 +304,7 @@ namespace zenkit {
+ 				    auto event_type = c->read_line(false);
+ 				    if (auto tp = event_types.find(event_type); tp == event_types.end()) {
+ 					    event.type = MdsEventType::UNKNOWN;
++					    event.slot = event_type; // the name of an event of a plugin
+ 					    ZKLOGW("ModelScript", "Unexpected value for MdsEventType: \"%s\"", event_type.c_str());
+ 				    } else {
+ 					    event.type = tp->second;
 diff --git a/src/SaveGame.cc b/src/SaveGame.cc
 index 7327e5a..84cd37b 100644
 --- a/src/SaveGame.cc
