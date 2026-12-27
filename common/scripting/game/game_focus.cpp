@@ -70,6 +70,7 @@ JSValue get(JSContext* ctx, JSValueConst, int, JSValueConst*) {
     put(ctx,o,"hasKey",   key!=size_t(-1) && pl->inventory().itemCount(key)>0);
     put(ctx,o,"empty",    i.isContainer() && i.inventory().isEmpty());
     put(ctx,o,"scheme",   std::string(i.schemeName()));
+    put(ctx,o,"plain",    i.isOpenPlain());
     }
   return o;
   }
@@ -150,18 +151,20 @@ JSValue listOf(JSContext* ctx, World& world, const std::vector<Taken>& all) {
 
 /// focus.loot({items: true, npcs: true, containers: true}): the player takes at once what he looks at: the thing, all from a body, all
 /// from an open chest (or one that he has the key for). Returns [{instance, name, count}] or null when there is nothing for it: then the
-/// thing is to be used as always. A chest that does something when it is opened is not looted this way.
+/// thing is to be used as always. A chest that triggers something when it is opened is not looted this way, one with a function of the scripts
+/// only with `functions: true`: the function runs then, as when it is opened.
 JSValue loot(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto* world = Gothic::inst().world();
   auto* pl    = Gothic::inst().player();
   auto  f     = focused();
   if(world==nullptr || pl==nullptr || !f || Gothic::inst().isPause() || Gothic::inst().isInDialog() || pl->isDown() || pl->interactive()!=nullptr)
     return JS_NULL;
-  bool items = true, npcs = true, containers = true;
+  bool items = true, npcs = true, containers = true, functions = false;
   if(argc>0 && JS_IsObject(argv[0])) {
     js::getBool(ctx,argv[0],"items",     items);
     js::getBool(ctx,argv[0],"npcs",      npcs);
     js::getBool(ctx,argv[0],"containers",containers);
+    js::getBool(ctx,argv[0],"functions", functions);
     }
 
   std::vector<Taken> all;
@@ -183,8 +186,10 @@ JSValue loot(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     }
   else if(f.interactive!=nullptr) {
     auto& chest = *f.interactive;
-    if(!containers || !chest.isContainer() || !chest.isOpenForLoot(*pl))
+    if(!containers || !chest.isContainer() || !chest.isOpenForLoot(*pl,functions))
       return JS_NULL;
+    // it may put something into the chest, as when it is opened
+    chest.callOpenFunction(*pl);
     for(auto it=chest.inventory().iterator(Inventory::T_Inventory); it.isValid(); ++it)
       all.push_back({it->clsId(),it.count(),std::string(it->displayName())});
     for(auto& t:all)

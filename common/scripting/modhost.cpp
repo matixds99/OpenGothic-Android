@@ -688,6 +688,15 @@ const InventoryOptions& ModHost::inventoryOptions() const {
   return vanilla;
   }
 
+const InventorySize& ModHost::inventorySize() const {
+  static const InventorySize vanilla;
+  for(const auto& m:list) {
+    if(m->isRunning() && m->inventorySize.active)
+      return m->inventorySize;
+    }
+  return vanilla;
+  }
+
 const GameRules& ModHost::gameRules() const {
   static const GameRules vanilla;
   for(const auto& m:list) {
@@ -779,6 +788,7 @@ void ModHost::release(Mod& mod) {
   mod.combat      = CombatOptions();
   mod.hud         = HudOptions();
   mod.inventory   = InventoryOptions();
+  mod.inventorySize = InventorySize();
   mod.rules       = GameRules();
   mod.buttons.clear();
   if(!mod.hideVisuals.empty()) {

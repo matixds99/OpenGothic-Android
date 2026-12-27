@@ -154,6 +154,7 @@ class Mod final {
     CombatOptions                              combat;                 // combat.configure(...)
     HudOptions                                 hud;                    // hud.configure(...)
     InventoryOptions                           inventory;              // inventory.configure(...)
+    InventorySize                              inventorySize;          // inventory.layout(...)
     GameRules                                  rules;                  // rules.configure(...)
     std::map<std::string,JSValue>              externals;              // scripts.define(...), the names in lower case
     std::map<std::string,int>                  externalErrors;
@@ -279,6 +280,8 @@ class ModHost final {
     const HudOptions& hudOptions() const;
     /// The categories of the inventory of the first running mod with inventory.configure
     const InventoryOptions& inventoryOptions() const;
+    /// The size of its windows of the first running mod with inventory.layout
+    const InventorySize&    inventorySize() const;
     /// The rules of the first running mod with rules.configure, the vanilla ones without such a mod
     const GameRules& gameRules() const;
     /// The running mod that answers for this function of the scripts of the game, nullptr without one

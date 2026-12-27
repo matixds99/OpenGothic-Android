@@ -39,6 +39,7 @@ const { quickLoops } = require("./lib/looptime.js");
 const { createHotkeys } = require("./lib/hotkeys.js");
 const { createLocks, lockScript } = require("./lib/locks.js");
 const { createRhythm, SHORTEST } = require("./lib/rhythm.js");
+const { createInventorySize } = require("./lib/inventorysize.js");
 const { combinationOf } = require("./lib/keynames.js");
 const { createWindows } = require("./lib/windows.js");
 const { createMenuPage } = require("./lib/menupage.js");
@@ -1064,6 +1065,14 @@ if (typeof menu !== "undefined") {
     });
     menu.page("plugins", "Pluginy", { view: l => { if (l !== language) { language = l; if (bags !== null) bags.apply(); } return pages.view(l); }, change: pages.change });
 
+    // the size of the inventory on a touch screen (lib/inventorysize.js), a game without inventory.layout has no such page. It is one of the
+    // categories of "Ustawienia gry" of the plugin below, in a game without them it is a page of its own
+    const bagSize = typeof inventory === "undefined" || typeof inventory.layout !== "function" ? null : createInventorySize({
+        layout: size => inventory.layout(size), value: settingOf,
+        set: values => { for (const [key, v] of Object.entries(values)) setSetting(`UNION.${key}`, v); }
+    });
+    const sized = bagSize !== null && bagSize.apply();
+
     // the settings that a plugin draws itself over an empty page of the options (New Balance: "Ustawienia gry")
     const drawer = plugins.map(p => isOff(p.name) || p.state === "unneeded" ? null : createGameSettings({
         plugin: p.name,
@@ -1073,13 +1082,13 @@ if (typeof menu !== "undefined") {
             return id !== undefined ? settings()[id] : union.setting ? union.setting(section, key) : null;
         },
         set: (section, key, value) => setSetting(`${section}.${key}`, value),
-        restart: () => GothicJS.restart(),
+        restart: () => GothicJS.restart(), own: sized ? [{ id: "size", after: "1", ...bagSize }] : [],
         keep: { get: () => storage.get("game settings texts", {}), set: texts => { storage.set("game settings texts", texts); storage.save(); } }
     })).find(s => s !== null);
     if (drawer !== undefined) {
         menu.page("game settings", "Ustawienia moda", { view: drawer.view, change: drawer.change, replaces: drawer.page });
         events.on("world:change", drawer.learn);
-    }
+    } else if (sized) menu.page("inventory", "Ekwipunek", { view: bagSize.view, change: bagSize.change });
 }
 
 if (typeof ui !== "undefined") {

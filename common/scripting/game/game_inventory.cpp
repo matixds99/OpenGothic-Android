@@ -209,6 +209,38 @@ JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return JS_UNDEFINED;
   }
 
+/// inventory.layout({columns: 3, rows: 6, slot: 1, info: 1, infoHeight: 1, text: 1}): the size of the windows on a touch screen, null: as the
+/// game has them. false: this program has no touch screen
+JSValue layout(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+#ifdef OPENGOTHIC_TOUCH_UI
+  auto& size = js::mod(ctx).inventorySize;
+  size = InventorySize();
+  if(argc<1 || !JS_IsObject(argv[0]))
+    return JS_TRUE;
+  const auto num = [&](const char* key, double normal, double min, double max) {
+    JSValue v = JS_GetPropertyStr(ctx,argv[0],key);
+    double  d = normal;
+    if(!JS_IsNumber(v) || JS_ToFloat64(ctx,&d,v)!=0 || d!=d)
+      d = normal;
+    JS_FreeValue(ctx,v);
+    return std::clamp(d,min,max);
+    };
+  InventorySize n;
+  n.columns    = int(num("columns",n.columns,3,6));
+  n.rows       = int(num("rows",   n.rows,   3,8));
+  n.slot       = float(num("slot",      1,0.5,2));
+  n.info       = float(num("info",      1,0.3,1));
+  n.infoHeight = float(num("infoHeight",1,0.5,1.5));
+  n.text       = float(num("text",      1,0.5,1.6));
+  n.active     = !(n==InventorySize());
+  size = n;
+  return JS_TRUE;
+#else
+  (void)ctx; (void)argc; (void)argv;
+  return JS_FALSE;
+#endif
+  }
+
 /// inventory.list(id, [instances]): what is in a category that has a list of its own
 JSValue list(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   if(argc>1)
@@ -493,6 +525,7 @@ void game::installInventory(JSContext* ctx) {
   JSValue global = JS_GetGlobalObject(ctx);
   JSValue o      = JS_NewObject(ctx);
   js::fn(ctx,o,"configure",configure,1);
+  js::fn(ctx,o,"layout"   ,layout,1);
   js::fn(ctx,o,"list",     list,     2);
   js::fn(ctx,o,"marks",    marks,    1);
   js::fn(ctx,o,"icons",    iconsOf,  1);

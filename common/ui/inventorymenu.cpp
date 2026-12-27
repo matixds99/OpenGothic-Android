@@ -185,9 +185,6 @@ InventoryMenu::InventoryMenu(const KeyCodec& key)
   if(invMaxColumns>0)
     columsCount = size_t(invMaxColumns); else
     columsCount = 5;
-#ifdef OPENGOTHIC_TOUCH_UI
-  columsCount = TouchColumns;
-#endif
 
   setFocusPolicy(NoFocus);
   setCursorShape(HiddenCursor);
@@ -400,7 +397,7 @@ void InventoryMenu::processMove(KeyEvent& e) {
 void InventoryMenu::moveLeft(bool usePage) {
   auto& sel = activePageSel();
 
-  if(usePage && sel.sel%columsCount==0 && page>0)
+  if(usePage && sel.sel%columns()==0 && page>0)
     page--;
   else if(sel.sel>0)
     sel.sel--;
@@ -411,7 +408,7 @@ void InventoryMenu::moveRight(bool usePage) {
   auto&        sel    = activePageSel();
   const size_t pCount = pagesCount();
 
-  if(usePage && ((sel.sel+1u)%columsCount==0 || sel.sel+1u==pg.size() || pg.size()==0) && page+1u<pCount)
+  if(usePage && ((sel.sel+1u)%columns()==0 || sel.sel+1u==pg.size() || pg.size()==0) && page+1u<pCount)
     page++;
   else if(sel.sel+1<pg.size())
     sel.sel++;
@@ -420,8 +417,8 @@ void InventoryMenu::moveRight(bool usePage) {
 void InventoryMenu::moveUp() {
   auto& sel = activePageSel();
 
-  if(sel.sel>=columsCount)
-    sel.sel -= columsCount;
+  if(sel.sel>=columns())
+    sel.sel -= columns();
   else
     moveLeft(false);
   }
@@ -430,8 +427,8 @@ void InventoryMenu::moveDown() {
   auto& pg  = activePage();
   auto& sel = activePageSel();
 
-  if(sel.sel+columsCount<pg.size())
-    sel.sel += columsCount;
+  if(sel.sel+columns()<pg.size())
+    sel.sel += columns();
   else
     moveRight(false);
   }
@@ -576,9 +573,17 @@ void InventoryMenu::mouseWheelEvent(MouseEvent &e) {
   adjustScroll();
   }
 
+size_t InventoryMenu::columns() const {
+#ifdef OPENGOTHIC_TOUCH_UI
+  return size_t(mobileTabs().size.columns);
+#else
+  return columsCount;
+#endif
+  }
+
 size_t InventoryMenu::rowsCount() const {
 #ifdef OPENGOTHIC_TOUCH_UI
-  return size_t(Mobile::InventoryLayout::Rows);
+  return size_t(mobileTabs().size.rows);
 #else
   int iy=30+34+70;
   return size_t((h()-iy-infoHeight()-20)/slotSize().h);
@@ -619,7 +624,7 @@ float InventoryMenu::touchUnit() const {
   }
 
 float InventoryMenu::touchTextScale() const {
-  return 1.3f*Gothic::interfaceScale(this);
+  return 1.3f*Gothic::interfaceScale(this)*mobileTabs().size.text;
   }
 
 Mobile::InventoryLayout InventoryMenu::touchLayout() const {
@@ -763,7 +768,7 @@ void InventoryMenu::adjustScrollRows() {
   auto& page = activePage();
   auto& sel  = activePageSel();
   sel.sel = std::min(sel.sel, std::max<size_t>(page.size(),1)-1);
-  while(sel.sel<sel.scroll*columsCount) {
+  while(sel.sel<sel.scroll*columns()) {
     if(sel.scroll<=1){
       sel.scroll=0;
       return;
@@ -772,7 +777,7 @@ void InventoryMenu::adjustScrollRows() {
     }
 
   const size_t hcount=rowsCount();
-  while(sel.sel>=(sel.scroll+hcount)*columsCount) {
+  while(sel.sel>=(sel.scroll+hcount)*columns()) {
     sel.scroll+=1;
     }
   }
@@ -790,7 +795,7 @@ void InventoryMenu::drawAll(Painter &p, Npc &player, DrawPass pass) {
   if(state==State::LockPicking)
     return;
 
-  const int wcount = int(columsCount);
+  const int wcount = int(columns());
   const int hcount = int(rowsCount());
 
   if(chest!=nullptr){
@@ -1207,7 +1212,7 @@ bool InventoryMenu::touchHit(float px, float py, uint8_t& list, int& column, int
     if(!r.contains(px,py))
       continue;
     list   = i;
-    column = std::min(int((px-r.x)/lay.side),Mobile::InventoryLayout::Columns-1);
+    column = std::min(int((px-r.x)/lay.side),lay.columns-1);
     row    = int((py-r.y+pageLocal[i].scrollPx)/lay.side);   // of the whole list
     return true;
     }
@@ -1227,7 +1232,7 @@ void InventoryMenu::mobileTap(float px, float py) {
   PageLocal* local    = &pageLocal[list];
   page = list==1 ? (pageOth ? 1 : 0) : 0;
 
-  const size_t id = size_t(row)*TouchColumns+size_t(column);
+  const size_t id = size_t(row)*columns()+size_t(column);
   if(selected==nullptr || id>=selected->size())
     return;
   local->sel = id;
@@ -1244,7 +1249,7 @@ InventoryMenu::PageLocal* InventoryMenu::touchList(float px, float py, const Pag
   }
 
 float InventoryMenu::touchMaxScroll(const Page& list) const {
-  const size_t rows = (list.size()+TouchColumns-1)/TouchColumns;
+  const size_t rows = (list.size()+columns()-1)/columns();
   const size_t view = rowsCount();
   return rows>view ? float(rows-view)*float(slotSize().h) : 0.f;
   }
@@ -1288,8 +1293,8 @@ void InventoryMenu::mobileTouch(float x, float y, int phase) {
   local.scroll   = size_t(local.scrollPx/side);
 
   // The selected item stays on the screen, so the buttons never act on a hidden one
-  const size_t first = local.scroll*TouchColumns;
-  const size_t last  = (local.scroll+rowsCount())*TouchColumns;
+  const size_t first = local.scroll*columns();
+  const size_t last  = (local.scroll+rowsCount())*columns();
   if(local.sel<first)
     local.sel = first; else
   if(local.sel>=last)
@@ -1303,7 +1308,7 @@ void InventoryMenu::drawAllTouch(Painter& p, Npc& player, DrawPass pass) {
     return;
 
   const auto lay   = touchLayout();
-  const int  wcount = int(columsCount);
+  const int  wcount = int(columns());
   const int  hcount = int(rowsCount());
 
   auto list = [&](const Page& inv, const PageLocal& sel, size_t index) {
@@ -1343,7 +1348,7 @@ void InventoryMenu::drawAllTouch(Painter& p, Npc& player, DrawPass pass) {
     if(Scripting::ModHost::inst().inventoryOptions().tips && hasSelectedItem()) {
       const size_t index = pageOth!=nullptr && page==0 ? 0 : 1;
       const auto&  local = pageLocal[index];
-      const int    row   = int(local.sel/TouchColumns), col = int(local.sel%TouchColumns);
+      const int    row   = int(local.sel/columns()), col = int(local.sel%columns());
       const float  y0    = lay.list[index].y+float(row)*lay.side-local.scrollPx;
       if(y0>=lay.list[index].y-lay.side*0.5f && y0<lay.list[index].y+lay.list[index].h-lay.side*0.5f)
         drawTip(p,*activePage().get(local.sel),int(lay.list[index].x+float(col)*lay.side),int(y0));
@@ -1368,7 +1373,7 @@ void InventoryMenu::drawTouchHeader(Painter& p, std::string_view title, const Mo
 
 /// Arrows over the lists, when there are items out of sight
 void InventoryMenu::drawScrollHints(Painter& p, const Page& inv, const PageLocal& sel, const Mobile::Rect& r) {
-  const float side = r.w/float(Mobile::InventoryLayout::Columns);
+  const float side = r.w/float(columns());
   const float a    = side*0.14f;
   const float cx   = r.x+r.w/2;
 
@@ -1435,6 +1440,14 @@ void InventoryMenu::drawInfoTouch(Painter& p) {
         if(const auto d = compareRow(item,worn,i); d.value!=0)
           need += f.textSize(deltaText(d)).w;
         fits = need<=avail;
+        }
+      if(mobileTabs().size.active && fits) {
+        // a mod may make the window lower: the title and all the rows are over the buttons
+        int lines = 0;
+        for(size_t i=0; i<Item::MAX_UI_ROWS; ++i)
+          lines += item.uiText(i).empty() ? 0 : 1;
+        const int pix = f.pixelSize();
+        fits = int(H*0.05f)+t.pixelSize()*(worn!=nullptr ? 2 : 1)+lines*(pix+pix/3)<=int(lay.use.y-H*0.038f)-y;
         }
       if(fits)
         break;
@@ -1823,6 +1836,7 @@ bool InventoryMenu::typeKey(KeyEvent& e) {
 #ifdef OPENGOTHIC_TOUCH_UI
 Mobile::InventoryTabs InventoryMenu::mobileTabs() const {
   Mobile::InventoryTabs t;
+  t.size = Scripting::ModHost::inst().inventorySize();
   if(!modActive())
     return t;
   const auto& o = Scripting::ModHost::inst().inventoryOptions();

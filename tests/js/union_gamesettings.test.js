@@ -4,11 +4,11 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { createGameSettings } = require("../../mods/union/lib/gamesettings.js");
 
-function make(scripts, kept = {}) {
+function make(scripts, kept = {}, own) {
     const values = new Map(), state = { kept, restarted: 0, values };
     state.page = createGameSettings({
         plugin: "UNION_ABI.DLL", text: name => scripts[name] || null, value: (s, k) => values.has(`${s}.${k}`) ? values.get(`${s}.${k}`) : null,
-        set: (s, k, v) => values.set(`${s}.${k}`, v), restart: () => ++state.restarted, keep: { get: () => state.kept, set: t => { state.kept = t; } }
+        set: (s, k, v) => values.set(`${s}.${k}`, v), restart: () => ++state.restarted, own, keep: { get: () => state.kept, set: t => { state.kept = t; } }
     });
     return state;
 }
@@ -59,4 +59,18 @@ test("game settings: before a game is loaded there are the names of the last tim
 
 test("game settings: a plugin without an own window has no page", () => {
     assert.equal(createGameSettings({ plugin: "OTHER.DLL", text: () => null, value: () => null, set() { }, restart() { }, keep: { get: () => ({}), set() { } } }), null);
+});
+
+test("game settings: a page of the mod stands among the categories", () => {
+    const got = [], own = [{ id: "size", after: "1", title: l => l === "pl" ? "Rozmiar" : "Size", view: () => ({ title: "Rozmiar", rows: [{ id: "columns", type: "choice", value: 0, items: ["3", "4"] }] }), change: (id, v) => got.push([id, v]) }];
+    const all = { ...SCRIPTS, RX_MENU_CAT_1: "Ekwipunek", RX_MENU_TITLE_STR_INV_ITEM_NEW: "Nowe rzeczy" };
+    const s = make(all, {}, own);
+    assert.deepEqual(s.page.view("pl").rows.map(r => r.label), ["Interfejs", "Ekwipunek", "Rozmiar", "Gniew Beliara"]);
+    assert.deepEqual(make(SCRIPTS, {}, own).page.view("en").rows.map(r => r.label), ["Interfejs", "Gniew Beliara", "Size"], "at the end without that category");
+    s.page.change("open size");
+    assert.deepEqual([s.page.view("pl").title, s.page.view("pl").back], ["Rozmiar", true]);
+    s.page.change("columns", 1);
+    assert.deepEqual(got, [["columns", 1]]);
+    s.page.change("back");
+    assert.deepEqual(s.page.view("pl").rows.map(r => r.id), ["open 0", "open 1", "open size", "open 4"], "used at once, nothing to restart");
 });

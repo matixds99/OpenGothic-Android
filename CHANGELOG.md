@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.93: przycisk ZBIERZ, rozmiar ekwipunku
+
+**Potrzebny nowy APK i zip.** Na starszym APK ZBIERZ otwiera skrzynię zwykłą akcją, a ustawień rozmiaru nie ma. Sprawdzone w testach
+i na 483 840 układach okna, w grze jeszcze nie.
+
+- **ZBIERZ** (Union_QuickLoot): gra odmawiała po cichu przy skrzyniach z własną funkcją skryptu, wyzwalaczem albo kluczem. Skrzynia z funkcją
+  oddaje teraz rzeczy od razu, a funkcja działa jak przy otwarciu. Przy pozostałych przycisk używa skrzyni zwykłą akcją. Powód jest w logu (`[loot]`).
+- **Rozmiar ekwipunku:** *Ustawienia gry → Rozmiar ekwipunku*, obok Rozgrywki. Kolumny (3–6), wiersze (3–8), wielkość kratek, szerokość
+  i wysokość opisu, wielkość napisów, przywrócenie domyślnych. Działa od razu. W grze bez tych ustawień jest osobna strona *Ekwipunek*.
+- **Dla modów:** `inventory.layout(...)`, `focus.loot({functions: true})`, pole `plain` w `focus.get()`. Bez Uniona okno wygląda jak wcześniej.
+
 ### 0.9.92: mniej pracy wtyczek na klatkę, krzyk trafionych przez wtyczkę
 
 **Wystarczy zip** (na APK z 0.9.91; na starszym nie działają zamki skrzyń). Sprawdzone w testach i z prawdziwą `UNION_ABI.DLL` w udawanym

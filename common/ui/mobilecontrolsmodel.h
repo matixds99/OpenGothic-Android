@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "scripting/inventoryoptions.h"
+
 /// Touch controls state machine. Has no Android/renderer dependencies, so it can be tested on the host.
 namespace Mobile {
 
@@ -110,7 +112,8 @@ struct InventoryTabs {
   int  count  = CategoryCount;
   bool side   = true;     // at the side of the player's list, else a row under the lists
   int  extras = 0;
-  bool operator==(const InventoryTabs& o) const { return count==o.count && side==o.side && extras==o.extras; }
+  Scripting::InventorySize size;      // of the windows, a mod may change it
+  bool operator==(const InventoryTabs& o) const { return count==o.count && side==o.side && extras==o.extras && size==o.size; }
   };
 
 /// Size of the buttons set by default, in percent/100. The layout is designed for it.
@@ -165,9 +168,8 @@ struct Rect {
 
 /// Positions of the inventory screen. Shared by the controls and the inventory widget.
 struct InventoryLayout {
-  static constexpr int Columns = 3;
-  static constexpr int Rows    = 6;
-
+  int   columns = 3;
+  int   rows    = 6;
   float side = 0;                     // size of a slot
   Rect  list[2];                      // slots of the other (chest, trader) and the player's lists
   Rect  header[2];                    // titles of the lists

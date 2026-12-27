@@ -84,7 +84,11 @@ class Interactive : public Vob {
     bool                needToLockpick(const Npc& pl) const;
     /// A chest that can be emptied without opening it: the lock is open (or the player has the key, it is used then), and nothing happens
     /// in the world when it opens
-    bool                isOpenForLoot(Npc& pl);
+    /// (`withFunction`: a function of the scripts may run then, callOpenFunction does it)
+    bool                isOpenForLoot(Npc& pl, bool withFunction=false);
+    void                callOpenFunction(Npc& pl);
+    /// nothing happens in the world when it opens
+    bool                isOpenPlain() const { return triggerTarget.empty() && onStateFunc.empty(); }
 
     Inventory&          inventory();
     void                setSlotItem(MeshObjects::Mesh&& itm, std::string_view slot);
@@ -138,6 +142,7 @@ class Interactive : public Vob {
   private:
     void                setVisual(const zenkit::VirtualObject& vob);
     void                invokeStateFunc(Npc &npc);
+    void                callStateFunc(Npc& npc, int32_t st);
     void                implTick(Pos &p);
     void                implQuitInteract(Pos &p);
     bool                setPos(Npc& npc, const Tempest::Vec3& pos);

@@ -540,10 +540,14 @@ void Interactive::invokeStateFunc(Npc& npc) {
     return;
 
   // TODO: hero only?
-  callOnStateFuncPlace(npc,placeArgs({int32_t(state)}),[&] {
+  callStateFunc(npc,state);
+  }
+
+void Interactive::callStateFunc(Npc& npc, int32_t st) {
+  callOnStateFuncPlace(npc,placeArgs({st}),[&] {
     if(onStateFunc.empty())
       return 0;
-    string_frm func(onStateFunc,"_S",state);
+    string_frm func(onStateFunc,"_S",int(st));
     auto& sc = npc.world().script();
     sc.useInteractive(npc.handlePtr(), func);
     if(npc.isPlayer())
@@ -626,10 +630,15 @@ bool Interactive::needToLockpick(const Npc& pl) const {
   return !(pickLockStr.empty() || isLockCracked);
   }
 
-bool Interactive::isOpenForLoot(Npc& pl) {
-  if(!isContainer() || !triggerTarget.empty() || !onStateFunc.empty() || needToLockpick(pl))
+bool Interactive::isOpenForLoot(Npc& pl, bool withFunction) {
+  if(!isContainer() || !triggerTarget.empty() || (!onStateFunc.empty() && !withFunction) || needToLockpick(pl))
     return false;
   return checkUseConditions(pl);
+  }
+
+void Interactive::callOpenFunction(Npc& pl) {
+  if(!onStateFunc.empty())
+    callStateFunc(pl,1);
   }
 
 void Interactive::setPickLockProgress(uint32_t count) {

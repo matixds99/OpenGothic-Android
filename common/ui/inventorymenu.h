@@ -177,7 +177,6 @@ class InventoryMenu : public Tempest::Widget {
     int32_t                   scrollDelta = 0;
 
 #ifdef OPENGOTHIC_TOUCH_UI
-    static constexpr size_t   TouchColumns = 3;
     Tempest::Sprite           touchSlot, touchSelected;
 
     /// Dragging of a list with a finger
@@ -203,6 +202,7 @@ class InventoryMenu : public Tempest::Widget {
     void                      drawInfoTouch(Tempest::Painter& p);
 #endif
 
+    size_t                    columns() const;
     size_t                    rowsCount() const;
 
     Tempest::Size             slotSize() const;

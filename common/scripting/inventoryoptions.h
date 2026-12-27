@@ -10,6 +10,18 @@ namespace Scripting {
 
 /// The inventory with the categories of a mod (inventory.configure in JS). The inventory is as before until a running mod
 /// sets `active`. Which category an item is in is asked with the event inventory:category, once for an instance.
+/// inventory.layout(...): the size of the windows of the inventory on a touch screen, `active: false` is the look of the game
+struct InventorySize {
+  bool  active     = false;
+  int   columns    = 3;             // of a list
+  int   rows       = 6;
+  float slot       = 1.f;           // the slots, compared to the ones of the game; they never leave the screen
+  float info       = 1.f;           // the width and the height of the description
+  float infoHeight = 1.f;
+  float text       = 1.f;
+  bool operator==(const InventorySize&) const = default;
+  };
+
 struct InventoryOptions {
   struct Category {
     std::string id, name;                 // the name is in the code page of the game

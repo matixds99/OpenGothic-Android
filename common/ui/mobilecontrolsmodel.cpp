@@ -221,12 +221,24 @@ InventoryLayout Mobile::inventoryLayout(float W, float H, bool twoLists, float g
   InventoryLayout l;
   l.tabs = std::clamp(tabs.count,0,MaxTabs);
   const int  columns = !tabs.side || l.tabs==0 ? 0 : l.tabs>12 ? 2 : 1;   // of the tabs at the side
-  const float cols = float(InventoryLayout::Columns);
-  const float rows = float(InventoryLayout::Rows);
+  const auto& size = tabs.size;
+  l.columns = size.columns;
+  l.rows    = size.rows;
+  const float cols = float(l.columns);
+  const float rows = float(l.rows);
 
   // q is the size of the interface compared to the largest one that fits the screen
   const float q = std::min(1.f,0.766f*gui);
   l.side = std::min(0.128f*H*q,0.095f*W);
+  // a mod may change the size: the lists stay on the screen, and the description next to them has room for its buttons
+  const float leastInfo = float(3+std::clamp(tabs.extras,0,MaxExtras))*(0.07f*H*q+0.008f*W)+0.008f*W+1.f;
+  const float normal    = l.side;
+  if(size.active) {
+    const float tabsAt = columns==2 ? 1.32f : columns==1 ? 1.02f : 0.f;   // in sizes of a slot
+    l.side = std::min({normal*size.slot,0.768f*H/rows,(twoLists ? 0.285f : 0.45f)*W/cols});
+    const float room = twoLists ? (0.876f*W-leastInfo)/(2.f*cols+tabsAt) : (0.882f*W-leastInfo)/(cols+tabsAt);
+    l.side = std::min(l.side,std::max(0.4f*normal,room));
+    }
   const float side   = l.side;
   const float top    = 0.125f*H;
   const float tabW   = columns==2 ? 1.2f*side : columns==1 ? 0.9f*side : 0.f;
@@ -238,13 +250,13 @@ InventoryLayout Mobile::inventoryLayout(float W, float H, bool twoLists, float g
   l.list[0] = {inset,top,cols*side,rows*side};
 
   // close button over the tabs, the title of the player's list ends before it
-  const float closeW = 0.57f*side;
+  const float closeW = 0.57f*(size.active ? normal : side);
   l.close = {columns>0 ? tabsX+(tabW-closeW)/2 : tabsX-closeW,0.046f*H,closeW,closeW};
   l.header[1] = {l.list[1].x,0.053f*H,l.close.x-0.05f*side-l.list[1].x,0.058f*H*q};
   l.header[0] = {l.list[0].x,0.053f*H,cols*side,0.058f*H*q};
 
   const float tabTop    = top+0.042f*H*q;
-  const float tabBottom = top+rows*side-0.042f*H*q;
+  const float tabBottom = top+(size.active ? std::max(rows*side,0.62f*H*q) : rows*side)-0.042f*H*q;
   if(columns==1) {
     const float pitch = (tabBottom-tabTop)/float(std::max(l.tabs,CategoryCount));
     for(int i=0; i<l.tabs; ++i)
@@ -256,14 +268,6 @@ InventoryLayout Mobile::inventoryLayout(float W, float H, bool twoLists, float g
     for(int i=0; i<l.tabs; ++i)
       l.tab[i] = {tabsX+float(i/half)*tabW*0.5f,tabTop+float(i%half)*pitch,tabW*0.48f,pitch*0.94f};
     }
-  else if(l.tabs>0) {
-    // a row under the lists: squares, as large as the place under the lists and the width of the screen let them be
-    const float y    = top+rows*side+0.012f*H;
-    const float size = std::min(H-0.012f*H-y,(W-2*inset)/float(l.tabs));
-    const float x    = (W-size*float(l.tabs))/2;
-    for(int i=0; i<l.tabs; ++i)
-      l.tab[i] = {x+float(i)*size+size*0.03f,y,size*0.94f,size*0.94f};
-    }
 
   const float gap = 0.03f*W;
   const float x0  = twoLists ? l.list[0].x+l.list[0].w+gap : inset;
@@ -271,6 +275,29 @@ InventoryLayout Mobile::inventoryLayout(float W, float H, bool twoLists, float g
   l.info = {x0,top,std::max(0.f,x1-x0),0.5f*H*q};
 
   const float btn = 0.07f*H*q;
+  if(size.active) {
+    // not narrower than its buttons; at the list, or in the middle between two of them
+    const float w = std::max(std::min(l.info.w,leastInfo),l.info.w*size.info);
+    l.info.x += (l.info.w-w)*(twoLists ? 0.5f : 1.f);
+    l.info.w  = w;
+    // the keys of the hotbar are under it
+    const float keys = twoLists ? 0.f : 0.02f*H+0.8f*std::min(w/8.f,side);
+    l.info.h  = std::min(l.info.h*size.infoHeight,0.768f*H-keys);
+    }
+  if(columns==0 && l.tabs>0) {
+    // a row under the lists: squares, as large as the place under the lists and the width of the screen let them be
+    float y = top+rows*side+0.012f*H;
+    float s = std::min(H-0.012f*H-y,(W-2*inset)/float(l.tabs));
+    if(size.active) {
+      const float keys = twoLists ? 0.f : 0.02f*H+0.8f*std::min(l.info.w/8.f,side);
+      y = std::max(y,l.info.y+l.info.h+keys+0.012f*H);
+      s = std::min({H-0.012f*H-y,(W-2*inset)/float(l.tabs),0.1f*H});
+      }
+    const float x = (W-s*float(l.tabs))/2;
+    for(int i=0; i<l.tabs; ++i)
+      l.tab[i] = {x+float(i)*s+s*0.03f,y,s*0.94f,s*0.94f};
+    }
+
   const float by  = l.info.y+l.info.h-0.02f*H*q-btn;
   const float pad = 0.008f*W;
   l.use   = {l.info.x+pad,by,btn,btn};

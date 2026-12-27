@@ -81,8 +81,9 @@ function read(categories) {
 }
 
 /// `text(symbol)` a text of the scripts or null (there are none before a game is loaded), `value(section, key)` a setting or null, `keep` what
-/// stays for the next start: {get(), set(texts)}
-function createGameSettings({ plugin, text, value, set, restart, keep }) {
+/// stays for the next start: {get(), set(texts)}, `own` pages of this mod among the categories, they are used at once:
+/// [{id, after: the category before it, title(language), view(language), change(id, value)}]
+function createGameSettings({ plugin, text, value, set, restart, keep, own = [] }) {
     const menu = MENUS[plugin.toUpperCase()];
     if (menu === undefined) return null;
     const categories = read(menu.categories);
@@ -118,15 +119,25 @@ function createGameSettings({ plugin, text, value, set, restart, keep }) {
         learn();
         const title = known("SETTINGS_TITLE") || t.title;
         const first = changed ? [{ id: "restart", type: "button", label: t.apply, hint: t.applyHint }] : [];
+        const mine = own.find(p => p.id === open);
+        if (mine !== undefined) return { ...mine.view(language), back: true };
         const at = categories.find(c => c.id === open);
         if (at !== undefined) return { title: known(`CAT_${at.id}`) || title, back: true, rows: [...first, ...at.rows.filter(isThere).map(r => rowOf(r, t)).filter(r => r !== null)] };
         if (Object.keys(texts).length === 0) first.push({ id: "", type: "text", label: t.first, hint: t.firstHint });
         const names = { 0: "Interface", 1: "Inventory", 2: "Gameplay", 4: "Beliar", 5: "Gods" };
-        return { title, rows: [...first, ...categories.filter(c => c.rows.some(isThere)).map(c => ({ id: `open ${c.id}`, type: "button", label: known(`CAT_${c.id}`) || names[c.id] || c.id }))] };
+        const button = (id, label) => ({ id: `open ${id}`, type: "button", label });
+        const rows = categories.filter(c => c.rows.some(isThere)).map(c => button(c.id, known(`CAT_${c.id}`) || names[c.id] || c.id));
+        for (const p of own) {
+            const i = rows.findIndex(r => r.id === `open ${p.after}`);
+            rows.splice(i < 0 ? rows.length : i + 1, 0, button(p.id, p.title(language)));
+        }
+        return { title, rows: [...first, ...rows] };
     }
 
     function change(id, now) {
+        const mine = own.find(p => p.id === open);
         if (id === "back") open = "";
+        else if (mine !== undefined) mine.change(id, now);
         else if (id === "restart") { changed = false; restart(); }
         else if (id.startsWith("open ")) open = id.slice(5);
         else if (id.startsWith("set ")) {
