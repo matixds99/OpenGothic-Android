@@ -483,6 +483,9 @@ function cameraOn(on) {
 
 function farTicks(on) {
     if (typeof world !== "undefined" && typeof world.setFarTicks === "function") world.setFarTicks(on ? 4500 : 0, on ? 250 : 0);
+    // The original runs the loop of the state of a character in every frame, the game only every second or so: with the plugins the ones near
+    // the hero think ten times in a second (world.setLoopTime, an older APK has none)
+    if (typeof world !== "undefined" && typeof world.setLoopTime === "function") world.setLoopTime(on ? 100 : 0);
 }
 
 function start() {

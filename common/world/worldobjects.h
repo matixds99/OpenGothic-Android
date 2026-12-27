@@ -34,6 +34,9 @@ class WorldObjects final {
     /// all the time that has gone by (0: every frame, as without mods)
     static float    farRange;
     static uint64_t farStep;
+    /// world.setLoopTime(ms) of a mod: how often the loop of a state (ZS_..._Loop) of a character near the player runs while it has nothing
+    /// else to do. The original engine runs it in every frame. 0: at the time of its perceptions (a second and more), as without mods
+    static uint64_t loopStep;
 
     enum SearchFlg : uint8_t {
       NoFlg         = 0,

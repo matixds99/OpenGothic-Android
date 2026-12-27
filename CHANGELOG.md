@@ -5,6 +5,23 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.67: opisy w statystykach, walka i rutyny postaci
+
+Wymaga nowego APK (miejsca walki, czas pętli stanów i odczyt pliku tłumaczeń są w C++, reszta to JavaScript). Sprawdzone w testach i na
+wtyczce New Balance poza grą, w grze jeszcze nie.
+
+- **Brakujące opisy i nagłówki w statystykach.** Wtyczka bierze je ze swojego pliku `System/AB_Translation.lbr`. Widziała, że plik jest, ale
+  gra go nie dawała, więc tabela opisów była pusta. Teraz go dostaje. Porównywanie tekstów z tabelą przyspiesza jedna funkcja emulatora.
+- **Opisy nie wchodzą na ramkę.** Kolumna opisów przesuwa się w stronę wartości, a bardzo długie napisy są mniejsze (`lib/textfit.js`).
+  Komunikaty jeden pod drugim ("Nowy wpis w dzienniku!" i temat) nie nachodzą już na siebie.
+- **Wybór ruchu w walce** (`oCNpc::FindNextFightAction`): wtyczka może zmienić ruch przeciwnika, np. mniej się zasłania na wyższym poziomie
+  trudności albo atakuje, gdy stoisz tyłem.
+- **Kombinacje ciosów** (`oCNpc::FightAttackMelee`): serie bossów New Balance i chwiejna walka pijanych. Wtyczka podaje kolejne ciosy, gra je
+  wykonuje.
+- **Rutyny:** pętla stanu postaci w pobliżu bohatera (`ZS_..._Loop`) działa z wtyczkami 10 razy na sekundę, a nie raz na sekundę lub rzadziej.
+  W oryginale działa w każdej klatce. Ustawia to `world.setLoopTime`, bez Uniona nic się nie zmienia.
+- Postać, która nie może dojść do łóżka czy ławki, pytała wtyczki w każdej próbie (ok. 70 ms na sekundę). Teraz najwyżej raz na sekundę.
+
 ### 0.9.66: komunikaty na ekranie i widoczne statystyki
 
 Zip wystarcza na statystyki i na większość komunikatów. Komunikaty w trakcie rozmowy wymagają nowego APK. Sprawdzone w testach i na wtyczce

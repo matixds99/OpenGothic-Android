@@ -19,6 +19,7 @@ SITES = {
     "oCNpc::AssessPlayer_S": "", "oCNpc::AssessBody_S": "", "oCNpc::IsInFightFocus": "",
     "oCAIArrow::SetupAIVob": "", "oCAIArrow::CanThisCollideWith": "", "oCAIArrow::ReportCollisionToAI": "", "oCVisualFX::CanThisCollideWith": "",
     "oCNpc::GetNextEnemy": "",
+    "oCNpc::FindNextFightAction": "", "oCNpc::FightAttackMelee": "",
     "oCAniCtrl_Human::CanParade": "", "oCAniCtrl_Human::StartParadeEffects": "",
     "oCNpc::Equip": "", "oCNpc::EquipArmor": "", "oCNpc::EquipWeapon": "", "oCNpc::EquipFarWeapon": "", "oCNpc::UnequipItem": "",
     "oCNpc::AddItemEffects": "", "oCNpc::RemoveItemEffects": "", "oCNpc::ChangeAttribute": "",
@@ -51,7 +52,7 @@ CALLS = {"G2": {"oCNpc::AssessPlayer_S": 0x75E13D, "oCNpc::AssessEnemy_S": 0x75E
 OBJECTS = {
     "zCEventMessage": "subType", "oCMsgWeapon": "targetMode ani", "oCMsgAttack": "combo target hitAni",
     "oCMsgMagic": "what level manaInvested target activeSpell", "oCMsgConversation": "text name target ani",
-    "oCMsgMovement": "targetName targetVob targetMode", "oCMsgManipulate": "name slot targetVob flag",
+    "oCMsgMovement": "targetName targetVob targetMode ani", "oCMsgState": "function", "oCMsgManipulate": "name slot targetVob flag",
     "oCSpell": "spellCaster spellCasterNpc spellTarget spellTargetNpc manaInvested spellLevel spellStatus spellID spellEnabled",
     "oSDamageDescriptor": "dwFieldsValid pVobAttacker pNpcAttacker pItemWeapon nSpellID nSpellLevel enuModeDamage enuModeWeapon aryDamage fDamageTotal fDamageMultiplier bDamageDontKill fDamageReal fDamageEffective",
     "oCInfo": "name pd told instance listChoices", "Tpd": "npc nr important description trade permanent", "oCInfoChoice": "Text Function",

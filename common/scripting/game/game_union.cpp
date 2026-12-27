@@ -213,11 +213,11 @@ void game::setupUnion(ModHost& host) {
     return at.empty() ? 0 : std::filesystem::is_directory(at,ec) ? 2 : 1;
     };
 
-  // the settings and the texts of a modification that the plugins read (System\\Gothic.ini, _work\\data\\scripts\\ab_version.txt), nothing else
-  // of the folder
+  // the settings and the texts of a modification that the plugins read (System\\Gothic.ini, _work\\data\\scripts\\ab_version.txt, the
+  // translations System\\AB_Translation.lbr), nothing else of the folder
   host.unionFile = [locate](const std::string& path, std::string& out) {
     const auto n = upper(path);
-    if((!n.ends_with(".INI") && !n.ends_with(".TXT")) || !(n.starts_with("SYSTEM\\") || n.starts_with("_WORK\\") || n.starts_with("DATA\\")))
+    if((!n.ends_with(".INI") && !n.ends_with(".TXT") && !n.ends_with(".LBR")) || !(n.starts_with("SYSTEM\\") || n.starts_with("_WORK\\") || n.starts_with("DATA\\")))
       return false;
     std::vector<std::string> parts;
     for(size_t at=0; at<=path.size();) {

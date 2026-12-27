@@ -61,6 +61,7 @@ WorldObjects::SearchOpt::SearchOpt(float rangeMin, float rangeMax, float azi, Ta
 
 float    WorldObjects::farRange = 0.f;
 uint64_t WorldObjects::farStep  = 0;
+uint64_t WorldObjects::loopStep = 0;
 
 WorldObjects::WorldObjects(World& owner):owner(owner){
   npcNear.reserve(512);

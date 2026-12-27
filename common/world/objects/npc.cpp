@@ -4502,6 +4502,8 @@ void Npc::tickRoutine() {
     // the rats of the ship in CoM stood still for minutes. Near the player and without a target they are called every frame, as there.
     if(aiPolicy==NpcProcessPolicy::AiNormal && currentTarget==nullptr && isAmbientAnimalState())
       aiState.loopNextTime = owner.tickCount();
+    else if(aiPolicy==NpcProcessPolicy::AiNormal && WorldObjects::loopStep>0 && !isPlayer())
+      aiState.loopNextTime = std::min(aiState.loopNextTime,owner.tickCount()+WorldObjects::loopStep);
 
     // The character that warns the player about the weapon (ZS_AssessFighter) waits for the perception of the removed weapon. The perception
     // is lost when the player puts the weapon away before the state has started, and 5 seconds later the character attacks. Here the state asks

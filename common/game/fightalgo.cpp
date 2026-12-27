@@ -11,6 +11,8 @@
 #include "serialize.h"
 
 static Scripting::Place fightRangePlace("oCNpc::GetFightRange","npc,int,int");
+static Scripting::Place nextFightActionPlace("oCNpc::FindNextFightAction","npc");
+static Scripting::Place fightAttackPlace("oCNpc::FightAttackMelee","npc,int");
 
 // According to Gothic1 scripts:
 // W  - Weapon Range (FIGHT_RANGE_FIST * 3)
@@ -222,10 +224,21 @@ bool FightAlgo::hasInstructions() const {
   }
 
 bool FightAlgo::fetchInstructions(Npc &npc, Npc &tg, GameScript& owner) {
-  fillQueue(npc,tg,owner);
-  if(queueId==zenkit::FightAiMove::NOP)
+  using zenkit::FightAiMove;
+  // a mod may give another move, and its own steps for it: 4 bits for each Action, 0 when the game has made them
+  queueId = FightAiMove(nextFightActionPlace(npc,{&tg},[&] { fillQueue(npc,tg,owner); return int32_t(queueId); }));
+  if(queueId==FightAiMove::NOP)
     return false;
-  nextFromQueue(npc,tg,owner);
+  const auto own = uint32_t(fightAttackPlace(npc,{&tg,int32_t(queueId)},[&](const std::vector<Scripting::Place::Arg>& a) {
+    queueId = FightAiMove(Scripting::Place::intOf(a,1,int32_t(queueId)));
+    nextFromQueue(npc,tg,owner);
+    return 0;
+    }));
+  if(own!=0) {
+    for(int i=0; i<MV_MAX; ++i)
+      tr[i] = Action((own>>(4*i))&0xF);
+    queueId = FightAiMove::NOP;
+    }
   return true;
   }
 

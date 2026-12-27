@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -138,7 +139,7 @@ class Vm final {
     void          setupWindows3();
     int32_t       scan(const std::string& text, const std::string& format, ptr32_t args);
     void          setupStreams();
-    void          searchInHost(ptr32_t core, uint32_t size);
+    void          searchInHost(ptr32_t core, uint32_t size, ptr32_t compareText);
     void          addTo(ptr32_t array, const std::vector<uint32_t>& values);
     void          bind(const char* name, uint32_t bytes, std::function<uint32_t(X86Cpu&)> fn);
     std::vector<Patch> changes(const std::vector<uint8_t>& before) const;
@@ -166,6 +167,7 @@ class Vm final {
     std::unordered_map<std::string,Import>  windows;
     std::unordered_map<uint32_t,File>       files;
     uint32_t                                nextFile  = 0x5000;
+    std::set<std::string>                   notGiven;          ///< files that a plugin has asked for and does not get, for the log
     uint32_t                                nextHandle= 0x100;
     uint32_t                                lastError = 0;
     uint32_t                                tlsNext   = 0;

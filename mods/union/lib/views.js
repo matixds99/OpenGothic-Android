@@ -6,6 +6,7 @@ const VIRTUAL = 8192;
 const FONT = "FONT_OLD_10_WHITE.TGA";
 const WHITE = 0xFFFFFFFF;
 const MARGIN = 230, LEAST = 0.5;         // of a window: where a text begins that would leave it at the left, and how small it may be for that
+const { labels, lines } = require("./textfit.js");
 const BLEND_ADD = 3;                    // zRND_ALPHA_FUNC_ADD
 
 /// `textures` is {of(name): address, name(address)}, the pictures as objects of the engine. `text` reads a zSTRING, `makeText(address, text)` makes one, `display` is the object `screen` of the game
@@ -145,7 +146,7 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
     function blitText(ptr) {
         const v = state(ptr), p = place(ptr), now = Date.now();
         v.texts = v.texts.filter(t => t.until === 0 || t.until > now);
-        for (const t of v.texts)
+        for (const t of lines(labels(v.texts, p), p, t => display.textSize(t.text, t.font).height))
             items.push({ text: t.text, font: t.font, x: p.x + t.x * p.width / VIRTUAL, y: p.y + t.y * p.height / VIRTUAL, color: t.color, ...(t.scale !== 1 ? { scale: t.scale } : {}) });
     }
 
@@ -171,6 +172,8 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         return { width: Math.round(s.width * VIRTUAL / Math.max(1, p.width)), height: Math.round(s.height * VIRTUAL / Math.max(1, p.height)) };
     }
 
+    /// the last text whose width a plugin has asked for: it is about to put it at a place that depends on it
+    let measured = null;
     function print(ptr, x, y, string, { until = 0, color = null } = {}) {
         if (string === "") return;
         const v = state(ptr), s = x === null || y === null ? textSize(ptr, string) : null;
@@ -179,12 +182,13 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         // The letters of this game grow with the screen, the ones of the original do not: a text that a plugin puts before a column (its end is where
         // the plugin wants it) would begin outside of the window. It is smaller then, and ends at the same place
         let scale = 1;
+        const own = measured !== null && measured.string === string ? { x, y, width: measured.width, height: measured.height } : undefined;
         if (x < 0) {
             const w = s || textSize(ptr, string), end = x + w.width, p = place(ptr);
             const fits = (end - MARGIN) / Math.max(1, w.width);
             if (p.width < VIRTUAL * 0.95 && fits >= LEAST && fits < 1) { scale = fits; x = MARGIN; y += w.height * (1 - fits) / 2; }
         }
-        v.texts.push({ x, y, text: string, font: fontOf(ptr), color: color === null ? union.u32(ptr + view.fontTint) : color, until, scale });
+        v.texts.push({ x, y, text: string, font: fontOf(ptr), color: color === null ? union.u32(ptr + view.fontTint) : color, until, scale, own });
         if (v.texts.length > 1024) v.texts.shift();
     }
 
@@ -268,7 +272,7 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         fn("getFontName", 1, (self, result) => { makeText(result, fontOf(self)); return result; });
         fn("setFontColor", 1, (self, color) => { set(self, "fontTint", union.u32(color)); });
         fn("fontY", 0, self => textSize(self, "A").height);
-        fn("fontSize", 1, (self, string) => textSize(self, text(string)).width);
+        fn("fontSize", 1, (self, string) => { const t = text(string), s = textSize(self, t); measured = { string: t, ...s }; return s.width; });
 
         fn("print", 3, (self, x, y, s) => print(self, x | 0, y | 0, text(s)));
         fn("printCX", 2, (self, y, s) => print(self, null, y | 0, text(s)));

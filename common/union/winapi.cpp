@@ -106,10 +106,15 @@ uint32_t Vm::openFile(const std::string& path, bool write) {
       p = p.substr(root.size());
     while(p.starts_with(".\\"))
       p.erase(0,2);
-    if(p.empty() || p.find("..")!=std::string::npos || p.find(':')!=std::string::npos || p[0]=='\\' || !readFile || !readFile(p,f.data)) {
+    // a program of Gothic runs in the folder System (kindOf): "AB_Translation.lbr" is System\\AB_Translation.lbr
+    if(p.empty() || p.find("..")!=std::string::npos || p.find(':')!=std::string::npos || p[0]=='\\' || !readFile ||
+       (!readFile(p,f.data) && !readFile("System\\"+p,f.data))) {
       // a modification only looks whether its archives are there; what is in them is not given, they are too large
       const auto end = upper(p.size()<4 ? p : p.substr(p.size()-4));
-      if((end!=".VDF" && end!=".MOD") || kindOf(path)!=1)
+      const bool there = kindOf(path)==1;
+      if(there && end!=".VDF" && end!=".MOD" && log && notGiven.insert(upper(p)).second)
+        log("a plugin reads "+p+", which the game does not give to the plugins");
+      if((end!=".VDF" && end!=".MOD") || !there)
         return 0;
       }
     }

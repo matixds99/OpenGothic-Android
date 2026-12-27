@@ -36,6 +36,8 @@ const { entryOf } = require("./calls.js");
 /// item of that arrow and the zCCollisionReport of its hit. "place:N" a zVEC3 of the three numbers from N on. `others`: not for the hero.
 /// `result` "npc": the hooks give a character, the game gets its number. `gives`: the original gives the character at this place of the
 /// arguments. `deep`: the characters are painted whole, with their AIVAR.
+/// `again`: a character that does not get to its mob (somebody stands in the way) tries it in every frame: the hooks are asked once in
+/// AGAIN_MS for the same two, then the last answer holds. The hero always asks
 /// `parts`: the functions of the engine that do the work of the place in the original, which OpenGothic does at once: a hook that calls one
 /// of them for the same objects (EquipArmor of a plugin that calls EquipItem itself) lets the game do it. `must`: OpenGothic keeps what the
 /// place changes (the slots, the effects of the items) outside of the memory of the plugins, so a hook cannot do it there itself: the game
@@ -69,6 +71,11 @@ const CALLS = [
     { name: "oCSpawnManager::SummonNpc", place: "oCSpawnManager::SummonNpc", this: "spawnManager", args: ["int:0", "place:1", "float:4"], result: "void", gives: 5, deep: true },
     // the hooks give the character, the game gets its number
     { name: "oCNpc::GetNextEnemy", place: "oCNpc::GetNextEnemy", args: [], result: "npc", deep: true },
+    // 0.9.67: how the characters fight. The original looks for the next move in the table of the fights (FAI, C_FightAI: the numbers of the
+    // moves are the same here), then a move becomes messages of the attack. `moves`: a hook that posts the messages itself (the combos of the
+    // bosses of New Balance) gives them to the game as its steps (stepsOf)
+    { name: "oCNpc::FindNextFightAction", place: "oCNpc::FindNextFightAction", args: [], result: "int", deep: true, others: true },
+    { name: "oCNpc::FightAttackMelee", place: "oCNpc::FightAttackMelee", args: ["int:1"], result: "int", deep: true, others: true, moves: true },
     { name: "oCNpc::Equip", place: "oCNpc::Equip", args: ["item:0"], result: "void", parts: ["oCNpc::EquipItem", "oCNpc::UnequipItem"] },
     { name: "oCNpc::EquipArmor", place: "oCNpc::EquipArmor", args: ["item:0"], result: "void", parts: ["oCNpc::EquipItem"] },
     { name: "oCNpc::EquipWeapon", place: "oCNpc::EquipWeapon", args: ["item:0"], result: "void", parts: ["oCNpc::EquipItem"] },
@@ -137,8 +144,8 @@ const CALLS = [
     { name: "oCGame::CloseLoadscreen", place: "oCGame::CloseLoadscreen", this: "game", args: [], result: "void" },
     // 0.9.39: the mobs (the tables of alchemy and of runes, the chests, the locks): the mob is `this`, the character that uses it the
     // argument; the game gives the mob in its first 12 arguments (mobOf)
-    { name: "oCMobInter::CanInteractWith", place: "oCMobInter::CanInteractWith", this: "mob", args: ["self"], result: "bool" },
-    { name: "oCMobInter::StartInteraction", place: "oCMobInter::StartInteraction", this: "mob", args: ["self"], result: "void" },
+    { name: "oCMobInter::CanInteractWith", place: "oCMobInter::CanInteractWith", this: "mob", args: ["self"], result: "bool", again: true },
+    { name: "oCMobInter::StartInteraction", place: "oCMobInter::StartInteraction", this: "mob", args: ["self"], result: "void", again: true },
     { name: "oCMobInter::StopInteraction", place: "oCMobInter::StopInteraction", this: "mob", args: ["self"], result: "void", must: true },
     { name: "oCMobInter::CallOnStateFunc", place: "oCMobInter::CallOnStateFunc", this: "mob", args: ["self", "int:12"], result: "void" },
     { name: "oCMobInter::CanChangeState", place: "oCMobInter::CanChangeState", this: "mob", args: ["self", "int:12", "int:13"], result: "bool" },
@@ -205,6 +212,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
     const OWN_MS = 2000;                                     // the same for a question about the character alone (IsMonster)
     const OFTEN_MS = 1000;                                   // a place that comes often: the same character asks the hooks so often
     const BUDGET = 3;                                        // ms of a frame for the questions, the scripts and the places that come often
+    const AGAIN_MS = 1000, tried = new Map();                // a place that a character tries again and again -> the last answer
     const answered = new Map();                              // a question -> the answer
     const lastOften = new Map();                             // a place that comes often and a character -> when the hooks let the game do it
     // the original engine runs the AI only of the characters near the hero (the spawn manager takes the others out of the world at
@@ -507,6 +515,18 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
 
     const isCharacter = c => c !== null && typeof c === "object" && c.valid !== false;
 
+    /// The messages that a hook has posted for a character in its place, as the steps of the game (FightAlgo::Action, 4 bits for each, the
+    /// first one in the lowest bits; it has 6 of them). A hook that has posted nothing and has not called the original does not want a blow
+    /// now (it has done something else: the spells of a boss): the character waits a moment
+    const STEPS = 6, NOTHING = 10, STEP = { forward: 4, left: 5, right: 6, run: 4, parade: 9, strafeL: 7, strafeR: 8, strafes: 15, back: 3, wait: 11 };
+    let toldMoves = 0;
+    function stepsOf(self, posted) {
+        if (posted.length === 0) return NOTHING;
+        const steps = posted.flatMap(m => m === "strafeL" || m === "strafeR" ? [STEP[m], STEP.strafes] : [STEP[m]]).slice(0, STEPS);
+        if (toldMoves < 30) { ++toldMoves; log(`[fight] a plugin gives ${self.name || self.instance} the blows ${posted.join(", ")}`); }
+        return steps.reduce((sum, v, i) => sum | v << i * 4, 0);
+    }
+
     /// oCNpc::GetFightRange, a place of the game itself: how far a blow of the character reaches. The game adds FIGHT_RANGE_BASE of both
     /// characters; the original counts to the box of the target, and a plugin may change the ranges of a character (objects.reachOf)
     let reaching = false;
@@ -670,6 +690,12 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
         // the same for a small place that the scripts call for the whole world at once (60 overlays after the loading took more than a
         // second: every character that the plugins see for the first time has to be made by them)
         if (s.near && isCharacter(self) && self.isPlayer !== true && (far(self) || spent >= BUDGET)) { ++skipped; return undefined; }
+        let again = null;
+        if (s.again === true && isCharacter(self) && self.isPlayer !== true) {
+            again = `${s.address} ${self.serial === undefined ? self.id : self.serial} ${args[0]} ${args[1]} ${args[8]} ${args[2]}`;
+            const last = tried.get(again);
+            if (last !== undefined && clock() - last.at < AGAIN_MS) { ++skipped; return s.result === "void" ? undefined : last.r; }
+        }
         let question = null;
         if (s.question) {
             // of an arrow and a spell also the name and the target: the same two may meet with another one
@@ -693,6 +719,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             original = (...a) => { letGame = true; return game(...a); };
         }
         const r = timed(s, () => askPlace(s, self, args, original));
+        if (again !== null) { if (tried.size > 512) tried.clear(); tried.set(again, { r, at: clock() }); }
         if (question !== null && r !== undefined) answered.set(question, { r, at: clock() });
         if (often !== null) { if (letGame) lastOften.set(often, clock()); else lastOften.delete(often); }
         return r;
@@ -774,11 +801,11 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             // the player talks to a character: the hook of oCNpc::CanBeTalkedTo has that character, it is told when it says no
             const talk = s.name === "oCNpc::CanBeTalkedTo" && isCharacter(self);
             const tell = ((s.parts !== undefined || s.must === true || s.name === "oCNpc::CanUse" || s.this === "mob") && isCharacter(self) && self.isPlayer === true || talk) && (s.told || 0) < (s.this === "mob" ? 40 : 12);
-            const traceBefore = trace.list;
+            const traceBefore = trace.list, posted = [];
             if (tell) trace.list = [];
             let r;
             try {
-                r = s.this === "anictrl" ? objects.animated([selfPtr, ...values], () => callOf(s, thisPtr, values)) : s.often === true && objects.inMessage ? objects.inMessage(() => callOf(s, thisPtr, values)) : callOf(s, thisPtr, values);
+                r = s.moves === true ? objects.posting(selfPtr, posted, () => callOf(s, thisPtr, values)) : s.this === "anictrl" ? objects.animated([selfPtr, ...values], () => callOf(s, thisPtr, values)) : s.often === true && objects.inMessage ? objects.inMessage(() => callOf(s, thisPtr, values)) : callOf(s, thisPtr, values);
             } finally {
                 pending = before;
                 if (tell) {
@@ -812,6 +839,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             // game plays its own, and its result tells whether the message is over
             if (newBlow && !call.ran && objects.begun && objects.begun() === began) return REFUSED;
             if (s.often && !call.ran) { call.ran = true; call.result = run(all) >>> 0; return call.result | 0; }
+            if (s.moves === true) return call.ran ? 0 : stepsOf(self, posted);
             if (s.gives !== undefined) return 1;
             if (s.result === "npc") return objects.numberOf(objects.character(r >>> 0));
             if (s.result === "void") return call.ran ? call.result | 0 : 0;

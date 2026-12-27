@@ -349,7 +349,8 @@ ptr32_t Vm::loadModule(const std::string& name, const std::string& file, Plugin&
     if(n=="SHW32.DLL") {
       // it writes a dynamic_cast for the types of the engine into the C library of the plugin: ours compares the names
       m->exports["?DefineCRTVersion@CUnion@UnionCore@@QAEXIIII@Z"] = importOf("HOST","DefineCRTVersion");
-      searchInHost(p.base,p.size);
+      const auto compare = m->exports.find("?Compare@CStringA@Common@@QBEIPBD@Z");
+      searchInHost(p.base,p.size,compare==m->exports.end() ? 0 : compare->second);
       }
     modules.push_back(std::move(m));
     if(p.entry!=0 && call(p.entry,0,0,{p.base,1,0},LoadBudget)==0)
@@ -588,9 +589,9 @@ std::string Vm::callers() const {
 
 /// The core makes a list of all addresses in the code of the exe and looks through it, or through all bytes, for every hook that
 /// a plugin places. That is a long time in an interpreter: the host goes to the next place of these loops that matters, where
-/// the code of the core goes on. The loops are found by their bytes: they are the same in the versions of the core, but not at the same
+/// the code of the core goes on. `compareText`: CStringA::Compare(char const*), 0 without it. The loops are found by their bytes: they are the same in the versions of the core, but not at the same
 /// place (1.0m has them 0x1500 further). A version with other loops works as it is, only slower.
-void Vm::searchInHost(ptr32_t core, uint32_t size) {
+void Vm::searchInHost(ptr32_t core, uint32_t size, ptr32_t compareText) {
   using C = X86Cpu;
   std::vector<uint8_t> all(std::min<uint32_t>(size,0x100000));      // the code is at the begin
   if(all.empty() || !mem.isMapped(core,uint32_t(all.size())))
@@ -716,6 +717,38 @@ void Vm::searchInHost(ptr32_t core, uint32_t size) {
     mem.write<uint32_t>(ebp-0x14,left);
     c.s.r[C::EDI] = one;
     });
+  // CStringA::Compare(char const*), the whole function: 1 when the texts are the same. A plugin with its texts in a table asks it for each of
+  // them (New Balance: 1400 texts, a million times at the start). push ebp; ... call strcmp
+  ++wanted;
+  static constexpr uint8_t compare[] = {0x55, 0x8B,0xEC, 0x8B,0x41,0x0C, 0x8B,0x55,0x08, 0x85,0xC0, 0x75,0x12, 0x80,0x3A,0x00, 0x75,0x09, 0xB8,1,0,0,0, 0x5D, 0xC2,4,0,
+                                        0x85,0xC0, 0x74,0x1B, 0x85,0xD2, 0x74,0x17, 0x8B,0x49,0x08, 0x52, 0x51, 0xFF,0x15};
+  const uint32_t cmp = compareText-core;
+  if(cmp<all.size() && all.size()-cmp>=sizeof(compare) && std::equal(std::begin(compare),std::end(compare),all.begin()+cmp)) {
+    ++found;
+    const uint8_t trap[3] = {0x0F,0x0B,0x90};
+    mem.copyIn(core+cmp,trap,sizeof(trap));
+    cpu.traps[core+cmp] = [this](C& c) {
+      ptr32_t&       esp  = c.s.r[C::ESP];
+      const ptr32_t  back = mem.read<uint32_t>(esp), text = mem.read<uint32_t>(esp+4);
+      const uint32_t size = mem.read<uint32_t>(c.s.r[C::ECX]+0xC);
+      uint32_t       same = 0;
+      if(text!=0) {
+        same = 1;
+        const ptr32_t own = size!=0 ? mem.read<uint32_t>(c.s.r[C::ECX]+8) : 0;
+        for(uint32_t i=0; ; ++i) {
+          const uint8_t x = own!=0 ? mem.read<uint8_t>(own+i) : 0, y = mem.read<uint8_t>(text+i);
+          if(x!=y)
+            same = 0;
+          if(x!=y || x==0)
+            break;
+          }
+        }
+      c.s.r[C::EAX] = same;
+      c.s.eip       = back;
+      esp += 8;
+      };
+    }
+
   // A class of letters of a std::regex: a call for each of the 256 letters. mov eax,[ebp+0xC]; push eax; push esi;
   // mov ecx,ebx; call isctype; test al,al; je; cmp [edi+0x18],0; the one of wchar_t looks the same and calls another isctype
   ++wanted;

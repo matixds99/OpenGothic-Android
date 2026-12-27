@@ -39,6 +39,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     const speeds = new Map();                                // address of a character -> the speed of its animations that the game has
     let speedOf = () => { }, toldSpeeds = 0;
     let begun = 0;                                           // how many animations the hooks of the messages have begun: none, and the hook has refused the work
+    let posts = null;                                        // {ptr, list}: what a hook posts for the character of its place
+    let aniName = () => "";                                  // the name of an animation by its number
     let blowOf = () => -1;                                   // the number of the animation of a blow
     let inMessage = false;                                   // a hook of a message of the AI runs (message(), lib/hooks.js)
     let animated = (ptrs, fn) => fn(), listAround = () => [];
@@ -754,6 +756,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             withNumbers(self);
             return u32(at + place + mode * 4) | 0;
         };
+        aniName = number => names[(number | 0) - 1] || "";
         answer("zCModel::GetAniFromAniID", "", (self, number) => {
             const name = names[(number | 0) - 1];
             if (name === undefined) return 0;
@@ -768,6 +771,11 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("zCModel::IsAniActive", "", (self, ani) => {
             const c = character(owners.get(self)), name = aniNames.get(ani);
             return bool(name !== undefined && c && c.animation && (c.animation() || []).some(a => String(a[0]).toUpperCase() === name));
+        });
+        // oCAniCtrl_Human::IsWalking: goes, runs or sneaks forward. The code of the original looks through the animations of the model
+        answer("oCAniCtrl_Human::IsWalking", "", self => {
+            const c = character(u32(self + fields.oCAniCtrl_Human.npc));
+            return bool(c && c.animation && (c.animation() || []).some(a => /^(S_|T_.*_2_)\w*(RUN|WALK|SNEAK)[LR]$/.test(String(a[0]).toUpperCase())));
         });
         // The animations that a character plays now, in its model as the original engine has them (oCAniCtrl_Human::IsParadeRunning looks
         // through them), and the frame of each: when a plugin asks for the model, and new before a hook of an oCAniCtrl_Human (`animated`)
@@ -851,8 +859,19 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("zCVob::GetEM", "", self => { if (!managers.has(self)) { const em = make("zCEventManager", 0x80); managers.set(self, em); hosts.set(em, self); } return managers.get(self); });
         // a message of a plugin for a character: the game plays the animation of EV_PLAYANI, it has its own AI for the others
         const layouts = LAYOUTS[gothic], SAY = layouts.oCMsgConversation, EV_PLAYANI = 1;
+        // the messages of a fight, which a hook posts in the place of oCNpc::FightAttackMelee
+        const BLOWS = ["forward", "left", "right", "run"], EV_PARADE = 5, EV_STRAFE = 13, EV_DODGE = 15, EV_WAIT = 1;
+        const moveOf = (ptr, message) => {
+            const kind = u32(message), sub = u32(message + layouts.zCEventMessage.subType) & 0xFFFF;
+            if (kind === layouts.oCMsgAttack.vtable) return BLOWS[sub] || (sub === EV_PARADE ? "parade" : undefined);
+            if (layouts.oCMsgState !== undefined && kind === layouts.oCMsgState.vtable) return sub === EV_WAIT ? "wait" : undefined;
+            if (kind !== layouts.oCMsgMovement.vtable) return undefined;
+            if (sub === EV_STRAFE) return /STRAFER$/.test(aniName(u32(message + layouts.oCMsgMovement.ani))) ? "strafeR" : "strafeL";
+            return sub === EV_DODGE ? "back" : undefined;
+        };
         answer("zCEventManager::OnMessage", "", (self, message) => {
-            const c = character(hosts.get(self));
+            const host = hosts.get(self), c = character(host);
+            if (message !== 0 && posts !== null && host === posts.ptr) { const m = moveOf(host, message); if (m !== undefined) posts.list.push(m); }
             if (message === 0 || !c || !c.play || c.valid === false || u32(message) !== SAY.vtable) return 0;
             if ((u32(message + layouts.zCEventMessage.subType) & 0xFFFF) !== EV_PLAYANI) return 0;
             const name = textOf(message + SAY.name);
@@ -1314,7 +1333,9 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, animated: (ptrs, fn) => animated(ptrs, fn), begun: () => begun, speedOf: self => speedOf(self),
         /// the hooks have stopped: the normal speed for everybody
         normalSpeeds() { for (const ptr of speeds.keys()) { const c = who.get(ptr); try { if (c !== undefined && c.valid !== false) c.setModelSpeed(1); } catch (e) { } } speeds.clear(); },
-        blowOf: (self, kind) => blowOf(self, kind), inMessage: fn => { const outer = inMessage; inMessage = true; try { return fn(); } finally { inMessage = outer; } }, trafo: N.trafoObjToWorld,
+        blowOf: (self, kind) => blowOf(self, kind),
+        posting: (ptr, list, fn) => { const outer = posts; posts = { ptr, list }; try { return fn(); } finally { posts = outer; } },
+         inMessage: fn => { const outer = inMessage; inMessage = true; try { return fn(); } finally { inMessage = outer; } }, trafo: N.trafoObjToWorld,
         /// the item as it was made, for another thing of the same kind: the fields that the class of a plugin adds after the ones of the
         /// engine (New Balance: this arrow has exploded already)
         freshItem(item) {
