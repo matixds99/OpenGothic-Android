@@ -12,9 +12,7 @@ const AIV_SUMMONED = 91;                // aivar of a summoned creature: RX_SUMM
 const NOT_COMMANDED = /^(WISP_DETECTOR|NIXDOG|PET_JINA|HERO_TOTEM_VOB)/;    // they follow the hero, the commands are not for them
 const PATIENCE = 300;                   // ms that a plugin has for a command before the button does it itself
 const CALL_AGAIN = 30, CALL_SOONER = 15;        // s between two calls of the creatures, the second one with the talent of the necromancer
-// ms: how long the step is awaited (the end of the blow before it does not let it begin), how long it lasts at least when the app does not
-// say what the hero plays, how long the button of the blow is down; how often a blow that has not begun is pressed again
-const COMBO = { wait: 1200, step: 80, press: 100, tries: 4 };
+const COMBO = { step: 1000, press: 100 };        // ms: how long the step to the left is held before the blow, how long the button of the blow is down
 const NEAR = 600, PLACE = 180;          // cm: a creature that has come, how far from the hero it is put
 const LEAST = 520, TEXT_PART = 0.5;     // of 8192: the least height of a row for a finger, how much of it the letters take
 
@@ -74,9 +72,8 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
     }
     const kindsOf = kind => AMMO[kind].kinds.map(([item, constant]) => ({ item, type: variable(constant), count: hero().itemCount(item) })).filter(k => k.type !== null);
 
-    /// The combo: one press of the button is one step to the left and a blow out of it. The order matters: a blow that begins in the step is
-    /// the one of a running hero, a step pressed after the blow (or with it) comes too late. So the step is held until the hero makes it,
-    /// then the blow is pressed until it begins, then both are let go. A press while it runs is remembered: one more after it.
+    /// The combo, as the player does it by hand: the step to the left is held for a second, the blow is pressed while it is held, then both are
+    /// let go. One press of the button is one of it; a press while it runs is remembered: one more after it.
     const armed = h => alive(h) && h.weaponState >= 1 && h.weaponState <= 3;
     /// what the hero plays, null: an older app does not say
     const plays = () => { const h = hero(); return typeof h.animation === "function" ? h.animation().map(l => String(l[0]).toUpperCase()) : null; };
@@ -85,25 +82,19 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
         combo = null; since = Infinity;
         hold("stepLeft", false); hold("action", false);
     }
-    function startCombo() { combo = { phase: "step", at: 0, frames: 0, tries: 0, again: false }; hold("stepLeft", true); }
+    function startCombo() { combo = { blow: false, at: 0, frames: 0, again: false }; hold("stepLeft", true); }
     function runCombo(dt) {
         if (combo === null) return;
         if (!armed(hero())) { endCombo(); return; }
-        const c = combo, now = plays(), seen = what => now !== null && now.some(n => n.includes(what)), go = phase => { c.phase = phase; c.at = 0; c.frames = 0; };
-        c.at += dt; ++c.frames;
-        if (c.phase === "step") {
-            // two frames: the game reads the controls between them
-            const ready = now === null ? c.at >= COMBO.step : seen("STRAFE") || c.at >= COMBO.wait;
-            if (c.frames >= 2 && ready) { c.from = now; go("blow"); hold("action", true); }
-        } else if (c.phase === "blow") {
-            const begun = seen("ATTACK");
-            if (!begun && c.at < COMBO.press || c.frames < 2) return;
-            if (!begun && now !== null && ++c.tries < COMBO.tries) { go("up"); hold("action", false); return; }
-            if (now !== null) note(`the combo: ${(c.from || []).join("+")} -> ${now.join("+")}${c.tries > 0 ? `, the blow was pressed ${c.tries + (begun ? 1 : 0)} times` : ""}`);
-            const again = c.again;
-            endCombo();
-            if (again) startCombo();
-        } else if (c.frames >= 2) { go("blow"); hold("action", true); }
+        const c = combo;
+        c.at += dt;
+        // two frames: the game reads the controls between them
+        if (++c.frames < 2 || c.at < (c.blow ? COMBO.press : COMBO.step)) return;
+        if (!c.blow) { c.blow = true; c.at = c.frames = 0; c.from = plays(); hold("action", true); return; }
+        const now = plays();
+        if (now !== null) note(`the combo: ${(c.from || []).join("+")} -> ${now.join("+")}`);
+        endCombo();
+        if (c.again) startCombo();
     }
 
     function look() {

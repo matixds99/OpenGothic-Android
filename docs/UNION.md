@@ -163,7 +163,7 @@ open a window of New Balance. A button of the module can still press them (`comb
 `lib/hotkeys.js` puts up to four buttons on the screen (`touch.buttons`, four places for all mods; a button whose place is taken goes to a free one):
 
 The button of the combo is there while a melee weapon (or the fists) is in the hands and the app has `input.hold`: one tap holds the step to the left,
-presses the action when the hero has begun to step (`animation()`; a blow out of a step is the one of a running hero) and lets both go when the blow has begun.
+for a second, presses the action for 100 ms while it is held and lets both go.
 A tap while it runs is one more after it. The weapon put away, a window, a menu or the death of the hero ends it.
 
 | Button | There when | What it does |

@@ -200,47 +200,32 @@ test("the attack in the scripts: a human and a monster, the target is OTHER for 
     assert.deepEqual([got[1].slice(1), got[3][2], got[7][2]], [[a, b], sc.find("ZS_ATTACK").index, sc.find("ZS_MM_ATTACK").index]);
 });
 
-test("the combo: one press is a step to the left and a blow out of it, a press while it runs one more", () => {
+test("the combo: one press holds the step to the left for a second, presses the blow and lets both go; a press while it runs is one more", () => {
     assert.deepEqual((g => { g.hero.weaponState = 2; return g.ids(); })(game()), ["sprint"], "an older app cannot hold a control");
-    // `plays`: what the hero plays, by what is held and since when; undefined: an app that does not say it
-    const start = plays => {
+    const start = () => {
         const g = game(), held = new Set(), did = []; let at = 0;
         const make = createHotkeysWith(g, (c, on) => { if (on === held.has(c)) return; on ? held.add(c) : held.delete(c); did.push([at, (on ? "+" : "-") + c]); });
         Object.assign(g, { held, did, h: make, what: () => did.map(d => d[1]).join(" "), run(ms, step = 20, free = true) { for (let t = 0; t < ms; t += step) { at += step; g.h.tick(step, free); } } });
-        if (plays) g.hero.animation = () => [[plays(g, at), 0, 0, 0]];
         g.hero.weaponState = 2; g.run(400);
         return g;
     };
     const ONE = "+stepLeft +action -stepLeft -action", of = x => x.h.buttons().find(b => b.id === "combo");
-    const last = (g, what) => { const d = g.did.filter(x => x[1] === what); return d.length ? d[d.length - 1][0] : Infinity; };
-    // the hero steps at once and strikes at once
-    const quick = (g, at) => g.held.has("action") && at > last(g, "+action") ? "t_1hAttackMove" : g.held.has("stepLeft") ? "t_1hRunStrafeL" : "s_1hRun";
-    const g = start(quick);
+    const g = start();
     assert.deepEqual([of(g).slot, of(g).on, g.held.size], [3, false, 0]);
-    g.h.press("combo"); g.run(20); assert.ok(of(g).on); g.run(2000);
+    g.h.press("combo"); g.run(20); assert.ok(of(g).on); g.run(4000);
     assert.equal(g.what(), ONE, "once, and nothing after it");
-    assert.ok(g.did[1][0] > g.did[0][0] && g.did[2][0] - g.did[1][0] <= 100, "the step first");
+    assert.deepEqual(g.did.map(d => d[0] - g.did[0][0]), [0, 1000, 1100, 1100]);
     assert.equal(of(g).on, false);
     g.h.press("combo"); g.run(2000); assert.equal(g.what(), ONE + " " + ONE);
-    // three presses while it runs: one more
-    const twice = start(quick); for (let i = 0; i < 3; ++i) twice.h.press("combo"); twice.run(2000);
-    assert.equal(twice.what(), ONE + " " + ONE);
-    // the blow before it does not let the step begin for 600 ms: the button of the blow waits
-    const late = start((g, at) => g.held.has("action") ? "T_1HATTACKMOVE" : at - last(g, "+stepLeft") > 600 ? "T_1HRUNSTRAFEL" : "S_1HATTACK");
-    late.h.press("combo"); late.run(2000);
-    assert.equal(late.what(), ONE); assert.ok(late.did[1][0] - late.did[0][0] >= 600);
-    // the first blow does not begin: it is pressed again in the same step; one that never begins ends
-    const second = start(g => g.did.filter(d => d[1] === "+action").length === 2 ? "T_1HATTACKMOVE" : "T_1HRUNSTRAFEL");
-    second.h.press("combo"); second.run(2000);
-    assert.equal(second.what(), "+stepLeft +action -action +action -stepLeft -action");
-    const never = start(() => "T_1HRUNSTRAFEL"); never.h.press("combo"); never.run(4000);
-    assert.deepEqual([never.did.filter(d => d[1] === "+action").length, never.held.size], [4, 0]);
-    // the hero never steps (water, a wall): the blow comes anyway. An app that does not say what he plays, and slow frames
-    const still = start(g => g.held.has("action") ? "S_1HATTACK" : "S_1HRUN"); still.h.press("combo"); still.run(3000); assert.equal(still.what(), ONE);
-    for (const step of [20, 150]) { const x = start(); x.h.press("combo"); x.run(3000, step); assert.equal(x.what(), ONE); }
+    // three presses while it runs: one more; what the hero plays is only for the log
+    const twice = start(); twice.hero.animation = () => [["t_1hRunStrafeL", 0, 0, 0]];
+    for (let i = 0; i < 3; ++i) twice.h.press("combo");
+    twice.run(5000); assert.equal(twice.what(), ONE + " " + ONE);
+    // slow frames: every state lasts two of them at least
+    const slow = start(); slow.h.press("combo"); slow.run(6000, 700); assert.equal(slow.what(), ONE);
     // the weapon is put away, the hero dies, a window or a menu, another world, the button is turned off
     for (const stop of [x => { x.hero.weaponState = 0; }, x => { x.hero.dead = true; }, x => x.run(20, 20, false), x => x.h.newGame(), x => x.off.add("combo")]) {
-        const x = start(() => "S_1HRUN"); x.h.press("combo"); x.run(60); assert.equal(x.held.size, 1);
-        stop(x); x.run(400); assert.equal(x.held.size, 0); x.hero.weaponState = 2; x.hero.dead = false; x.off.clear(); x.run(1000); assert.equal(x.held.size, 0, "it does not begin again by itself");
+        const x = start(); x.h.press("combo"); x.run(60); assert.equal(x.held.size, 1);
+        stop(x); x.run(400); assert.equal(x.held.size, 0); x.hero.weaponState = 2; x.hero.dead = false; x.off.clear(); x.run(2000); assert.equal(x.held.size, 0, "it does not begin again by itself");
     }
 });
