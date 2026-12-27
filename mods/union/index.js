@@ -23,6 +23,7 @@ const { callScript } = require("./lib/scriptcalls.js");
 const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
 const { createCamera } = require("./lib/camera.js");
+const { quickLoops } = require("./lib/looptime.js");
 const { createHotkeys } = require("./lib/hotkeys.js");
 const { createWindows } = require("./lib/windows.js");
 const { createMenuPage } = require("./lib/menupage.js");
@@ -484,8 +485,8 @@ function cameraOn(on) {
 function farTicks(on) {
     if (typeof world !== "undefined" && typeof world.setFarTicks === "function") world.setFarTicks(on ? 4500 : 0, on ? 250 : 0);
     // The original runs the loop of the state of a character in every frame, the game only every second or so: with the plugins the ones near
-    // the hero think ten times in a second (world.setLoopTime, an older APK has none)
-    if (typeof world !== "undefined" && typeof world.setLoopTime === "function") world.setLoopTime(on ? 100 : 0);
+    // the hero think ten times in a second (lib/looptime.js)
+    if (typeof world !== "undefined") quickLoops(world, on, text => console.warn(text));
 }
 
 function start() {

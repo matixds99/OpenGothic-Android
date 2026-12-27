@@ -3865,11 +3865,14 @@ void Npc::implAiAction(AiQueue& queue, AiQueue::AiAction&& act, uint64_t dt) {
       // routine, but the routine still has to take it to the free point where it stands, the new state would keep it at the way
       // point (the militia vow of Chronicles: Roderich stopped behind the tower of the lookout, out of the cutscene camera).
       // Let the loop of the routine run once more: it queues the walk to the free point, and the new state waits behind it.
-      if(&queue==&aiQueue && queue.size()==0 && isInRoutine(aiState.funcIni) &&
+      // Only once (i1): a loop that runs often (WorldObjects::loopStep) queues something every time, and the new state waited for ever
+      // (Xardas of New Balance did not begin his talk with the hero).
+      if(act.i1==0 && &queue==&aiQueue && queue.size()==0 && isInRoutine(aiState.funcIni) &&
          currentFp!=nullptr && !currentFp->isFreePoint() && aiState.loopNextTime<=owner.tickCount()) {
         const ScriptFn st = aiState.funcIni;
         tickRoutine();
         if(aiState.funcIni==st && queue.size()>0) {
+          act.i1 = 1;
           queue.pushBack(std::move(act));
           break;
           }

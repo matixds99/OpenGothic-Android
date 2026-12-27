@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.70: rozmowa znowu się zaczyna
+
+Zip wystarcza na obecnym APK. Sprawdzone w testach, w grze jeszcze nie.
+
+- **Xardas nie zagadywał na początku nowej gry.** Od 0.9.67 pętle stanów postaci działają 10 razy na sekundę. Rozkaz nowego stanu
+  (`AI_StartState`, także rozmowa) przepuszcza przed siebie pętlę rutyny, a ta za każdym razem coś dokłada, więc rozkaz mógł czekać bez
+  końca. Z tego samego powodu Cavalorn odpowiadał dopiero po kilku kliknięciach.
+- **Zip:** w APK od 0.9.67 do 0.9.69 pętle wracają do dawnego tempa (`lib/looptime.js`).
+- **Nowe APK:** rozkaz czeka za pętlą najwyżej raz, a szybkie pętle zostają (`common/world/objects/npc.cpp`).
+
 ### 0.9.69: małe haki zasad gry
 
 Potrzebne jest nowe APK: w C++ doszło pięć miejsc, które pytają haki, a cała obsługa jest w JavaScripcie. Sprawdzone w testach i na wtyczce New

@@ -183,13 +183,14 @@ JSValue setFarTicks(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) 
   }
 
 /// world.setLoopTime(ms): the loop of the state (ZS_..._Loop) of a character near the player runs so often while the character has nothing
-/// else to do, the original engine runs it in every frame. 0: as without mods (at the time of its perceptions, a second and more)
+/// else to do, the original engine runs it in every frame. 0: as without mods (at the time of its perceptions, a second and more).
+/// Returns the time that is used now; an APK that returns nothing keeps a new state (a talk) waiting behind the quick loops
 JSValue setLoopTime(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   double ms = 0;
   if(argc>=1)
     JS_ToFloat64(ctx,&ms,argv[0]);
   WorldObjects::loopStep = ms>0 ? uint64_t(std::clamp(ms,1.0,5000.0)) : 0;
-  return JS_UNDEFINED;
+  return JS_NewInt32(ctx,int32_t(WorldObjects::loopStep));
   }
 
 /// world.visuals(filter, max): the visuals of the static objects of this world, to find the words for setHiddenVisuals:
