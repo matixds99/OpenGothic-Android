@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.61: style walki bronią z New Balance
+
+Bez nowego APK, sam JavaScript. Sprawdzone w testach i w emulatorze z prawdziwą wtyczką, w grze jeszcze nie.
+
+- Ludzie i szkielety walczą stylami z moda (jednoręczna, dwuręczna, rapier, tarcza, włócznia, topór, dwie bronie). Wtyczka losuje styl na
+  początku walki, zależnie od gildii i broni. Dotąd nie robiła tego nigdy, bo nie widziała, że postać walczy.
+- Wtyczki widzą stan postaci (`ZS_ATTACK` i inne) oraz animację, którą postać właśnie gra. Wtyczka New Balance pyta o nią w ponad 100 miejscach.
+- Wtyczki mogą puszczać animacje także po numerze, nie tylko po nazwie. W logu: `[ani] a plugin plays ...`, raz na każdą nazwę.
+- Przed nałożeniem stylu zdejmowane są tylko te, które postać ma. Dotąd gra przy każdym czytała plik z dysku, co mogło dawać przycięcia.
+- Jeszcze nie działa: szybkość ciosów bohatera zależna od statystyk i zmęczenia. Gra nie pozwala skryptom zmieniać szybkości animacji.
+
 ### 0.9.60: obrażenia zależą od siły i umiejętności
 
 Bez nowego APK, sam JavaScript. Sprawdzone w testach i w emulatorze z prawdziwą wtyczką, w grze jeszcze nie.

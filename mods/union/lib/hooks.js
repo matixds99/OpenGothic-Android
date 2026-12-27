@@ -755,7 +755,7 @@ function createHooks({ shots = null, union, gothic, objects, views, makeText, se
             if (tell) trace.list = [];
             let r;
             try {
-                r = s.this === "anictrl" ? objects.animated([selfPtr, ...values], () => callOf(s, thisPtr, values)) : callOf(s, thisPtr, values);
+                r = s.this === "anictrl" ? objects.animated([selfPtr, ...values], () => callOf(s, thisPtr, values)) : s.often === true && objects.inMessage ? objects.inMessage(() => callOf(s, thisPtr, values)) : callOf(s, thisPtr, values);
             } finally {
                 pending = before;
                 if (tell) {

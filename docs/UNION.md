@@ -184,6 +184,12 @@ the game for the first and the last one: the small function `UNION_FIGHT` in the
 second and before a hit. Gothic 1 has no chances in `C_NPC`. `pItemWeapon` of the descriptor is the weapon in the hand for a blow; it is 0 for a
 fist, a spell and a shot, whose damages are in `aryDamage` already. A blow that misses its chance does only a small part of the damage, as in Gothic 2.
 
+The state of a character (`oCNpc_States`: the function of the scripts, its index, valid) is painted with the character. The animations that it plays
+now are in its model when a plugin asks for the model (`oCNpc::GetModel`, read once in a frame): name, number, layer and frame. New Balance chooses
+the style of a fighter from both. `zCModel::StartAni` plays an animation by its name, its number or its object, but not from the hook of a message of
+the AI (`EV_AttackForward`, `EV_DrawWeapon`...): the game does the work of the message after the hook, with its own animations. The speed of an
+animation (`fpsRate`) cannot be changed: the game has no such function for JavaScript.
+
 The scripts for the death of a boss (`AI_OnDead_<instance>`, `AI_OnDead_Common`) are called by the plugin: `ZS_DEAD` calls its function
 `RX_CallOnDead(other, self)`. The first call of each function of the scripts by a plugin is in the log: `[script] a plugin calls ...`.
 

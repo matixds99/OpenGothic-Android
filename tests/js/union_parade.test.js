@@ -47,8 +47,8 @@ for (const gothic of ["G2", "G1"]) {
         // the sparks are of the one who strikes, the hook looks at the other one
         assert.equal(g.ask(SPARKS, foe, man, () => assert.fail("the plugin has its own sparks")), 0);
         assert.deepEqual(seen[2], [SPARKS, attack, parade, parade]);
-        // afterwards the model has no animations: other hooks do not find old ones
-        assert.deepEqual(g.playing(g.u32(g.objects.npcObject(man) + g.N.anictrl)), []);
+        // the model keeps the animations of now for the other hooks (GetModel reads them again in every frame)
+        assert.deepEqual(g.playing(g.u32(g.objects.npcObject(man) + g.N.anictrl)), parade);
     });
 
     test(`the particles of a plugin are played at the place of their vob, ${gothic}`, () => {
