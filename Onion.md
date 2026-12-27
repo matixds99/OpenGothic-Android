@@ -494,6 +494,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 27.12.2026 | 0.9.86 (nowy APK) | klawiatura szukania w `Union_Adv_Inventory` miała ikony „użyj” zamiast liter: klawisze były rysowane jak przyciski ekwipunku (`Controls::itemButtons`) | testy; w grze jeszcze nie |
 | 27.12.2026 | 0.9.86 (zip; wygląd: + APK) | 0.9.85 zgodnie z zasadami: zatrzymanie moda zdejmuje ozdoby z modeli (`ModEffects::decor`), zmiana świata i „założone” bez nazw funkcji wtyczki, ognik tylko w modyfikacji z talentami `WISPSKILL` | testy; zmiana świata, `ITEM_ACTIVE` i `Ext_PutInSlot` na prawdziwej `UNION_ABI.DLL`; w grze jeszcze nie |
 | 27.12.2026 | 0.9.85 (zip; wygląd hełmu i trofeum: + APK) | zmiana świata z run (`oCGame::TriggerChangeLevel`), hełmy, trofea i artefakty (`lib/worn.js`), przyciski modów w edytorze układu, ognik `WISP_DETECTOR` zbiera (`lib/summonedwisp.js`), funkcje DLL wołane bez bohatera nie wyłączają się (log 0.9.83: `EXT_PUTINSLOT`); C++: most `npc.setDecor` | testy; zmiana świata, `Ext_PutInSlot` i wołanie bez bohatera także na prawdziwej `UNION_ABI.DLL`; w grze jeszcze nie |
 | 27.12.2026 | 0.9.84 + APK | chód z naciągniętym łukiem i wolne celowanie wtyczki, jeden przewrót na naciśnięcie, `FocusCheck`, `ProcessCollision`, znaczki przedmiotów; C++: cztery miejsca (`BowMode`, `PC_Strafe`, `FocusCheck`, `ProcessCollision`), `stopAnimation`, `setMoveScale`, `aimSize`, `hp` w `hud:label` | testy i emulator z prawdziwą wtyczką, w grze jeszcze nie |

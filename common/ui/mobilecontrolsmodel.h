@@ -236,6 +236,8 @@ class Controls {
     bool  editingHud() const { return editing; }
     /// The buttons are those of the game: playing or editing the HUD
     bool  gameLayout() const { return current==Mode::Game || editing; }
+    /// The buttons are those of the inventory, not the keys of the keyboard over it (the search of a mod)
+    bool  itemButtons() const { return current==Mode::Inventory && !keyboard; }
 
     void  down(int id, float x, float y, uint64_t now);
     void  move(int id, float x, float y);

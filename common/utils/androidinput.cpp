@@ -915,7 +915,7 @@ void AndroidInput::Controller::loadIcons(TextureAtlas& atlas) {
 
 int AndroidInput::Controller::iconFor(const Mobile::Button& b) const {
   const bool game      = controls.gameLayout();
-  const bool inventory = controls.mode()==Mobile::Mode::Inventory;
+  const bool inventory = controls.itemButtons();
 
   if(b.character!=0)
     return NoIcon;
@@ -1037,7 +1037,7 @@ void AndroidInput::Controller::paintButton(Painter& p, Font& font, size_t index)
   const bool  active = controls.pressed(index) || (b.special==Mobile::Special::Speed && hud.fastForward) ||
                        (b.special==Mobile::Special::Target && hud.targetLocked);
   const bool  game      = controls.gameLayout();
-  const bool  inventory = controls.mode()==Mobile::Mode::Inventory;
+  const bool  inventory = controls.itemButtons();
   const float s         = controls.unit();
   auto        r         = b.rect;
 

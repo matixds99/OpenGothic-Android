@@ -294,6 +294,26 @@ void keyboardCapitalsAndPolishLetters() {
   CHECK(e.size()==1 && e[0].code==0x141);
   }
 
+/// The search of a mod in the inventory: the keys are drawn as keys, not as the actions of an item
+void keyboardOverInventory() {
+  Controls c;
+  c.configure(2400,1080,Mode::Inventory);
+  CHECK(c.itemButtons());
+
+  c.showKeyboard(true);
+  CHECK(c.typing() && !c.itemButtons());
+  for(const auto& b:c.buttons())
+    CHECK(b.character!=0 || b.special==Special::Keyboard || b.special==Special::Shift ||
+          b.key==Key::Backspace || b.label=="OK");
+
+  press(c,Key::Enter);
+  lift(c,Key::Enter);
+  CHECK(!c.typing() && c.itemButtons());
+
+  c.configure(2400,1080,Mode::Menu);
+  CHECK(!c.itemButtons());
+  }
+
 void lockpick() {
   Controls c;
   c.configure(2400,1080,Mode::Lockpick);
@@ -959,6 +979,7 @@ int main() {
   gameMultitouch();
   keyboard();
   keyboardCapitalsAndPolishLetters();
+  keyboardOverInventory();
   lockpick();
   layoutFitsScreens();
   floatingStick();

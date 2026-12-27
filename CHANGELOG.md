@@ -5,6 +5,13 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### APK: litery na klawiaturze w ekwipunku
+
+Potrzebny jest nowy APK (`common/utils/androidinput.cpp`), moduł zostaje w wersji 0.9.86. Sprawdzone w testach, w grze jeszcze nie.
+
+- **Szukanie w `Union_Adv_Inventory`**: klawisze ekranowej klawiatury miały ikonę „użyj” zamiast liter, bo gra rysowała je jak przyciski ekwipunku.
+  Teraz wyglądają tak samo jak w menu. Bez wtyczki ekwipunek nie ma szukania, więc podstawka się nie zmienia.
+
 ### 0.9.86: 0.9.85 zgodnie z zasadami gałęzi
 
 Wystarczy zip, a dla wyglądu hełmu i trofeum potrzebny jest nowy APK.
