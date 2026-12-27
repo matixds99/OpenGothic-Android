@@ -135,6 +135,7 @@ exports.G2 = {
         "zCVob::SetVisual": [0x6024F0, 1, "(zCVisual *)"],
         "zCVob::SetVisual#text": [0x602680, 1, "(zSTRING const &)"],
         "zCWorld::TraceRayNearestHit": [0x621B80, 4, "(zVEC3 const &,zVEC3 const &,zCArray<zCVob *> const *,int)", 1],
+        "zCWorld::TraceRayNearestHit#vob": [0x621FA0, 4, "(zVEC3 const &,zVEC3 const &,zCVob *,int)", 1],
         "oCVob::SearchNpcPosition": [0x77C860, 1, "(zVEC3 &)"],
     },
     // a CALL of the function in the program: a plugin may change the calls and not the begin of the function
@@ -328,6 +329,7 @@ exports.G1 = {
         "zCVob::SetVisual": [0x5D6E10, 1, "(zCVisual *)"],
         "zCVob::SetVisual#text": [0x5D6FA0, 1, "(zSTRING const &)"],
         "zCWorld::TraceRayNearestHit": [0x5F42C0, 4, "(zVEC3 const &,zVEC3 const &,zCArray<zCVob *> const *,int)", 1],
+        "zCWorld::TraceRayNearestHit#vob": [0x5F46E0, 4, "(zVEC3 const &,zVEC3 const &,zCVob *,int)", 1],
         "oCVob::SearchNpcPosition": [0x6D3B10, 1, "(zVEC3 &)"],
     },
     // a CALL of the function in the program: a plugin may change the calls and not the begin of the function

@@ -103,7 +103,7 @@ wiedza o tym, co robi New Balance.
 
 `UNION_ABI` (New Balance) zmienia silnik w 308 miejscach. 241 z nich to całe funkcje z nazwą, reszta to adresy w środku funkcji. Hak działa,
 gdy gra ma w tym miejscu `Scripting::Place` (most w C++) albo zdarzenie, a `lib/hooks.js` ma go w `CALLS`, z adresem w `lib/sites.js`.
-Stan 0.9.74 dla 241 funkcji z nazwą:
+Stan 0.9.75 dla 241 funkcji z nazwą:
 
 | Grupa | Ile | Co to jest |
 |---|---|---|
@@ -530,6 +530,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 | 27.12.2026 | 0.9.67 | opisy statystyk z `System/AB_Translation.lbr` (gra daje go wtyczkom), kolumna opisów i komunikaty nie nachodzą na ramkę i na siebie (`lib/textfit.js`); SI: `oCNpc::FindNextFightAction`, `oCNpc::FightAttackMelee` (kombinacje bossów), pętla stanów 10 razy na sekundę (`world.setLoopTime`), rzadsze pytania o moby; wymaga nowego APK | w grze: panel statystyk działa, Cavalorn stanął w walce z goblinami |
 | 27.12.2026 | 0.9.68 | zasięg ciosu po ziemi jak w oryginale (`oCNpc::IsSameHeight`), postać, która stoi w walce 4 s, dostaje nowe rozkazy i wpis `[fight] … has stood` w logu (`lib/standoff.js`), miejsce `oCNpc::OnDamage` (cały cios), `IsInFightFocus`, przewijanie o połowę mniej czułe; C++: miejsce `OnDamage` i ruchy walki bez animacji | testy, w grze jeszcze nie; przyczyna postoju Cavalorna nie jest potwierdzona, czeka na log |
 | 27.12.2026 | 0.9.69 | małe haki zasad gry: pajęczyna trzyma postać (`TurnDegrees`, `EV_RobustTrace`, `RbtGotoFollowPosition`), łowiectwo (`PutInInv`), koniec przemiany (`EndTimedEffect`); spis haków: 98 z 241 działa, 68 zostało; C++: pięć miejsc w `npc.cpp` | testy i wtyczka poza grą, w grze jeszcze nie |
+| 27.12.2026 | 0.9.75 | krótki teleport bossów (`TraceRayNearestHit` z jedną pomijaną rzeczą, kolejność rogów trójkąta, `lib/things.js`), `IsJumpStanding`, przycisk COMBO (`lib/hotkeys.js`, most `input.hold`) | testy i wtyczka New Balance poza grą, w grze jeszcze nie |
 | 27.12.2026 | 0.9.74 | runy, amulety i pasy: hak `oCNpc::Equip`, który sam zaznaczył przedmiot (`ITEM_ACTIVE`) bez wołania gry, uruchamia pracę gry (`lib/hooks.js`). Statystyki: 1/6 drogi palca (`lib/windows.js`) | testy i wtyczka New Balance poza grą, w grze jeszcze nie |
 | 27.12.2026 | 0.9.73 | faza bossa Im'Arah: teleport (bit `sleepingMode`, `TraceRayNearestHit` z wielokątem dla każdego promienia, `SearchNpcPosition`, `SetPositionWorld` rusza postać w grze), pociski (`manaInvested` w `Cast`, własny lot `lib/flights.js`), muzyka (tablica `zCSndFX_MSS`, `StopAllSounds`, `musicEnabled`). C++ (mosty): `effects.info`/`play`/`silence`/`music`, długość dźwięku | testy i wtyczka New Balance poza grą, w grze jeszcze nie |
 | 27.12.2026 | 0.9.72 | czary (`lib/spells.js`): haki `oCSpell::Invest` i `Cast` dostają pełny obiekt czaru, bez efektu nikt nie mógł rzucić czaru. Trolle (`lib/things.js`): `oCNpc::Fighting`, `zCModel::DoAniEvents`, rzeczy wtyczki w świecie. C++ (mosty): dwa miejsca w `npc.cpp`, mana kroku od wtyczki, `effects.mesh`/`place`, `world.ray`, nazwy nieznanych zdarzeń animacji (łatka ZenKit) | testy i wtyczka New Balance poza grą, w grze jeszcze nie |

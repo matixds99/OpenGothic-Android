@@ -746,6 +746,14 @@ std::vector<TouchButton> ModHost::touchButtons() const {
   return ret;
   }
 
+uint32_t ModHost::heldActions() const {
+  uint32_t ret = 0;
+  for(const auto& m:list)
+    if(m->isRunning())
+      ret |= m->held;
+  return ret;
+  }
+
 void ModHost::refreshVisualFilter() {
   std::vector<std::string> all;
   for(const auto& m:list) {
@@ -759,6 +767,7 @@ void ModHost::refreshVisualFilter() {
 void ModHost::release(Mod& mod) {
   mod.fastForward = false;
   mod.pointer     = false;
+  mod.held        = 0;
   mod.combat      = CombatOptions();
   mod.hud         = HudOptions();
   mod.inventory   = InventoryOptions();

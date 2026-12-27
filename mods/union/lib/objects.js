@@ -800,6 +800,11 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             const c = character(u32(self + fields.oCAniCtrl_Human.npc));
             return bool(c && c.animation && (c.animation() || []).some(a => /^(S_|T_.*_2_)\w*(RUN|WALK|SNEAK)[LR]$/.test(String(a[0]).toUpperCase())));
         });
+        // stands in a jump. The original looks at the list of the animations, which is empty here for a character that nobody has asked for
+        answer("oCAniCtrl_Human::IsJumpStanding", "", self => {
+            const c = character(u32(self + fields.oCAniCtrl_Human.npc));
+            return bool(c && c.animation && (c.animation() || []).some(a => String(a[0]).toUpperCase() === "S_JUMPSTAND"));
+        });
         // The animations that a character plays now, in its model as the original engine has them (oCAniCtrl_Human::IsParadeRunning looks
         // through them), and the frame of each: when a plugin asks for the model, and new before a hook of an oCAniCtrl_Human (`animated`)
         const layersOf = new Map();

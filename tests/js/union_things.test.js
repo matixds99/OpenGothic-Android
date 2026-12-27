@@ -79,7 +79,7 @@ for (const gothic of ["G2", "G1"]) {
         const [a, b, c] = [0, 4, 8].map(o => { const v = u.u32(u.u32(one + P.vertex) + o); return [0, 4, 8].map(i => u.f32(v + i)); });
         const p = b.map((v, i) => v - a[i]), q = c.map((v, i) => v - a[i]);
         assert.deepEqual(a, [700, 0, 40]);
-        assert.ok(p[2] * q[0] - p[0] * q[2] > 0, "the normal goes up");
+        assert.ok(p[0] * q[2] - p[2] * q[0] > 0, "the normal goes up, in the left-handed axes of the engine");
     });
 
     test(`the way from a character to a place is not stopped by the ground under its feet, ${gothic}`, () => {
@@ -113,4 +113,11 @@ test("a picture is no mesh, and a vob without a mesh is no thing", () => {
     assert.equal(g.call("zCVisual::LoadVisual", g.text("BLOOD.TGA")), 0);
     g.call("zCWorld::AddVob", WORLD, vob);
     assert.equal(g.t.count(), 0);
+});
+
+for (const gothic of ["G2", "G1"]) test(`a ray with one vob to be left out sees the ground and the characters too, ${gothic}`, () => {
+    const g = stage(gothic, { ray: flatGround });
+    assert.equal(g.call("zCWorld::TraceRayNearestHit#vob", WORLD, g.vec(700, 200, 40), g.vec(0, -1000, 0), 0, 0xA21), 1);
+    assert.equal(g.union.u32(g.report), 1);
+    assert.equal(g.call("zCWorld::TraceRayNearestHit#vob", WORLD, g.vec(700, 200, 40), g.vec(0, 1000, 0), 0, 0xA21), 0);
 });

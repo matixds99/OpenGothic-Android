@@ -72,6 +72,9 @@ for (const gothic of ["G2", "G1"]) test(`what a character wears and sees, ${goth
     assert.equal(fn("oCNpc::CanSee")(a, 0x999, 0), 1, "a thing");
     const standing = fn("oCAniCtrl_Human::IsStanding"), ctrl = u32(b + N.anictrl);
     for (const [name, is] of [["S_RUN", 1], ["S_1HRUN", 1], ["S_RUNL", 0], ["T_JUMPB", 0], ["S_FISTWALK", 1]]) { man.anims = [name]; assert.equal(standing(ctrl), is, name); }
+    const jumps = fn("oCAniCtrl_Human::IsJumpStanding");
+    man.anims = []; assert.equal(jumps(ctrl), 0, "no animation at all"); man.anims = ["S_JUMPSTAND"]; assert.equal(jumps(ctrl), 1);
+    man.anims = ["S_FISTWALK"];
     const item = name => objects.itemObject({ instance: name, count: 1 }, b), equip = fn("oCNpc::EquipWeapon"), off = fn("oCNpc::UnequipItem");
     const sword = item("ITMW_A"), axe = item("ITMW_B"), armor = item("ITAR_A");
     const active = (p, on) => u32(p + I.flags, on ? (u32(p + I.flags) | 1 << 30) >>> 0 : u32(p + I.flags) & ~(1 << 30));

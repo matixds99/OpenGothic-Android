@@ -117,6 +117,8 @@ class MainWindow : public Tempest::Window {
     void onBenchmarkFinished();
     void setGameImpl(std::unique_ptr<GameSession>&& w);
     void clearInput();
+    void updateHeldActions();
+    uint32_t heldByMods = 0;   // the controls that the mods hold down now, see input.hold
     void setFullscreen(bool fs);
 
     void processMouse(Tempest::MouseEvent& event, bool enable);

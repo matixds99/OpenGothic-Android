@@ -149,6 +149,7 @@ class Mod final {
     std::shared_ptr<void>                      unionState;  // the process of the plugins of Union, see api/api_union.cpp
     bool                                       fastForward  = false;   // touch.fastForward(true)
     bool                                       pointer      = false;   // touch.pointer(true)
+    uint32_t                                   held         = 0;       // input.hold(...): a bit for every action, KeyCodec::Action
     CombatOptions                              combat;                 // combat.configure(...)
     HudOptions                                 hud;                    // hud.configure(...)
     InventoryOptions                           inventory;              // inventory.configure(...)
@@ -286,6 +287,8 @@ class ModHost final {
     /// The buttons of all running mods on the screen of a phone, at most MaxTouchButtons
     std::vector<TouchButton> touchButtons() const;
     static constexpr size_t  MaxTouchButtons = 4;
+    /// The actions of the game that the running mods hold down (input.hold): a bit for every KeyCodec::Action
+    uint32_t heldActions() const;
     /// The speed of the game now (1: the normal one), and the wish of a mod to switch it: see touch.toggleSpeed
     float  speedNow     = 1.f;
     bool   speedToggled = false;

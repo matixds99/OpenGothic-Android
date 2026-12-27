@@ -64,6 +64,7 @@ test("a key that a button presses is down until the next frame of the plugins is
     assert.ok(!q.isDown(0x29));
 });
 
+const createHotkeysWith = (g, hold) => createHotkeys({ ...g.options, hold });
 /// a mod with a sprint, summoned creatures and kinds of arrows
 function game(extra = {}) {
     const log = [], said = [], calls = [], pressed = [], vars = { SPRINT_ACTIVE: 0, RX_SUMMON_ID: 13771, RX_SUMMONMODE: 0, USE_ARROWTYPE: 0, USE_BOLTTYPE: 0, GIL_SEPERATOR_HUM: 16,
@@ -75,11 +76,12 @@ function game(extra = {}) {
         log, said, calls, pressed, vars, bag, hero, creature, others: [], target: null, asked: true, off: new Set(), keys: {}, functions: new Set(["B_HOTKEY_SPRINT", "EQUIPARROW", "EQUIPBOLT", "RX_QUICKPANEL_SUMMONMODE"]),
         by: { B_HOTKEY_SPRINT: () => { vars.SPRINT_ACTIVE ^= 1; }, EQUIPARROW: t => { vars.USE_ARROWTYPE = t; }, EQUIPBOLT: t => { vars.USE_BOLTTYPE = t; }, RX_QUICKPANEL_SUMMONMODE: () => { vars.RX_SUMMONMODE ^= 1; } }, onPress: () => { }, ...extra
     };
-    g.h = createHotkeys({
+    g.options = {
         setting: k => g.keys[k], press: keys => { pressed.push(keys); g.onPress(keys); return g.asked; }, call: (n, ...a) => { calls.push([n, ...a]); g.by[n](...a); }, has: n => g.functions.has(n),
         variable: n => n in vars ? vars[n] : null, hero: () => g.hero, around: () => g.others.filter(c => !c.gone), focus: () => g.target, attack: (c, t) => { c.target = t; calls.push(["attack", c.id, t.id]); },
         screen: { textSize: t => ({ width: t.length * 100, height: 230 }), hasImage: () => true }, language: () => "pl", say: t => said.push(t), wanted: n => !g.off.has(n), log: t => log.push(t)
-    });
+    };
+    g.h = createHotkeys(g.options);
     g.tick = (ms = 400) => g.h.tick(ms, true);
     g.ids = () => { g.tick(); return g.h.buttons().map(b => b.id); };
     g.tap = text => {
@@ -196,4 +198,33 @@ test("the attack in the scripts: a human and a monster, the target is OTHER for 
     m.call("UNION_ATTACK", a, b); m.call("UNION_ATTACK_BEAST", a, b);
     assert.deepEqual(got.map(g => g[0]), ["clear", "target", "other", "state", "clear", "target", "other", "state"]);
     assert.deepEqual([got[1].slice(1), got[3][2], got[7][2]], [[a, b], sc.find("ZS_ATTACK").index, sc.find("ZS_MM_ATTACK").index]);
+});
+
+test("the combo: the step to the left is held, a blow every half a second, until the button is pressed again or something stops it", () => {
+    assert.deepEqual((g => { g.hero.weaponState = 2; return g.ids(); })(game()), ["sprint"], "an older app cannot hold a control");
+    // two blows and what is held after them
+    const start = () => {
+        const g = game(), held = new Set(); let at = 0;
+        const make = createHotkeysWith(g, (c, on) => { on ? held.add(c) : held.delete(c); if (c === "action") g.blows.push([at, on]); });
+        Object.assign(g, { blows: [], held, h: make, run(ms, step = 20, free = true) { for (let t = 0; t < ms; t += step) { at += step; g.h.tick(step, free); } } });
+        g.hero.weaponState = 2; g.run(400);
+        return g;
+    };
+    const g = start(), of = x => x.h.buttons().find(b => b.id === "combo");
+    assert.deepEqual([of(g).slot, of(g).on, g.held.size], [3, false, 0]);
+    g.h.press("combo"); g.run(1600);
+    assert.ok(g.held.has("stepLeft") && of(g).on);
+    const downs = g.blows.filter(b => b[1]).map(b => b[0]);
+    assert.deepEqual(downs.map((t, i) => t - downs[0]), [0, 500, 1000, 1500]);
+    for (let i = 0; i + 1 < g.blows.length; i += 2) assert.equal(g.blows[i + 1][0] - g.blows[i][0], 100);
+    g.h.press("combo");
+    assert.equal(g.held.size, 0); g.run(1000); assert.equal(g.held.size, 0); assert.equal(of(g).on, false);
+    // slow frames: no blow is lost
+    const slow = start(); slow.h.press("combo"); slow.run(3000, 150);
+    assert.ok(slow.blows.filter(b => b[1]).length >= 5);
+    // the weapon is put away, the hero dies, a window or a menu, another world
+    for (const stop of [x => { x.hero.weaponState = 0; }, x => { x.hero.dead = true; }, x => x.run(20, 20, false), x => x.h.newGame(), x => x.off.add("combo")]) {
+        const x = start(); x.h.press("combo"); x.run(60); assert.equal(x.held.size, 2);
+        stop(x); x.run(400); assert.equal(x.held.size, 0); x.hero.weaponState = 2; x.hero.dead = false; x.off.clear(); x.run(1000); assert.equal(x.held.size, 0, "it does not begin again by itself");
+    }
 });

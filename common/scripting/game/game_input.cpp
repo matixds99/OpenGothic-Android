@@ -1,5 +1,8 @@
 #include "scripting/gameapi.h"
 
+#include "scripting/modjs.h"
+#include "utils/keycodec.h"
+
 #include <set>
 #include <Tempest/Event>
 
@@ -17,6 +20,28 @@ JSValue isDown(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   if(argc<1)
     return JS_FALSE;
   return JS_NewBool(ctx,game::isKeyDown(js::str(ctx,argv[0])));
+  }
+
+/// input.hold("action", true): the mod holds a control of the game down until input.hold("action", false), as the key of the player does.
+/// It is let go while a menu, a dialog or the inventory is open and when the mod stops. Gives back whether there is such a control
+JSValue hold(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  using A = KeyCodec::Action;
+  static const std::pair<std::string_view,A> names[] = {
+    {"forward",A::Forward},      {"back",A::Back},           {"stepLeft",A::Left},        {"stepRight",A::Right},
+    {"turnLeft",A::RotateL},     {"turnRight",A::RotateR},   {"jump",A::Jump},            {"action",A::ActionGeneric},
+    {"hitLeft",A::ActionLeft},   {"hitRight",A::ActionRight},{"block",A::Parade}};
+  const auto name = argc<1 ? std::string() : js::str(ctx,argv[0]);
+  const bool on   = argc<2 || JS_ToBool(ctx,argv[1])!=0;
+  for(auto& [n,a]:names) {
+    static_assert(A::Parade<32,"a bit of uint32_t for every action");
+    if(n!=name)
+      continue;
+    const uint32_t bit = uint32_t(1)<<uint32_t(a);
+    auto&          all = js::mod(ctx).held;
+    all = on ? (all|bit) : (all & ~bit);
+    return JS_TRUE;
+    }
+  return JS_FALSE;
   }
 
 }
@@ -82,11 +107,12 @@ void game::keyEvent(const Tempest::KeyEvent& e, bool down) {
     });
   }
 
-/// input: the keyboard. The events are key:down and key:up.
+/// input: the keyboard and the controls of the game. The events are key:down and key:up.
 void game::installInput(JSContext* ctx) {
   JSValue global = JS_GetGlobalObject(ctx);
   JSValue input  = JS_NewObject(ctx);
   js::fn(ctx,input,"isDown",isDown,1);
+  js::fn(ctx,input,"hold",  hold,  2);
   JS_SetPropertyStr(ctx,global,"input",input);
   JS_FreeValue(ctx,global);
   }

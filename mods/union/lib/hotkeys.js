@@ -12,6 +12,7 @@ const AIV_SUMMONED = 91;                // aivar of a summoned creature: RX_SUMM
 const NOT_COMMANDED = /^(WISP_DETECTOR|NIXDOG|PET_JINA|HERO_TOTEM_VOB)/;    // they follow the hero, the commands are not for them
 const PATIENCE = 300;                   // ms that a plugin has for a command before the button does it itself
 const CALL_AGAIN = 30, CALL_SOONER = 15;        // s between two calls of the creatures, the second one with the talent of the necromancer
+const COMBO = { every: 500, press: 100 };       // ms: a blow every half a second, how long its button is down
 const NEAR = 600, PLACE = 180;          // cm: a creature that has come, how far from the hero it is put
 const LEAST = 520, TEXT_PART = 0.5;     // of 8192: the least height of a row for a finger, how much of it the letters take
 
@@ -20,14 +21,14 @@ const NORMAL = { KEY_SPRINT: "GRAVE ACCENT", KEY_ATTACK_SUMMONS: "G", KEY_SUMMON
 
 const TEXTS = {
     pl: {
-        sprint: "BIEG", summons: "STWORY", arrows: "STRZAŁY", bolts: "BEŁTY", close: "ZAMKNIJ",
+        combo: "COMBO", sprint: "BIEG", summons: "STWORY", arrows: "STRZAŁY", bolts: "BEŁTY", close: "ZAMKNIJ",
         attack: "ATAK", active: "AKTYWNE", passive: "PASYWNE", teleport: "PRZYWOŁAJ", reset: "ODEŚLIJ",
         none: "Nie masz takiej amunicji: ", now: "Już używasz: ", noFocus: "Najpierw wybierz cel.", wait: "Przywołanie możliwe za (s): ",
         ITRW_ARROW: "Zwykłe", ITRW_ADDON_FIREARROW: "Ogniste", ITRW_ADDON_MAGICARROW: "Magiczne", ITRW_HOLYARROW: "Poświęcone", ITRW_POISONARROW: "Zatrute", ITRW_EXPLOSIVEARROW: "Wybuchające",
         ITRW_BOLT: "Zwykłe", ITRW_ADDON_MAGICBOLT: "Magiczne", ITRW_HOLYBOLT: "Poświęcone", ITRW_PIERCINGBOLT: "Przebijające", ITRW_SHARPBOLT: "Ostre", ITRW_CRUSHINGBOLT: "Miażdżące", ITRW_EXPLOSIVEBOLT: "Wybuchające"
     },
     en: {
-        sprint: "SPRINT", summons: "SUMMONS", arrows: "ARROWS", bolts: "BOLTS", close: "CLOSE",
+        combo: "COMBO", sprint: "SPRINT", summons: "SUMMONS", arrows: "ARROWS", bolts: "BOLTS", close: "CLOSE",
         attack: "ATTACK", active: "ACTIVE", passive: "PASSIVE", teleport: "CALL", reset: "DISMISS",
         none: "You have none of these: ", now: "In use already: ", noFocus: "Choose a target first.", wait: "They can be called again in (s): ",
         ITRW_ARROW: "Common", ITRW_ADDON_FIREARROW: "Fire", ITRW_ADDON_MAGICARROW: "Magic", ITRW_HOLYARROW: "Holy", ITRW_POISONARROW: "Poisoned", ITRW_EXPLOSIVEARROW: "Explosive",
@@ -48,10 +49,10 @@ const SUMMONS = [["attack", "KEY_ATTACK_SUMMONS"], ["mode", "KEY_SUMMON_CHANGEMO
 
 /// `setting(key)`: the text of a key that the player has set in [KEYS] of Gothic.ini, undefined without it. `press([keys])`: the plugins get them pressed, true:
 /// one of them has asked for it at once. `call(name, ...)`, `has(name)`: a function of the scripts; `variable(name)`: a number of them or null.
-/// `attack(creature, target)`: the creature begins to fight. `wanted(name)`: the player has not turned the button off
-function createHotkeys({ setting, press, call, has, variable, hero, around, focus, attack, screen, language, say, phone = false, wanted = () => true, log = () => { } }) {
+/// `hold(control, on)`: holds a control of the game down (input.hold), null: an older app cannot. `attack(creature, target)`: the creature begins to fight. `wanted(name)`: the player has not turned the button off
+function createHotkeys({ setting, press, call, has, variable, hero, around, focus, attack, screen, language, say, hold = null, phone = false, wanted = () => true, log = () => { } }) {
     const t = key => (TEXTS[language()] || TEXTS.en)[key];
-    let list = [], since = Infinity, panel = null, shape = null, told = 0, clock = 0, callAt = 0, later = [];
+    let list = [], since = Infinity, panel = null, shape = null, told = 0, clock = 0, callAt = 0, later = [], combo = -1, blow = -1, nextBlow = 0;
 
     const textOf = name => { const own = setting(name); return own === undefined || own === null ? NORMAL[name] : own; };
     const keysOf = name => combinationOf(textOf(name), phone);
@@ -71,6 +72,22 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
     }
     const kindsOf = kind => AMMO[kind].kinds.map(([item, constant]) => ({ item, type: variable(constant), count: hero().itemCount(item) })).filter(k => k.type !== null);
 
+    /// The combo: the step to the left is held and a blow is pressed every half a second, until the button is pressed again or the weapon
+    /// is gone. `combo`: how long it runs, `blow`: when the button of the blow went down, -1: not
+    const armed = h => alive(h) && h.weaponState >= 1 && h.weaponState <= 3;
+    function endCombo() {
+        if (combo < 0) return;
+        combo = -1; blow = -1; since = Infinity;
+        hold("stepLeft", false); hold("action", false);
+    }
+    function runCombo(dt) {
+        if (combo < 0) return;
+        if (!armed(hero())) { endCombo(); return; }
+        combo += dt;
+        if (blow >= 0) { if (combo - blow >= COMBO.press) { blow = -1; hold("action", false); } }
+        else if (combo >= nextBlow) { blow = combo; nextBlow = combo + COMBO.every; hold("action", true); }
+    }
+
     function look() {
         const h = hero(), out = [];
         if (alive(h)) {
@@ -79,6 +96,8 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
             if (kind !== null) out.push({ slot: 1, id: "ammo", text: t(kind), on: panel !== null && panel.id === "ammo" });
             if (wanted("summons") && SUMMONS.some(([, key]) => keysOf(key) !== null) && creatures().length > 0) out.push({ slot: 2, id: "summons", text: t("summons"), on: panel !== null && panel.id === "summons" });
         }
+        if (hold !== null && wanted("combo") && armed(h)) out.push({ slot: 3, id: "combo", text: t("combo"), on: combo >= 0 });
+        else endCombo();
         list = out;
         if (panel !== null && !out.some(b => b.id === panel.id)) panel = null;
     }
@@ -187,8 +206,9 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
     return {
         /// `free`: a world is there and no window of a plugin has the screen
         tick(dt, free) {
-            if (!free) { list = []; panel = null; since = Infinity; return []; }
+            if (!free) { endCombo(); list = []; panel = null; since = Infinity; return []; }
             clock += dt;
+            runCombo(dt);
             const due = later.filter(x => x.at <= clock);
             if (due.length > 0) { later = later.filter(x => x.at > clock); if (alive(hero())) for (const { fn } of due) { try { fn(); } catch (e) { note(`a command: ${e.message}`); } } since = Infinity; }
             since += dt;
@@ -198,12 +218,13 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
         buttons: () => list,
         press(id) {
             if (id === "sprint") sprint();
+            else if (id === "combo") { if (combo >= 0) endCombo(); else if (hold !== null && armed(hero())) { combo = nextBlow = 0; hold("stepLeft", true); } }
             else if (id === "ammo" || id === "summons") { panel = panel !== null && panel.id === id ? null : { id, down: -1 }; shape = null; }
             since = Infinity;
         },
         isOpen: () => panel !== null,
         /// another world, another game
-        newGame() { list = []; panel = null; later = []; callAt = 0; since = Infinity; },
+        newGame() { endCombo(); list = []; panel = null; later = []; callAt = 0; since = Infinity; },
         close() { const was = panel !== null; panel = null; since = Infinity; return was; },
         /// a finger while the list is open: a row is chosen when it goes up on the row where it came down; beside the list closes it
         touch({ x, y, phase }) {

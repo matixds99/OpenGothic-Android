@@ -113,19 +113,22 @@ function createThings({ union, gothic, objects, answers, makeText, textOf, log, 
         const l = Math.hypot(...normal) || 1, n = normal.map(v => v / l), side = Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 0, 1];
         const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
         const one = cross(side, n), k = Math.hypot(...one) || 1, u = one.map(v => v / k), w = cross(n, u);
-        // (v1 - v0) x (v2 - v0) is the normal
-        [at, at.map((v, i) => v + u[i] * WIDE), at.map((v, i) => v + w[i] * WIDE)].forEach((c, i) => c.forEach((v, j) => f32(p.points[i] + j * 4, v)));
+        // the order of the corners as in the engine, its axes are left-handed: (v2 - v0) x (v1 - v0) is the normal. The other way round the ground is a ceiling
+        [at, at.map((v, i) => v + w[i] * WIDE), at.map((v, i) => v + u[i] * WIDE)].forEach((c, i) => c.forEach((v, j) => f32(p.points[i] + j * 4, v)));
         return p.ptr;
     }
 
     /// zCWorld::TraceRayNearestHit(from, way, the vobs to be left out, flags), for the things of a plugin: the answer is in the report of the
     /// world. A plugin looks so for the ground under a place, for a free way to it and for what its thing meets
     function trace(world, fromPtr, wayPtr, left, flags) {
+        return look(world, fromPtr, wayPtr, left === 0 ? [] : Array.from({ length: Math.min(256, u32(left + 8)) }, (_, i) => u32(u32(left) + i * 4)), flags);
+    }
+    function look(world, fromPtr, wayPtr, left, flags) {
         if (report === undefined || ray === null && things.size === 0 || ++rays > RAYS) return 0;
         const begin = vec(fromPtr), end = vec(wayPtr).map((v, i) => v + begin[i]);
         if (![...begin, ...end].every(Number.isFinite)) return 0;
         const from = down(middle(begin), end), way = middle(end).map((v, i) => v - from[i]);
-        const out = new Set(left === 0 ? [] : Array.from({ length: Math.min(256, u32(left + 8)) }, (_, i) => u32(u32(left) + i * 4)));
+        const out = new Set(left);
         let best = 1.0001, who = 0, normal = [0, 1, 0];
         const ground = ray === null || (flags & NO_WORLD) !== 0 ? null : ray(...from, ...from.map((v, i) => v + way[i]));
         const long = Math.hypot(...way) || 1;
@@ -173,6 +176,7 @@ function createThings({ union, gothic, objects, answers, makeText, textOf, log, 
         over("zCVob::SetVisual", (vob, visual, before) => { dress(vob, visual); return before(vob, visual); });
         over("zCVob::SetVisual#text", (vob, text, before) => { dress(vob, load(text, () => 0)); return before(vob, text); });
         over("zCWorld::TraceRayNearestHit", trace);
+        over("zCWorld::TraceRayNearestHit#vob", (world, from, way, vob, flags) => look(world, from, way, vob === 0 ? [] : [vob], flags));     // one vob to be left out
         over("oCVob::SearchNpcPosition", searchPlace);
     }
     /// after the plugins in every frame: the game shows the things where they are now

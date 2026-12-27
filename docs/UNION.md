@@ -28,7 +28,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/colors.js` | the named colors of the engine (`GFX_WHITE`...), which the program of the game sets when it starts |
 | `mods/union/lib/pointer.js` | a finger as the mouse of the plugins, while one of them shows a cursor |
 | `mods/union/lib/keynames.js` | the names of the keys (`LSHIFT + G`) for the plugins |
-| `mods/union/lib/hotkeys.js` | buttons on the screen that press the keys of the plugins: the sprint, the summoned creatures, the arrows |
+| `mods/union/lib/hotkeys.js` | buttons on the screen that press the keys of the plugins: the sprint, the summoned creatures, the arrows; the combo |
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
 | `mods/union/lib/gamesettings.js` | the settings that a plugin draws itself over an empty page of the options (New Balance: *Ustawienia gry*), as a page of the mod |
@@ -158,7 +158,10 @@ run here, so `lib/keynames.js` answers with the English names of the original an
 the letters that the buttons of the game send (`A B C D L M Q X Z` and the digits) are for the plugins keys that no keyboard has: sneaking (`C`) would
 open a window of New Balance. A button of the module can still press them (`combinationOf(text, true)`).
 
-`lib/hotkeys.js` puts up to three buttons on the screen (`touch.buttons`, four places for all mods; a button whose place is taken goes to a free one):
+`lib/hotkeys.js` puts up to four buttons on the screen (`touch.buttons`, four places for all mods; a button whose place is taken goes to a free one):
+
+The button of the combo is there while a melee weapon (or the fists) is in the hands and the app has `input.hold`: it holds the step to the left and presses
+the action every 500 ms for 100 ms. A second tap, the weapon put away, a window, a menu or the death of the hero ends it.
 
 | Button | There when | What it does |
 |---|---|---|
@@ -168,7 +171,7 @@ open a window of New Balance. A button of the module can still press them (`comb
 
 `pointer.press(keys, event)` holds the keys down until the next frame of the plugins is over, with every other modifier up; the hooks of `HandleEvent`
 get the key first. A key that a plugin has used (it clears the byte of the key itself) is up until the next press. Another key: `KEY_SPRINT` and the
-others in `[KEYS]` of `Gothic.ini`; a button is turned off by `bButtonSprint`, `bButtonSummons`, `bButtonAmmo` = 0 in `[Union]` or in the page of
+others in `[KEYS]` of `Gothic.ini`; a button is turned off by `bButtonSprint`, `bButtonSummons`, `bButtonAmmo`, `bButtonCombo` = 0 in `[Union]` or in the page of
 `UNION_ABI.DLL`. The log has `[button]` lines.
 
 ### A window that is used with the arrows

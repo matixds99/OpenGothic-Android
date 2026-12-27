@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.75: boss teleportuje się obok gracza, przycisk combo
+
+Teleport: wystarczy zip. Przycisk combo potrzebuje nowej apki (`input.hold`). Sprawdzone w testach i na wtyczce New Balance poza grą, w grze
+jeszcze nie.
+
+- **Krótki teleport bossa maga** (co kilka sekund, gdy widzi bohatera) nie działał nigdy. Silnik ma dwie funkcje `TraceRayNearestHit`: z listą
+  rzeczy do pominięcia i z jedną rzeczą. Druga odpowiadała zawsze "nic nie ma", a rogi trójkąta podłogi były w odwrotnej kolejności, więc
+  podłoga wyglądała dla wtyczki jak sufit. Wtyczka nie znajdowała miejsca, a część ataków (pioruny) trafiała w punkt 0,0,0 świata.
+- **Podpalenie i krwawienie** od wtyczki wyłączały się w trakcie walki (`UNION_ABI.DLL+0x1885F0`): brakowało `oCAniCtrl_Human::IsJumpStanding`.
+- **Przycisk COMBO** (z bronią w ręku): trzyma krok w lewo i co pół sekundy zadaje cios. Drugie dotknięcie, schowanie broni, śmierć i każde okno
+  go kończą. Można go wyłączyć w ustawieniach moda. Nowe API: `input.hold(control, on)`.
+
 ### 0.9.74: runy dają się założyć, spokojniejsze statystyki
 
 Wystarczy zip. Sprawdzone w testach i na wtyczce New Balance poza grą, w grze jeszcze nie.

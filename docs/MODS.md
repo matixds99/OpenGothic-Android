@@ -231,7 +231,7 @@ What the player looks at. `focus.get()` → `null` or `{kind, name, ...}`: `"npc
 What belongs to the game that runs: `savegame.get(key, default)`, `savegame.set(key, value)` (anything that is JSON, 256 KB of a mod). It is empty in a new game and comes back with the savegame. `savegame.age()` → ms since the game was saved or loaded, `savegame.game()` → `{number, loaded}`: the number is another one for every game that is begun or loaded, `loaded` is false in a new one, `savegame.quickLoad()`.
 
 ### `input`
-`input.isDown(key)`.
+`input.isDown(key)`. `input.hold(control, on)`: the mod holds a control of the game down until it lets it go, as the key of the player does: `"forward"`, `"back"`, `"stepLeft"`, `"stepRight"`, `"turnLeft"`, `"turnRight"`, `"jump"`, `"action"`, `"hitLeft"`, `"hitRight"`, `"block"` (`false`: there is no such control). While a menu, a dialog or the inventory is open and after the mod has stopped nothing is held. To press a control hold it for about 100 ms.
 
 ## Writing a mod
 

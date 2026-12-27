@@ -411,7 +411,7 @@ const barRows = name => name.toUpperCase() !== "UNION_ABI.DLL" ? [] : Object.ent
 events.on("world:change", () => statusBars.newGame());
 
 /// the buttons for the keys of the plugins (lib/hotkeys.js); the player may turn each of them off
-const HOTKEYS = "KEYS", HOTKEY_SETTINGS = { sprint: "bButtonSprint", summons: "bButtonSummons", ammo: "bButtonAmmo" };
+const HOTKEYS = "KEYS", HOTKEY_SETTINGS = { sprint: "bButtonSprint", summons: "bButtonSummons", ammo: "bButtonAmmo", combo: "bButtonCombo" };
 const hotkeyWanted = name => { const v = settingOf("Union", HOTKEY_SETTINGS[name]); return v === null || v === undefined || Number(v) !== 0; };
 const number = name => { const s = typeof world === "undefined" ? null : world.symbol(name); return s === null || s === undefined || s.value === undefined ? null : s.value; };
 const hotkeys = typeof touch === "undefined" || !touch.buttons ? null : createHotkeys({
@@ -427,6 +427,7 @@ const hotkeys = typeof touch === "undefined" || !touch.buttons ? null : createHo
         catch (e) { console.warn(`the attack of ${c.name}: ${e.message}`); }
         if (other) s.instance("OTHER", other);
     },
+    hold: typeof input !== "undefined" && typeof input.hold === "function" ? (control, on) => input.hold(control, on) : null,
     screen: typeof screen === "undefined" ? null : screen, language: () => language, say: t => screen.print(t), phone: GothicJS.platform === "android", wanted: hotkeyWanted, log: t => console.log(t)
 });
 /// the windows of the plugins that a key opens: the button of the game "character" opens the one of a mod (the statistics of New Balance)
@@ -437,8 +438,8 @@ const windows = createWindows({
 events.on("world:change", () => windows.newGame());
 /// their switches are with the plugin that has the keys
 const HOTKEY_LABELS = {
-    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"] },
-    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], summons: ["Button: summons", "commands for the summoned creatures"], ammo: ["Button: arrows and bolts", "choose the kind"] }
+    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"], combo: ["Przycisk: combo", "krok w lewo i cios co pół sekundy, gdy broń jest w ręku"] },
+    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], summons: ["Button: summons", "commands for the summoned creatures"], ammo: ["Button: arrows and bolts", "choose the kind"], combo: ["Button: combo", "a step to the left and a blow every half a second with a weapon in the hand"] }
 };
 const hotkeyRows = name => hotkeys === null || name.toUpperCase() !== "UNION_ABI.DLL" ? [] : Object.entries(HOTKEY_LABELS[language] || HOTKEY_LABELS.en).map(([id, [label, hint]]) => (
     { id: `hotkey ${id}`, type: "switch", label, hint, value: hotkeyWanted(id), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }));

@@ -1596,6 +1596,7 @@ uint64_t MainWindow::tick() {
   {
   FrameClock::Scope part(FrameClock::Mods);
   Scripting::game::tick();
+  updateHeldActions();
   }
   if(Scripting::ModHost::inst().quickLoadAsked) {
     Scripting::ModHost::inst().quickLoadAsked = false;
@@ -2160,6 +2161,24 @@ void MainWindow::setGameImpl(std::unique_ptr<GameSession> &&w) {
   inventory.onWorldChanged();
   dialogs  .onWorldChanged();
   Gothic::inst().setGame(std::move(w));
+  }
+
+/// The controls that the mods hold (input.hold): the player gets them like from a key
+void MainWindow::updateHeldActions() {
+  const auto* w    = Gothic::inst().world();
+  const bool  game = w!=nullptr && w->player()!=nullptr && !Gothic::inst().isPause() && !rootMenu.isActive() && !video.isActive() &&
+                     !dialogs.isActive() && !inventory.isActive();
+  const uint32_t now     = game ? Scripting::ModHost::inst().heldActions() : 0;
+  const uint32_t changed = now^heldByMods;
+  heldByMods = now;
+  for(uint32_t i=0; i<32; ++i) {
+    if((changed & (uint32_t(1)<<i))==0)
+      continue;
+    const auto a = KeyCodec::Action(i);
+    if((now & (uint32_t(1)<<i))!=0)
+      player.onKeyPressed(a,KeyEvent::K_NoKey,KeyCodec::Mapping::Primary); else
+      player.onKeyReleased(a,KeyCodec::Mapping::Primary);
+    }
   }
 
 void MainWindow::clearInput() {
