@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 27.12.2026
 
+### 0.9.76: wrogowie z New Balance atakują sami
+
+Wystarczy zip. Sprawdzone w testach, w grze jeszcze nie.
+
+- **Nastawienie postaci**: skrypty New Balance ustawiają prawie każdemu człowiekowi "neutralny" już przy tworzeniu. Oryginalny silnik zaraz potem
+  daje postaci nastawienie jej gildii (`oCNpc::InitByScript`), OpenGothic zostawiał "neutralny". Bandyci, poszukiwacze i bossowie (Im'Arah) nie
+  atakowali więc, dopóki bohater ich nie uderzył. Teraz jest jak w oryginale (`lib/attitudes.js`).
+- **Stare zapisy** są poprawiane raz, przy pierwszym wejściu do każdego świata. Nastawienia nadane przez zadania w nowych zapisach zostają.
+- Im'Arah poza Doliną Adanosa czeka na pierwszy cios: tak chce skrypt modyfikacji (`AIV_ENEMYOVERRIDE`).
+
 ### 0.9.75: boss teleportuje się obok gracza, przycisk combo
 
 Teleport: wystarczy zip. Przycisk combo potrzebuje nowej apki (`input.hold`). Sprawdzone w testach i na wtyczce New Balance poza grą, w grze

@@ -28,6 +28,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/colors.js` | the named colors of the engine (`GFX_WHITE`...), which the program of the game sets when it starts |
 | `mods/union/lib/pointer.js` | a finger as the mouse of the plugins, while one of them shows a cursor |
 | `mods/union/lib/keynames.js` | the names of the keys (`LSHIFT + G`) for the plugins |
+| `mods/union/lib/attitudes.js` | a new character has the attitude of its guild, as at the end of `oCNpc::InitByScript`, and not the one that the script of its instance has set |
 | `mods/union/lib/hotkeys.js` | buttons on the screen that press the keys of the plugins: the sprint, the summoned creatures, the arrows; the combo |
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |

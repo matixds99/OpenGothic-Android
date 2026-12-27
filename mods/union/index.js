@@ -19,7 +19,8 @@ const { createSettings, rowsOf, valueOf } = require("./lib/addons/common.js");
 const { createAutorun } = require("./lib/autorun.js");
 const { itemScript } = require("./lib/itemdata.js");
 const { effectScript } = require("./lib/scriptfx.js");
-const { callScript } = require("./lib/scriptcalls.js");
+const { callScript, createScriptCalls } = require("./lib/scriptcalls.js");
+const { createAttitudes } = require("./lib/attitudes.js");
 const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
 const { createCamera } = require("./lib/camera.js");
@@ -252,7 +253,7 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => e.name === "GAME" ? [itemScript(sc), effectScript(sc), callScript(sc)] : "" });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => { if (e.name !== "GAME") return ""; watchAttitudes(); return [itemScript(sc), effectScript(sc), callScript(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) { autorun = null; return; }
     plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
@@ -652,6 +653,19 @@ function keepArmor() {
     });
 }
 
+/// a new character has the attitude of its guild, not the one that the script of its instance has set (lib/attitudes.js). It is watched when
+/// the function for it goes into the scripts of a modification, before the characters of the world are made; without it nothing is asked
+const attitudes = typeof npcs === "undefined" || typeof scripts === "undefined" ? null : createAttitudes({
+    byId: id => npcs.byId(id), around: radius => npcs.nearby(radius), hero, call: createScriptCalls({ scripts, log: t => console.warn(t) }),
+    humans: () => { const n = number("GIL_SEPERATOR_HUM"); return n === null ? 16 : n; }, saved: savegame, log: t => console.log(t)
+});
+let watchesAttitudes = false;
+function watchAttitudes() {
+    if (watchesAttitudes || attitudes === null) return;
+    watchesAttitudes = true;
+    for (const name of ["Npc_SetAttitude", "Npc_SetTempAttitude"]) watchScripts(name, args => { attitudes.set(args[0]); return undefined; });
+}
+
 /// AI_RemoveWeapon of a monster that has only its fists up: they are away at once, there is no animation for it (lib/beasts.js)
 let freesFists = false, tellsFights = false;
 function freeFists() {
@@ -665,6 +679,7 @@ function freeFists() {
 function frame(dt) {
     if (runtime === null || typeof world === "undefined") return [];
     keepArmor();
+    if (watchesAttitudes && world.name() !== "") attitudes.frame();
     freeFists();
     if (pluginCamera !== null) pluginCamera.frame();
     { const h = hero(); if (h !== null && typeof h.armor === "string") heroArmor = h.armor; }
@@ -675,6 +690,7 @@ function frame(dt) {
     if (name !== inWorld || (name !== "" && session.number !== inGame)) {
         const another = session.number !== inGame || inWorld === "", first = inGame === -1;
         inWorld = name;
+        if (watchesAttitudes && name !== "") attitudes.enter(name);
         runtime.leave(name !== "");
         runtime.setGame(true);
         if (name !== "") {

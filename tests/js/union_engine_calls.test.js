@@ -14,7 +14,7 @@ const external = (name, result, ...args) => [[name, T.FUNC, F.CONST | F.EXTERNAL
 
 test("the functions for the scripts call the ones of the engine", () => {
     const N = T.INSTANCE, I = T.INT, V = T.VOID;
-    const all = [["NPC_CANSEENPC", I, N, N], ["NPC_CANSEENPCFREELOS", I, N, N], ["AI_STANDUPQUICK", V, N], ["NPC_SENDPASSIVEPERC", V, N, I, N, N], ["NPC_SETTALENTVALUE", V, N, I, I]];
+    const all = [["NPC_CANSEENPC", I, N, N], ["NPC_CANSEENPCFREELOS", I, N, N], ["AI_STANDUPQUICK", V, N], ["NPC_SENDPASSIVEPERC", V, N, I, N, N], ["NPC_SETTALENTVALUE", V, N, I, I], ["NPC_SETATTITUDE", V, N, I], ["NPC_SETTEMPATTITUDE", V, N, I]];
     const build = list => {
         const sc = new Script(list.flatMap(e => external(...e)), () => 0, new Uint8Array(0)), c = createCompiler(sc);
         assert.equal(callScript(sc), "", "scripts without characters");
@@ -25,12 +25,12 @@ test("the functions for the scripts call the ones of the engine", () => {
         return { sc, text };
     };
     const { sc } = build(all), got = [], put = (n, r) => (...a) => { got.push([n, ...a]); return r; };
-    const m = machine(sc, { NPC_CANSEENPC: put("see", 1), NPC_CANSEENPCFREELOS: put("free", 0), AI_STANDUPQUICK: put("up"), NPC_SENDPASSIVEPERC: put("perc"), NPC_SETTALENTVALUE: put("talent") });
+    const m = machine(sc, { NPC_CANSEENPC: put("see", 1), NPC_CANSEENPCFREELOS: put("free", 0), AI_STANDUPQUICK: put("up"), NPC_SENDPASSIVEPERC: put("perc"), NPC_SETTALENTVALUE: put("talent"), NPC_SETATTITUDE: put("att"), NPC_SETTEMPATTITUDE: put("temp") });
     const a = { id: 1 }, b = { id: 2 };
     assert.equal(m.call("UNION_CAN_SEE", a, b), 1);
     assert.equal(m.call("UNION_FREE_LOS", a, b), 0);
-    m.call("UNION_STAND_UP", a); m.call("UNION_SEND_PERC", a, 15, b, a); m.call("UNION_TALENT_VALUE", a, 3, 40);
-    assert.deepEqual(got, [["see", a, b], ["free", a, b], ["up", a], ["perc", a, 15, b, a], ["talent", a, 3, 40]]);
+    m.call("UNION_STAND_UP", a); m.call("UNION_SEND_PERC", a, 15, b, a); m.call("UNION_TALENT_VALUE", a, 3, 40); m.call("UNION_GUILD_ATTITUDE", b);
+    assert.deepEqual(got, [["see", a, b], ["free", a, b], ["up", a], ["perc", a, 15, b, a], ["talent", a, 3, 40], ["att", b, -1], ["temp", b, -1]]);
     // scripts without one of the functions (Gothic 1)
     assert.ok(!build(all.slice(0, 1)).text.includes("UNION_STAND_UP"));
 });
