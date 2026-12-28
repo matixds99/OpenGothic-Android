@@ -7,7 +7,7 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ### 0.9.100: zakładki dziennika i liczba przy przyspieszeniu
 
-**Potrzebny nowy APK i zip.** Liczba przy zegarze działa już z samym zipem i starym APK. W grze jeszcze niesprawdzone.
+**Potrzebny nowy APK i zip.** Liczba przy zegarze działa już z samym zipem i starym APK. Sprawdzone w grze na telefonie.
 
 - **Dziennik**: „Zakończone zadania” i „Bestiariusz” były zamienione. Gra brała zawartość listy z jej opisu (`USERSTRING`), a oryginał
   rozpoznaje listy po nazwie (`MENU_ITEM_LIST_MISSIONS_OLD` i inne). Teraz robi tak samo. Nazwy są w `mods/union/lib/journal.js`,
