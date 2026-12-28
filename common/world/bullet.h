@@ -50,14 +50,21 @@ class Bullet final : public DynamicWorld::BulletCallback {
 
     auto     damage() const -> const DamageCalculator::Damage& { return dmg; }
     void     setDamage(DamageCalculator::Damage d) { dmg=d; }
+    // the part of every damage of a shot that is an attribute of the shooter and not of the bow (the hooks of the damage)
+    int32_t  damageBonus() const { return bonus; }
+    void     setDamageBonus(int32_t v) { bonus=v; }
 
     float    critChance() const { return critCh; }
     void     setCritChance(float v) { critCh=v; }
     float    hitChance() const { return hitCh; }
     void     setHitChance(float v) { hitCh=v; }
+    // the dice for the chance to hit (0..99), when it is thrown before the damage is counted; -1: not yet
+    int32_t  hitRoll() const { return roll; }
+    void     setHitRoll(int32_t v) const { roll=v; }
 
     bool     isFinished() const;
     float    pathLength() const;
+    size_t   itemClass() const { return itmCls; }         // what flies: the instance of the arrow
 
     bool     onEffectCollide(Npc& other);
 
@@ -77,6 +84,8 @@ class Bullet final : public DynamicWorld::BulletCallback {
     DamageCalculator::Damage  dmg        = {};
     float                     hitCh      = 1.f;
     float                     critCh     = 0.f;
+    int32_t                   bonus      = 0;
+    mutable int32_t           roll       = -1;
 
     MeshObjects::Mesh         view;
     Effect                    vfx;

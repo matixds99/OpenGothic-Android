@@ -97,7 +97,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     // --- the things
     // the animations of a character that stands, with any weapon and way of walking
     const STANDING = /^S_(FIST|1H|2H|BOW|CBOW|MAG)?(RUN|WALK|SNEAK)$/i;
-    const TALENT_MAGE = 7, ITM_CAT_ARMOR = 1 << 4, WEAR_TORSO = 1, ITEM_ACTIVE = 1 << 30;
+    const TALENT_MAGE = 7, ITM_CAT_ARMOR = 1 << 4, WEAR_TORSO = 1, ITEM_ACTIVE = 1 << 30, ITEM_BOW = 1 << 19, ITEM_CROSSBOW = 1 << 20;
     const bags = new Map();                                  // "owner instance" -> {ptr, item, owner}
     const items = new Map();                                 // address -> {instance, owner, count}
     const usesMob = c => { const s = c && c.compatibilityState; return s !== undefined && s !== null && typeof s.mob === "string" && s.mob !== ""; };
@@ -131,6 +131,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         putText(ptr, s, I.objectName, i.instance);
         putText(ptr, s, I.name, i.name);
         putText(ptr, s, I.description, i.description || i.name);
+        if (!asPlugin) fillBag(ptr, s, i.equipped === true, owner);
         return ptr;
     }
 
@@ -143,6 +144,34 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     const ITEM_MS = 150, LATER_MS = 30;
     let itemMs = 0;
     const lateItems = new Map();                             // address -> index
+    // The things in the bags: the game gives a mod only what a window shows. The plugins read the rest from the object too: the weight (the
+    // stamina), the damage and its type (the bleeding), the protection. What is worn gets it at once, the rest of the bag a little in every frame
+    const BAG_MS = 3, FILLED = "filled";
+    const bagLater = new Map();                              // address -> index
+    function fillBag(ptr, s, worn, owner) {
+        const index = s.get("index");
+        if (itemData === null || index < 0 || s.get(FILLED) === index) return;
+        const known = itemData.has !== undefined && itemData.has(index);
+        const data = worn || known ? dataOf(index, ITEM_MS) : undefined;
+        if (data === undefined) { if (worn || owner === "hero") bagLater.set(ptr, index); return; }
+        fillNow(ptr, index, data);
+    }
+    /// scripts that do not tell the fields (the hero is not there yet, an instance that cannot be read) are asked a few times, not for ever
+    function fillNow(ptr, index, data) {
+        const s = shadowOf(ptr), tries = data === null ? (s.get("tries") || 0) + 1 : 0;
+        bagLater.delete(ptr);
+        s.set("tries", tries);
+        if (data !== null || tries >= 3) s.set(FILLED, index);
+        fillEmpty(ptr, data);
+    }
+    /// what is written there already stays: by the game or by the plugin
+    function fillEmpty(ptr, data) {
+        for (const f of data === null ? [] : data.fields) {
+            const at = ptr + I.idx + f.at;
+            if (f.text === null) { if (u32(at) === 0) u32(at, f.number); }
+            else if (f.text !== "" && (textOf(at) === "" || at === ptr + I.description && textOf(at) === data.instance)) setText(at, f.text);
+        }
+    }
     function dataOf(index, most) {
         if (itemData === null) return null;
         if (itemData.has && !itemData.has(index) && itemMs >= most) return undefined;
@@ -155,13 +184,13 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             const data = dataOf(index, LATER_MS);
             if (data === undefined) return;
             lateItems.delete(ptr);
-            // what the plugin has written there in the meantime stays
-            for (const f of data === null ? [] : data.fields) {
-                const at = ptr + I.idx + f.at;
-                if (f.text === null) { if (u32(at) === 0) u32(at, f.number); }
-                else if (textOf(at) === "" || at === ptr + I.description && textOf(at) === data.instance) setText(at, f.text);
-            }
+            fillEmpty(ptr, data);
             u32(ptr + I.flags, u32(ptr + I.flags) | u32(ptr + I.mainflag));
+        }
+        for (const [ptr, index] of bagLater) {
+            const data = dataOf(index, BAG_MS);
+            if (data === undefined) break;
+            fillNow(ptr, index, data);
         }
         itemMs = 0;
     }
@@ -304,6 +333,27 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         u32(item + I.flags, u32(item + I.flags) | ITEM_ACTIVE);
         const b = bodyOf(ptr, c);
         if (b !== null && b.weaponRange > 0) u32(item + I.range, b.weaponRange);
+        return item;
+    }
+    /// The arrow or the bolt of a shot (oSDamageDescriptor::pItemWeapon). In the original it carries the damage of the bow that has shot it
+    /// (oCItem::CopyDamage), the damage of the hit is counted from there. `damage`: of the bow alone, without the attribute of the shooter
+    function munitionOf(name, damage, crossbow, shooter) {
+        const s = symbol(name);
+        if (s === null || s === undefined) return 0;
+        const key = `shot ${name}`;
+        let item = hands.get(key);
+        if (item === undefined) {
+            hands.set(key, item = make("oCItem", I.size + ITEM_MORE));
+            u32(item + I.type, VOB.item);
+            fillItem(item, s.index, 1);
+        }
+        // scripts that cannot be read: the kind of the weapon tells what flies
+        if (((u32(item + I.flags)) & (ITEM_BOW | ITEM_CROSSBOW)) === 0) u32(item + I.flags, u32(item + I.flags) | (crossbow ? ITEM_CROSSBOW : ITEM_BOW));
+        items.set(item, { instance: name, owner: shooter !== undefined && shooter.isPlayer === true ? "hero" : `npc ${shooter ? shooter.id : "-"}`, count: 1 });
+        let kinds = 0, total = 0;
+        damage.forEach((v, i) => { u32(item + I.damage + i * 4, v); total += v; if (v !== 0) kinds |= 1 << i; });
+        u32(item + I.damageTypes, kinds);
+        u32(item + I.damageTotal, total);
         return item;
     }
     /// how far the box of a character goes from its middle on the way to the place x, z (oCNpc::IsInFightRange: the way ends at the box)
@@ -1519,7 +1569,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         listAround: (self, far, deep = false, most = 64) => listAround(self, far, deep, most),
         /// the character of the number that the game gives (-2: the hero)
         byNumber: id => id === 0 ? undefined : id === HERO_ID ? game.player || undefined : [...around].find(c => c.id === id && c.valid !== false),
-        numberOf: c => c === undefined || c === null ? 0 : c.isPlayer === true ? HERO_ID : c.id | 0, ctrlOf: ptr => u32(ptr + N.anictrl), humanOf: ptr => u32(ptr + N.human_ai), statesOf: ptr => N.state === undefined ? 0 : ptr + N.state, frameOf, paint, fight: (ptr, c) => fightOf(ptr, c, 100), chanceOf: (ptr, talent) => (chances.get(ptr) || [])[talent], npcObject, itemObject, weaponOf, reachOf, hit: b => { const before = blow; blow = b; return before; }, tell: (name, ...args) => script(name, ...args),
+        numberOf: c => c === undefined || c === null ? 0 : c.isPlayer === true ? HERO_ID : c.id | 0, ctrlOf: ptr => u32(ptr + N.anictrl), humanOf: ptr => u32(ptr + N.human_ai), statesOf: ptr => N.state === undefined ? 0 : ptr + N.state, frameOf, paint, fight: (ptr, c) => fightOf(ptr, c, 100), chanceOf: (ptr, talent) => (chances.get(ptr) || [])[talent], npcObject, itemObject, weaponOf, munitionOf, reachOf, hit: b => { const before = blow; blow = b; return before; }, tell: (name, ...args) => script(name, ...args),
         /// the health and the protection that the plugin has now, and a blow that takes the health: without a hook of a plugin for it
         cry, healthOf: ptr => union.i32(ptr + N.attribute), protectionOf: (ptr, i) => N.protection === undefined ? 0 : u32(ptr + N.protection + i * 4) | 0,
         takeHealth(ptr, value, spares, by) { const left = Math.max(spares ? 1 : 0, union.i32(ptr + N.attribute) - value); u32(ptr + N.attribute, left); if (left <= 0) fall(ptr, true, by); }, collectOf: ptr => { settle(ptr); collect(ptr); }, settleAll, fall,

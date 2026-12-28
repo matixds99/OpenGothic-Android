@@ -79,6 +79,25 @@ DamageCalculator::Val DamageCalculator::damageFall(Npc& npc, float speed) {
   return ret;
   }
 
+bool DamageCalculator::isMiss(const Bullet& b, int32_t roll) {
+  float dist      = b.pathLength();
+  float hitChance = float(roll)/100.f;
+  float hitCh     = 0;
+  bool  g2        = Gothic::inst().version().game==2;
+  float refRange  = g2 ? ReferenceBowRangeG2 : ReferenceBowRangeG1;
+  float maxRange  = float(MaxBowRange);
+  float chance    = b.hitChance();
+
+  if(dist<refRange)
+    hitCh = mix(1.f, chance, (dist / refRange));
+  else if(dist<maxRange)
+    hitCh = mix(chance, 0.f, (dist-refRange) / (maxRange-refRange));
+  else
+    hitCh = 0;
+
+  return dist>float(MaxBowRange) || hitCh<=hitChance;
+  }
+
 DamageCalculator::Val DamageCalculator::rangeDamage(Npc& nsrc, Npc& nother, const Bullet& b, const CollideMask bMsk, const Damage* overrideDamage) {
   float dist       = b.pathLength();
   bool  noHit      = dist>float(MaxMagRange);
@@ -87,21 +106,10 @@ DamageCalculator::Val DamageCalculator::rangeDamage(Npc& nsrc, Npc& nother, cons
 
   if(!b.isSpell()) {
     auto& script    = nsrc.world().script();
-    float hitChance = float(script.rand(100))/100.f;
-    float hitCh     = 0;
     bool  g2        = Gothic::inst().version().game==2;
-    float refRange  = g2 ? ReferenceBowRangeG2 : ReferenceBowRangeG1;
-    float maxRange  = float(MaxBowRange);
-    float chance    = b.hitChance();
 
-    if(dist<refRange)
-      hitCh = mix(1.f, chance, (dist / refRange));
-    else if(dist<maxRange)
-      hitCh = mix(chance, 0.f, (dist-refRange) / (maxRange-refRange));
-    else
-      hitCh = 0;
-
-    noHit = (dist>float(MaxBowRange) || hitCh<=hitChance);
+    // the hooks of a plugin have needed the dice before (Npc::takeDamage)
+    noHit = isMiss(b, b.hitRoll()>=0 ? b.hitRoll() : int32_t(script.rand(100)));
 
     if(!g2 && !noHit && !invincible) {
       const int32_t mul        = script.criticalDamageMultiplyer();
@@ -249,10 +257,12 @@ bool DamageCalculator::checkDamageMask(Npc& nsrc, Npc& nother, const Bullet* b, 
   return false;
   }
 
-DamageCalculator::Damage DamageCalculator::rangeDamageValue(Npc& src) {
+DamageCalculator::Damage DamageCalculator::rangeDamageValue(Npc& src, int32_t* bonus) {
   const int dtype = damageTypeMask(src);
   int d = Gothic::inst().version().game==2 ? src.attribute(Attribute::ATR_DEXTERITY) : 0;
   d = Scripting::game::rangedAttributeBonus(src,dtype,d);
+  if(bonus!=nullptr)
+    *bonus = d;
   Damage ret={};
   for(unsigned int i=0;i<zenkit::DamageType::NUM;++i){
     if((dtype & (1<<i))==0)

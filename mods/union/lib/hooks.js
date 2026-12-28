@@ -256,6 +256,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
     /// place asks only whether a hit is let through (isHitAllowed of lib/runtime.js)
     const CRY = "oCNpc::OnDamage_Sound", WHOLE_HIT = "oCNpc::OnDamage", askedHit = { on: false, reached: false };
     let hit = null;
+    const shotLists = new Map();                             // descriptor of a shot -> the damages of the game when the hit has begun
     const SPL_TRANSFORM = 47;                                // SPL_TrfSheep, the first transformation of Gothic 2
     const SENSES = 3000, LOOKS_AT = 16;                      // cm, characters: among whom one looks for its next enemy
     const QUESTIONS = 120;                                  // in a frame, for each place
@@ -395,14 +396,27 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
             if (!whole) { setText2(p, C, "strVisualFX", ""); for (const f of ["fTimeDuration", "fTimeInterval", "fDamagePerInterval"]) set(p, C, f, 0); }
             const d = Array.from({ length: DAMAGES }, (_, i) => args[1 + i] | 0);
             set(p, C, "pVobAttacker", attacker); set(p, C, "pNpcAttacker", attacker);
-            // what the attacker fights with: the weapon in his hand, the chance to hit, the true guild. Not for a shot: a hook adds the damage
-            // of the thing that has hit, and the damages of an arrow are in the list already
+            // what the attacker fights with: the weapon in his hand, the chance to hit, the true guild
             const spell = args[1 + DAMAGES] | 0, by = args[0], melee = attacker !== 0 && spell === 0 && (by.weaponState === 2 || by.weaponState === 3);
-            const weapon = melee && objects.weaponOf ? objects.weaponOf(attacker) : 0;
+            // A shot, as in the original: the list is empty, the arrow has the damage of the bow and the hook adds the strength or the dexterity
+            // itself. In the list of the game are both. An older APK does not tell the arrow: then the list stays full and there is no weapon
+            const name = args[4 + DAMAGES], bonus = args[5 + DAMAGES] | 0, inList = new Array(DAMAGES).fill(0);
+            let weapon = melee && objects.weaponOf ? objects.weaponOf(attacker) : 0, kinds = args[3 + DAMAGES] | 0;
+            if (!whole) shotLists.delete(p);
+            if (gothic === "G2" && attacker !== 0 && spell === 0 && typeof name === "string" && name !== "" && objects.munitionOf) {
+                // a part of the hit counts from the list that the whole hit has begun with, the rest is what a hook has added since
+                const list = shotLists.get(p) || d.slice();
+                weapon = objects.munitionOf(name, list.map(v => v === 0 ? 0 : Math.max(0, v - bonus)), by.weaponState === 5, by);
+                if (weapon !== 0) {
+                    if (!whole) shotLists.set(p, list);
+                    list.forEach((v, i) => { inList[i] = v; d[i] -= v; });
+                    kinds = list.reduce((a, v, i) => v !== 0 ? a | 1 << i : a, 0);
+                }
+            }
             set(p, C, "pItemWeapon", weapon);
             first(p, C, "dwFieldsValid", 1 | 2 | (weapon !== 0 ? 8 : 0) | 32 | 64 | 128 | 512);
             if (objects.fight) { if (attacker !== 0) objects.fight(attacker, args[0]); if (isCharacter(self)) objects.fight(ptrOf(self), self); }
-            set(p, C, "nSpellID", spell); first(p, C, "nSpellLevel", 1); set(p, C, "enuModeDamage", args[3 + DAMAGES] | 0);
+            set(p, C, "nSpellID", spell); first(p, C, "nSpellLevel", 1); set(p, C, "enuModeDamage", kinds);
             const ary = at(p, C, "aryDamage");
             if (ary !== 0) d.forEach((v, i) => union.u32(ary + i * 4, v >>> 0));
             set(p, C, "fDamageTotal", floatBits(d.reduce((a, b) => a + b, 0)));
@@ -410,7 +424,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
             set(p, C, "bDamageDontKill", args[2 + DAMAGES] | 0);
             first(p, C, "fDamageReal", 0); first(p, C, "fDamageEffective", 0);
             backs.push(given => {
-                if (ary !== 0) for (let i = 0; i < DAMAGES; ++i) given[1 + i] = union.u32(ary + i * 4) | 0;
+                if (ary !== 0) for (let i = 0; i < DAMAGES; ++i) given[1 + i] = (union.u32(ary + i * 4) | 0) + inList[i];
                 const keepAlive = at(p, C, "bDamageDontKill");
                 if (keepAlive !== 0) given[2 + DAMAGES] = union.u32(keepAlive) | 0;
             });

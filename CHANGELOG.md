@@ -3,6 +3,22 @@
 Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu JavaScript, na Androidzie.
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
+## 28.12.2026
+
+### 0.9.95: skalowanie łuków, kusz i krwawienia, waga przedmiotów
+
+**Potrzebny nowy APK i zip.** Z samym zipem działają waga i krwawienie, łuki i kusze liczą się po staremu. Policzone na prawdziwej wtyczce
+New Balance na komputerze, w grze jeszcze nie.
+
+- **Łuki** dodawały zręczność dwa razy (łuk 60, zręczność 40: 142 zamiast 102).
+- **Kusze** rosły od zręczności zamiast od siły. Teraz wtyczka wie, że trafił bełt (`oSDamageDescriptor::pItemWeapon`), i liczy siłę.
+- **Pudła:** z wtyczką, która sama liczy obrażenia, strzała trafiała zawsze. Teraz szansa trafienia i odległość liczą się przed trafieniem, jak
+  w oryginale.
+- **Krwawienie:** szansa, obrażenia i długość liczą się z założonej broni bohatera, a ta nie miała dla wtyczek obrażeń ani ich typu.
+- **Waga** przedmiotów w plecaku była dla wtyczek zerem. Teraz liczy się do kosztu wytrzymałości, więc ciężki pancerz męczy bardziej.
+  Wtyczki dostają też obrażenia, ochronę i teksty tych przedmiotów (`lib/objects.js`).
+- **Dla modów:** miejsca `oCNpc::OnDamage*` mają na końcu dwa nowe argumenty: nazwę strzały i premię z cechy.
+
 ## 27.12.2026
 
 ### 0.9.94: osobny zielony ZBIERZ, prawdziwe liczby wytrzymałości

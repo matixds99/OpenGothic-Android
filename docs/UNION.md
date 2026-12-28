@@ -242,6 +242,16 @@ game, and so do the knock-out and the death that the plugin decides (`oCNpc::Dro
 `ZS_UNCONSCIOUS` or `ZS_DEAD`): the game does them when the function of the plugin is over. After such a hit the game also does its own hit,
 for the stumble, the blood and the sound, and its loss of health is left out. The log has a line `[hit]` for the hits of and on the hero.
 
+A shot comes to the hooks as in the original (Gothic 2): `aryDamage` is empty and `pItemWeapon` is the arrow or the bolt with the damage of the
+bow (`munitionOf` in `lib/objects.js`). The hook adds the dexterity, or the strength for a thing with `ITEM_CROSSBOW`. The list of the game has the
+damage and the attribute in one number, so it is put back when the original runs: the numbers of the game stay the same, with what a hook has added.
+The dice for the chance to hit are thrown before `oCNpc::OnDamage`: a shot that misses does not reach the hooks. An older APK does not tell the
+arrow, there the list stays full and `pItemWeapon` is 0.
+
+The objects of the things in the bags have all fields of `C_ITEM` (weight, damage, its type, protection, texts), read with `lib/itemdata.js`: what is
+worn at once, the rest of the bag of the hero a few milliseconds in every frame. What the game or the plugin has written there stays. New Balance
+counts the bleeding from the worn weapon and the cost of the stamina from the weight of the armor.
+
 Such a hook counts the damage from the object of the attacker, so the object has `hitChance`, `damagetype` and `guildTrue`. JavaScript cannot ask
 the game for the first and the last one: the small function `UNION_FIGHT` in the scripts gives them (`lib/scriptcalls.js`), read again after a
 second and before a hit. Gothic 1 has no chances in `C_NPC`. `pItemWeapon` of the descriptor is the weapon in the hand for a blow; it is 0 for a

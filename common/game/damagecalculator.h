@@ -34,7 +34,10 @@ class DamageCalculator {
     /// `scale`: a part of the damage of a weapon, before the armor (the other targets of a blow, see GameRules)
     static Val     damageValue(Npc& src, Npc& other, const Bullet* b, bool isSpell, const DamageCalculator::Damage& splDmg, const CollideMask bMsk, float scale = 1.f);
     static Val     damageFall(Npc& src, float speed);
-    static auto    rangeDamageValue(Npc& src) -> Damage;
+    /// `bonus`: gets the attribute that is in every damage of the result
+    static auto    rangeDamageValue(Npc& src, int32_t* bonus = nullptr) -> Damage;
+    /// a shot does not hit: the distance and the chance to hit against the dice `roll` (0..99)
+    static bool    isMiss(const Bullet& b, int32_t roll);
     static int32_t damageTypeMask(Npc& npc);
 
   private:

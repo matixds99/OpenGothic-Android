@@ -69,14 +69,15 @@ static Scripting::Place evEquipItemPlace     ("oCNpc::EV_EquipItem",     "int,np
 static Scripting::Place evInsertInteractItemPlace  ("oCNpc::EV_InsertInteractItem",  "int,npc,text,int,int,text");
 static Scripting::Place evExchangeInteractItemPlace("oCNpc::EV_ExchangeInteractItem","int,npc,text,int,int,text");
 static Scripting::Place evDestroyInteractItemPlace ("oCNpc::EV_DestroyInteractItem", "int,npc,text,int,int,text");
-// a whole hit, oCNpc::OnDamage: {the attacker, the 8 damages, the spell, do not kill, the kinds of the damage}, then its parts
+// a whole hit, oCNpc::OnDamage: {the attacker, the 8 damages, the spell, do not kill, the kinds of the damage, the arrow of a shot,
+// the attribute that is in every damage of a shot}, then its parts
 static Scripting::Place processCollisionPlace("oCVisualFX::ProcessCollision","text,npc,int");   // a spell of this one hits the other: the mask of the scripts, 0: nothing
-static Scripting::Place onDamagePlace       ("oCNpc::OnDamage",         "npc,int,int,int,int,int,int,int,int,int,int,int");
+static Scripting::Place onDamagePlace       ("oCNpc::OnDamage",         "npc,int,int,int,int,int,int,int,int,int,int,int,text,int");
 // the parts of oCNpc::OnDamage: {the attacker, the 8 damages, the spell, do not kill, the kinds of the damage}
-static Scripting::Place onDamageScriptPlace ("oCNpc::OnDamage_Script",  "npc,int,int,int,int,int,int,int,int,int,int,int");
-static Scripting::Place onDamageHitPlace    ("oCNpc::OnDamage_Hit",     "npc,int,int,int,int,int,int,int,int,int,int,int");
-static Scripting::Place onDamageAnimPlace   ("oCNpc::OnDamage_Anim",    "npc,int,int,int,int,int,int,int,int,int,int,int");
-static Scripting::Place onDamageEventsPlace ("oCNpc::OnDamage_Events",  "npc,int,int,int,int,int,int,int,int,int,int,int");
+static Scripting::Place onDamageScriptPlace ("oCNpc::OnDamage_Script",  "npc,int,int,int,int,int,int,int,int,int,int,int,text,int");
+static Scripting::Place onDamageHitPlace    ("oCNpc::OnDamage_Hit",     "npc,int,int,int,int,int,int,int,int,int,int,int,text,int");
+static Scripting::Place onDamageAnimPlace   ("oCNpc::OnDamage_Anim",    "npc,int,int,int,int,int,int,int,int,int,int,int,text,int");
+static Scripting::Place onDamageEventsPlace ("oCNpc::OnDamage_Events",  "npc,int,int,int,int,int,int,int,int,int,int,int,text,int");
 // knocked out (the time, the one who has done it), the damage of a fall (the speed)
 static Scripting::Place dropUnconsciousPlace("oCNpc::DropUnconscious",  "float,npc");
 static Scripting::Place fallDamagePlace     ("oCNpc::CreateFallDamage", "float");
@@ -125,15 +126,18 @@ static bool aiMessage(Scripting::Place& place, Npc& self, int32_t subtype, Npc* 
   }
 
 /// the damage descriptor of the original, as arguments
-static std::vector<Scripting::Place::Arg> damageArgs(Npc& attacker, const DamageCalculator::Damage& dmg, int32_t spell, bool dontKill, int32_t kinds) {
+static std::vector<Scripting::Place::Arg> damageArgs(Npc& attacker, const DamageCalculator::Damage& dmg, int32_t spell, bool dontKill, int32_t kinds, const Bullet* b) {
+  const bool shot = b!=nullptr && !b->isSpell();
   std::vector<Scripting::Place::Arg> a;
-  a.reserve(12);
+  a.reserve(14);
   a.push_back(&attacker);
   for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
     a.push_back(dmg.val[i]);
   a.push_back(spell);
   a.push_back(int32_t(dontKill));
   a.push_back(kinds);
+  a.push_back(shot ? Scripting::game::instanceName(attacker.world(),b->itemClass()) : std::string());
+  a.push_back(shot ? b->damageBonus() : 0);
   return a;
   }
 
@@ -2951,7 +2955,15 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
       dmg[i] = other.handle().damage[i];
     }
   const bool dontKill = custom==nullptr && ((b==nullptr && splId==0) || (bMask & COLL_DONTKILL)) && !isSwim();
-  onDamagePlace(*this,damageArgs(other,dmg,splId,dontKill,kinds),[&](const std::vector<Scripting::Place::Arg>& a) {
+  // a shot that misses is not a hit: in the original oCAIArrow::ReportCollisionToAI throws the dice, before oCNpc::OnDamage
+  if(b!=nullptr && !b->isSpell()) {
+    b->setHitRoll(int32_t(owner.script().rand(100)));
+    if(DamageCalculator::isMiss(*b,b->hitRoll())) {
+      implTakeDamage(other,b,bMask,splId,isSpell,custom,nullptr);
+      return;
+      }
+    }
+  onDamagePlace(*this,damageArgs(other,dmg,splId,dontKill,kinds,b),[&](const std::vector<Scripting::Place::Arg>& a) {
     // only what a hook has changed: the hit of the game stays as it is without that
     DamageCalculator::Damage given   = dmg;
     bool                     changed = false;
@@ -3005,7 +3017,7 @@ void Npc::implTakeDamage(Npc& other, const Bullet* b, const CollideMask bMask, i
       return 0;
       };
     if(onDamageScriptPlace.isWrapped())
-      onDamageScriptPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType),work); else
+      onDamageScriptPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType,b),work); else
       work();
     }
 
@@ -3023,8 +3035,9 @@ void Npc::implTakeDamage(Npc& other, const Bullet* b, const CollideMask bMask, i
     dmg = dmaDamage.damage;
   // oCNpc::OnDamage_Hit of the original: a hook may change the damages and whether it kills before the original
   bool hookKeeps = false;
-  if(onDamageHitPlace.isWrapped()) {
-    onDamageHitPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType),[&](const std::vector<Scripting::Place::Arg>& a) {
+  const bool missed = b!=nullptr && b->hitRoll()>=0 && DamageCalculator::isMiss(*b,b->hitRoll());
+  if(onDamageHitPlace.isWrapped() && !missed) {
+    onDamageHitPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType,b),[&](const std::vector<Scripting::Place::Arg>& a) {
       for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
         dmg[i] = Scripting::Place::intOf(a,1+i,dmg[i]);
       hookKeeps = Scripting::Place::intOf(a,1+zenkit::DamageType::NUM+1,int32_t(dontKill))!=0 && !dontKill;
@@ -3068,7 +3081,7 @@ void Npc::implTakeDamage(Npc& other, const Bullet* b, const CollideMask bMask, i
   return 0;
   };
   if(onDamageAnimPlace.isWrapped())
-    onDamageAnimPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType),anim); else
+    onDamageAnimPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType,b),anim); else
     anim();
 
   if(hitResult.hasHit && (!isSpell || splCat==SpellCategory::SPELL_BAD))
@@ -3098,7 +3111,7 @@ void Npc::implTakeDamage(Npc& other, const Bullet* b, const CollideMask bMask, i
     return 0;
     };
     if(onDamageEventsPlace.isWrapped())
-      onDamageEventsPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType),events); else
+      onDamageEventsPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType,b),events); else
       events();
     }
   }
@@ -6144,7 +6157,9 @@ bool Npc::implShootBow(Interactive* focOverride) {
 
   invent.delItem(size_t(munition),1,*this);
   b.setOrigin(this);
-  b.setDamage(DamageCalculator::rangeDamageValue(*this));
+  int32_t bonus = 0;
+  b.setDamage(DamageCalculator::rangeDamageValue(*this,&bonus));
+  b.setDamageBonus(bonus);
 
   auto rgn = currentRangedWeapon();
   if(Gothic::inst().version().game==1) {
