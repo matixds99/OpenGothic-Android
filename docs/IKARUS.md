@@ -171,7 +171,7 @@ not generally emulated. Review must distinguish paths handled by the native UI
 from behavior still missing. KmLib platform services and arbitrary DLL exports
 remain unsupported; CoM's recorded music uses native adapters, and `KM_PerFrame`
 (the quest and random events; its caller on the PC is not KmLib, probably a patch in KM_Patches.mod)
-is called by `DirectMemory::tick`. WLD_IsRaining and
+is called by the module Union (`mods/union/lib/archolos.js`, compiled around `_FF_Hook`), not by the program. WLD_IsRaining and
 Mdl_ApplyRandomAni/Freq remain incomplete and are listed explicitly in the backlog.
 
 The analyzer writes `callback-references.csv` alongside direct BL/BE call counts.

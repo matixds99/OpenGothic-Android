@@ -44,7 +44,7 @@ const yes = (v, normal) => {
 };
 
 /// `union`: scripts(), ninja(), text(path), setting(section, key); `log(text)`; `onScript(event, sc)`: the scripts of a parser are
-/// there, after the plugins have compiled theirs (lib/patchrules.js reads them); `own(event, sc)`: the scripts of this module itself, a text or several, "" for none
+/// there, after the plugins have compiled theirs (lib/patchrules.js reads them); `own(event, sc)`: the scripts of this module itself, a text or several, "" for none, or {text, merge, nativeWhile} to go around functions that are there
 function createAutorun({ union, log = () => { }, onScript = null, own = null }) {
     const results = new Map();          // what happened to every script in the last DAT of its parser
     let last = "";
@@ -259,7 +259,8 @@ function createAutorun({ union, log = () => { }, onScript = null, own = null }) 
         // each one for itself: a script that does not fit to this game does not take the others with it
         for (const text of own === null ? [] : [].concat(own(event, sc))) {
             if (text === "") continue;
-            const r = compiler.compile([{ name: "UNION.D", text }], { merge: "error" });
+            const r = typeof text === "string" ? compiler.compile([{ name: "UNION.D", text }], { merge: "error" })
+                : compiler.compile([{ name: "UNION.D", text: text.text }], { merge: text.merge, nativeWhile: text.nativeWhile === true });
             if (!r.ok) log(`the script of the module Union is not compiled: ${r.error}`);
         }
         if (onScript !== null) {

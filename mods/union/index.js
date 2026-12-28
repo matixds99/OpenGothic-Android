@@ -20,6 +20,7 @@ const { createAutorun } = require("./lib/autorun.js");
 const { itemScript } = require("./lib/itemdata.js");
 const { effectScript } = require("./lib/scriptfx.js");
 const { callScript, createScriptCalls } = require("./lib/scriptcalls.js");
+const { archolosScripts, isArcholos } = require("./lib/archolos.js");
 const { createAttitudes } = require("./lib/attitudes.js");
 const { createHeroName } = require("./lib/heroname.js");
 const { createHumans } = require("./lib/humans.js");
@@ -285,13 +286,19 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => { if (e.name !== "GAME" || lego.scan(sc)) return ""; watchAttitudes(); return [itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), falls === null ? "" : falls.script(sc)]; } });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return archolosScripts(sc); watchAttitudes(); return [itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), falls === null ? "" : falls.script(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
-    if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) { autorun = null; return; }
-    plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
-    patchFiles(false);
+    if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) autorun = null;
+    if (autorun !== null) plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
+    if (autorun !== null) patchFiles(false);
+    // the story of The Chronicles of Myrtana does not go on without its part: it is there without plugins too, and with the row Scripts off
+    const story = createAutorun({ union: { scripts: () => [], ninja: () => [], setting: () => null }, log: t => console.log(t), own: (e, sc) => archolosScripts(sc) });
     events.on("parser", e => {
-        if (isOff(SCRIPTS)) return;
+        if (autorun === null || isOff(SCRIPTS)) {
+            try { if (isArcholos(e)) story.onParser(e, parser); }
+            catch (err) { console.warn(`the events of the quests are not in the scripts: ${err === null ? "the memory of the mods is full" : err.message || err}`); }
+            return;
+        }
         // nothing of a handler that stops goes in: the scripts of the game stay as they are
         try { autorun.onParser(e, parser); }
         catch (err) { autorun.failed(e, err); }

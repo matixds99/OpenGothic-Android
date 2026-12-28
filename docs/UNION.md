@@ -456,6 +456,13 @@ Khorinis does not fit the modification" of 0.9.7.
 A modification with LeGo in its scripts (`LeGo_Version`, `lib/lego.js`) keeps the camera, the loops of the characters, the armor rule, the lists of
 the journal and the pointers of Ikarus as they are without Union: OpenGothic answers LeGo itself. The hooks of the plugins work there as everywhere.
 
+The Chronicles of Myrtana 2.0 get four things from `lib/archolos.js`, small functions of Daedalus that are compiled around the ones of its scripts when
+they are loaded (as a hook of zParserExtender, `NAME_Old` is the old function): `KM_PerFrame` runs in every frame after `_FF_Hook` (the events of the
+quests), the hero is `SELF` in the frame functions when nobody is, `B_FuckItemFlags` and `B_UnfuckItemFlags` work without the list of the items in the
+memory of the engine, and the bar of the mana has views. They are there without plugins too, and with the row Scripts off. A program that calls
+`KM_PerFrame` itself (0.9.108, 0.9.109) is noticed, and the call is left to it. For another modification with such needs: a text in `PARTS` with the
+symbols it has to have.
+
 To make the next one work: its missing hooks are in the tab Union and in the command `union` of the console, with the names of the
 functions of the engine. A function that OpenGothic does too gets its place in `lib/hooks.js` (above): then it works for every plugin
 that hooks it. A `CALL` in the middle of a function needs the piece of the engine in `engines.js`, as the damage of `OnDamage_Hit`.

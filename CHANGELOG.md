@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.110: Kroniki, poprawki fabuły są teraz w JavaScript
+
+**Wystarczy zip**, działa na APK 0.9.108 i 0.9.109 i na nowszych. Sprawdzone testami i na skryptach Kronik 2.0.1 poza grą, na telefonie jeszcze nie.
+
+- Poprawki z 0.9.108 i 0.9.109 (zdarzenia zadań `KM_PerFrame`, wpisy w dzienniku po scenkach, błąd „List_ForFS: No valid pointer”, widoki paska many)
+  są przeniesione z C++ do modułu Union (`lib/archolos.js`). Moduł dokłada je do skryptów przy wczytywaniu gry, pliki moda zostają bez zmian.
+- Z C++ zostały usunięte, silnik jest w tych miejscach taki jak w 0.9.107.
+- Działają także bez żadnych wtyczek i z wyłączonym wierszem „Scripts”. **Bez modułu Union fabuła Kronik 2.0 nie ruszy.**
+- Podstawka i New Balance bez zmian.
+
 ### 0.9.109: Kroniki, błąd skryptów na końcu statku i brakujące wpisy w dzienniku
 
 **Potrzebny nowy APK**, w zipie zmienia się tylko numer wersji. Sprawdzone składnią C++ i testami, w grze jeszcze nie.

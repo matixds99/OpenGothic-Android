@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.109** (28.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.110** (28.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -104,7 +104,7 @@ wiedza o tym, co robi New Balance.
 **Aktualna lista braków: [docs/union/BRAKI.md](docs/union/BRAKI.md).** Robi ją narzędzie z logu gry (Union 0.9.104 lub nowszy pisze w nim wszystkie haki,
 kilka sekund po wczytaniu świata), z pliku DLL albo z audytu skryptów. Kroniki podpinają się pod te same adresy skryptami (Ikarus i LeGo,
 `common/game/compatibility`). Lista jest z Kronik 2.0.1 (`docs/archolos-audit/2026-12-28`). Ta wersja wczytuje też własną `KmLib.dll`, której gra nie
-uruchamia; muzykę z niej zastępuje kod w C++, a funkcję skryptów `KM_PerFrame` (zdarzenia zadań) woła `DirectMemory::tick`. W oryginale woła ją coś innego niż `KmLib.dll`, pewnie łatka z `KM_Patches.mod`. `tools/ikarus/analyze.py` robi taki spis z `GOTHIC.DAT`.
+uruchamia; muzykę z niej zastępuje kod w C++, a funkcję skryptów `KM_PerFrame` (zdarzenia zadań) woła moduł Union: `lib/archolos.js` dokłada ją do `_FF_Hook` przy wczytywaniu skryptów. W oryginale woła ją coś innego niż `KmLib.dll`, pewnie łatka z `KM_Patches.mod`. `tools/ikarus/analyze.py` robi taki spis z `GOTHIC.DAT`.
 
 ```bash
 python3 -I tools/union/missing.py <gothic-api> <folder na wynik> log.txt UNION_ABI.DLL docs/archolos-audit/2026-12-28/addresses.csv
@@ -510,6 +510,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 28.12.2026 | 0.9.110 | Kroniki: poprawki fabuły z 0.9.108 i 0.9.109 przeniesione z C++ do JavaScript (`lib/archolos.js`), w C++ ich już nie ma | testy i próba na skryptach 2.0.1 poza grą, czeka na telefon |
 | 28.12.2026 | 0.9.109 (APK) | Kroniki: bez błędu „List_ForFS: No valid pointer” przy śmierci i ogłuszeniu, wpisy w dzienniku po scenkach, widoki paska many (log z telefonu: koniec statku i plaża) | składnia C++ i testy, czeka na próbę w grze |
 | 28.12.2026 | 0.9.108 (APK) | Kroniki 2.0: zdarzenia zadań i świata (`KM_PerFrame`) działają co klatkę, scenki fabuły znów się zaczynają (log z telefonu: statek, rozmowa z Jornem) | działa: scenka z kapitanem, bójka na statku i plaża (log z telefonu) |
 | 28.12.2026 | 0.9.107 (zip; APK tylko dla logu) | Kroniki: postacie dalej niż 45 m od bohatera 4 razy na sekundę, z wyłącznikiem; log `[frames]` z podziałem na bliskie i dalekie | czeka na próbę w grze |
