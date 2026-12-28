@@ -104,6 +104,8 @@ class DirectMemory {
     bool        eventDie(Npc& npc);
     bool        eventOpenDeadNpc(Npc& dead);
     void        eventTrade(Npc& player, Npc* trader);
+    /// the scripts see the dialog with this character until the next frame: oCInformationManager.npc
+    void        showTalkPartner(Npc& npc) { infoManager.npc = ptrOf(npc); }
     void        eventDialogChoice(const GameScript::DlgChoice* choice, bool subChoice, int selection);
     bool        eventSellItem(Npc& npc, Item& item);
     void        eventEquipItem(Npc& npc, Item& item, bool equip);

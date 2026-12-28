@@ -123,6 +123,7 @@ class GameScript final {
     bool         dmaArrowHit(Npc& shooter, Npc& target);
     bool         dmaOpenDeadNpc(Npc& dead);
     void         dmaTrade(Npc& player, Npc* trader);
+    void         dmaShowTalkPartner(Npc& npc);
     bool         dmaDialogCameraOff() const;
     bool         dmaTrialogFinishPending() const;
     bool         dmaUnderwaterPickup() const;

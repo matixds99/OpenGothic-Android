@@ -29,6 +29,9 @@ writes its description), `oCInformationManager::OnTradeBegin`. It answers `oCNpc
 on a character) and the member `oCNpc.trader` (not null while the player trades). `tests/js/compat_hooks.test.js` checks that every place of the list
 `isHookAnswered` is called.
 
+`ZS_TALK_LOOP` of Archolos returns `LOOP_CONTINUE` for ever when it has never seen a character in `oCInformationManager.npc`. The original calls it
+between `AI_ProcessInfos` and the first info, so `Npc::callTalkLoop` calls it once when the dialog begins.
+
 ### The addresses
 
 Two pretended 32-bit memories are in the game, and since 25 December 2026 (new APK) they are one address space, as the memory of

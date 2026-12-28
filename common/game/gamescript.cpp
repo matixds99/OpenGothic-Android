@@ -352,6 +352,11 @@ void GameScript::dmaTrade(Npc& player, Npc* trader) {
     dma->eventTrade(player,trader);
   }
 
+void GameScript::dmaShowTalkPartner(Npc& npc) {
+  if(dma!=nullptr)
+    dma->showTalkPartner(npc);
+  }
+
 void GameScript::dmaEquipItem(Npc& npc, Item& item, bool equip) {
   if(dma!=nullptr)
     dma->eventEquipItem(npc,item,equip);

@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.106: Kroniki, po rozmowie z Leą nikt nie chciał rozmawiać
+
+**Potrzebny nowy APK**, w zipie zmienia się tylko numer wersji. Sprawdzone składnią C++ i testami, w grze jeszcze nie.
+
+- Po krótkiej rozmowie, w której mówi tylko druga postać (Lea w tawernie), jej stan `ZS_Talk` nie kończył się nigdy. Bohater zostawał dla skryptów
+  „niewidzialny” i nikt nie przyjmował rozmowy. Skrypt Kronik czeka, aż jego pętla zobaczy otwarty dialog, a ważna kwestia zaczynała się przed nią.
+  Teraz pętla działa raz przy otwarciu dialogu, jak w oryginale.
+- Taka zablokowana rozmowa kończy się sama także po wczytaniu zapisu, w którym już trwała.
+- Tylko w modach z bibliotekami Ikarus i LeGo.
+
 ### 0.9.105: Kroniki 2.0 w miejscach, które ma już New Balance
 
 **Potrzebny nowy APK**, w zipie zmienia się tylko numer wersji. Sprawdzone składnią C++ i testami, w grze jeszcze nie. Działa tylko w modach,

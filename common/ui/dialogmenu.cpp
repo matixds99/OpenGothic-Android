@@ -459,6 +459,8 @@ bool DialogMenu::hasContent() const {
   }
 
 bool DialogMenu::onStart(Npc &p, Npc &ot, bool important) {
+  if(state==State::PreStart)
+    ot.callTalkLoop();
   choice         = ot.dialogChoices(p,except,important || state==State::PreStart);
   showChoices(choice,ot);
   // DIAGNOSTICS: the talk that starts again and again (Ramirez): who, at which step, what the list of the choices holds

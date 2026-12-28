@@ -357,6 +357,8 @@ class Npc final {
     /// the dialog with the hero is closed: the log tells what the state of the character does next (the loop and the end of
     /// ZS_Talk, what they read and set), once or twice
     void      traceAfterTalk() { talkEndTrace = 2; }
+    /// the loop of the state of the talk runs once while the dialog begins, only for the mods of Ikarus and LeGo
+    void      callTalkLoop();
     bool      startState(ScriptFn id, std::string_view wp);
     bool      startState(ScriptFn id, std::string_view wp, gtime endTime, bool noFinalize);
     void      clearState(bool noFinalize);

@@ -4695,6 +4695,10 @@ void Npc::tickRoutine() {
           talkEndTrace = 1;  // its end function too
         }
       else {
+        // The dialog is closed and the talk goes on: ZS_TALK_LOOP of CoM waits for a character in oCInformationManager.npc (callTalkLoop). Without it
+        // the hero cannot talk with anybody any more, also after a load. It sees this one, and ends by itself.
+        if(sc.hasDma() && !isPlayer() && currentOther!=nullptr && currentOther->isPlayer() && !owner.isInDialog() && isTalk())
+          sc.dmaShowTalkPartner(*this);
         loop = doAiStatePlace(*this,{0,int32_t(owner.tickCount()),int32_t(aiState.funcLoop.ptr)},
                               [&] { return sc.invokeState(this,currentOther,currentVictim,aiState.funcLoop); });
         }
@@ -6253,6 +6257,16 @@ bool Npc::isDown() const {
 
 bool Npc::isAttack() const {
   return owner.script().isAttack(*this);
+  }
+
+/// The original calls the loop of ZS_Talk between AI_ProcessInfos and the first info. Here an important info starts at once: when only the
+/// character speaks in it, its queue is empty for the first time after the dialog, and ZS_TALK_LOOP of CoM has never seen the dialog.
+void Npc::callTalkLoop() {
+  auto& sc = owner.script();
+  if(!sc.hasDma() || isPlayer() || !isTalk() || !aiState.started || !aiState.funcLoop.isValid() || currentOther==nullptr)
+    return;
+  sc.dmaShowTalkPartner(*this);
+  sc.invokeState(this,currentOther,currentVictim,aiState.funcLoop);
   }
 
 bool Npc::isTalk() const {
