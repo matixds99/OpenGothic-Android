@@ -442,7 +442,11 @@ Khorinis does not fit the modification" of 0.9.7.
 | `Union_TimedOverlays`, `Union_Hotbar`, `zFastSaveLoadGame`, `FixSoundManager`, `DMusic8`, `GothicRichPresence`, `zParserExtender`, `zViewExtender` | not needed: OpenGothic does it itself, or it is only a library or a thing of a computer; the scripts of zParserExtender are compiled by the mod, see [the scripts of the plugins](#the-scripts-of-the-plugins-zparserextender-ninja-and-patch) |
 | `EngineFixes`, `zBugFixes`, `Gothic1_Fix`, `UnfuckedFlyingCreatures` | not loaded: they repair errors in the code of the original program, which does not run here. An error like that in OpenGothic is to be repaired in OpenGothic |
 | `zBinkFix` | not needed: OpenGothic plays the videos itself |
+| `zCredits`, `zVideoSubtitles`, `zLocalizedLogEntries` (The Chronicles of Myrtana) | not needed: their places are in functions of the original program that do not run here |
 | `zUnionUtils` | not needed: it repairs the window of the original program |
+
+A modification with LeGo in its scripts (`LeGo_Version`, `lib/lego.js`) keeps the camera, the loops of the characters, the armor rule, the lists of
+the journal and the pointers of Ikarus as they are without Union: OpenGothic answers LeGo itself. The hooks of the plugins work there as everywhere.
 
 To make the next one work: its missing hooks are in the tab Union and in the command `union` of the console, with the names of the
 functions of the engine. A function that OpenGothic does too gets its place in `lib/hooks.js` (above): then it works for every plugin

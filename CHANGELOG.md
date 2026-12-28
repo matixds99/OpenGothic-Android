@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.102: Union nie wchodzi w drogę Kronikom Myrtany
+
+**Wystarczy zip.** Sprawdzone testami i na prawdziwej wtyczce New Balance na komputerze, w Kronikach na telefonie jeszcze nie.
+
+- `zCredits`, `zVideoSubtitles` i `zLocalizedLogEntries` są na liście niepotrzebnych: w OpenGothic i tak nic nie robiły, a `zCredits` trzymał
+  Uniona włączonego przez całą grę. Kroniki z samymi swoimi wtyczkami nie wczytują już programu gry dla wtyczek, więc startują szybciej.
+- **Gra z LeGo w skryptach** (nowy plik `lib/lego.js`), także z dodatkowymi wtyczkami DLL: kamera scen i rozmów, tempo postaci, zdejmowanie
+  zbroi, listy dziennika i wskaźniki postaci Ikarusa zostają takie jak bez Uniona. Haki wtyczek działają dalej. New Balance nie ma LeGo.
+- Bez działającej wtyczki strony opcji rysuje gra, a zasada czarów obszarowych (stary APK) nikogo nie oszczędza.
+- Na APK bez Uniona (gałąź `upstream-touch-ui`) moduł wczytuje się bez błędu i nic nie robi, pilnuje tego test.
+
 ### 0.9.101: „Ustawienia gry” i nowa gra bez atrap
 
 **Potrzebny nowy APK i zip.** Sprawdzone na prawdziwej wtyczce na komputerze i testami, w grze jeszcze nic.

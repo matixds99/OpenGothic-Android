@@ -37,6 +37,7 @@ const { createBlink } = require("./lib/blink.js");
 const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
 const { followJournal, nameLists } = require("./lib/journal.js");
+const { createLego } = require("./lib/lego.js");
 const { createCamera } = require("./lib/camera.js");
 const { quickLoops } = require("./lib/looptime.js");
 const { createHotkeys } = require("./lib/hotkeys.js");
@@ -75,6 +76,9 @@ const unneeded = {
     "GOTHIC1_FIX.DLL": "It repairs the controls of the original Gothic 1, OpenGothic has its own.",
     "UNION_HOTBAR_1.0K.DLL": "The bar with the numbers at the bottom of the screen takes things from the inventory already.",
     "UNION_HOTBAR_K.DLL": "The bar with the numbers at the bottom of the screen takes things from the inventory already.",
+    "ZCREDITS.DLL": "Its places are in functions of the original program that do not run here, or the game shows the credits itself.",
+    "ZVIDEOSUBTITLES.DLL": "Its places are in the video player of the original program, OpenGothic has another one.",
+    "ZLOCALIZEDLOGENTRIES.DLL": "Its places are in functions of the original program that do not run here.",
     "ZGAMEPAD.DLL": "OpenGothic has its own gamepad.",
     "JOYSHOCKLIBRARY.DLL": "A library of the gamepads of Windows, OpenGothic has its own gamepad.",
     "GOTHICRICHPRESENCE.DLL": "It shows the game in Discord on a computer."
@@ -271,7 +275,7 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => { if (e.name !== "GAME") return ""; watchAttitudes(); return [itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), falls === null ? "" : falls.script(sc)]; } });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => { if (e.name !== "GAME" || lego.scan(sc)) return ""; watchAttitudes(); return [itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), falls === null ? "" : falls.script(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) { autorun = null; return; }
     plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
@@ -493,6 +497,11 @@ const hotkeyWanted = name => {
     if (!wantedKeys.has(name)) { const v = settingOf("Union", HOTKEY_SETTINGS[name]); wantedKeys.set(name, v === null || v === undefined || Number(v) !== 0); }
     return wantedKeys.get(name);
 };
+/// a modification that does the scenes itself with LeGo (lib/lego.js): the rules that the mod makes around the plugins are not for it
+const lego = createLego({ find: name => scriptsOf().symbol(name), ready: () => typeof world !== "undefined" && world.name() !== "", log: t => console.log(t) });
+/// the camera and the pace of the characters with the plugins
+function pluginRules(on) { farTicks(on); cameraOn(on); }
+
 const number = name => { const s = typeof world === "undefined" ? null : world.symbol(name); return s === null || s === undefined || s.value === undefined ? null : s.value; };
 const hotkeys = typeof touch === "undefined" || !touch.buttons ? null : createHotkeys({
     setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key),
@@ -588,7 +597,10 @@ const blink = typeof world === "undefined" || typeof world.ray !== "function" ||
     call: createScriptCalls({ scripts, log: t => console.warn(t) }), say: t => screen.print(t), language: () => language, log: t => console.log(t) });
 if (blink !== null) events.on("touch:world", e => { if (runtime !== null && inWorld !== "") blink.tap(e); });
 /// the blast of a spell of the hero hits only his enemies (lib/blasts.js); before the hooks, which may answer without the game
-if (typeof scripts !== "undefined") atPlace.first("oCVisualFX::CanThisCollideWith", createBlasts({ partyMember: GothicJS.game === "G1" ? 36 : 15, summonId: () => number("RX_SUMMON_ID") }));
+if (typeof scripts !== "undefined") {
+    const spares = createBlasts({ partyMember: GothicJS.game === "G1" ? 36 : 15, summonId: () => number("RX_SUMMON_ID") });
+    atPlace.first("oCVisualFX::CanThisCollideWith", (caster, args) => runtime === null ? undefined : spares(caster, args));
+}
 /// the wisp of the scripts, which a plugin leads (lib/summonedwisp.js)
 const summonedWisp = typeof npcs === "undefined" || typeof items === "undefined" || typeof scripts === "undefined" ? null : createSummonedWisp({
     game: { items, npcs }, hero, variable: number, humans: firstCreature, exists: name => scripts.symbol(name) !== null, say: t => screen.print(t), language: () => language, fetch: fetched, log: t => console.log(t) });
@@ -653,8 +665,7 @@ const wispRows = name => summonedWisp === null || runtime === null || inWorld ==
 function start() {
     if (runtime !== null) runtime.hooks.stop();
     runtime = null;
-    farTicks(false);
-    cameraOn(false);
+    pluginRules(false);
     message = "";
     if (typeof union === "undefined") { message = "This build of the game has no Union. The tile New Balance starts the engine of the mod, which has none: start the tile Gothic II with the folder of New Balance and the mod GothicII.ini, in the APK of the branch Onion."; return; }
     plugins = union.list().map(p => ({ ...p, state: "off", detail: "", patches: [], loaded: false, silent: new Set(), error: "" }));
@@ -702,8 +713,8 @@ function start() {
         runtime = r;
         r.views.enlarge(() => statWindow.sizes());
         if (worn !== null) { r.wears(worn); keepsPlaces(); }
-        farTicks(true);
-        cameraOn(true);
+        r.apart(() => lego.has());
+        pluginRules(!lego.has());
         // the .patch files of Union, before the plugins start, as on the PC
         if (autorun !== null) patchFiles(true);
         time("the program of the game");
@@ -736,7 +747,7 @@ function start() {
     if (typeof scripts !== "undefined") for (const { name, types } of runtime.externals.list()) scripts.define(name, (...args) => scriptCall(name, args), types);
     // the places of the engine that the plugins have hooked: the game asks them from now on
     runtime.hooks.refresh();
-    nameLists(has.rules ? rules : null);
+    nameLists(has.rules && !lego.has() ? rules : null);
     // zMiscUtils has a setting of its own for this rule
     if (!addons.some(a => a.file === "ZMISCUTILS.DLL")) followJournal({ union, address: engine.logAddEntry, rules: has.rules ? rules : null, log: t => console.log(t) });
     for (const p of plugins) if (p.loaded) judge(p);
@@ -787,8 +798,7 @@ function refresh(dt) {
         runtime.hooks.stop();
         runtime = null;
         if (summonedWisp !== null) summonedWisp.stop();
-        farTicks(false);
-        cameraOn(false);
+        pluginRules(false);
         return false;
     }
 }
@@ -809,7 +819,7 @@ function keepArmor() {
     if (keepsArmor) return;
     keepsArmor = watchScripts("Mdl_SetVisualBody", args => {
         const npc = args[0], armor = args[7];
-        if (runtime === null || npc === null || typeof npc !== "object" || npc.isPlayer !== true || (armor | 0) >= 0) return undefined;
+        if (runtime === null || lego.has() || npc === null || typeof npc !== "object" || npc.isPlayer !== true || (armor | 0) >= 0) return undefined;
         // the armor that he wore before the script: a plugin may put on another one in the same frame and call the script at once (New Balance:
         // AI_EquipArmor, then RX_ApplyHeroHead)
         const was = runtime.hooks.armor.back(npc, heroArmor);
@@ -869,7 +879,7 @@ function keepWorn() {
 /// AI_RemoveWeapon of a monster that has only its fists up: they are away at once, there is no animation for it (lib/beasts.js)
 let freesFists = false, tellsFights = false;
 function freeFists() {
-    if (!freesFists) freesFists = watchScripts("AI_RemoveWeapon", args => { if (runtime !== null) runtime.beasts.ordered(args[0]); return undefined; });
+    if (!freesFists) freesFists = watchScripts("AI_RemoveWeapon", args => { if (runtime !== null && !lego.has()) runtime.beasts.ordered(args[0]); return undefined; });
     if (!tellsFights) {
         tellsFights = watchScripts("Npc_SetTarget", args => { if (runtime !== null) runtime.beasts.fights("has a target", args[0], args[1]); return undefined; }) &&
             watchScripts("AI_Attack", args => { if (runtime !== null) runtime.beasts.fights("attacks", args[0]); return undefined; });
@@ -891,6 +901,8 @@ function frame(dt) {
     if (name !== inWorld || (name !== "" && session.number !== inGame)) {
         const another = session.number !== inGame || inWorld === "", first = inGame === -1;
         inWorld = name;
+        // the scripts are known only now
+        if (name !== "" && lego.has()) { pluginRules(false); nameLists(has.rules ? rules : null, false); }
         if (watchesAttitudes && name !== "") attitudes.enter(name);
         if (heroName !== null) heroName.enter();
         if (humans !== null && name !== "") humans.enter();
@@ -1014,7 +1026,7 @@ events.on("key:down", ({ key }) => {
 
 // a page of the options is drawn: the ones with names that are too long for the game are drawn here. Not without a modification of Union: the game
 // keeps its look then
-const menuPage = typeof screen === "undefined" || plugins.every(p => p.name === SPEED) ? null : createMenuPage(screen);
+const menuPage = typeof screen === "undefined" || plugins.every(p => p.name === SPEED || p.name === SCRIPTS || p.state === "unneeded" || isOff(p.name)) ? null : createMenuPage(screen);
 if (menuPage !== null) events.on("menu:paint", e => { const p = menuPage.draw(e); if (p !== null) { e.items = p.items; e.control = p.control; } });
 
 // a hit with a weapon: the plugins may change how much of the strength and of the dexterity is added

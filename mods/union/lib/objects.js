@@ -256,12 +256,13 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     const bound = new Map();
     function bind(c, ptr) {
         if (!("pointer" in c)) return;
+        // not where the scripts move the characters through their pointers (LeGo): the game looks for that at its own ones only
+        if (settingsOf.apart && settingsOf.apart()) { unbind(ptr, c); return; }
         // asked every time: a new game or another process of the plugins has forgotten it on the side of the engine
         try { if (c.pointer !== ptr) { c.pointer = ptr; bound.set(ptr, c.id); } } catch (e) { bound.delete(ptr); log(`the character is not one object with Ikarus: ${e.message}`); }
     }
-    function unbind(ptr) {
+    function unbind(ptr, c = who.get(ptr)) {
         if (!bound.delete(ptr)) return;
-        const c = who.get(ptr);
         try { if (c !== undefined && c.valid !== false && "pointer" in c && c.pointer === ptr) c.pointer = 0; } catch (e) { }
     }
     function npcObject(c) {

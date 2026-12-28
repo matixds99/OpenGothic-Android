@@ -10,9 +10,9 @@ const LISTS = {
     MENU_ITEM_LIST_MISSIONS_FAILED: "FAILEDMISSIONS", MENU_ITEM_LIST_LOG: "LOG"
 };
 
-/// Each list shows what it shows in the original
-function nameLists(rules) {
-    if (rules) rules.configure({ journalLists: LISTS });
+/// Each list shows what it shows in the original; `on` false: the game goes by the USERSTRING again
+function nameLists(rules, on = true) {
+    if (rules) rules.configure({ journalLists: on ? LISTS : {} });
 }
 
 /// `address` of the function of the engine, undefined: not known. true when the rule has been given to the game

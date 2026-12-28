@@ -1,0 +1,112 @@
+// A modification with LeGo (The Chronicles of Myrtana) does its scenes itself: what the module makes around the plugins is not for it (lib/lego.js),
+// and its three plugins, which have nothing to do in OpenGothic, do not start the program of the game.
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const { createLego } = require("../../mods/union/lib/lego.js");
+const { nameLists } = require("../../mods/union/lib/journal.js");
+const { createObjects } = require("../../mods/union/lib/objects.js");
+const ROOT = path.join(__dirname, "../../mods/union");
+
+test("LeGo is known by the scripts, and not before they are there", () => {
+    const symbols = new Set();
+    let ready = false, asked = 0;
+    const lego = createLego({ find: n => { ++asked; return symbols.has(n) ? {} : null; }, ready: () => ready });
+    assert.strictEqual(lego.has(), false);
+    // the scripts came, their world is not ready yet
+    symbols.add("LEGO_VERSION");
+    assert.strictEqual(lego.has(), true);
+    const other = createLego({ find: () => { ++asked; return null; }, ready: () => ready });
+    ready = true;
+    assert.strictEqual(other.has(), false);
+    asked = 0;
+    other.has();
+    assert.strictEqual(asked, 0, "asked once");
+});
+
+test("the scripts that are being loaded tell it too", () => {
+    const lego = createLego({ find: () => null, ready: () => false });
+    assert.strictEqual(lego.scan({ find: () => null }), false);
+    assert.strictEqual(lego.scan({ find: n => n === "LEGO_VERSION" ? {} : null }), true);
+    assert.strictEqual(lego.has(), true);
+});
+
+test("the lists of the journal go back to the game", () => {
+    const given = [];
+    nameLists({ configure: o => given.push(o) });
+    nameLists({ configure: o => given.push(o) }, false);
+    assert.ok(Object.keys(given[0].journalLists).length > 0);
+    assert.deepStrictEqual(given[1], { journalLists: {} });
+});
+
+test("with LeGo a character keeps its own pointer of Ikarus", () => {
+    const words = new Map();
+    let next = 0x20000000, apart = false;
+    const at = (a, v) => v === undefined ? words.get(a) || 0 : words.set(a, v);
+    const union = { u32: at, f32: at, alloc(n) { const a = next; next += (n + 15) & ~15; return a; }, free() { }, call() { throw new Error("no code here"); } };
+    const objects = createObjects({ union, gothic: "G2", engine: { npc: { size: 0x9B0, aiVarCount: 100 } }, game: {}, makeText() { }, textOf: () => "", symbol: () => null,
+        weaponMode: () => 0, log() { }, sound: null, nameOf: () => "" });
+    objects.settings.apart = () => apart;
+    const hero = { id: 1, serial: 1, valid: true, pointer: 0 };
+    const p = objects.npcObject(hero);
+    assert.strictEqual(hero.pointer, p);
+    // the scripts are known now: it is given back
+    apart = true;
+    assert.strictEqual(objects.npcObject(hero), p);
+    assert.strictEqual(hero.pointer, 0);
+    // a pointer that is not of the plugins stays
+    hero.pointer = 0x2000000;
+    objects.npcObject(hero);
+    assert.strictEqual(hero.pointer, 0x2000000);
+});
+
+/// index.js in a host with nothing but names: every function of the game gives undefined. `gone`: objects that the program does not have
+function run(plugins, gone = []) {
+    const seen = { open: 0, handlers: {}, places: {}, rules: [], errors: [] };
+    const any = own => new Proxy(own, { get: (o, k) => k in o ? o[k] : typeof k === "string" ? () => undefined : undefined });
+    const store = new Map(), say = () => { };
+    const g = {
+        GothicJS: { version: "test", api: 1, game: "G2", platform: "android", mod: { id: "union", version: "0" } },
+        storage: { get: (k, d) => store.has(k) ? store.get(k) : d, set: (k, v) => store.set(k, v), save: say },
+        events: { on: (n, f) => (seen.handlers[n] = seen.handlers[n] || []).push(f) },
+        console: { registerCommand: say, log: say, info: say, debug: say, warn: t => seen.errors.push(t), error: t => seen.errors.push(t) },
+        union: any({ version: 99, list: () => plugins.map(name => ({ name, where: "" })), patches: () => [], sources: () => [], open: () => { ++seen.open; return false; } }),
+        world: any({ name: () => "" }), savegame: any({ game: () => ({ number: 0, loaded: true }) }), screen: any({ hasImage: () => false, size: () => ({ width: 1280, height: 720 }) }),
+        scripts: any({ symbol: () => null }), npcs: any({}), items: any({}), focus: any({}), inventory: any({}), hud: any({}), effects: any({}), camera: any({}), touch: any({}), input: any({}),
+        places: { list: () => [{ name: "oCVisualFX::CanThisCollideWith" }], wrap: (n, f) => { seen.places[n] = f; } }, rules: { configure: o => seen.rules.push(o) }
+    };
+    for (const n of gone) delete g[n];
+    const context = vm.createContext(g), cache = new Map();
+    const load = file => {
+        if (cache.has(file)) return cache.get(file).exports;
+        const m = { exports: {} };
+        cache.set(file, m);
+        vm.runInContext(`(function(require,module,exports){${fs.readFileSync(file, "utf8")}\n})`, context, { filename: file })(r => load(path.resolve(path.dirname(file), r)), m, m.exports);
+        return m.exports;
+    };
+    load(path.join(ROOT, "index.js"));
+    for (let i = 0; i < 100; ++i) for (const f of seen.handlers.tick || []) f({ dt: 16 });
+    return seen;
+}
+
+test("the plugins of the Chronicles do not start the program of the game and change nothing", () => {
+    const seen = run(["zCredits.dll", "zVideoSubtitles.dll", "zLocalizedLogEntries.dll", "GothicEngineImproveLoadSpeed.dll", "zGamepad.dll", "zMouseFix.dll"]);
+    assert.strictEqual(seen.open, 0);
+    assert.deepStrictEqual(seen.rules, []);
+    assert.strictEqual(seen.handlers["menu:paint"], undefined, "the pages of the options are of the game");
+    // a blast of a spell of an older program: nobody is spared without a plugin
+    const npc = { aiVar: () => 1, attitude: () => 3, isPlayer: false };
+    assert.strictEqual(seen.places["oCVisualFX::CanThisCollideWith"]({ isPlayer: true }, ["SPELLFX_FIRERAIN_SPREAD", npc, 0, 1]), undefined);
+    assert.deepStrictEqual(seen.errors, []);
+});
+
+test("a plugin that works starts it as before", () => assert.strictEqual(run(["zCredits.dll", "UNION_ABI.DLL"]).open, 1));
+
+test("a program without Union (the branch upstream-touch-ui): the module does nothing and does not stop", () => {
+    const seen = run([], ["union", "scripts", "places", "rules", "hud", "focus", "effects", "camera", "inventory", "savegame"]);
+    assert.deepStrictEqual([seen.open, seen.rules, seen.errors], [0, [], []]);
+});

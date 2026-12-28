@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.101** (28.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.102** (28.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -481,15 +481,15 @@ Osobny silnik New Balance (`nb/`) to inny projekt. Union go nie używa i nie zmi
 |---|---|---|
 | Wtyczki wczytują się (0,8 s, 4 DLL) | działa na telefonie | 0.9.3 |
 | Wczytanie świata | zapychało pamięć przez błąd w odczycie pliku świata; naprawione, czeka na telefon | 0.9.5 |
-| `zCredits` (napisy końcowe, 1 funkcja dla skryptów) | wczytuje się, jej miejsca w silniku jeszcze nie działają | |
-| `zVideoSubtitles` (napisy w filmach) | wczytuje się, jej miejsca w silniku jeszcze nie działają | |
-| `zLocalizedLogEntries` (wpisy w dzienniku) | wczytuje się, jej miejsca w silniku jeszcze nie działają | |
+| `zCredits` (napisy końcowe, 1 funkcja dla skryptów) | niepotrzebna: jej miejsc w silniku OpenGothic nie wykonuje, więc nic nie robiła | 0.9.102 |
+| `zVideoSubtitles` (napisy w filmach) | niepotrzebna: jej miejsc w silniku OpenGothic nie wykonuje, więc nic nie robiła | 0.9.102 |
+| `zLocalizedLogEntries` (wpisy w dzienniku) | niepotrzebna: jej miejsc w silniku OpenGothic nie wykonuje, więc nic nie robiła | 0.9.102 |
 | `GothicEngineImproveLoadSpeed`, `zGamepad`, `JoyShockLibrary`, `zMouseFix`, `zBinkFix`, `zUnionUtils` | niepotrzebne w OpenGothic | |
 | Start bez czerwonej ramki (`OCNPC.INVENTORY2_OCITEMCONTAINER_CONTENTS`) | działa na telefonie | APK 25.12 |
 | Pierwsza rozmowa (Jorn na statku sam zagaduje) | działa na telefonie | APK 25.12 |
-| Rozmowy zaczęte przez gracza | `B_AssessTalk` nie daje postaci `ZS_Talk`, nikt nie odpowiada. Nowy APK zapisuje w logu jego drogę (`[talk] ... has not taken ZS_Talk, its scripts called: ...`); czeka na log | |
+| Rozmowy zaczęte przez gracza | działają z każdym, na telefonie | 0.9.15 |
 
-Skrypty Kronik korzystają z Ikarusa i LeGo. Te obsługuje sam OpenGothic, bez Uniona, patrz [docs/IKARUS.md](docs/IKARUS.md).
+Od 0.9.102 Union nie zmienia nic w grze, która ma LeGo w skryptach (`lib/lego.js`), poza hakami działających wtyczek. Skrypty Kronik korzystają z Ikarusa i LeGo. Te obsługuje sam OpenGothic, bez Uniona, patrz [docs/IKARUS.md](docs/IKARUS.md).
 
 ### Inne modyfikacje
 
@@ -500,6 +500,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 28.12.2026 | 0.9.102 | gra z LeGo (Kroniki) ma swoją kamerę, tempo postaci, zbroję i wskaźniki (`lib/lego.js`); trzy wtyczki Kronik niepotrzebne | czeka na test |
 | 28.12.2026 | 0.9.101 + APK | „Ustawienia gry” bez atrap: funkcje zmiany ustawień (`zCOption::InsertChangeHandler`), postać w celu i paski (`lib/focusinfo.js`), puste ciała (`oCGame::GetSpawnManager`), `turnFree`; 9 martwych pozycji ukrytych; opcje nowej gry sprawdzone | czeka na test |
 | 28.12.2026 | 0.9.100 + APK | dziennik: listy rozpoznawane po nazwach jak w oryginale (`rules.configure`, `journalLists`); przy zegarze prędkość z ustawień (`x2.5`) | działa: zakładki dziennika i `x2.5` przy zegarze |
 | 28.12.2026 | 0.9.99 + APK | zasady czarów obszarowych z C++ do JS (`lib/blasts.js`): zasięg, już trafiony, przyjaciele innych postaci | czeka na test |
@@ -704,6 +705,7 @@ Czego szukać w `log.txt`:
 | `tests/mods/scripts_run.cpp` | prawdziwe skrypty modyfikacji razem z prawdziwym DLL |
 | `tests/js/union_compiler.test.js`, `union_autorun.test.js` | kompilator, wybór skryptów, Ninja i `.patch` w małej maszynie Daedalus (`node --test tests/js/*.test.js`) |
 | `tests/js/union_patches.test.js` | łatki New Balance: zmienne, `IF`, kod i dane, pliki z `System/` w VDF, zasady gry |
+| `tests/js/union_lego.test.js` | gra z LeGo i wtyczki Kronik: Union nic nie zmienia; moduł na APK bez Uniona |
 | `tests/js/union_objects.test.js` | obiekt postaci jako jej wskaźnik dla Ikarusa (`npc.pointer`) |
 | `tests/sharedmemory_test.cpp`, `tests/mem32_test.cpp` | wspólna pamięć Ikarusa i wtyczek: oba kierunki, wątki, kod exe, obiekty postaci; bloki Ikarusa poza obrazem exe |
 
