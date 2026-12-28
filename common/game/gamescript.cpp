@@ -335,6 +335,23 @@ bool GameScript::dmaDropUnconscious(Npc& npc) {
   return dma!=nullptr && dma->eventDropUnconscious(npc);
   }
 
+bool GameScript::dmaDie(Npc& npc) {
+  return dma!=nullptr && dma->eventDie(npc);
+  }
+
+bool GameScript::dmaArrowHit(Npc& shooter, Npc& target) {
+  return dma==nullptr || dma->eventArrowHit(shooter,target);
+  }
+
+bool GameScript::dmaOpenDeadNpc(Npc& dead) {
+  return dma==nullptr || dma->eventOpenDeadNpc(dead);
+  }
+
+void GameScript::dmaTrade(Npc& player, Npc* trader) {
+  if(dma!=nullptr)
+    dma->eventTrade(player,trader);
+  }
+
 void GameScript::dmaEquipItem(Npc& npc, Item& item, bool equip) {
   if(dma!=nullptr)
     dma->eventEquipItem(npc,item,equip);
@@ -601,6 +618,7 @@ void GameScript::initCommon() {
   bindExternal("ai_stopaim",                     &GameScript::ai_stopaim);
   bindExternal("ai_dropitem",                    &GameScript::ai_dropitem);
   bindExternal("ai_snd_play",                    &GameScript::ai_snd_play);
+  bindExternal("ai_snd_play3d",                  &GameScript::ai_snd_play3d);
   bindExternal("ai_stopfx",                      &GameScript::ai_stopfx);
   bindExternal("ai_aligntowp",                   &GameScript::ai_aligntowp);
   bindExternal("ai_gotowp",                      &GameScript::ai_gotowp);
@@ -3794,6 +3812,17 @@ void GameScript::ai_snd_play(std::shared_ptr<zenkit::INpc> npcRef, std::string_v
     c = char(std::toupper(static_cast<unsigned char>(c)));
   if(auto* npc = findNpc(npcRef))
     npc->aiPush(AiQueue::aiSndPlay(name));
+  }
+
+void GameScript::ai_snd_play3d(std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::DaedalusInstance> at, std::string_view sound) {
+  std::string name(sound);
+  for(auto& c:name)
+    c = char(std::toupper(static_cast<unsigned char>(c)));
+  auto* npc = findNpc(npcRef);
+  if(npc==nullptr)
+    return;
+  auto* from = findNpcById(at);
+  npc->aiPush(AiQueue::aiSndPlay3d(name,from!=nullptr ? *from : *npc));
   }
 
 void GameScript::ai_stopfx(std::shared_ptr<zenkit::INpc> npcRef, std::string_view effect) {

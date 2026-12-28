@@ -99,6 +99,11 @@ class DirectMemory {
     bool        eventDropVob(Npc& npc, Item& item);
     void        eventInventoryOpen(Npc& npc);
     void        eventItemInfo(const Item& item);
+    /// what the scripts do at the places of oCAIArrow::ReportCollisionToAI, oCNpc::DoDie, OpenDeadNpc and the trade (CoM 2.0)
+    bool        eventArrowHit(Npc& shooter, Npc& target);
+    bool        eventDie(Npc& npc);
+    bool        eventOpenDeadNpc(Npc& dead);
+    void        eventTrade(Npc& player, Npc* trader);
     void        eventDialogChoice(const GameScript::DlgChoice* choice, bool subChoice, int selection);
     bool        eventSellItem(Npc& npc, Item& item);
     void        eventEquipItem(Npc& npc, Item& item, bool equip);

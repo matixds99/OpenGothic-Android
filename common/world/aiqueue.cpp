@@ -293,6 +293,12 @@ AiQueue::AiAction AiQueue::aiSndPlay(std::string_view name) {
   return a;
   }
 
+AiQueue::AiAction AiQueue::aiSndPlay3d(std::string_view name, Npc& from) {
+  AiAction a = aiSndPlay(name);
+  a.target = &from;
+  return a;
+  }
+
 AiQueue::AiAction AiQueue::aiStopFx(std::string_view name) {
   AiAction a = aiSndPlay(name);
   a.act = AI_StopFx;

@@ -67,6 +67,7 @@ class MdlVisual final {
     void                           startEffect (World& owner, Effect&& pfx, int32_t slot, bool noSlot);
     void                           stopEffect  (const VisualFx& vfx);
     void                           stopEffect  (int32_t slot);
+    bool                           hasEffect   (const VisualFx& vfx) const;
     bool                           isSpellActive(int32_t spell, uint64_t now) const;
     uint64_t                       spellRemainingTime(int32_t spell, uint64_t now) const;
     void                           restoreLightSpell(World& world, Npc& npc, int32_t spell, uint64_t remaining);

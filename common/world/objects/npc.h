@@ -586,6 +586,11 @@ class Npc final {
     void      startEffect(Npc& to, const VisualFx& vfx);
     void      takeEffectDamage(Npc& source, int32_t damage, int32_t damageType, uint64_t delayMs);
     void      stopEffect (const VisualFx& vfx);
+    /// oCNpc::AddEffect and RemoveEffect of the original: an effect by its name, one of a kind
+    void      addEffect   (std::string_view name, Npc* to);
+    void      removeEffect(std::string_view name);
+    /// oCNpc::DropUnconscious, asked for by a script
+    void      dropUnconscious(Npc* by);
     void      runEffect  (Effect&& e);
 
   private:

@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.104** (28.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.105** (28.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -510,6 +510,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 28.12.2026 | 0.9.105 + APK | Kroniki 2.0: strzały i towarzysze, ciała nie do okradzenia, opisy przedmiotów, handel, ogłuszanie i efekty ze skryptów, `AI_Snd_Play3D` | czeka na próbę w grze |
 | 28.12.2026 | 0.9.104 | pełna lista haków w logu (`lib/hooklist.js`), narzędzie `tools/union/missing.py` i [lista braków](docs/union/BRAKI.md) dla New Balance i Kronik | nie zmienia gry |
 | 28.12.2026 | 0.9.103 + APK | funkcje `RX_...` New Balance, które zmieniają świat i rozmowy (`lib/worldvobs.js`, `lib/dialogs.js`): ruda, skrzynie, drzwi, wyzwalacze, ukryte obiekty, dialogi innych postaci; mostki `world.vob`, `scripts.info`, `npc.waiting`, `npc.casting` | czeka na test |
 | 28.12.2026 | 0.9.102 | gra z LeGo (Kroniki) ma swoją kamerę, tempo postaci, zbroję i wskaźniki (`lib/lego.js`); trzy wtyczki Kronik niepotrzebne | czeka na test |

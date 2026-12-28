@@ -5,6 +5,19 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.105: Kroniki 2.0 w miejscach, które ma już New Balance
+
+**Potrzebny nowy APK**, w zipie zmienia się tylko numer wersji. Sprawdzone składnią C++ i testami, w grze jeszcze nie. Działa tylko w modach,
+które z tego korzystają (skrypty Ikarus i LeGo).
+
+- **Strzały gracza nie ranią towarzyszy** (`oCAIArrow::ReportCollisionToAI`).
+- **Postaci, których nie wolno okradać**, zatrzymują broń po śmierci, a ich ciała się nie otwierają (`oCNpc::DoDie`, `oCNpc::OpenDeadNpc`).
+- **Opisy przedmiotów** liczone przez skrypt, na przykład ile many da mikstura (`oCNpc::PutInInv`, `oCItem::GetDescription`).
+- **Handel**: skrypty wiedzą, kiedy trwa, i liczą zarobione i wydane złoto (`oCInformationManager::OnTradeBegin`, pole `oCNpc.trader`).
+- **Skrypty mogą ogłuszyć postać** (na przykład przy podpaleniu) oraz **włączyć i wyłączyć na niej efekt** (`oCNpc::DropUnconscious`,
+  `AddEffect`, `RemoveEffect`).
+- **Dźwięk z miejsca postaci**: funkcja `AI_Snd_Play3D`, której dotąd nie było. To zwykła funkcja Gothica II, więc działa też poza Kronikami.
+
 ### 0.9.104: lista braków dla wtyczek i Kronik
 
 **Wystarczy zip.** Sprawdzone testami i na prawdziwej wtyczce New Balance na komputerze. W samej grze nic się nie zmienia.

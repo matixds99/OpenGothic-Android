@@ -77,6 +77,8 @@ class AiQueue {
     static AiAction aiShootAt(Npc& other);
     static AiAction aiDropItem(int32_t id);
     static AiAction aiSndPlay(std::string_view name);
+    /// the sound comes from a character and not from everywhere (AI_Snd_Play3D)
+    static AiAction aiSndPlay3d(std::string_view name, Npc& from);
     static AiAction aiStopFx(std::string_view name);
     static AiAction aiStandup();
     static AiAction aiStandupQuick();

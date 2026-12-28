@@ -926,6 +926,14 @@ void Npc::onNoHealth(bool death, HitSound sndMask) {
   doDiePlace(*this,{lastHit},[&] { implNoHealth(true,sndMask); return 0; });
   }
 
+void Npc::dropUnconscious(Npc* by) {
+  if(isDown())
+    return;
+  if(by!=nullptr)
+    lastHit = by;
+  onNoHealth(false,HS_Dead);
+  }
+
 void Npc::implNoHealth(bool death, HitSound sndMask) {
   invent.switchActiveWeapon(*this,Item::NSLOT);
   // The runes of a monster are its body parts: the heart of an ice golem is the rune of Ice Cube. The rune that the monster had
@@ -933,7 +941,7 @@ void Npc::implNoHealth(bool death, HitSound sndMask) {
   // (Xardas asks for the hearts of the golems).
   if(death && isMonster())
     invent.unequipRunes(*this);  // CoM: in some scenes the hero keeps the weapon when he falls unconscious
-  if(death || !owner.script().dmaDropUnconscious(*this))
+  if(!(death ? owner.script().dmaDie(*this) : owner.script().dmaDropUnconscious(*this)))   // the same for those that may not be robbed, when they die
     visual.dropWeapon(*this);
   visual.dropShield(*this);
   dropTorch();
@@ -4101,8 +4109,14 @@ void Npc::implAiAction(AiQueue& queue, AiQueue::AiAction&& act, uint64_t dt) {
         }
       break;
     case AI_SndPlay:
-      if(aiPolicy<NpcProcessPolicy::AiFar2)
+      if(aiPolicy>=NpcProcessPolicy::AiFar2)
+        break;
+      if(act.target!=nullptr) {
+        auto sfx = ::Sound(owner,::Sound::T_3D,act.s0,act.target->centerPosition(),0.f,false);
+        sfx.play();
+        } else {
         Gothic::inst().emitGlobalSound(act.s0);
+        }
       break;
     case AI_StopFx:
       if(auto* fx = Gothic::inst().loadVisualFx(act.s0))
@@ -4897,6 +4911,22 @@ void Npc::startEffect(Npc& to, const VisualFx& vfx) {
 
 void Npc::stopEffect(const VisualFx& vfx) {
   visual.stopEffect(vfx);
+  }
+
+void Npc::addEffect(std::string_view name, Npc* to) {
+  const VisualFx* vfx = Gothic::inst().loadVisualFx(name);
+  if(vfx!=nullptr && !visual.hasEffect(*vfx))
+    startEffect(to!=nullptr ? *to : *this,*vfx);
+  }
+
+void Npc::removeEffect(std::string_view name) {
+  const VisualFx* vfx = Gothic::inst().loadVisualFx(name);
+  if(vfx==nullptr)
+    return;
+  visual.stopEffect(*vfx);
+  // the time of a character comes back from a save without the effect that has started it
+  if(auto* effects = owner.globalFx(); effects!=nullptr && vfx->visName_S=="time.slw")
+    effects->stopTime(*this);
   }
 
 void Npc::runEffect(Effect&& e) {

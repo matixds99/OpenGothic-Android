@@ -205,7 +205,7 @@ void Bullet::hitNpc(Npc& npc) {
   if(ow!=nullptr) {
     // no damage between ally npc's, only emit pfx effect
     const bool friendlyFire = wrld->script().isFriendlyFire(*ow, npc);
-    if(!friendlyFire) {
+    if(!friendlyFire && (isSpell() || wrld->script().dmaArrowHit(*ow,npc))) {
       if(isSpell())
         npc.takeDamage(*ow,this,vfx.handle(),spellId(),level); else
         npc.takeDamage(*ow,this);

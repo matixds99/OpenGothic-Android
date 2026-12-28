@@ -255,7 +255,7 @@ diff --git a/include/zenkit/addon/daedalus.hh b/include/zenkit/addon/daedalus.hh
 index 0773c39..dfc245f 100644
 --- a/include/zenkit/addon/daedalus.hh
 +++ b/include/zenkit/addon/daedalus.hh
-@@ -215,6 +215,24 @@ namespace zenkit {
+@@ -215,6 +215,25 @@ namespace zenkit {
  		var int32_t bodystate_interruptable_override;
  		var int32_t no_focus;
  
@@ -263,6 +263,7 @@ index 0773c39..dfc245f 100644
 +		int32_t compat_focus_vob = 0;
 +		int32_t compat_interact_mob = 0;
 +		int32_t compat_magic_book = 0;
++		int32_t compat_trader = 0;
 +		int32_t compat_bitfield[5] = {};
 +		// oCNpc.divetime and oCNpc.divectr: the breath under water and what is left of it, in ms (the bits of the floats)
 +		int32_t compat_dive_time = 0;

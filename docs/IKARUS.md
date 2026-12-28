@@ -20,6 +20,15 @@ OpenGothic runs the scripts of the libraries in its own virtual machine and give
 | `cpu32.cpp` | a tiny x86 interpreter: Ikarus builds machine code for `CALL__*`, which is run here; the functions of the engine and of Windows are *answered* by C++ (`register_thiscall`, `register_cdecl`, `register_stdcall`) |
 | `directmemory.cpp` | the functions of the libraries that are replaced by C++ (`override_function`), the engine functions that are answered, the pinned data |
 
+### Archolos 2.0 (28 December 2026, new APK)
+
+Its scripts hook more places than the version of the audit ([the list](archolos-audit/2026-12-28/addresses.csv), [what is missing](union/BRAKI.md)).
+The game calls the hooks of these places since then: `oCAIArrow::ReportCollisionToAI` (the chance to hit in `[esp+24]`), `oCNpc::DoDie`,
+`oCNpc::OpenDeadNpc` (somebody else in `eax`: the body stays closed), `oCNpc::PutInInv` and `oCItem::GetDescription` (the function `magic` of the item
+writes its description), `oCInformationManager::OnTradeBegin`. It answers `oCNpc::DropUnconscious`, `AddEffect`, `RemoveEffect` (one effect of a kind
+on a character) and the member `oCNpc.trader` (not null while the player trades). `tests/js/compat_hooks.test.js` checks that every place of the list
+`isHookAnswered` is called.
+
 ### The addresses
 
 Two pretended 32-bit memories are in the game, and since 25 December 2026 (new APK) they are one address space, as the memory of

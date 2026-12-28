@@ -420,6 +420,23 @@ void DirectMemory::setupEngineCalls() {
       npc->setWalkStopChasm(enabled!=0);
     });
 
+  // oCNpc::DropUnconscious(float time, oCNpc* who): the burning and the spells of CoM knock a character out
+  cpu.register_thiscall(7560880,[this](ptr32_t self, float, ptr32_t who) {
+    if(auto* npc = npcOf(handles.instanceAt(self)))
+      npc->dropUnconscious(npcOf(handles.instanceAt(who)));
+    });
+
+  // oCNpc::AddEffect(zSTRING const&, zCVob*) and RemoveEffect(zSTRING const&): an effect that stays on the character until it is taken away
+  cpu.register_thiscall(7705904,[this](ptr32_t self, std::string name, ptr32_t target) {
+    auto* npc = npcOf(handles.instanceAt(self));
+    if(npc!=nullptr)
+      npc->addEffect(name,npcOf(handles.instanceAt(target)));
+    });
+  cpu.register_thiscall(7706576,[this](ptr32_t self, std::string name) {
+    if(auto* npc = npcOf(handles.instanceAt(self)))
+      npc->removeEffect(name);
+    });
+
   // oCInfoManager::GetInformation(id): an oCInfo of the memory. SetDialogueToldProperty of CoM writes OCINFO.TOLD, the game takes
   // it over in tickInfos
   cpu.register_thiscall(OCINFOMANAGER__GETINFORMATION,[this](ptr32_t, int32_t id) -> int32_t {

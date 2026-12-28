@@ -452,6 +452,13 @@ void MdlVisual::stopEffect(int32_t slot) {
     }
   }
 
+bool MdlVisual::hasEffect(const VisualFx& vfx) const {
+  for(auto& i:effects)
+    if(i.view.is(vfx))
+      return true;
+  return false;
+  }
+
 bool MdlVisual::isSpellActive(int32_t spell, uint64_t now) const {
   // Only committed spell effects count. A readied rune or an unrelated effect
   // with a default spell id must not satisfy CoM's Q501 light-spell condition.

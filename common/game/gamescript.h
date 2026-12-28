@@ -119,6 +119,10 @@ class GameScript final {
     bool         dmaEquipBestWeapons(Npc& npc);
     bool         dmaEnemyCandidate(Npc& npc, Npc& candidate);
     bool         dmaDropUnconscious(Npc& npc);
+    bool         dmaDie(Npc& npc);
+    bool         dmaArrowHit(Npc& shooter, Npc& target);
+    bool         dmaOpenDeadNpc(Npc& dead);
+    void         dmaTrade(Npc& player, Npc* trader);
     bool         dmaDialogCameraOff() const;
     bool         dmaTrialogFinishPending() const;
     bool         dmaUnderwaterPickup() const;
@@ -547,6 +551,7 @@ class GameScript final {
     void ai_stopaim          (std::shared_ptr<zenkit::INpc> npcRef);
     void ai_dropitem         (std::shared_ptr<zenkit::INpc> npcRef, int itemInstance);
     void ai_snd_play         (std::shared_ptr<zenkit::INpc> npcRef, std::string_view sound);
+    void ai_snd_play3d       (std::shared_ptr<zenkit::INpc> npcRef, std::shared_ptr<zenkit::DaedalusInstance> at, std::string_view sound);
     void ai_stopfx           (std::shared_ptr<zenkit::INpc> npcRef, std::string_view effect);
     void ai_aligntowp        (std::shared_ptr<zenkit::INpc> npcRef);
     void ai_gotowp           (std::shared_ptr<zenkit::INpc> npcRef, std::string_view waypoint);

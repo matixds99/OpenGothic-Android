@@ -219,6 +219,10 @@ void GlobalEffects::stopEffect(const VisualFx& vfx) {
     quakeEff.clear();
   }
 
+void GlobalEffects::stopTime(const Npc& npc) {
+  std::erase_if(timeEff,[&](const auto& e) { return e->origin.lock()==npc.handlePtr(); });
+  }
+
 GlobalFx GlobalEffects::create(std::string_view what, const std::string* argv, size_t argc) {
   if(what=="time.slw")
     return addSlowTime(argv,argc);
