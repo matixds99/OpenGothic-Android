@@ -239,6 +239,8 @@ through the hooks of `oCNpc::OnDamage_Hit`, or takes the damage without the prot
 played by the game (a character: `Wld_PlayEffect`, a place: `effects.visual`), `zsound->PlaySound3D` at its place, and
 `zCBspBase::CollectVobsInBBox3D` gives the characters in a box (`lib/shots.js`).
 
+The damages of the attacker itself (`oCNpc::damage`) are in its memory when it has no weapon (`objects.ownDamage`): New Balance adds them once more
+for some guilds. With a weapon they are 0 there, because the list of the game has them already.
 A hook of `oCNpc::OnDamage_Hit` may do the whole hit itself, without the original (New Balance does). The health that it takes goes to the
 game, and so do the knock-out and the death that the plugin decides (`oCNpc::DropUnconscious`, `oCNpc::DoDie`, `StartAIState` with
 `ZS_UNCONSCIOUS` or `ZS_DEAD`): the game does them when the function of the plugin is over. After such a hit the game also does its own hit,

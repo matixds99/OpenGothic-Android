@@ -416,6 +416,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
             set(p, C, "pItemWeapon", weapon);
             first(p, C, "dwFieldsValid", 1 | 2 | (weapon !== 0 ? 8 : 0) | 32 | 64 | 128 | 512);
             if (objects.fight) { if (attacker !== 0) objects.fight(attacker, args[0]); if (isCharacter(self)) objects.fight(ptrOf(self), self); }
+            if (!whole && attacker !== 0 && objects.ownDamage) objects.ownDamage(attacker, melee || spell !== 0 || by.weaponState > 1 ? inList : d);
             set(p, C, "nSpellID", spell); first(p, C, "nSpellLevel", 1); set(p, C, "enuModeDamage", kinds);
             const ary = at(p, C, "aryDamage");
             if (ary !== 0) d.forEach((v, i) => union.u32(ary + i * 4, v >>> 0));

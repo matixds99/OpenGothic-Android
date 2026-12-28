@@ -1573,6 +1573,9 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         /// An attribute that a plugin has written into the character itself: the game gets it at the end of the hook, and until then the plugin has
         /// to read its own number (New Balance counts the damage of a hit from the health after it). undefined: it has changed nothing
         changedAttribute(ptr, id) { const before = written.get(ptr); if (before === undefined || !(id < before.length)) return undefined; const now = union.i32(ptr + N.attribute + id * 4); return now === before[id] ? undefined : now; },
+        /// oCNpc::damage, the damages of its own that the original has in a character. Without a weapon they are the list of the hit too, and the hook of
+        /// the hit counts them once more for some guilds (New Balance, GetDamageByIndex). With a weapon the list of the game has them already
+        ownDamage(ptr, list) { if (N.damage !== undefined) list.forEach((v, i) => u32(ptr + N.damage + i * 4, v >>> 0)); },
         /// the health and the protection that the plugin has now, and a blow that takes the health: without a hook of a plugin for it
         cry, healthOf: ptr => union.i32(ptr + N.attribute), protectionOf: (ptr, i) => N.protection === undefined ? 0 : u32(ptr + N.protection + i * 4) | 0,
         takeHealth(ptr, value, spares, by) { const left = Math.max(spares ? 1 : 0, union.i32(ptr + N.attribute) - value); u32(ptr + N.attribute, left); if (left <= 0) fall(ptr, true, by); }, collectOf: ptr => { settle(ptr); collect(ptr); }, settleAll, fall,

@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.96** (28.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.97** (28.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -497,6 +497,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 28.12.2026 | 0.9.97 | własne obrażenia postaci (`oCNpc::damage`) w pamięci wtyczek: New Balance dolicza je potworom bez broni drugi raz, tylko niektórym gildiom | czeka na test |
 | 28.12.2026 | 0.9.96 + APK | SnC liczy obrażenia (`oCNpc::GetAttribute` oddaje to, co wtyczka przed chwilą zapisała), przycisk SnC na szóstym miejscu, większe okno statystyk (`lib/statwindow.js`, `views.enlarge`), zakładki dziennika według listy z menu (`touchLogTabLists`) | czeka na test |
 | 28.12.2026 | 0.9.95 + APK | strzał jak w oryginale: pusta lista obrażeń i strzała z obrażeniami łuku (`munitionOf`), siła dla kuszy, pudła przed `oCNpc::OnDamage`; założona broń i plecak mają wagę, obrażenia i typ (`fillBag`), z nich liczą się krwawienie i koszt wytrzymałości. Sprawdzone i dobre: miecze, czary, tiki ognia i krwawienia, `ATR_INTELLECT` | czeka na test |
 | 27.12.2026 | 0.9.94 + APK | ZBIERZ na własnym, zielonym miejscu (`lib/buttons.js`, `touch.places`, `color`), liczby wytrzymałości bez dzielenia przez 10 | czeka na test |

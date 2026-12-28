@@ -17,13 +17,13 @@ function game(gothic, { inTable = false, work }) {
     const union = { version: 6, isPatched: a => at.get(a) === PART || !inTable && at.get(a) === WHOLE, alloc: n => { const a = next; next += (n + 15) & ~15; return a; }, free() { }, u32, u16: () => 0, i32: a => u32(a) | 0, str: () => "", ints: () => [],
         define: (a, how, fn) => answers.set(a, fn),
         call(a, ptr, d) { const name = a === HOOK ? WHOLE : at.get(a); return work({ name, d, D, u32, original: () => answers.get(S.functions[name][0])(ptr, d) }) | 0; } };
-    const objects = { npcObject, paint: npcObject, repaint() { }, collectOf() { }, inFrame: () => [], character: p => people.get(p), hasHero: () => true, player: () => null, fall() { }, falling: () => null };
+    const own = [], objects = { npcObject, paint: npcObject, ownDamage: (ptr, list) => own.push([ptr, ...list]), repaint() { }, collectOf() { }, inFrame: () => [], character: p => people.get(p), hasHero: () => true, player: () => null, fall() { }, falling: () => null };
     const hooks = createHooks({ union, gothic, slots: { [WHOLE]: SLOT }, objects, views: { hasWindow: () => false }, makeText() { }, setText() { }, textOf: () => "", answers: new Map(), watch: () => true,
         wrap: (name, fn) => { places.set(name, fn); return true; }, guarded: (place, value, fn) => fn(), log: t => log.push(t) });
     hooks.define(); hooks.refresh();
     const man = { id: 1, serial: 1, valid: true, name: "Man", health: 100, x: 0, y: 0, z: 0 }, wolf = { id: 2, serial: 2, valid: true, name: "Wolf", health: 80, x: 0, y: 0, z: 0 };
     const args = [man, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0, 4];
-    return { hooks, log, places, man, wolf, hit: original => places.get(WHOLE)(wolf, args, original), part: () => places.get(PART)(wolf, args, () => 0) };
+    return { hooks, log, places, own, args, man, wolf, hit: original => places.get(WHOLE)(wolf, args, original), part: () => places.get(PART)(wolf, args, () => 0) };
 }
 
 for (const gothic of ["G2", "G1"]) for (const inTable of [false, true]) {
@@ -52,4 +52,14 @@ test("a hook that changes the damages: the game gets them", () => {
     let given = null;
     g.hit(a => { given = a; return 1; });
     assert.equal(given[1 + 2], 55);
+});
+
+test("the damages of its own are in the attacker only when it has no weapon, a part of the hit does not write them again", () => {
+    const g = game("G2", { work: ({ original }) => original() });
+    const list = g.args.slice(1, 9), none = list.map(() => 0);
+    for (const [state, spell, seen] of [[0, 0, list], [1, 0, list], [undefined, 0, list], [2, 0, none], [3, 0, none], [5, 0, none], [6, 30, none], [1, 30, none]]) {
+        g.own.length = 0; g.man.weaponState = state; g.args[9] = spell;
+        g.hit(() => { g.part(); return 1; });
+        assert.deepEqual(g.own, [[0x1001, ...seen]], `${state} ${spell}`);
+    }
 });

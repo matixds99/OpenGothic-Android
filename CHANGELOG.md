@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.97: własne obrażenia potworów bez broni jak w oryginale
+
+**Wystarczy zip.** Zmierzone na prawdziwej wtyczce New Balance na komputerze, w grze jeszcze nie.
+
+- New Balance dolicza niektórym potworom **bez broni** ich własne obrażenia (`damage[]` ze skryptów) drugi raz, u nas liczyły się raz.
+  Przykład: siła 100 i własne 60 to teraz 220 zamiast 160. Siła liczy się raz, jak wcześniej.
+- Dotyczy to: cieniostworów i krwawych ogarów, harpii, krwiopijców, jaszczurów, polnych bestii, goblinów, chrząszczy, owiec i
+  jaszczuroludzi. Potwór, któremu skrypty nie wpisały własnych obrażeń (w logach harpia i toksyczny krwiopijca), bije tak samo jak dotąd.
+- Reszta potworów i każdy, kto trzyma broń, bez zmian.
+
 ### 0.9.96: SnC, większe okno statystyk, zakładki dziennika
 
 **Potrzebny nowy APK i zip.** Z samym zipem działają: SnC, przycisk SnC (na wolnym miejscu) i okno statystyk. Nowy APK jest potrzebny do
