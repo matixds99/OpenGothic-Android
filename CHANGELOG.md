@@ -10,8 +10,8 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 **Potrzebny nowy APK**, w zipie zmienia się tylko numer wersji. Sprawdzone na skryptach Kronik na komputerze, w grze jeszcze nie.
 
 - Na statku, po rozmowie z Jornem „idzie kapitan”, nic się nie działo i fabuła stała. Zdarzenia zadań (początek scenki, dojście na miejsce,
-  odliczanie, wpis w dzienniku) uruchamia funkcja skryptów `KM_PerFrame`. W oryginale woła ją co klatkę `KmLib.dll` z Kronik, której OpenGothic
-  nie uruchamia, więc żadne z tych zdarzeń nie działało. Teraz woła ją gra.
+  odliczanie, wpis w dzienniku) uruchamia funkcja skryptów `KM_PerFrame`. Same skrypty nigdy jej nie wołają, w oryginale robi to coś spoza nich
+  (nie `KmLib.dll`, to sprawdzone; pewnie łatka Uniona z `KM_Patches.mod`), więc żadne z tych zdarzeń nie działało. Teraz woła ją gra.
 - Tak samo wracają losowe zdarzenia w świecie (`RandomEventsManager`).
 - Zapis, w którym fabuła już stanęła, powinien ruszyć dalej sam zaraz po wczytaniu.
 - Mody bez tej funkcji, podstawka i New Balance działają jak wcześniej.

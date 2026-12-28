@@ -334,8 +334,8 @@ void DirectMemory::tick(uint64_t dt) {
   if(auto* sym = vm.find_symbol_by_name("_FF_Hook")) {
     vm.call_function(sym);
     }
-  // The Chronicles of Myrtana 2: KmLib.dll of the mod calls this function in every frame, nothing in the scripts does. It runs the
-  // events of the quests and of the world (QuestsEventsManager, RandomEventsManager): without it no cutscene of a quest begins.
+  // The Chronicles of Myrtana 2: nothing in the scripts calls this function, so something outside of them does it in every frame. It is not
+  // KmLib.dll (the name is not in it), most likely it is a patch of Union in KM_Patches.mod. It runs the events of the quests and of the world (QuestsEventsManager, RandomEventsManager): without it no cutscene of a quest begins.
   if(auto* sym = vm.find_symbol_by_name("KM_PerFrame"); sym!=nullptr && sym->type()==zenkit::DaedalusDataType::FUNCTION) {
     if(logBudget("km-perframe",1))
       Log::i("DMA: KM_PerFrame of the scripts runs in every frame (the events of the quests)");
