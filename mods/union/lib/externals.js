@@ -14,7 +14,7 @@ const MISSES = 2000;                                     // calls for nobody bef
 const MOST = 12;                                         // words of the arguments of DefineExternal that are read
 
 /// `setText(ptr, text)` puts a text into a zSTRING that is there, `failed(plugin, name, why)` hears of a function that does not work,
-/// `instead` are more functions that are not asked in the plugin (lib/statusbars.js)
+/// `instead` are more functions that are not asked in the plugin (lib/statusbars.js, lib/worldvobs.js)
 function createExternals({ instead = {}, union, parser, objects, symbols, textOf, setText, owner, failed, log = () => { } }) {
     const all = new Map();                               // NAME -> {name, fn, result, types, plugin}
     const off = new Set(), missed = new Map();           // missed: NAME -> how often it was called for nobody
@@ -71,7 +71,10 @@ function createExternals({ instead = {}, union, parser, objects, symbols, textOf
         const e = all.get(name);
         if (e === undefined || off.has(name)) return undefined;
         const own = instead[name] || INSTEAD[name];
-        if (own !== undefined) { ++e.used; return own(...args); }
+        if (own !== undefined) {
+            const answer = own(...args);
+            if (answer !== undefined) { ++e.used; return answer; }           // undefined: it does not know, the plugin is asked
+        }
         const before = call;
         call = { args: args.slice(), touched: new Set(), things: new Map(), result: undefined };
         try {

@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.102** (28.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.103** (28.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -500,6 +500,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 28.12.2026 | 0.9.103 + APK | funkcje `RX_...` New Balance, które zmieniają świat i rozmowy (`lib/worldvobs.js`, `lib/dialogs.js`): ruda, skrzynie, drzwi, wyzwalacze, ukryte obiekty, dialogi innych postaci; mostki `world.vob`, `scripts.info`, `npc.waiting`, `npc.casting` | czeka na test |
 | 28.12.2026 | 0.9.102 | gra z LeGo (Kroniki) ma swoją kamerę, tempo postaci, zbroję i wskaźniki (`lib/lego.js`); trzy wtyczki Kronik niepotrzebne | czeka na test |
 | 28.12.2026 | 0.9.101 + APK | „Ustawienia gry” bez atrap: funkcje zmiany ustawień (`zCOption::InsertChangeHandler`), postać w celu i paski (`lib/focusinfo.js`), puste ciała (`oCGame::GetSpawnManager`), `turnFree`; 9 martwych pozycji ukrytych; opcje nowej gry sprawdzone | czeka na test |
 | 28.12.2026 | 0.9.100 + APK | dziennik: listy rozpoznawane po nazwach jak w oryginale (`rules.configure`, `journalLists`); przy zegarze prędkość z ustawień (`x2.5`) | działa: zakładki dziennika i `x2.5` przy zegarze |
@@ -688,6 +689,8 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/statwindow.js` | strona *Okno statystyk*: na całą wysokość ekranu, wielkość liter (`[Union] bStatsFullHeight`, `iStatsLetters`) |
 | `mods/union/lib/inventorysize.js` | strona *Rozmiar ekwipunku*: kolumny, wiersze, kratki, opis i napisy (`[Union] iInventory…`) |
 | `mods/union/lib/worldsearch.js` | `oCWorld::SearchVobByName` dla wtyczek: punkty świata OpenGothic jako voby |
+| `mods/union/lib/worldvobs.js` | funkcje wtyczki, które zmieniają obiekty świata po nazwie: skrzynie, drzwi, wyzwalacze, ukrywanie, zapas żył rudy, dialog innej postaci |
+| `mods/union/lib/dialogs.js` | `oCInfoManager::GetInformation` i `oCInfo::AddChoice`: opcje rozmowy, które dokłada wtyczka |
 
 ### Jak dodać brakującą funkcję silnika
 

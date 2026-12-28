@@ -176,6 +176,12 @@ void AbstractTrigger::setVobVisual(bool /*show*/, bool collDyn) {
     collideDynamic = collDyn;
   }
 
+void AbstractTrigger::setEnabled(bool on) {
+  disabled = !on;
+  if(on)
+    reactToOnTouch = true;
+  }
+
 void AbstractTrigger::save(Serialize& fout) const {
   Vob::save(fout);
   boxNpc.save(fout);

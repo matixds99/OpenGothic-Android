@@ -411,6 +411,13 @@ compiled only when the scripts of the modification have them), the `Parser = Men
 The menus of the plugins (`lib/menus.js`) read the blocks `namespace NAME { ... }` (zUnionMenu.d of Union) since 0.9.8, and leave alone the scripts
 that are not for the menu (zUnionTrigger.d and zUnionVob.d have no META, so they are for the game).
 
+The functions of a plugin that change the objects of the world by their names are answered by the world of OpenGothic (`lib/worldvobs.js`, since
+0.9.103, with `world.vob`): the ore of a vein (`RX_InteractMobOre`, it is kept in the name of the vein as the plugin does it), the locks
+(`RX_LockChest`, `RX_LockDoor`, `Mob_SetLockedByName`, `RX_SetDoorKeyByCoords`), `RX_EnableTrigger`, `RX_ToggleVobVisible`, `RX_VobExists`; and
+`RX_SetDialogNpc`, `RX_IsWaiting`, `RX_IsCastingSpell`. A name that the world does not have is asked in the plugin. The answers that a plugin puts
+into a dialog come with `oCInfoManager::GetInformation(int)` (G2 `0x702910`, G1 `0x664A00`), `oCInfo::AddChoice` (`0x703B20`, `0x665A50`) and
+`oCInfo::RemoveAllChoices` (`0x703D70`, `0x665CC0`), see `lib/dialogs.js` and `scripts.info`.
+
 The plugins see the world of OpenGothic: `oCWorld::SearchVobByName` (`lib/worldsearch.js`, since 0.9.8) answers with a vob at a point of the world
 (a waypoint, a freepoint, a start point) of that name. `UNION_ABI` of New Balance looks for `FP_SWEEP_MANSION_005` and `FP_NW_NEWFORT_004` in
 Khorinis and tells the scripts (`RX_CheckNwVobs`) that the file of the world is wrong when there are none: the red text "the file with the location

@@ -15,6 +15,7 @@ class StaticObj : public Vob {
     void  setVobVisual(bool show, bool collideDynamic) override;
 
   protected:
+    void  setShown(bool show) override;
     void  filterVisual() override;
     void  visualInfo(const std::function<void(std::string_view,bool)>& f) const override;
 

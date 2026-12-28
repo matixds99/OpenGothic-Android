@@ -23,7 +23,7 @@ namespace {
 enum Prop : int {
   Valid, Id, Name, Instance, Level, Health, MaxHealth, Mana, MaxMana, Strength, Dexterity, Experience, Dead, GuildOf,
   IsPlayer, X, Y, Z, Position, Rotation, Puppet, InstanceId, WeaponState_, WeaponItem, Overlays, Armor, RangedItem, Unconscious, Talking, RangedShots, CompatibilityState, Target, ExperienceNext, LearningPoints,
-  NpcType, State, Protections, BodyEmpty, DamageTypes, Ammo, Torch, Serial, Body, HandItem
+  NpcType, State, Protections, BodyEmpty, DamageTypes, Ammo, Torch, Serial, Body, HandItem, Waiting, Casting
   };
 
 constexpr const char* HiddenId    = "__id";
@@ -125,6 +125,8 @@ JSValue get(JSContext* ctx, JSValueConst obj, int prop) {
       JS_SetPropertyStr(ctx,p,"z",JS_NewFloat64(ctx,double(pos.z)));
       return p;
       }
+    case Waiting:    return JS_NewBool(ctx,npc->isWaiting());
+    case Casting:    return JS_NewBool(ctx,npc->isCasting());
     case NpcType:    return JS_NewInt32(ctx,int32_t(npc->handle().type));
     case State: {
       const auto fn  = npc->stateFunction();
@@ -899,6 +901,8 @@ void game::installNpc(JSContext* ctx) {
   getter(ctx,proto,"damageType", DamageTypes);
   getter(ctx,proto,"ammo",       Ammo);
   getter(ctx,proto,"torch",      Torch);
+  getter(ctx,proto,"waiting",    Waiting);
+  getter(ctx,proto,"casting",    Casting);
 
   js::fn(ctx,proto,"setHealth", setHealth,1);
   js::fn(ctx,proto,"heal",      heal,1);

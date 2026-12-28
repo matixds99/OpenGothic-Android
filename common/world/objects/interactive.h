@@ -45,6 +45,8 @@ class Interactive : public Vob {
     /// the constant of the name in the focus (MOB_CHANGEFOCUSNAME of the scripts: oCMob.name)
     void                setFocusName(std::string_view sym) { focName = sym; }
     bool                checkMobName(std::string_view dest) const;
+    /// zCVob::SetVobName: the plugin of New Balance keeps the ore of a vein in the name. The world finds the mob by its old name
+    void                setVobName(std::string_view n) { vobName = n; }
     std::string_view    ownerName() const;
 
     bool                overrideFocus() const;
@@ -75,6 +77,9 @@ class Interactive : public Vob {
     /// class (MOB_ARGS), then `more`
     std::vector<Scripting::Place::Arg> placeArgs(std::initializer_list<Scripting::Place::Arg> more = {}) const;
     static constexpr const char* MOB_ARGS = "text,text,int,int,text,text,text,text,text,text,text,text";
+    /// oCMobLockable::SetKeyInstance and SetLocked
+    void                setKeyName(std::string_view item) { keyInstance = item; }
+    void                setLocked(bool lock);
     void                setAsCracked(bool c) { isLockCracked = c; }
     void                setPickLockCode(std::string_view s) { pickLockStr = s; }
     bool                isCracked() const { return isLockCracked; }
@@ -136,6 +141,7 @@ class Interactive : public Vob {
 
     void                moveEvent() override;
     void                setVobVisual(bool show, bool collideDynamic) override;
+    void                setShown(bool show) override;
     float               extendedSearchRadius() const override;
     virtual void        onStateChanged(){}
 

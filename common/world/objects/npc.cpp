@@ -1658,6 +1658,10 @@ bool Npc::isCasting() const {
   return castLevel!=CS_NoCast;
   }
 
+bool Npc::isWaiting() const {
+  return waitTime>=owner.tickCount();
+  }
+
 bool Npc::isJumpAnim() const {
   return visual.pose().isJumpAnim();
   }

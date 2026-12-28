@@ -5,12 +5,17 @@
 #include <cctype>
 #include <cmath>
 #include <map>
+#include <optional>
 
 #include "game/gametime.h"
 #include "gothic.h"
+#include "scripting/modjs.h"
+#include "scripting/modutil.h"
+#include "world/objects/interactive.h"
 #include "world/objects/item.h"
 #include "world/objects/npc.h"
 #include "physics/dynamicworld.h"
+#include "world/triggers/abstracttrigger.h"
 #include "world/waypoint.h"
 #include "world/world.h"
 
@@ -94,6 +99,103 @@ JSValue waypoint(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   JS_SetPropertyStr(ctx,o,"x",JS_NewFloat64(ctx,double(pos.x)));
   JS_SetPropertyStr(ctx,o,"y",JS_NewFloat64(ctx,double(pos.y)));
   JS_SetPropertyStr(ctx,o,"z",JS_NewFloat64(ctx,double(pos.z)));
+  return o;
+  }
+
+float number(JSContext* ctx, JSValueConst o, const char* key) {
+  double  ret = 0;
+  JSValue v   = JS_GetPropertyStr(ctx,o,key);
+  JS_ToFloat64(ctx,&ret,v);
+  JS_FreeValue(ctx,v);
+  return std::isfinite(ret) ? float(ret) : 0.f;
+  }
+
+std::optional<std::string> word(JSContext* ctx, JSValueConst o, const char* key) {
+  std::optional<std::string> ret;
+  JSValue                    v = JS_GetPropertyStr(ctx,o,key);
+  if(JS_IsString(v))
+    ret = utf8ToGame(js::str(ctx,v));
+  JS_FreeValue(ctx,v);
+  return ret;
+  }
+
+/// the door that is the nearest one to the place, not further away than `radius`
+Interactive* doorNear(World& world, const Tempest::Vec3& at, float radius) {
+  Interactive* ret  = nullptr;
+  float        dist = radius*radius;
+  for(uint32_t i=0; auto* m = world.mobsiById(i); ++i) {
+    const float d = (m->position()-at).quadLength();
+    if(m->isDoor() && d<=dist) {
+      ret  = m;
+      dist = d;
+      }
+    }
+  return ret;
+  }
+
+/// world.vob(who[, changes]): an object of the world, null without one. `who`: its name (all the ones that have it are changed, the first one is
+/// told), a character (what he uses now) or {x, y, z, radius} (the nearest door). changes: {shown, locked, key, name, enabled}
+JSValue vob(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto* world = Gothic::inst().world();
+  if(world==nullptr || argc<1)
+    return JS_NULL;
+  std::vector<Vob*> all;
+  if(JS_IsString(argv[0]))
+    all = world->vobsByName(utf8ToGame(js::str(ctx,argv[0]))); else
+  if(auto* npc = game::resolveNpc(ctx,argv[0]))
+    all.push_back(npc->interactive()); else
+  if(JS_IsObject(argv[0])) {
+    const Tempest::Vec3 at = {number(ctx,argv[0],"x"),number(ctx,argv[0],"y"),number(ctx,argv[0],"z")};
+    all.push_back(doorNear(*world,at,number(ctx,argv[0],"radius")));
+    }
+  std::erase(all,nullptr);
+  if(all.empty())
+    return JS_NULL;
+
+  if(argc>1 && JS_IsObject(argv[1])) {
+    bool        shown = false, locked = false, enabled = false;
+    const bool  hasShown  = js::getBool(ctx,argv[1],"shown",shown), hasLocked = js::getBool(ctx,argv[1],"locked",locked),
+                hasEnable = js::getBool(ctx,argv[1],"enabled",enabled);
+    const auto  key = word(ctx,argv[1],"key"), name = word(ctx,argv[1],"name");
+    for(auto* v:all) {
+      if(hasShown)
+        v->setShownTree(shown);
+      if(auto* t = dynamic_cast<AbstractTrigger*>(v); t!=nullptr && hasEnable)
+        t->setEnabled(enabled);
+      auto* m = dynamic_cast<Interactive*>(v);
+      if(m!=nullptr && name.has_value())
+        m->setVobName(*name);
+      if(m==nullptr || !(m->isContainer() || m->isDoor()))
+        continue;
+      if(hasLocked)
+        m->setLocked(locked);
+      if(key.has_value())
+        m->setKeyName(*key);
+      }
+    }
+
+  auto*      v   = all.front();
+  auto*      m   = dynamic_cast<Interactive*>(v);
+  auto*      t   = dynamic_cast<AbstractTrigger*>(v);
+  const auto pos = v->position();
+  JSValue    o   = JS_NewObject(ctx);
+  auto       put = [ctx,o](const char* k, std::string_view s) { JS_SetPropertyStr(ctx,o,k,JS_NewString(ctx,gameToUtf8(s).c_str())); };
+  put("kind",m!=nullptr ? "mob" : t!=nullptr ? "trigger" : "vob");
+  JS_SetPropertyStr(ctx,o,"count",JS_NewInt32(ctx,int32_t(all.size())));
+  JS_SetPropertyStr(ctx,o,"x",JS_NewFloat64(ctx,double(pos.x)));
+  JS_SetPropertyStr(ctx,o,"y",JS_NewFloat64(ctx,double(pos.y)));
+  JS_SetPropertyStr(ctx,o,"z",JS_NewFloat64(ctx,double(pos.z)));
+  if(t!=nullptr)
+    JS_SetPropertyStr(ctx,o,"enabled",JS_NewBool(ctx,t->isEnabled()));
+  if(m!=nullptr) {
+    put("name",m->tag());
+    put("scheme",m->schemeName());
+    put("function",m->stateFunction());
+    put("key",m->keyName());
+    JS_SetPropertyStr(ctx,o,"container",JS_NewBool(ctx,m->isContainer()));
+    JS_SetPropertyStr(ctx,o,"door",     JS_NewBool(ctx,m->isDoor()));
+    JS_SetPropertyStr(ctx,o,"locked",   JS_NewBool(ctx,m->isLocked()));
+    }
   return o;
   }
 
@@ -277,6 +379,7 @@ void game::installWorld(JSContext* ctx) {
   js::fn(ctx,world,"setHiddenVisuals",setHiddenVisuals,1);
   js::fn(ctx,world,"visuals", visuals,2);
   js::fn(ctx,world,"ray",     ray,6);
+  js::fn(ctx,world,"vob",     vob,1);
   js::fn(ctx,world,"setFarTicks",setFarTicks,2);
   js::fn(ctx,world,"setLoopTime",setLoopTime,1);
   JS_SetPropertyStr(ctx,global,"world",world);

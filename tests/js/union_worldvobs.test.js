@@ -1,0 +1,150 @@
+// The functions of a plugin that change the objects of the world and the dialogs (mods/union/lib/worldvobs.js).
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert");
+const { defineDialogs, FUNCTIONS } = require("../../mods/union/lib/dialogs.js");
+const SITES = require("../../mods/union/lib/sites.js");
+const { createWorldVobs } = require("../../mods/union/lib/worldvobs.js");
+
+/// a small world: world.vob of the program (common/scripting/game/game_world.cpp)
+function game(random = () => 0) {
+    const vobs = {
+        CHEST_A: { kind: "mob", container: true, door: false, locked: true, key: "" }, DOOR_A: { kind: "mob", container: false, door: true, locked: false, key: "", x: 100, y: 0, z: 0 },
+        LEVELCHANGE: { kind: "trigger", enabled: false }, SECRET: { kind: "vob" }
+    };
+    const hero = { isPlayer: true, instance: "PC_HERO" }, asked = [], saved = {}, log = [];
+    const state = { name: "newworld.zen", used: null };
+    const world = {
+        name: () => state.name,
+        vob(who, changes) {
+            const v = who === hero ? state.used : typeof who === "string" ? vobs[who.toUpperCase()] || null : Math.hypot(who.x - 100, who.y, who.z) <= who.radius ? vobs.DOOR_A : null;
+            if (v !== null && changes) { asked.push([typeof who === "string" ? who : "", changes]); Object.assign(v, changes); }
+            return v === null ? null : { ...v };
+        }
+    };
+    const infos = { DIA_KARDIF_POKER: { npc: 1, choices: [] } };
+    const scripts = {
+        info(name, c) {
+            const i = infos[name];
+            if (i === undefined) return null;
+            if (c && c.npc) i.npc = c.npc.instanceId;
+            return { npc: i.npc, choices: i.choices.length };
+        }
+    };
+    const savegame = { get: (k, d) => k in saved ? JSON.parse(JSON.stringify(saved[k])) : d, set: (k, v) => { saved[k] = JSON.parse(JSON.stringify(v)); } };
+    const w = createWorldVobs({ world, scripts, savegame, hero: () => hero, random, log: t => log.push(t) });
+    return { ...w, e: w.externals, vobs, state, asked, saved, infos, log, world };
+}
+
+test("a chest and a door are locked and opened by their names, each function has its own kind", () => {
+    const g = game();
+    assert.equal(g.e.RX_LOCKCHEST("CHEST_A", 0), 0);
+    assert.equal(g.vobs.CHEST_A.locked, false);
+    assert.equal(g.e.RX_LOCKCHEST("DOOR_A", 1), undefined, "a door is no chest");
+    assert.equal(g.vobs.DOOR_A.locked, false);
+    g.e.RX_LOCKDOOR("DOOR_A", 1);
+    assert.equal(g.vobs.DOOR_A.locked, true);
+    g.e.MOB_SETLOCKEDBYNAME("CHEST_A", 1);
+    assert.equal(g.vobs.CHEST_A.locked, true);
+    assert.equal(g.e.RX_LOCKCHEST("NOBODY", 1), undefined, "the plugin is asked");
+    assert.equal(g.e.RX_LOCKCHEST("", 1), undefined);
+});
+
+test("the nearest door gets a key", () => {
+    const g = game();
+    assert.equal(g.e.RX_SETDOORKEYBYCOORDS(300, 0, 0, "ItKe_Secret"), 0);
+    assert.equal(g.vobs.DOOR_A.key, "ITKE_SECRET");
+    assert.equal(g.e.RX_SETDOORKEYBYCOORDS(900, 0, 0, "ItKe_Other"), undefined, "too far away");
+    assert.equal(g.vobs.DOOR_A.key, "ITKE_SECRET");
+});
+
+test("what is hidden stays hidden after a savegame, only in its own world", () => {
+    const g = game();
+    g.e.RX_TOGGLEVOBVISIBLE("secret", 0);
+    g.e.RX_ENABLETRIGGER("LEVELCHANGE", 1);
+    assert.equal(g.vobs.SECRET.shown, false);
+    assert.equal(g.vobs.LEVELCHANGE.enabled, true);
+    g.vobs.SECRET.shown = true;
+    g.state.name = "addonworld.zen"; g.enter();
+    assert.equal(g.vobs.SECRET.shown, true, "another world has another object of the name");
+    g.state.name = "newworld.zen"; g.enter();
+    assert.equal(g.vobs.SECRET.shown, false);
+    g.vobs.LEVELCHANGE.enabled = false; g.enter();
+    assert.equal(g.vobs.LEVELCHANGE.enabled, false, "the game has turned it off since then");
+    g.state.name = ""; g.enter();
+});
+
+test("a vein keeps its ore in its name and gives no more than it has", () => {
+    const g = game(() => 0);
+    assert.equal(g.e.RX_INTERACTMOBORE(5), 0, "nobody digs");
+    g.state.used = { kind: "mob", name: "", function: "GoldHacken" };
+    assert.equal(g.e.RX_INTERACTMOBOREGETCOUNT(), 0, "nobody has touched it yet");
+    assert.equal(g.e.RX_INTERACTMOBORE(5), 5);
+    assert.equal(g.state.used.name, "74");
+    assert.equal(g.e.RX_INTERACTMOBOREGETCOUNT(), 74);
+    g.state.used.name = "3";
+    assert.equal(g.e.RX_INTERACTMOBORE(5), 3);
+    assert.equal(g.e.RX_INTERACTMOBORE(5), 0, "it is empty and stays so");
+    assert.equal(g.state.used.name, "0");
+    for (const [fn, least, most] of [["GOLDHACKEN", 79, 81], ["IRONHACKEN", 95, 105], ["OREHACKEN", 9, 11]]) for (const [r, want] of [[0, least], [0.999, most]]) {
+        const v = game(() => r);
+        v.state.used = { kind: "mob", name: "VEIN_01", function: fn };
+        v.e.RX_INTERACTMOBORE(0);
+        assert.equal(v.state.used.name, String(want), fn);
+    }
+    g.state.used = { kind: "mob", name: "BED_1", function: "SLEEPABIT" };
+    assert.equal(g.e.RX_INTERACTMOBORE(5), 0);
+    assert.equal(g.state.used.name, "BED_1", "no vein");
+});
+
+test("a dialog of another character", () => {
+    const g = game();
+    assert.equal(g.e.RX_SETDIALOGNPC({ instance: "ORLAN", instanceId: 40 }, "DIA_KARDIF_POKER"), 0);
+    assert.equal(g.infos.DIA_KARDIF_POKER.npc, 40);
+    assert.equal(g.e.RX_SETDIALOGNPC(null, "DIA_KARDIF_POKER"), undefined);
+    assert.equal(g.e.RX_SETDIALOGNPC({ instanceId: 40 }, "DIA_NOBODY"), undefined);
+});
+
+test("who waits or casts, and whether an object is there", () => {
+    const { e } = game();
+    assert.equal(e.RX_ISWAITING({ waiting: true }), 1);
+    assert.equal(e.RX_ISWAITING({ waiting: false }), 0);
+    assert.equal(e.RX_ISCASTINGSPELL({ casting: true }), 1);
+    assert.equal(e.RX_ISCASTINGSPELL({}), undefined, "an older program does not tell it");
+    assert.equal(e.RX_ISWAITING(null), undefined);
+    assert.equal(e.RX_VOBEXISTS("secret"), 1);
+    assert.equal(e.RX_VOBEXISTS("FP_A"), undefined, "the plugin finds the free points");
+});
+
+test("an older program: the plugin is asked as before", () => {
+    const w = createWorldVobs({ world: { name: () => "" }, scripts: null, savegame: null, hero: () => null });
+    assert.deepEqual(Object.keys(w.externals), []);
+    w.enter();
+});
+
+test("a plugin puts an answer of the hero into a dialog, in both games", () => {
+    for (const gothic of ["G2", "G1"]) {
+        const memory = new Map(), at = new Map(), strings = new Map([[0x900, "Miecz - 100 monet"]]), choices = [], log = [];
+        let top = 0x5000;
+        const union = {
+            u32: (a, v) => v === undefined ? memory.get(a) || 0 : memory.set(a, v), alloc: n => (top += n) - n, str: a => strings.get(a),
+            define: (a, how, fn) => at.set(a, { how, fn })
+        };
+        const scripts = { info(i, c) { if (i !== 77) return null; if (c && c.clear) choices.length = 0; if (c && c.choice) choices.push(c.choice); return { npc: 40, choices: choices.length }; } };
+        const layout = SITES[gothic].objects.oCInfo, f = FUNCTIONS[gothic];
+        assert.equal(defineDialogs({ union, gothic, layout, scripts, log: t => log.push(t) }), true);
+        const info = at.get(f.find).fn(0x10, 77);
+        assert.notEqual(info, 0);
+        assert.equal(at.get(f.find).fn(0x10, 77), info, "the same object again");
+        assert.equal(at.get(f.find).fn(0x10, 78), 0);
+        assert.equal(memory.get(info + layout.pd), 40);
+        assert.equal(at.get(f.add).how.args, 6, "the text is on the stack: five places and the function");
+        at.get(f.add).fn(info, 1, 0, 0x900, 17, 20, 500);
+        at.get(f.add).fn(info, 1, 0, 0, 0, 0, 501);
+        assert.deepEqual(choices, [["Miecz - 100 monet", 500], ["", 501]]);
+        at.get(f.clear).fn(info);
+        assert.deepEqual(choices, []);
+        assert.match(log[0], /Miecz/);
+        assert.equal(defineDialogs({ union, gothic, layout, scripts: {} }), false, "an older program");
+    }
+});

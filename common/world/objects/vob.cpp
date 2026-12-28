@@ -64,6 +64,15 @@ Vob::~Vob() {
 void Vob::setVobVisual(bool, bool) {
   }
 
+void Vob::setShown(bool) {
+  }
+
+void Vob::setShownTree(bool show) {
+  setShown(show);
+  for(auto& i:child)
+    i->setShownTree(show);
+  }
+
 void Vob::filterVisual() {
   }
 

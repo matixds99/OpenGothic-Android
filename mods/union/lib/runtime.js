@@ -12,6 +12,8 @@ const { createHooks } = require("./hooks.js");
 const { createEffects } = require("./scriptfx.js");
 const { createShots } = require("./shots.js");
 const { createThings } = require("./things.js");
+const { defineDialogs } = require("./dialogs.js");
+const sites = require("./sites.js");
 const { createFlights } = require("./flights.js");
 const { createBeasts } = require("./beasts.js");
 const { createStandoff } = require("./standoff.js");
@@ -220,6 +222,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         symbols.define();
         shots.define();
         things.define();
+        defineDialogs({ union, gothic, layout: (((sites[gothic] || {}).objects) || {}).oCInfo, scripts, log });
         externals.define();
 
         attackerPtr = union.alloc(npc.size);

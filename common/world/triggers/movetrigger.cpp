@@ -166,7 +166,7 @@ void MoveTrigger::emitSound(std::string_view snd,bool freeSlot) const {
   sfx.play();
   }
 
-void MoveTrigger::setVobVisual(bool show, bool collideDynamic) {
+void MoveTrigger::setShown(bool show) {
   hidden = !show;
   if(hidden) {
     view = MeshObjects::Mesh();
@@ -174,6 +174,10 @@ void MoveTrigger::setVobVisual(bool show, bool collideDynamic) {
     } else {
     invalidateView();
     }
+  }
+
+void MoveTrigger::setVobVisual(bool show, bool collideDynamic) {
+  setShown(show);
   if(!collideDynamic) {
     physic = PhysicMesh();
     } else

@@ -30,6 +30,7 @@ const { createSideSteps } = require("./lib/sidesteps.js");
 const { createItemSigns } = require("./lib/itemsigns.js");
 const { createPlaces, PLAIN } = require("./lib/places.js");
 const { createWorn } = require("./lib/worn.js");
+const { createWorldVobs } = require("./lib/worldvobs.js");
 const { createSummonedWisp } = require("./lib/summonedwisp.js");
 const { createSummons, summonScript } = require("./lib/summons.js");
 const { createBlasts } = require("./lib/blasts.js");
@@ -486,6 +487,11 @@ const BAR_LABELS = {
 const barRows = name => name.toUpperCase() !== "UNION_ABI.DLL" ? [] : Object.entries(BAR_LABELS[language] || BAR_LABELS.en).map(([id, [label, hint]]) => (
     { id: `status ${id}`, type: "switch", label, hint, value: isOn(BAR_SETTINGS[id]), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }));
 events.on("world:change", () => statusBars.newGame());
+// the objects of the world and the dialogs that the functions of a plugin change (lib/worldvobs.js)
+const worldVobs = createWorldVobs({
+    world: typeof world === "undefined" ? null : world, scripts: typeof scripts === "undefined" ? null : scripts,
+    savegame: typeof savegame === "undefined" ? { get: (k, normal) => normal, set() { } } : savegame, hero, log: t => console.warn(t)
+});
 
 /// how large the window of the statistics is (lib/statwindow.js)
 const statWindow = createStatWindow({ value: settingOf, set: values => { for (const [key, v] of Object.entries(values)) setSetting(`UNION.${key}`, v); } });
@@ -705,7 +711,7 @@ function start() {
                 get player() { return hero(); }, get npcs() { return typeof npcs === "undefined" ? null : npcs; },
                 get focus() { return wornFocus; }, get world() { return typeof world === "undefined" ? null : world; }
             },
-            touch: GothicJS.platform === "android", instead: statusBars.externals, opened: () => windows.isOpen(), falls, made,
+            touch: GothicJS.platform === "android", instead: { ...statusBars.externals, ...worldVobs.externals }, opened: () => windows.isOpen(), falls, made,
             store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], set: (id, v) => { storage.set("settings", { ...settings(), [sameId(settings(), id)]: v }); storage.save(); }, seen: (id, normal) => { if (!askedBy.has(id)) askedBy.set(id, asking); seen(id, normal); } }
         });
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
@@ -909,6 +915,7 @@ function frame(dt) {
         if (falls !== null) falls.enter();
         for (const m of Object.values(made)) { m.enter(); if (m.apply) m.apply(); }
         if (worn !== null) worn.enter();
+        worldVobs.enter();
         if (summons !== null) summons.enter();
         if (summonedWisp !== null) { summonedWisp.enter(); showWispTab(); }
         runtime.leave(name !== "");

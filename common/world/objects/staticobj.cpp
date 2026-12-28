@@ -52,6 +52,11 @@ void StaticObj::setVobVisual(bool show, bool collideDynamic) {
   visual.setShown(shown && !filtered,collideDynamic ? 1 : 0,world,transform());
   }
 
+void StaticObj::setShown(bool show) {
+  shown = show;
+  visual.setShown(shown && !filtered,-1,world,transform());
+  }
+
 bool StaticObj::ambientVobsHidden() {
   return Gothic::settingsHas("ENGINE","zAmbientVobsEnabled") && Gothic::settingsGetI("ENGINE","zAmbientVobsEnabled")==0;
   }

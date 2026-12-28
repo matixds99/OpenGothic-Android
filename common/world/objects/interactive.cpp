@@ -735,6 +735,16 @@ void Interactive::setVobVisual(bool show, bool collideDynamic) {
   visual.syncPhysics();
   }
 
+void Interactive::setShown(bool show) {
+  showVisual = show;
+  visual.setShown(show,-1,world,transform());
+  }
+
+void Interactive::setLocked(bool lock) {
+  locked        = lock;
+  isLockCracked = !lock;
+  }
+
 void Interactive::implAddItem(std::string_view name) {
   // the worlds of mods write the list as "ITEM:1, ITEM_2:3": the spaces around the names are not a part of them
   auto trim = [](std::string_view s) {

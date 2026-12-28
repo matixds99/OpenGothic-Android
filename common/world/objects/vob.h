@@ -48,6 +48,8 @@ class Vob {
     /// zCVob.showVisual and the dynamic collision, a script of a mod changes them (CHANGEVOBCOLLISION of CoM)
     virtual void  setVobVisual(bool show, bool collideDynamic);
     virtual float extendedSearchRadius() const;
+    /// Only zCVob.showVisual of this vob and of all its children, the collision stays as it is (world.vob of the mods)
+    void          setShownTree(bool show);
 
     /// The visuals that a mod asks to hide (VisualFilter) are hidden or shown again: this vob and all its children
     void          applyVisualFilter();
@@ -55,6 +57,7 @@ class Vob {
     void          visitVisuals(const std::function<void(std::string_view,bool)>& f) const;
 
   protected:
+    virtual void  setShown(bool show);
     virtual void  filterVisual();
     virtual void  visualInfo(const std::function<void(std::string_view,bool)>& f) const;
 

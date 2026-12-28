@@ -1093,6 +1093,14 @@ void World::unregisterVob(std::string_view name, Vob* vob) {
       }
   }
 
+std::vector<Vob*> World::vobsByName(std::string_view name) const {
+  std::vector<Vob*> ret;
+  auto              range = vobNames.equal_range(upperName(name));
+  for(auto i=range.first; i!=range.second; ++i)
+    ret.push_back(i->second);
+  return ret;
+  }
+
 size_t World::setVobVisual(std::string_view name, bool show, bool collide) {
   size_t count = 0;
   auto   range = vobNames.equal_range(upperName(name));

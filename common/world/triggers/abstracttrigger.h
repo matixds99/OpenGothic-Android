@@ -68,6 +68,9 @@ class AbstractTrigger : public Vob {
     /// CHANGEVOBCOLLISION of the scripts: zCVob.collDetectionDynamic of a trigger switches its reaction to a touch
     void                         setVobVisual(bool show, bool collideDynamic) override;
 
+    /// zCTrigger::isEnabled of a plugin, without an event: it waits for nothing and is not counted. One that is on reacts to a touch too
+    void                         setEnabled(bool on);
+
     /// The state of an original save: how many times it has fired yet and whether it is enabled
     void                         importOriginal(int32_t countLeft, bool enabled);
 

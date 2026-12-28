@@ -5,6 +5,24 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.103: funkcje wtyczki, które zmieniają świat i rozmowy
+
+**Potrzebny nowy APK i zip.** Sprawdzone testami i na prawdziwej wtyczce New Balance na komputerze, w grze jeszcze nic.
+
+Skrypty New Balance wołają funkcje wtyczki `RX_...`. Kilkanaście z nich szukało przedmiotów świata po nazwie albo listy rozmów, nic nie
+znajdowało i po cichu nic nie robiło. Teraz odpowiada na nie świat OpenGothic (nowe pliki `lib/worldvobs.js` i `lib/dialogs.js`):
+
+- **Wydobywanie rudy** (`RX_InteractMobOre`, `RX_InteractMobOreGetCount`): żyła ma zapas jak we wtyczce (żelazo 95–105, złoto 79–81,
+  magiczna ruda 9–11) i się wyczerpuje. Zapas jest w zapisie gry. Wcześniej kopanie zawsze dawało zero.
+- **Rozmowy innych postaci** (`RX_SetDialogNpc`) i **opcje dokładane przez wtyczkę** (`oCInfo::AddChoice`: `RX_Info_AddChoice`, sprzedaż
+  broni u Reinara, zbroi u Darriona).
+- **Skrzynie i drzwi**: `RX_LockChest`, `RX_LockDoor`, `Mob_SetLockedByName`, `RX_SetDoorKeyByCoords`.
+- **Wyzwalacze** (`RX_EnableTrigger`), **ukrywanie obiektów** (`RX_ToggleVobVisible`, pamiętane w zapisie gry), `RX_VobExists`.
+- **Postacie**: `RX_IsWaiting` (czeka) i `RX_IsCastingSpell` (rzuca czar) mówią prawdę, wcześniej zawsze 0.
+- Mostki w C++: `world.vob`, `scripts.info`, `npc.waiting`, `npc.casting`. Bez modów nikt ich nie woła, więc sama gra działa jak wcześniej.
+- Na starym APK te funkcje działają jak dotąd, czyli nic nie robią.
+- Jeszcze nie działają: `RX_ShowWispRare` i `RX_ShowWispStone` (ognik pokazuje rzadkie rośliny i tabliczki), `RX_TogglePlayerControls`.
+
 ### 0.9.102: Union nie wchodzi w drogę Kronikom Myrtany
 
 **Wystarczy zip.** Sprawdzone testami i na prawdziwej wtyczce New Balance na komputerze, w Kronikach na telefonie jeszcze nie.

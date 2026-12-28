@@ -160,6 +160,40 @@ JSValue instance(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return JS_TRUE;
   }
 
+/// scripts.info(name or index[, {npc, clear, choice}]): an information of the dialogs (C_INFO), null when it is none. npc: the character that has it from
+/// now on, clear: true takes the answers of the hero away, choice: [text, function] is one more (Info_ClearChoices, Info_AddChoice)
+JSValue info(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto* s = symbolOf(ctx,argc,argv);
+  if(s==nullptr || !s->is_instance_of<zenkit::IInfo>())
+    return JS_NULL;
+  auto* i = reinterpret_cast<zenkit::IInfo*>(s->get_instance().get());
+  if(i==nullptr)
+    return JS_NULL;
+  if(argc>1 && JS_IsObject(argv[1])) {
+    JSValue who = JS_GetPropertyStr(ctx,argv[1],"npc"), choice = JS_GetPropertyStr(ctx,argv[1],"choice");
+    if(auto* npc = JS_IsObject(who) ? game::resolveNpc(ctx,who) : nullptr)
+      i->npc = int32_t(npc->handle().symbol_index());
+    bool clear = false;
+    if(js::getBool(ctx,argv[1],"clear",clear) && clear)
+      i->choices.clear();
+    if(JS_IsArray(choice)) {
+      JSValue             line = JS_GetPropertyUint32(ctx,choice,0), fn = JS_GetPropertyUint32(ctx,choice,1);
+      zenkit::IInfoChoice c {};
+      c.text = utf8ToGame(js::str(ctx,line));
+      JS_ToInt32(ctx,&c.function,fn);
+      i->add_choice(c);
+      JS_FreeValue(ctx,line);
+      JS_FreeValue(ctx,fn);
+      }
+    JS_FreeValue(ctx,choice);
+    JS_FreeValue(ctx,who);
+    }
+  JSValue o = JS_NewObject(ctx);
+  JS_SetPropertyStr(ctx,o,"npc",    JS_NewInt32(ctx,i->npc));
+  JS_SetPropertyStr(ctx,o,"choices",JS_NewInt32(ctx,int32_t(i->choices.size())));
+  return o;
+  }
+
 /// scripts.call(name or index, ...arguments): calls a function of the scripts, the value of it or undefined
 JSValue call(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   static int depth = 0;
@@ -408,6 +442,7 @@ void game::installScripts(JSContext* ctx) {
   js::fn(ctx,scripts,"symbol",  symbol,  1);
   js::fn(ctx,scripts,"text",    text,    2);
   js::fn(ctx,scripts,"instance",instance,1);
+  js::fn(ctx,scripts,"info",    info,    1);
   js::fn(ctx,scripts,"call",    call,    1);
   js::fn(ctx,scripts,"watch",   watch,   2);
   JS_SetPropertyStr(ctx,global,"scripts",scripts);
