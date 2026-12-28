@@ -169,7 +169,8 @@ and the newest scene/input changes still need manual acceptance.
 The old private CATINV widgets and approximately 40 remaining hook contracts are
 not generally emulated. Review must distinguish paths handled by the native UI
 from behavior still missing. KmLib platform services and arbitrary DLL exports
-remain unsupported; CoM's recorded music uses native adapters. WLD_IsRaining and
+remain unsupported; CoM's recorded music uses native adapters, and `KM_PerFrame`
+(the quest and random events, called by KmLib every frame) is called by `DirectMemory::tick`. WLD_IsRaining and
 Mdl_ApplyRandomAni/Freq remain incomplete and are listed explicitly in the backlog.
 
 The analyzer writes `callback-references.csv` alongside direct BL/BE call counts.

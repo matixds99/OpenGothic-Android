@@ -35,3 +35,11 @@ test("the places of Archolos 2.0 are answered", () => {
     for (const at of [0x735EB0, 0x759530, 0x7597D0])       // DropUnconscious, AddEffect, RemoveEffect
         assert.match(engine, new RegExp(`register_thiscall\\(${at},`));
 });
+
+test("the events of the quests of Archolos 2.0 run in every frame, after the frame functions of LeGo", () => {
+    const code = read("directmemory.cpp");
+    const tick = code.slice(code.indexOf("void DirectMemory::tick("), code.indexOf("void DirectMemory::syncDiveBreath("));
+    const lego = tick.indexOf('find_symbol_by_name("_FF_Hook")'), quests = tick.indexOf('find_symbol_by_name("KM_PerFrame")');
+    assert.ok(lego > 0 && quests > lego);
+    assert.match(tick.slice(quests), /call_function\(sym\)/);
+});
