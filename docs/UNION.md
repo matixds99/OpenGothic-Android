@@ -32,6 +32,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/heroname.js` | a hero without a name in the scripts (New Balance) is `player` |
 | `mods/union/lib/humans.js` | the human guilds above 15 (`GIL_SEPERATOR_HUM` of the scripts, 21 in New Balance): the values of `GIL_HUMAN` in `Gil_Values`, `oCNpc::IsHuman` and `oCNpc::IsMonster` |
 | `mods/union/lib/falls.js` | the falls: the height of a fall from the speed that the game gives, the height without harm and the damage of a guild |
+| `mods/union/lib/bars.js` | the numbers of the bars, the health over the name, the icons, the preview of the healing and the middle of the screen of the one who aims (`hud:bars`, `hud:focus`, `focus.aiming`) |
 | `mods/union/lib/quicksaves.js` | the numbers and the slots of the quick saves of zUtilities (`save:quick`, `load:quick`) |
 | `mods/union/lib/theft.js` | whether somebody who minds a theft sees the hero, for the color of the things of zUtilities |
 | `mods/union/lib/scripthooks.js` | the hooks that the scripts of a modification with LeGo have in the engine (The Chronicles of Myrtana): which place of the game calls them |

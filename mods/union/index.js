@@ -29,6 +29,7 @@ const { createAimWalk } = require("./lib/aimwalk.js");
 const { createFocusInfo, NPC_VAR } = require("./lib/focusinfo.js");
 const { createSideSteps } = require("./lib/sidesteps.js");
 const { createItemSigns } = require("./lib/itemsigns.js");
+const { createBars } = require("./lib/bars.js");
 const { createPlaces, PLAIN } = require("./lib/places.js");
 const { createWorn } = require("./lib/worn.js");
 const { hookLines } = require("./lib/hooklist.js");
@@ -377,14 +378,18 @@ function keepsPlaces() {
 /// what the hooks of the plugins do in the model and the views of the old engine, made here for this game (`made` of lib/hooks.js)
 const optionOf = (section, key, normal = 0) => runtime === null ? normal : Number(runtime.options.own(section, key, normal)) || 0;
 const picturesOfGame = name => typeof screen !== "undefined" && typeof screen.hasImage === "function" && screen.hasImage(name);
-const made = { aim: createAimWalk({ hero, rules: typeof rules === "undefined" ? null : rules, setting: optionOf, exists: picturesOfGame, log: t => console.warn(t) }),
+/// the numbers of the bars, the health over the name and the middle of the screen of the one who aims, for all plugins that ask for them
+const bars = createBars({ screen: typeof screen === "undefined" ? null : screen, symbol: name => typeof world === "undefined" ? null : world.symbol(name),
+    aiming: () => typeof focus !== "undefined" && typeof focus.aiming === "function" && focus.aiming() });
+const barHud = typeof hud === "undefined" ? null : bars.hud(hud), aimRules = typeof rules === "undefined" ? null : bars.rules(rules);
+const made = { aim: createAimWalk({ hero, rules: aimRules, setting: optionOf, exists: picturesOfGame, log: t => console.warn(t) }),
     steps: createSideSteps({ hero, log: t => console.warn(t) }) };
 if (typeof hud !== "undefined" && typeof inventory !== "undefined" && typeof focus !== "undefined")
     made.signs = createItemSigns({ game: { hud, inventory: bagsFor("signs"), savegame, screen, focus, get player() { return hero(); } }, setting: optionOf, others: () => ({ labels: tools !== null, frames: addons.some(a => a.file === "ZMARKITEMS.DLL") }), log: t => console.warn(t) });
 /// what a plugin shows with the one in the focus and with the bars of the hero. A setting that no plugin has asked for is null
 const askedOption = (section, key) => runtime === null ? null : runtime.options.current(section, key);
 if (typeof hud !== "undefined") {
-    made.focus = createFocusInfo({ game: { hud, rules: typeof rules === "undefined" ? null : rules, get player() { return hero(); } }, setting: askedOption, drawn: () => tools !== null,
+    made.focus = createFocusInfo({ game: { hud: barHud, rules: typeof rules === "undefined" ? null : rules, get player() { return hero(); } }, setting: askedOption, drawn: () => tools !== null,
         npcVar: (who, index) => runtime === null ? 0 : Number(runtime.externals.run(NPC_VAR, [who, index])) || 0, language: () => language, log: t => console.log(t) });
     events.on("hud:focus", made.focus.focus);
 }
@@ -414,7 +419,7 @@ function startTools() {
     if (typeof hud === "undefined") { p.state = "old"; return; }
     p.state = "works";
     p.detail = "made by this mod with the settings and the pictures of the plugin";
-    tools = createTools({ game: { hud, savegame, screen, world, player, npcs, effects, touch }, gothic: GothicJS.game, value: settingOf, seen, language: () => language });
+    tools = createTools({ game: { hud: barHud, savegame, screen, world, player, npcs, effects, touch }, gothic: GothicJS.game, value: settingOf, seen, language: () => language });
     events.on("hud:focus", tools.focus);
     events.on("hud:label", tools.label);
     events.on("combat:damage", tools.damage);
@@ -479,7 +484,7 @@ function startAddons() {
         if (!has[def.needs] || !has.rules) { p.state = "old"; continue; }
         try {
             const settings = createSettings({ defaults: def.defaults, value: settingOf, seen });
-            const game = { rules, around: atPlace.around, npcs: typeof npcs === "undefined" ? null : npcs, focus, tts, effects, inventory: bagsFor(def.file), items, savegame, screen, world, player, input, touch };
+            const game = { rules: aimRules, around: atPlace.around, npcs: typeof npcs === "undefined" ? null : npcs, focus, tts, effects, inventory: bagsFor(def.file), items, savegame, screen, world, player, input, touch };
             const run = def.create({ game, gothic: GothicJS.game, settings, language: () => language, say: t => screen.print(t) });
             addons.push({ file: def.file, def, settings, run });
             p.state = "works";
@@ -795,6 +800,12 @@ function report() {
 }
 
 start();
+if (barHud !== null) {
+    // after the handlers of the plugins, which say what is at the name and at the bar
+    events.on("hud:focus", bars.focus);
+    events.on("hud:bars", bars.bars);
+    events.on("world:change", bars.newGame);
+}
 report();
 
 let drawn = false, frames = 0, pointing = false, bigWindow = false, drawnPictures = "", busyHero = false, armorSeen = null, armorTold = 0;
@@ -1006,6 +1017,7 @@ events.on("tick", e => {
     farNpcs.tick(e && e.dt || 0);
     if (bar !== null) picture.push(...bar.tick(e && e.dt || 0));
     if (runtime !== null && inWorld !== "") picture.push(...statusBars.tick());
+    picture.push(...bars.cross());
     if (wisp !== null) picture.push(...wisp.tick(e && e.dt || 0));
     if (tools !== null) picture.push(...tools.tick(e && e.dt || 0));
     for (const { run } of addons) if (run.tick) picture.push(...run.tick(e && e.dt || 0));

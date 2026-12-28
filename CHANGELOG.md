@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.113: paski, pasek nad postacią i celownik są w JavaScript
+
+**Potrzebny nowy APK i zip razem.** Zip działa też na starszym APK, a nowy APK ze starym zipem nie pokaże liczb na paskach, ikon ani celownika. Sprawdzone składnią C++ i testami, na telefonie jeszcze nie.
+
+- Nowy moduł `lib/bars.js` rysuje: liczby i nazwy na paskach, pasek życia nad imieniem, ikony ochrony i kradzieży, podgląd leczenia z mikstury lub jedzenia, celownik przy swobodnym celowaniu.
+- Gra rysuje tylko swoje paski i imię, i mówi modułowi, gdzie są. Mostki: `hud:bars`, miejsca w `hud:focus`, `focus.aiming()`, tekst stałych w `world.symbol`.
+- Rysowanie paska celu i liczb w podstawce wróciło do postaci sprzed Uniona.
+
 ### 0.9.112: dziennik, szybkie zapisy i kradzież z zUtilities są w JavaScript
 
 **Potrzebny nowy APK i zip razem.** Zip działa też na starszym APK. Sprawdzone składnią C++ i testami, na telefonie jeszcze nie.

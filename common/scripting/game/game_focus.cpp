@@ -20,6 +20,7 @@ using namespace Scripting;
 namespace {
 
 Focus current;
+bool  aimsNow = false;
 
 /// the thing may be gone since the last frame, the world knows
 Focus focused() {
@@ -211,7 +212,16 @@ JSValue keyUsed(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return JS_NewBool(ctx,used);
   }
 
+/// focus.aiming(): the player aims with the camera now (rules.configure: freeAim), the middle of the screen is where the shot goes
+JSValue aiming(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  return JS_NewBool(ctx,aimsNow);
+  }
+
 }
+
+void game::noteAiming(bool aims) {
+  aimsNow = aims;
+  }
 
 void game::noteFocus(const Focus& f) {
   current = f;
@@ -222,6 +232,7 @@ void game::installFocus(JSContext* ctx) {
   JSValue global = JS_GetGlobalObject(ctx);
   JSValue focus  = JS_NewObject(ctx);
   js::fn(ctx,focus,"get",    get,    0);
+  js::fn(ctx,focus,"aiming", aiming, 0);
   js::fn(ctx,focus,"items",  itemsOf,1);
   js::fn(ctx,focus,"unlock", unlock, 0);
   js::fn(ctx,focus,"locks",  locks,  1);

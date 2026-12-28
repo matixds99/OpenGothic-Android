@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.112** (28.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.113** (28.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -508,15 +508,15 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 ### Co z logiki zostało w C++ (przegląd z 28.12.2026)
 
-W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko miejsca zaczepienia i przełączniki dla JS. Okna i paski mają w C++ jeszcze:
+W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko miejsca zaczepienia i przełączniki dla JS. Z okien w C++ jest jeszcze:
 
-- paski: liczby na paskach, pasek nad imieniem, podgląd leczenia z zaznaczonej rzeczy, celownik (`mainwindow.cpp`),
 - ekwipunek: porównanie broni z noszoną, wyszukiwarka, kolumny tekstu, dymek z nazwą, oznaczenie używanej amunicji (`inventorymenu.cpp`).
 
 ### Dziennik
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 28.12.2026 | 0.9.113 (APK) | liczby na paskach, pasek nad imieniem, ikony, podgląd leczenia i celownik przeniesione z C++ do JavaScript (`lib/bars.js`, zdarzenie `hud:bars`) | składnia C++ i testy, czeka na telefon |
 | 28.12.2026 | 0.9.112 (APK) | zUtilities: kolory w dzienniku, nazwy i miejsca szybkich zapisów, sprawdzanie kradzieży przeniesione z C++ do JavaScript (`lib/quicksaves.js`, `lib/theft.js`) | składnia C++ i testy, czeka na telefon |
 | 28.12.2026 | 0.9.111 (APK) | Poprawki Kronik z 0.9.105 i 0.9.106 (strzały, okradanie, opisy, handel, koniec rozmowy) i reguła SplashDamage przeniesione z C++ do JavaScript, w C++ są mostki (`scripts.hook`, `CreateHit`, `strike`) | składnia C++, testy i próba na skryptach 2.0.1 poza grą, czeka na telefon |
 | 28.12.2026 | 0.9.110 | Kroniki: poprawki fabuły z 0.9.108 i 0.9.109 przeniesione z C++ do JavaScript (`lib/archolos.js`), w C++ ich już nie ma | testy i próba na skryptach 2.0.1 poza grą, czeka na telefon |

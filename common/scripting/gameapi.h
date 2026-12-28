@@ -1,7 +1,9 @@
 #pragma once
 
 #include "modjs.h"
+#include "game/modoverlay.h"
 
+#include <Tempest/Rect>
 #include <Tempest/Vec>
 
 #include <functional>
@@ -105,6 +107,8 @@ void        touchPointer(float x, float y, int phase);
 void        touchWorld(float x, float y, const Tempest::Vec3& from, const Tempest::Vec3& dir);
 /// What the player looks at in this frame, for the object `focus`
 void        noteFocus(const Focus& f);
+/// The player aims with the camera now (rules.configure: freeAim), for focus.aiming()
+void        noteAiming(bool aims);
 
 /// What a character plays: [[sequence, ms since it has started, comb, body state], ...]
 JSValue animationOf(JSContext* ctx, Npc& npc);
@@ -144,16 +148,41 @@ struct HudIcon {
   std::string text;               // in the code page of the game
   uint32_t    color = 0xFFFFFF;
   };
+/// The items of screen.draw out of a list of a mod
+std::vector<ModOverlay::Item> overlayItems(JSContext* ctx, JSValueConst list);
+/// A bar of the game: its frame and the place inside of it that is full at the maximum, in pixels
+struct HudBar {
+  std::string   id;               // health, mana or breath
+  Tempest::Rect rect, inner;
+  int           value = 0, max = 0;
+  };
 struct FocusStyle {
   std::string          name;      // instead of the name of the thing, in the code page of the game
   bool                 hasColor = false;
   uint32_t             color    = 0xFFFFFF;
-  std::vector<HudIcon> nameIcons; // behind the name
-  std::vector<HudIcon> barIcons;  // at the bar of the health
-  float                barPart  = 0.f;  // a thin second bar on the bar of the health, 0..1
+  Tempest::Point       at;        // the middle of the name and its base line
+  int                  height   = 0;     // of the font of the name
+  float                scale    = 1.f;   // of the font of the name
+  bool                 hasBar   = false;
+  HudBar               bar;       // the health of the character
+  bool                 numbers  = false; // the mod has drawn the number of it
+  std::vector<ModOverlay::Item> items;   // what the mod draws over all that
   };
 /// hud:focus: how the thing in the focus looks, false when no mod asks for it
 bool focusStyle(const Focus& focus, FocusStyle& out);
+/// The bars of the hero that are on the screen, for the event hud:bars: a mod draws something at them
+struct HudPicture {
+  Tempest::Painter&          painter;
+  std::string                layout;             // screen, touch (over the hotbar) or bag (the inventory of the touch interface)
+  const std::vector<HudBar>& bars;
+  const Item*                selected = nullptr; // in the open inventory
+  bool                       freeGap  = true;    // nothing stands between the bars
+  float                      scale    = 1.f;     // of the font of the interface
+  };
+/// {id, x, y, width, height, inner, value, max}, 0..8192 of the screen
+JSValue wrapBar(JSContext* ctx, const HudBar& b);
+/// true: the mod has drawn the numbers of the bars itself
+bool barsPaint(HudPicture& pic);
 /// save:quick, before a quick save: a mod may give another slot (1..SaveStore::QuickSlots), another name and a text for the player (in the code
 /// page of the game). false when no mod asks for it
 bool quickSaving(size_t& slot, std::string& name, std::string& text);

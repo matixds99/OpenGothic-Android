@@ -54,7 +54,7 @@ void fields(JSContext* ctx, JSValueConst o, const char* key, std::map<std::strin
   JS_FreeValue(ctx,obj);
   }
 
-/// rules.configure({freeAim, aimImage, aimSize, turnFree, stepsFree, talkVolume, hourSeconds, newTopicFirst, skipTalk, lastOverlays,
+/// rules.configure({freeAim, turnFree, stepsFree, talkVolume, hourSeconds, newTopicFirst, skipTalk, lastOverlays,
 /// journalLists, active}): what is given is changed, the rest stays. The first mod counts, see GameRules
 JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto& r = js::mod(ctx).rules;
@@ -69,14 +69,9 @@ JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   js::getBool(ctx,o,"newTopicFirst",r.newTopicFirst);
   js::getBool(ctx,o,"skipTalk",     r.skipTalk);
   real(ctx,o,"talkVolume",  r.talkVolume,  0.f,1.f);
-  real(ctx,o,"aimSize",     r.aimSize,     0.25f,5.f);
   real(ctx,o,"hourSeconds", r.hourSeconds, 0.f,36000.f);
   if(r.hourSeconds>0.f)
     r.hourSeconds = std::max(r.hourSeconds,5.f);
-  JSValue image = JS_GetPropertyStr(ctx,o,"aimImage");
-  if(JS_IsString(image))
-    r.aimImage = js::str(ctx,image);
-  JS_FreeValue(ctx,image);
   fields(ctx,o,"journalLists",r.journalLists,16);
   JSValue last = JS_GetPropertyStr(ctx,o,"lastOverlays");
   if(JS_IsArray(last))

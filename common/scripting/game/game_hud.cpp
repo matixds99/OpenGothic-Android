@@ -65,7 +65,7 @@ std::string stateFunction(World& world, const Item& it) {
   return "";
   }
 
-/// hud.configure({barValues, barNames, focusBar, focusValues, hideBars, recovery, usedAmmo, largeItem, labels, labelScale, labelBehind, keepLock,
+/// hud.configure({hideBars, usedAmmo, largeItem, labels, labelScale, labelBehind, keepLock,
 /// wideDialog, logColors, logNew, logChanged, active}): switches the changes of this mod on. The first mod counts.
 JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto& h = js::mod(ctx).hud;
@@ -75,11 +75,7 @@ JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     return JS_UNDEFINED;
   JSValueConst o = argv[0];
   js::getBool(ctx,o,"active",     h.active);
-  js::getInt (ctx,o,"barValues",  h.barValues);
-  js::getBool(ctx,o,"focusBar",   h.focusBar);
-  js::getInt (ctx,o,"focusValues",h.focusValues);
   js::getBool(ctx,o,"hideBars",   h.hideBars);
-  js::getBool(ctx,o,"recovery",   h.recovery);
   js::getBool(ctx,o,"usedAmmo",   h.usedAmmo);
   js::getBool(ctx,o,"largeItem",  h.largeItem);
   js::getBool(ctx,o,"labels",     h.labels);
@@ -89,18 +85,7 @@ JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   js::getBool(ctx,o,"logColors",  h.logColors);
   js::getColor(ctx,o,"logNew",    h.logNew);
   js::getColor(ctx,o,"logChanged",h.logChanged);
-  h.barValues  = std::clamp(h.barValues,0,3);
-  h.focusValues= std::clamp(h.focusValues,-1,3);
   h.labelScale = std::clamp(real(ctx,o,"labelScale",h.labelScale),0.2f,4.f);
-  JSValue names = JS_GetPropertyStr(ctx,o,"barNames");
-  if(JS_IsArray(names)) {
-    for(uint32_t i=0; i<3; ++i) {
-      JSValue n = JS_GetPropertyUint32(ctx,names,i);
-      h.barNames[i] = JS_IsString(n) ? utf8ToGame(js::str(ctx,n)) : std::string();
-      JS_FreeValue(ctx,n);
-      }
-    }
-  JS_FreeValue(ctx,names);
   return JS_UNDEFINED;
   }
 
@@ -200,22 +185,31 @@ game::HudIcon icon(JSContext* ctx, JSValueConst o) {
   return r;
   }
 
-void icons(JSContext* ctx, JSValueConst o, const char* key, std::vector<game::HudIcon>& out) {
-  out.clear();
-  JSValue arr = JS_GetPropertyStr(ctx,o,key);
-  int64_t n   = 0;
-  if(JS_IsArray(arr) && JS_GetLength(ctx,arr,&n)==0) {
-    for(int64_t i=0; i<std::min<int64_t>(n,16); ++i) {
-      JSValue e = JS_GetPropertyInt64(ctx,arr,i);
-      if(JS_IsObject(e))
-        out.push_back(icon(ctx,e));
-      JS_FreeValue(ctx,e);
-      }
-    }
-  JS_FreeValue(ctx,arr);
+void move(JSContext* ctx, JSValueConst o, const char* key, int& v, int side) {
+  // a place that the mod did not touch stays as it was
+  const float was = float(double(v)*8192.0/std::max(1,side)), now = real(ctx,o,key,was);
+  if(now!=was)
+    v = int(std::lround(std::clamp(now,-8192.f,16384.f)*float(side)/8192.f));
   }
 
 }
+
+JSValue game::wrapBar(JSContext* ctx, const HudBar& b) {
+  const double sx = 8192.0/std::max(1,ModOverlay::inst().width()), sy = 8192.0/std::max(1,ModOverlay::inst().height());
+  auto rect = [&](JSValue o, const Tempest::Rect& r) {
+    put(ctx,o,"x",     r.x*sx);
+    put(ctx,o,"y",     r.y*sy);
+    put(ctx,o,"width", r.w*sx);
+    put(ctx,o,"height",r.h*sy);
+    return o;
+    };
+  JSValue o = rect(JS_NewObject(ctx),b.rect);
+  put(ctx,o,"id",   b.id);
+  put(ctx,o,"value",double(b.value));
+  put(ctx,o,"max",  double(b.max));
+  JS_SetPropertyStr(ctx,o,"inner",rect(JS_NewObject(ctx),b.inner));
+  return o;
+  }
 
 void game::clearLabels() {
   labels().clear();
@@ -229,6 +223,7 @@ bool game::focusStyle(const Focus& focus, FocusStyle& out) {
   auto* pl    = Gothic::inst().player();
   if(world==nullptr || pl==nullptr)
     return false;
+  const int sw = std::max(1,ModOverlay::inst().width()), sh = std::max(1,ModOverlay::inst().height());
 
   host.filter("hud:focus",[&](JSContext* ctx) {
     JSValue o = JS_NewObject(ctx);
@@ -250,6 +245,16 @@ bool game::focusStyle(const Focus& focus, FocusStyle& out) {
       put(ctx,o,"useFunction",i.stateFunction().empty() ? std::string() : upper(i.stateFunction())+"_S1");
       }
     JS_SetPropertyStr(ctx,o,"color",out.hasColor ? JS_NewUint32(ctx,out.color) : JS_NULL);
+    // where the name and the bar are, 0..8192 of the screen: a mod may put them elsewhere and draw around them
+    JSValue at = JS_NewObject(ctx);
+    put(ctx,at,"x",     double(out.at.x)*8192.0/sw);
+    put(ctx,at,"y",     double(out.at.y)*8192.0/sh);
+    put(ctx,at,"height",double(out.height)*8192.0/sh);
+    JS_SetPropertyStr(ctx,o,"at",at);
+    JS_SetPropertyStr(ctx,o,"bar",out.hasBar ? wrapBar(ctx,out.bar) : JS_NULL);
+    put(ctx,o,"textScale",double(out.scale)/ModOverlay::inst().fontScale());
+    put(ctx,o,"numbers",  out.numbers);
+    JS_SetPropertyStr(ctx,o,"items",JS_NewArray(ctx));
     return o;
     },
     [&](JSContext* ctx, JSValueConst o) {
@@ -258,10 +263,23 @@ bool game::focusStyle(const Focus& focus, FocusStyle& out) {
         out.hasColor = true;
         out.color    = c;
         }
-      out.name = utf8ToGame(text(ctx,o,"name"));
-      icons(ctx,o,"nameIcons",out.nameIcons);
-      icons(ctx,o,"barIcons", out.barIcons);
-      out.barPart = std::clamp(real(ctx,o,"barPart",0.f),0.f,1.f);
+      if(const auto name = text(ctx,o,"name"); !name.empty())
+        out.name = utf8ToGame(name);
+      js::getBool(ctx,o,"numbers",out.numbers);
+      JSValue at = JS_GetPropertyStr(ctx,o,"at"), bar = JS_GetPropertyStr(ctx,o,"bar"), items = JS_GetPropertyStr(ctx,o,"items");
+      if(JS_IsObject(at)) {
+        move(ctx,at,"x",out.at.x,sw);
+        move(ctx,at,"y",out.at.y,sh);
+        }
+      if(out.hasBar && JS_IsObject(bar)) {
+        move(ctx,bar,"x",out.bar.rect.x,sw);
+        move(ctx,bar,"y",out.bar.rect.y,sh);
+        }
+      for(auto& i:overlayItems(ctx,items))
+        out.items.push_back(std::move(i));
+      JS_FreeValue(ctx,at);
+      JS_FreeValue(ctx,bar);
+      JS_FreeValue(ctx,items);
       });
   return true;
   }

@@ -28,7 +28,7 @@ JSValue name(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   return JS_NewString(ctx,world==nullptr ? "" : std::string(world->name()).c_str());
   }
 
-/// world.symbol(name): {index, value} of a symbol of the scripts of the game, value is a number or null
+/// world.symbol(name): {index, value, text} of a symbol of the scripts of the game, value is a number or null, text is the one of a string or null
 JSValue symbol(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto* world = Gothic::inst().world();
   if(world==nullptr || argc<1)
@@ -40,6 +40,7 @@ JSValue symbol(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   JSValue o = JS_NewObject(ctx);
   JS_SetPropertyStr(ctx,o,"index",JS_NewUint32(ctx,uint32_t(s->index())));
   JS_SetPropertyStr(ctx,o,"value",s->type()==zenkit::DaedalusDataType::INT && !s->is_member() && s->count()>0 ? JS_NewInt32(ctx,s->get_int()) : JS_NULL);
+  JS_SetPropertyStr(ctx,o,"text", s->type()==zenkit::DaedalusDataType::STRING && !s->is_member() && s->count()>0 ? JS_NewString(ctx,gameToUtf8(s->get_string()).c_str()) : JS_NULL);
   return o;
   }
 

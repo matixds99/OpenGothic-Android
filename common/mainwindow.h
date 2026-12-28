@@ -81,15 +81,10 @@ class MainWindow : public Tempest::Window {
     void paintFocus     (Tempest::Painter& p, const Focus& fc, const Tempest::Matrix4x4& vp);
     void paintFocus     (Tempest::Painter& p, Tempest::Rect rect);
 
-    void paintAim       (Tempest::Painter& p);
-    void paintFocusBar  (Tempest::Painter& p, const Npc& npc, const Scripting::game::FocusStyle& style, Tempest::Rect bar, bool overName);
     int  barWidth() const;
     int  barHeight(int width) const;
-    std::string barText(int id, int value, int max) const;
-    /// a number over a bar, beside it (to the middle of the screen) or in it
-    void drawBarText(Tempest::Painter& p, const Tempest::Rect& bar, std::string text, int mode);
-    /// what the selected item of the inventory gives back
-    void drawBarBonus(Tempest::Painter& p, const Tempest::Texture2d* bar, const Tempest::Rect& r, Npc& pl, bool mana);
+    Scripting::game::HudBar hudBar(const char* id, const Tempest::Rect& r, int value, int max) const;
+    bool paintBarsByMod(Tempest::Painter& p, const char* layout, const std::vector<Scripting::game::HudBar>& bars, bool freeGap);
     void drawBar(Tempest::Painter& p, const Tempest::Texture2d *bar, int x, int y, float v, Tempest::AlignFlag flg);
     void drawBar(Tempest::Painter& p, const Tempest::Texture2d *bar, int x, int y, int width, float v, Tempest::AlignFlag flg);
 #ifdef OPENGOTHIC_TOUCH_UI

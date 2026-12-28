@@ -13,8 +13,6 @@ struct GameRules {
   bool        active         = false;
   // the bow and the spells
   bool        freeAim        = false;   // the shot goes where the camera looks, nothing turns the hero to the target
-  std::string aimImage;                 // the texture in the middle of the screen while the hero aims
-  float       aimSize        = 1.f;     // the side of it, 1: a 20th of the height of the screen
   // The weapons (bits) with which the game does not turn the hero to the one in the focus: 1 in the hand, 2 bow and crossbow, 4 magic
   int         turnFree       = 0;
   // the walk

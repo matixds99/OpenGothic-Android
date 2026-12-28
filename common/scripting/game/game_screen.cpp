@@ -11,6 +11,7 @@
 #include "gothic.h"
 #include "resources.h"
 #include "utils/gthfont.h"
+#include "world/objects/item.h"
 
 using namespace Scripting;
 
@@ -159,12 +160,15 @@ JSValue preload(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return JS_UNDEFINED;
   }
 
-/// screen.textSize(text, font): {width, height} as drawn by screen.draw, 0..8192 is the whole screen
+/// screen.textSize(text, font, scale): {width, height} as drawn by screen.draw, 0..8192 is the whole screen
 JSValue textSize(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto&       o    = ModOverlay::inst();
   const auto  text = argc>0 ? utf8ToGame(js::str(ctx,argv[0])) : std::string();
   const auto  font = argc>1 ? js::str(ctx,argv[1]) : std::string();
-  const auto& fnt  = Resources::font(font,Resources::FontType::Normal,o.fontScale());
+  auto        fnt  = Resources::font(font,Resources::FontType::Normal,o.fontScale());
+  double      k    = 1;
+  if(argc>2 && JS_IsNumber(argv[2]) && JS_ToFloat64(ctx,&k,argv[2])==0 && std::isfinite(k) && k!=1.0)
+    fnt.setScale(o.fontScale()*std::clamp(float(k),0.1f,8.f));
   JSValue     r    = JS_NewObject(ctx);
   JS_SetPropertyStr(ctx,r,"width", JS_NewFloat64(ctx,double(fnt.textSize(text).w)*8192.0/std::max(1,o.width())));
   JS_SetPropertyStr(ctx,r,"height",JS_NewFloat64(ctx,double(fnt.pixelSize())*8192.0/std::max(1,o.height())));
@@ -194,6 +198,54 @@ JSValue size(JSContext* ctx, JSValueConst, int, JSValueConst*) {
 }
 
 /// The event menu:paint: the rows of a page are given, the mod may set `items` (as for screen.draw) and `control` {x, width, middle}
+std::vector<ModOverlay::Item> game::overlayItems(JSContext* ctx, JSValueConst list) {
+  return readItems(ctx,list);
+  }
+
+bool game::barsPaint(HudPicture& pic) {
+  auto& host = ModHost::inst();
+  if(pic.bars.empty() || !host.hasHandlers("hud:bars"))
+    return false;
+  std::vector<ModOverlay::Item> items;
+  bool                          numbers = false;
+  host.filter("hud:bars",[&](JSContext* ctx) {
+    JSValue o = JS_NewObject(ctx), bars = JS_NewArray(ctx), selected = JS_NULL;
+    for(size_t i=0; i<pic.bars.size(); ++i)
+      JS_SetPropertyUint32(ctx,bars,uint32_t(i),wrapBar(ctx,pic.bars[i]));
+    if(pic.selected!=nullptr) {
+      JSValue texts = JS_NewArray(ctx);
+      for(uint32_t i=0; i<Item::MAX_UI_ROWS; ++i) {
+        JSValue t = JS_NewObject(ctx);
+        JS_SetPropertyStr(ctx,t,"text", JS_NewString(ctx,gameToUtf8(pic.selected->uiText(i)).c_str()));
+        JS_SetPropertyStr(ctx,t,"value",JS_NewInt32(ctx,pic.selected->uiValue(i)));
+        JS_SetPropertyUint32(ctx,texts,i,t);
+        }
+      selected = JS_NewObject(ctx);
+      JS_SetPropertyStr(ctx,selected,"instanceId",JS_NewUint32(ctx,uint32_t(pic.selected->clsId())));
+      JS_SetPropertyStr(ctx,selected,"category",  JS_NewUint32(ctx,uint32_t(pic.selected->mainFlag())));
+      JS_SetPropertyStr(ctx,selected,"usable",    JS_NewBool(ctx,pic.selected->handle().on_state[0]!=0));
+      JS_SetPropertyStr(ctx,selected,"texts",     texts);
+      }
+    JS_SetPropertyStr(ctx,o,"layout",   JS_NewString(ctx,pic.layout.c_str()));
+    JS_SetPropertyStr(ctx,o,"bars",     bars);
+    JS_SetPropertyStr(ctx,o,"selected", selected);
+    JS_SetPropertyStr(ctx,o,"freeGap",  JS_NewBool(ctx,pic.freeGap));
+    JS_SetPropertyStr(ctx,o,"textScale",JS_NewFloat64(ctx,double(pic.scale)/ModOverlay::inst().fontScale()));
+    JS_SetPropertyStr(ctx,o,"numbers",  JS_NewBool(ctx,numbers));
+    JS_SetPropertyStr(ctx,o,"items",    JS_NewArray(ctx));
+    return o;
+    },
+    [&](JSContext* ctx, JSValueConst o) {
+      js::getBool(ctx,o,"numbers",numbers);
+      JSValue list = JS_GetPropertyStr(ctx,o,"items");
+      for(auto& i:readItems(ctx,list))
+        items.push_back(std::move(i));
+      JS_FreeValue(ctx,list);
+      });
+  ModOverlay::inst().paint(pic.painter,items);
+  return numbers;
+  }
+
 bool game::menuPaint(MenuPicture& m) {
   auto& host = ModHost::inst();
   if(!host.hasHandlers("menu:paint"))

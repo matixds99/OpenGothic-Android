@@ -313,7 +313,6 @@ void MainWindow::paintEvent(PaintEvent& event) {
       const bool inCamera = world->script().dmaCutsceneStatusHidden() || !world->script().dmaPlayerStatusShown();
       if(!inCamera) {
         paintFocus(p,focus,vp);
-        paintAim(p);
         CombatFx::inst().paint(p,vp,w(),h(),Gothic::interfaceScale(this));
         WorldMarkers::inst().paint(p,vp,w(),h(),Gothic::interfaceScale(this));
         }
@@ -339,27 +338,25 @@ void MainWindow::paintEvent(PaintEvent& event) {
           if(Scripting::ModHost::inst().hudOptions().hideBars)
             showHealthBar = showManaBar = showSwimBar = false;
 
-          const int  bw = barWidth(), bh = barHeight(bw);
-          const int  values = Scripting::ModHost::inst().hudOptions().barValues;
-          const Rect hpRect(10,h()-10-bh,bw,bh), mpRect(w()-10-bw,h()-10-bh,bw,bh), swRect((w()-bw)/2,h()-10-bh,bw,bh);
+          const int bw = barWidth(), bh = barHeight(bw), by = h()-10-bh;
+          std::vector<Scripting::game::HudBar> bars;
           if(showHealthBar) {
             drawBar(p,barHp, 10, h()-10, hp, AlignLeft | AlignBottom);
-            drawBarBonus(p,barHp,hpRect,*pl,false);
-            drawBarText(p,hpRect,barText(0,pl->attribute(ATR_HITPOINTS),pl->attribute(ATR_HITPOINTSMAX)),values);
+            bars.push_back(hudBar("health",Rect(10,by,bw,bh),pl->attribute(ATR_HITPOINTS),pl->attribute(ATR_HITPOINTSMAX)));
             }
           if(showManaBar) {
             drawBar(p,barMana, w()-10, h()-10, mp, AlignRight | AlignBottom);
-            drawBarBonus(p,barMana,mpRect,*pl,true);
-            drawBarText(p,mpRect,barText(1,pl->attribute(ATR_MANA),pl->attribute(ATR_MANAMAX)),values);
+            bars.push_back(hudBar("mana",Rect(w()-10-bw,by,bw,bh),pl->attribute(ATR_MANA),pl->attribute(ATR_MANAMAX)));
             }
           if(showSwimBar) {
             auto     v  = float(pl->diveTimeLimit())/1000.f;
             if(v>0) {
               auto t = float(pl->diveTime())/1000.f;
               drawBar(p,barMisc,w()/2,h()-10, (v-t)/(v), AlignHCenter | AlignBottom);
-              drawBarText(p,swRect,barText(2,int(std::max(0.f,v-t)),int(v)),values);
+              bars.push_back(hudBar("breath",Rect((w()-bw)/2,by,bw,bh),int(std::max(0.f,v-t)),int(v)));
               }
             }
+          paintBarsByMod(p,"screen",bars,true);
           }
         }
       }
@@ -853,57 +850,6 @@ void MainWindow::focusEvent(FocusEvent &event) {
     setCursorPosition(Point(w()/2,h()/2));
   }
 
-namespace {
-
-/// an icon with a text behind it, returns the width
-/// where the number of the bar of the one in the focus is
-int focusValues(const Scripting::HudOptions& hud) {
-  return !hud.active ? 0 : hud.focusValues>=0 ? hud.focusValues : hud.barValues;
-  }
-
-int drawHudIcon(Painter& p, const GthFont& fnt, const Scripting::game::HudIcon& i, int x, int y, int size) {
-  int width = 0;
-  if(auto* tex = i.image.empty() ? nullptr : Resources::loadTexture(i.image)) {
-    p.setBrush(Brush(*tex,Color(float((i.color>>16)&0xFF)/255.f,float((i.color>>8)&0xFF)/255.f,float(i.color&0xFF)/255.f,1.f),Painter::Alpha));
-    p.drawRect(x,y,size,size,0,0,tex->w(),tex->h());
-    p.setBrush(Color(1.0));
-    width = size;
-    }
-  if(!i.text.empty()) {
-    const auto ts = fnt.textSize(i.text);
-    width += width>0 ? size/8 : 0;
-    fnt.tinted(Color(0.f,0.f,0.f,0.85f)).drawText(p,x+width+1,y+(size+ts.h)/2+1,i.text);
-    fnt.drawText(p,x+width,y+(size+ts.h)/2,i.text);
-    width += ts.w;
-    }
-  return width;
-  }
-
-/// how much of an attribute an item gives back: the texts of its description are the ones of the scripts of the game
-int32_t restoreOf(const Item& it, Npc& pl, bool mana) {
-  if((it.mainFlag()&(ITM_CAT_FOOD|ITM_CAT_POTION))==0 || it.handle().on_state[0]==0)
-    return 0;
-  const int32_t max   = pl.attribute(mana ? ATR_MANAMAX : ATR_HITPOINTSMAX);
-  auto&         sc    = pl.world().script();
-  int32_t       value = 0;
-  const char*   names[2][3] = {{"NAME_BONUS_HP","NAME_BONUS_HP_PERC","NAME_BONUS_HP_FULL"},
-                               {"NAME_BONUS_MANA","NAME_BONUS_MANA_PERC","NAME_BONUS_MANA_FULL"}};
-  for(int k=0; k<3; ++k) {
-    auto* sym = sc.findSymbol(names[mana ? 1 : 0][k]);
-    if(sym==nullptr || sym->type()!=zenkit::DaedalusDataType::STRING || sym->get_string().empty())
-      continue;
-    for(size_t i=0; i<Item::MAX_UI_ROWS; ++i) {
-      if(it.uiText(i)!=std::string_view(sym->get_string()))
-        continue;
-      value += k==0 ? it.uiValue(i) : k==1 ? max*it.uiValue(i)/100 : max;
-      break;
-      }
-    }
-  return value;
-  }
-
-}
-
 int MainWindow::barWidth() const {
   return int(200.f*Gothic::interfaceScale(this)*float(std::min(w(),800))/800.f);
   }
@@ -912,120 +858,20 @@ int MainWindow::barHeight(int width) const {
   return barBack==nullptr ? 0 : int(float(barBack->h())*float(width)/float(std::max(barBack->w(),1)));
   }
 
-std::string MainWindow::barText(int id, int value, int max) const {
-  const auto& name = Scripting::ModHost::inst().hudOptions().barNames[id];
-  return (name.empty() ? "" : name+": ")+std::to_string(value)+"/"+std::to_string(max);
+/// a bar for the mods: its frame and the place inside of it that is full at the maximum (the same as in drawBar)
+Scripting::game::HudBar MainWindow::hudBar(const char* id, const Rect& r, int value, int max) const {
+  const float pad = barBack==nullptr ? 0.f : 9.f*float(r.w)/float(std::max(barBack->w(),1));
+  const int   hi  = int(float(r.h)*24.f/32.f);
+  return {id,r,Rect(r.x+int(pad),r.y+(r.h-hi)/2,int(float(r.w)-pad*2),hi),value,max};
   }
 
-void MainWindow::drawBarText(Painter& p, const Rect& bar, std::string text, int mode) {
-  using H = Scripting::HudOptions;
-  if(mode==H::Off || text.empty())
-    return;
-  GthFont fnt = Resources::font(Gothic::interfaceScale(this));
-  if(mode==H::Inside)
-    fnt.fit(text,bar.w*9/10,std::max(1,bar.h*3/4));
-  const auto ts = fnt.textSize(text);
-  int x = bar.x+(bar.w-ts.w)/2;
-  int y = bar.y+(bar.h+ts.h)/2;
-  if(mode==H::Beside && bar.x+bar.w<w()*3/8)
-    x = bar.x+bar.w+ts.h/2; else
-  if(mode==H::Beside && bar.x>w()*5/8)
-    x = bar.x-ts.w-ts.h/2; else
-  if(mode!=H::Inside)
-    y = bar.y+bar.h/2>h()/2 ? bar.y-ts.h/4 : bar.y+bar.h+ts.h*5/4;
-  x = std::clamp(x,0,std::max(0,w()-ts.w));
-  fnt.tinted(Color(0.f,0.f,0.f,0.85f)).drawText(p,x+1,y+1,text);
-  fnt.tinted(Color(1.f,1.f,1.f,1.f)).drawText(p,x,y,text);
-  }
-
-void MainWindow::drawBarBonus(Painter& p, const Texture2d* bar, const Rect& r, Npc& pl, bool mana) {
-  if(!Scripting::ModHost::inst().hudOptions().recovery || bar==nullptr || barBack==nullptr || !inventory.isActive())
-    return;
-  const Item* it  = inventory.selectedItem();
-  const int   max = pl.attribute(mana ? ATR_MANAMAX : ATR_HITPOINTSMAX);
-  const int   now = std::clamp(pl.attribute(mana ? ATR_MANA : ATR_HITPOINTS),0,std::max(0,max));
-  if(it==nullptr || max<=0 || now>=max)
-    return;
-  const int   val = std::min(restoreOf(*it,pl,mana),max-now);
-  if(val<=0)
-    return;
-  // the same place as in drawBar
-  const float k  = float(r.w)/float(std::max(barBack->w(),1));
-  const float in = float(r.w)-9.f*k*2;
-  const int   hi = int(float(r.h)*24.f/32.f);
-  const int   x0 = r.x+int(9.f*k)+int(in*float(now)/float(max));
-  p.setBrush(Brush(*bar,Color(1.f,1.f,1.f,0.4f),Painter::Alpha));
-  p.drawRect(x0,r.y+(r.h-hi)/2,std::max(1,int(in*float(val)/float(max))),hi,0,0,bar->w(),bar->h());
-  p.setBrush(Color(1.0));
-  }
-
-/// The health of the character in the focus, with its number and the icons of a mod: at the top of the screen, or over the name
-void MainWindow::paintFocusBar(Painter& p, const Npc& npc, const Scripting::game::FocusStyle& style, Rect bar, bool overName) {
-  const int  hp  = npc.attribute(ATR_HITPOINTS);
-  const int  max = npc.attribute(ATR_HITPOINTSMAX);
-  drawBar(p,barHp,bar.x,bar.y,bar.w,float(hp)/float(std::max(1,max)),AlignLeft|AlignTop);
-  if(style.barPart>0.f && barMisc!=nullptr) {
-    // the thin bar of a mod lies on the lower edge
-    const int th = std::max(2,bar.h/4);
-    p.setBrush(Brush(*barMisc,Painter::Alpha));
-    p.drawRect(bar.x,bar.y+bar.h-th/2,std::max(1,int(float(bar.w)*style.barPart)),th,0,0,barMisc->w(),barMisc->h());
-    p.setBrush(Color(1.0));
-    }
-
-  const auto&   hud    = Scripting::ModHost::inst().hudOptions();
-  const int     values = focusValues(hud);
-  const auto&   icons  = style.barIcons;
-  const GthFont fnt  = Resources::font(Gothic::interfaceScale(this));
-  const int     line = std::max(1,fnt.textSize("0").h);
-  const auto    text = std::to_string(hp)+"/"+std::to_string(max);
-  // the rows go up from a bar over a name and down from a bar at the top of the screen
-  int edge = overName ? bar.y-line/4 : bar.y+bar.h+line/4;
-  if(values==Scripting::HudOptions::Inside)
-    drawBarText(p,bar,text,values);
-  else if(values!=0) {
-    const int tw = fnt.textSize(text).w;
-    const int y  = overName ? edge : edge+line;
-    fnt.tinted(Color(0.f,0.f,0.f,0.85f)).drawText(p,bar.x+(bar.w-tw)/2+1,y+1,text);
-    fnt.drawText(p,bar.x+(bar.w-tw)/2,y,text);
-    edge += overName ? -line*5/4 : line*5/4;
-    }
-
-  if(icons.empty())
-    return;
-  const int size = line, gap = line/3;
-  auto width = [&](const Scripting::game::HudIcon& i) {
-    return (i.image.empty() ? 0 : size)+(i.text.empty() ? 0 : size/8+fnt.textSize(i.text).w);
-    };
-  if(icons.size()==1) {
-    const int iw = width(icons[0]);
-    const int x  = bar.x+bar.w+gap+iw<=w() ? bar.x+bar.w+gap : bar.x-gap-iw;
-    drawHudIcon(p,fnt,icons[0],x,bar.y+(bar.h-size)/2,size);
-    return;
-    }
-  int total = -gap;
-  for(auto& i:icons)
-    total += width(i)+gap;
-  int x = std::clamp(bar.x+(bar.w-total)/2,0,std::max(0,w()-total));
-  for(auto& i:icons)
-    x += std::max(drawHudIcon(p,fnt,i,x,overName ? edge-size : edge,size),1)+gap;
-  }
-
-/// The middle of the screen while the hero aims with the camera (a mod, see GameRules::freeAim)
-void MainWindow::paintAim(Painter& p) {
-  const auto& rules = Scripting::ModHost::inst().gameRules();
-  if(!rules.freeAim || !player.isAiming() || dialogs.isActive())
-    return;
-  const int size = std::max(8,int(float(std::min(w(),h()))/20.f*(rules.aimImage.empty() ? 1.f : rules.aimSize)));
-  if(auto* t = rules.aimImage.empty() ? nullptr : Resources::loadTexture(rules.aimImage)) {
-    p.setBrush(Brush(*t,Painter::Alpha));
-    p.drawRect((w()-size)/2,(h()-size)/2,size,size,0,0,t->w(),t->h());
-    } else {
-    const int d = std::max(2,size/10);
-    p.setBrush(Brush(Color(1.f,1.f,1.f,0.8f),Painter::Alpha));
-    p.drawRect(w()/2-size/3,h()/2-d/2,size*2/3,d);
-    p.drawRect(w()/2-d/2,h()/2-size/3,d,size*2/3);
-    }
-  p.setBrush(Color(1.0));
+/// what a mod draws at the bars of the hero (hud:bars). true: the numbers too
+bool MainWindow::paintBarsByMod(Painter& p, const char* layout, const std::vector<Scripting::game::HudBar>& bars, bool freeGap) {
+  Scripting::game::HudPicture pic{p,layout,bars};
+  pic.selected = inventory.isActive() ? inventory.selectedItem() : nullptr;
+  pic.freeGap  = freeGap;
+  pic.scale    = Gothic::interfaceScale(this);
+  return barBack!=nullptr && Scripting::game::barsPaint(pic);
   }
 
 void MainWindow::paintFocus(Painter& p, const Focus& focus, const Matrix4x4& vp) {
@@ -1051,23 +897,23 @@ void MainWindow::paintFocus(Painter& p, const Focus& focus, const Matrix4x4& vp)
   int   iy  = int((0.5f*pos.y+0.5f)*float(h()));
   auto& fnt = Resources::font(scale);
 
+  // a mod may change the name and its color, put it and the bar elsewhere and draw around them (hud:focus)
+  const bool hasBar = focus.npc!=nullptr && !focus.npc->isDead() &&
+                      !(focus.npc->handle().aivar[15]!=0 && world->script().dmaHidesPartyFocus());   // CoM: no bar for the companions
+  const int  bw     = barWidth();
   Scripting::game::FocusStyle style;
+  style.at     = Point(ix,iy);
+  style.height = fnt.pixelSize();
+  style.scale  = scale;
+  style.hasBar = hasBar;
+  if(hasBar)
+    style.bar = hudBar("health",Rect(w()/2-bw/2,10,bw,barHeight(bw)),focus.npc->attribute(ATR_HITPOINTS),focus.npc->attribute(ATR_HITPOINTSMAX));
   Scripting::game::focusStyle(focus,style);
-  const auto& hud    = Scripting::ModHost::inst().hudOptions();
-  const bool  hasBar = focus.npc!=nullptr && !focus.npc->isDead() &&
-                       !(focus.npc->handle().aivar[15]!=0 && world->script().dmaHidesPartyFocus());   // CoM: no bar for the companions
+  ix = style.at.x;
+  iy = style.at.y;
 
   const std::string name = style.name.empty() ? std::string(focus.displayName()) : style.name;
   auto tsize = fnt.textSize(name);
-  if(hud.active && hud.focusBar && hasBar) {
-    // the bar stands over the name, there has to be a place for it and for what is over it
-    const int bw   = barWidth();
-    const int bh   = barHeight(bw);
-    const int over = bh+tsize.h/3+tsize.h+(style.barIcons.size()>1 ? tsize.h*5/4 : 0)+(focusValues(hud)!=0 ? tsize.h*5/4 : 0);
-    iy = std::clamp(iy,over,std::max(over,h()));
-    const int bx = std::clamp(ix-bw/2,0,std::max(0,w()-bw));
-    paintFocusBar(p,*focus.npc,style,Rect(bx,iy-tsize.h-tsize.h/3-bh,bw,bh),true);
-    }
   ix-=tsize.w/2;
   if(iy<tsize.h)
     iy = tsize.h;
@@ -1088,22 +934,13 @@ void MainWindow::paintFocus(Painter& p, const Focus& focus, const Matrix4x4& vp)
     fnt.drawText(p,ix,iy,name);
     }
 
-  {
-    int x = ix+tsize.w;
-    for(auto& i:style.nameIcons) {
-      const int size = tsize.h*3/4;
-      x += tsize.h/6;
-      x += drawHudIcon(p,fnt,i,x,iy-tsize.h/2-size/2,size);
-      }
-  }
-
-  if(hasBar && !(hud.active && hud.focusBar)) {
-    const int bw = barWidth();
-    paintFocusBar(p,*focus.npc,style,Rect(w()/2-bw/2,10,bw,barHeight(bw)),false);
+  if(hasBar) {
+    const auto& bar = style.bar;
+    drawBar(p,barHp,bar.rect.x,bar.rect.y,bar.rect.w,float(bar.value)/float(std::max(1,bar.max)),AlignLeft|AlignTop);
 
     // a mod asks for it (combat.configure): health of the enemy as a number, right under its bar
     const auto co = Scripting::ModHost::inst().combatOptions();
-    if(co.active && co.showEnemyHp && barBack!=nullptr && focusValues(hud)==0) {
+    if(co.active && co.showEnemyHp && barBack!=nullptr && !style.numbers) {
       const int   barW = int(200.f*scale*float(std::min(w(),800))/800.f);
       const int   barH = int(float(barBack->h())*float(barW)/float(std::max(barBack->w(),1)));
       const std::string text = std::to_string(focus.npc->attribute(ATR_HITPOINTS))+"/"+
@@ -1117,6 +954,7 @@ void MainWindow::paintFocus(Painter& p, const Focus& focus, const Matrix4x4& vp)
       fnt.tinted(color).drawText(p,tx,ty,text);
       }
     }
+  ModOverlay::inst().paint(p,style.items);
 
   const int foc = Gothic::settingsGetI("GAME","highlightMeleeFocus");
   if(focus.npc!=nullptr  &&
@@ -1247,13 +1085,11 @@ void MainWindow::drawTouchBars(Painter& p, Npc& pl) {
   // optional numbers (the settings of the touch interface): never inside of a bar, so the bars stay as they are
   const auto  pref      = AndroidInput::preferences();
   const auto& hud       = Scripting::ModHost::inst().hudOptions();
-  const int   values    = hud.active ? hud.barValues : 0;
-  const bool  numbers   = pref.hudNumbers!=0 || values!=0;
+  bool        numbers   = pref.hudNumbers!=0;
   const bool  xp        = pref.hudXp!=0;
-  const auto  hpText    = barText(0,pl.attribute(ATR_HITPOINTS),pl.attribute(ATR_HITPOINTSMAX));
-  const auto  mpText    = pl.isDive() && values!=0 && mode!=Mobile::Mode::Inventory ?
-                          barText(2,std::max(0,pl.diveTimeLimit()-pl.diveTime())/1000,pl.diveTimeLimit()/1000) :
-                          barText(1,pl.attribute(ATR_MANA),pl.attribute(ATR_MANAMAX));
+  const auto  hpText    = std::to_string(pl.attribute(ATR_HITPOINTS))+"/"+
+                          std::to_string(pl.attribute(ATR_HITPOINTSMAX));
+  const auto  mpText    = std::to_string(pl.attribute(ATR_MANA))+"/"+std::to_string(pl.attribute(ATR_MANAMAX));
   const auto  xpText    = std::to_string(pl.experience())+"/"+std::to_string(pl.experienceNext());
   auto        hudFont   = Resources::font(Gothic::interfaceScale(this)*1.3f);
   // the text is drawn twice, the dark one is a shadow: it can be read on any background
@@ -1266,10 +1102,11 @@ void MainWindow::drawTouchBars(Painter& p, Npc& pl) {
     const int yMana = 10+int(float(width)*0.125f)+2;
     drawBar(p,barHp,10,10,width,hp,AlignLeft);
     drawBar(p,barMana,10,yMana,width,mp,AlignLeft);
-    drawBarBonus(p,barHp,  Rect(10,10,   width,barHeight(width)),pl,false);
-    drawBarBonus(p,barMana,Rect(10,yMana,width,barHeight(width)),pl,true);
     // the numbers stand to the right of the bars, the experience under them
     const int bh = barHeight(width);
+    if(paintBarsByMod(p,"bag",{hudBar("health",Rect(10,10,   width,bh),pl.attribute(ATR_HITPOINTS),pl.attribute(ATR_HITPOINTSMAX)),
+                               hudBar("mana",  Rect(10,yMana,width,bh),pl.attribute(ATR_MANA),     pl.attribute(ATR_MANAMAX))},true))
+      numbers = false;
     hudFont.fit(hpText,w()-width-18,yMana-10);
     hudFont.fit(mpText,w()-width-18,yMana-10);
     const int th = hudFont.textSize(hpText).h;
@@ -1322,6 +1159,11 @@ void MainWindow::drawTouchBars(Painter& p, Npc& pl) {
   const bool xpFree = !ModOverlay::inst().isGapUsed();
 
   const int bh = barHeight(width);
+  const int lung = pl.diveTimeLimit()/1000;
+  if(paintBarsByMod(p,"touch",{hudBar("health",Rect(w()/2-half,y-bh,width,bh),pl.attribute(ATR_HITPOINTS),pl.attribute(ATR_HITPOINTSMAX)),
+                               pl.isDive() ? hudBar("breath",Rect(xr,y-bh,width,bh),std::max(0,int(pl.diveTimeLimit()-pl.diveTime()))/1000,int(lung)) :
+                                             hudBar("mana",  Rect(xr,y-bh,width,bh),pl.attribute(ATR_MANA),pl.attribute(ATR_MANAMAX))},xpFree && !xp))
+    numbers = false;
   if(numbers) {
     hudFont.fit(hpText,width,h());
     hudFont.fit(mpText,width,h());
@@ -1329,23 +1171,11 @@ void MainWindow::drawTouchBars(Painter& p, Npc& pl) {
   if(xp)
     hudFont.fit(xpText,2*(half-width)-4,h());
   const int th = hudFont.textSize(hpText).h;
-  // beside the bars there is a place only when nothing else stands between them
-  const int gapW   = half-width-4;
-  const bool beside = values==Scripting::HudOptions::Beside && xpFree && !xp &&
-                      hudFont.textSize(hpText).w<=gapW && hudFont.textSize(mpText).w<=gapW;
-  if(values==Scripting::HudOptions::Inside) {
-    drawBarText(p,Rect(w()/2-half,y-bh,width,bh),hpText,values);
-    drawBarText(p,Rect(xr,y-bh,width,bh),mpText,values);
-    }
-  else if(beside) {
-    drawText(hpText,w()/2-half+width+4,y-(bh-th)/2);
-    drawText(mpText,xr-4-hudFont.textSize(mpText).w,y-(bh-th)/2);
-    }
-  else if(numbers) {
+  if(numbers) {
     // centered over the bars (the text is above the frame, not in it)
     const int top = y-bh-2;
     drawText(hpText,w()/2-half+(width-hudFont.textSize(hpText).w)/2,top);
-    if(!pl.isDive() || values!=0)
+    if(!pl.isDive())
       drawText(mpText,xr+(width-hudFont.textSize(mpText).w)/2,top);
     }
   if(xp && xpFree) {
@@ -1612,6 +1442,7 @@ uint64_t MainWindow::tick() {
     clearInput();
   {
     auto* w = Gothic::inst().world();
+    Scripting::game::noteAiming(player.isAiming() && !dialogs.isActive());
     Scripting::game::noteFocus(w!=nullptr && !dialogs.isActive() && !inventory.isActive() ? w->validateFocus(player.focus()) : Focus());
   }
   {
