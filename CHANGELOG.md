@@ -5,9 +5,20 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.109: Kroniki, błąd skryptów na końcu statku i brakujące wpisy w dzienniku
+
+**Potrzebny nowy APK**, w zipie zmienia się tylko numer wersji. Sprawdzone składnią C++ i testami, w grze jeszcze nie.
+
+- Ekran „ERROR OF THE SCRIPTS: List_ForFS: No valid pointer” pojawiał się, gdy ginęła postać, której nie wolno okradać (koniec sceny na statku).
+  Skrypt przegląda wtedy jej ekwipunek, a gra nie dawała mu listy przedmiotów. Teraz daje ją przy śmierci, ogłuszeniu i ocknięciu się postaci.
+- Po scenkach nie zapisywały się wpisy w dzienniku (koniec zadania ze statku, początek zadania na plaży). Funkcje skryptów wołane co klatkę
+  nie miały żadnej postaci w `SELF`, w oryginale zawsze jakaś tam jest. Teraz jest to bohater.
+- Pasek many ma swoje widoki, więc ściemnianie ekranu nie pisze już pod pusty adres (ponad 1100 błędów w logu).
+- Podstawka i New Balance działają jak wcześniej.
+
 ### 0.9.108: Kroniki 2.0, scenki i zdarzenia zadań znów działają
 
-**Potrzebny nowy APK**, w zipie zmienia się tylko numer wersji. Sprawdzone na skryptach Kronik na komputerze, w grze jeszcze nie.
+**Potrzebny nowy APK**, w zipie zmienia się tylko numer wersji. Sprawdzone w grze: scenka z kapitanem i droga na plażę.
 
 - Na statku, po rozmowie z Jornem „idzie kapitan”, nic się nie działo i fabuła stała. Zdarzenia zadań (początek scenki, dojście na miejsce,
   odliczanie, wpis w dzienniku) uruchamia funkcja skryptów `KM_PerFrame`. Same skrypty nigdy jej nie wołają, w oryginale robi to coś spoza nich

@@ -968,6 +968,7 @@ static bool equalsNoCase(std::string_view a, std::string_view b) {
 bool DirectMemory::eventDropUnconscious(Npc& npc) {
   if(!hasHook(HookAdr::DropUnconscious))
     return false;
+  const InventoryScope items(this,npc);                  // B_FuckItemFlags goes through the items of the character
   HookRegs r;
   r.esi = ptrOf(npc);
   inDropUnconscious = true;
@@ -983,6 +984,7 @@ bool DirectMemory::eventDropUnconscious(Npc& npc) {
 bool DirectMemory::eventDie(Npc& npc) {
   if(!hasHook(HookAdr::DoDie))
     return false;
+  const InventoryScope items(this,npc);                  // B_FuckItemFlags, without the list: "List_ForFS: No valid pointer"
   HookRegs r;
   r.esi = ptrOf(npc);
   inDropUnconscious = true;

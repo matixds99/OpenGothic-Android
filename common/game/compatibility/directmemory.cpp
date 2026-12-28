@@ -330,6 +330,22 @@ void DirectMemory::tick(uint64_t dt) {
       names += (names.empty() ? "" : " < ") + (f.function!=nullptr ? f.function->name() : std::string("?"));
     Log::e("DMA: ",vm.call_stack().size()," frames of the scripts are left on the call stack of the VM: ",names);
     }
+  // The original engine leaves in SELF the last character that a script ran for, so it is always somebody in the frame functions: AI_LogEntry
+  // of CoM gives the entry of the journal to SELF, and without a character it wrote nothing (the end of Q101). Here it is the hero.
+  struct FrameSelf final {
+    explicit FrameSelf(zenkit::DaedalusSymbol* s, Npc* hero) : sym(s) {
+      set = sym!=nullptr && sym->get_instance()==nullptr && hero!=nullptr;
+      if(set)
+        sym->set_instance(hero->handlePtr());
+      }
+    ~FrameSelf() {
+      if(set)
+        sym->set_instance(nullptr);
+      }
+    zenkit::DaedalusSymbol* sym = nullptr;
+    bool                    set = false;
+    } frameSelf(vm.global_self(),gameScript.world().player());
+
   //TODO: propper hook-engine
   if(auto* sym = vm.find_symbol_by_name("_FF_Hook")) {
     vm.call_function(sym);
@@ -911,6 +927,9 @@ void DirectMemory::setupEngineMemory() {
     bar->PSIZEY = 20;
     }
   mem32.deref<oCViewStatusBar>(memGame.HPBAR)   ->VALUE_BAR = mem32.alloc(sizeof(zCView));
+  // INIT_FADESCREEN of CoM fades the three bars: the mana bar without its views was written at address 0
+  mem32.deref<oCViewStatusBar>(memGame.MANABAR) ->RANGE_BAR = mem32.alloc(sizeof(zCView));
+  mem32.deref<oCViewStatusBar>(memGame.MANABAR) ->VALUE_BAR = mem32.alloc(sizeof(zCView));
   mem32.deref<oCViewStatusBar>(memGame.FOCUSBAR)->RANGE_BAR = mem32.alloc(sizeof(zCView));
   mem32.deref<oCViewStatusBar>(memGame.FOCUSBAR)->VALUE_BAR = mem32.alloc(sizeof(zCView));
   }

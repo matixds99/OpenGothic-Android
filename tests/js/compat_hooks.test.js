@@ -43,3 +43,28 @@ test("the events of the quests of Archolos 2.0 run in every frame, after the fra
     assert.ok(lego > 0 && quests > lego);
     assert.match(tick.slice(quests), /call_function\(sym\)/);
 });
+
+test("the scripts that go through the items of a character have its list of items (Archolos: B_FuckItemFlags, B_UnfuckItemFlags)", () => {
+    const events = read("directmemory_events.cpp");
+    for (const name of ["eventDie", "eventDropUnconscious"]) {
+        const at = events.indexOf(`bool DirectMemory::${name}(`), body = events.slice(at, events.indexOf("\n  }\n", at));
+        assert.ok(at > 0 && body.indexOf("InventoryScope items(this,npc)") > 0, name);
+        assert.ok(body.indexOf("InventoryScope") < body.indexOf("fireHook("), name);
+    }
+    const script = fs.readFileSync(path.join(dir, "..", "gamescript.cpp"), "utf8");
+    assert.match(script, /fn==ZS_UnconsciousEnd\)\s+items\.emplace\(dma\.get\(\),\*npc\)/);
+    assert.match(script, /InventoryScope items\(dma\.get\(\),npc\);\s[^}]*B_RefreshAtInsert/);
+});
+
+test("the frame functions of the scripts have a character in SELF, as in the original engine (AI_LogEntry of Archolos)", () => {
+    const code = read("directmemory.cpp"), tick = code.slice(code.indexOf("void DirectMemory::tick("), code.indexOf("void DirectMemory::syncDiveBreath("));
+    const self = tick.indexOf("frameSelf(vm.global_self(),gameScript.world().player())");
+    assert.ok(self > 0 && self < tick.indexOf('find_symbol_by_name("_FF_Hook")'));
+});
+
+test("the three bars of the game have their views (the fading of the screen writes to them)", () => {
+    const code = read("directmemory.cpp");
+    for (const bar of ["HPBAR", "MANABAR", "FOCUSBAR"])
+        for (const view of ["RANGE_BAR", "VALUE_BAR"])
+            assert.match(code, new RegExp(`memGame\\.${bar}\\)\\s*->${view} = mem32\\.alloc`), `${bar} ${view}`);
+});

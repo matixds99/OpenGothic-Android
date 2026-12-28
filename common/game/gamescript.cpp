@@ -4,6 +4,7 @@
 #include <Tempest/SoundEffect>
 
 #include <cctype>
+#include <optional>
 #include <unordered_map>
 
 #include "game/compatibility/directmemory.h"
@@ -698,6 +699,8 @@ void GameScript::initCommon() {
   ZS_Dead              = aiState(findSymbolIndex("ZS_Dead")).funcIni;
   ZS_Unconscious       = aiState(findSymbolIndex("ZS_Unconscious")).funcIni;
   ZS_Talk              = aiState(findSymbolIndex("ZS_Talk")).funcIni;
+  if(auto* end = vm.find_symbol_by_name("ZS_Unconscious_End"))
+    ZS_UnconsciousEnd = end->index();
   ZS_Attack            = aiState(findSymbolIndex("ZS_Attack")).funcIni;
   ZS_MM_Attack         = aiState(findSymbolIndex("ZS_MM_Attack")).funcIni;
 
@@ -1603,6 +1606,11 @@ int GameScript::invokeState(Npc* npc, Npc* oth, Npc* vic, ScriptFn fn) {
   ScopeVar self  (*vm.global_self(),   npc != nullptr ? npc->handlePtr() : nullptr);
   ScopeVar other (*vm.global_other(),  oth != nullptr ? oth->handlePtr() : nullptr);
   ScopeVar victim(*vm.global_victim(), vic != nullptr ? vic->handlePtr() : nullptr);
+
+  // ZS_Unconscious_End of CoM goes through the items of the character (B_UnfuckItemFlags), as B_RefreshAtInsert does
+  std::optional<DirectMemory::InventoryScope> items;
+  if(npc!=nullptr && dma!=nullptr && fn==ZS_UnconsciousEnd)
+    items.emplace(dma.get(),*npc);
 
   auto* sym = vm.find_symbol_by_index(uint32_t(fn.ptr));
   int   ret = 0;

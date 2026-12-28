@@ -662,6 +662,7 @@ class GameScript final {
     size_t                                                      ZS_Dead=0;
     size_t                                                      ZS_Unconscious=0;
     size_t                                                      ZS_Talk=0;
+    size_t                                                      ZS_UnconsciousEnd=size_t(-1);
     size_t                                                      ZS_Attack=0;
     size_t                                                      ZS_MM_Attack=0;
 
