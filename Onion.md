@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.95** (28.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.96** (28.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -497,6 +497,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 28.12.2026 | 0.9.96 + APK | SnC liczy obrażenia (`oCNpc::GetAttribute` oddaje to, co wtyczka przed chwilą zapisała), przycisk SnC na szóstym miejscu, większe okno statystyk (`lib/statwindow.js`, `views.enlarge`), zakładki dziennika według listy z menu (`touchLogTabLists`) | czeka na test |
 | 28.12.2026 | 0.9.95 + APK | strzał jak w oryginale: pusta lista obrażeń i strzała z obrażeniami łuku (`munitionOf`), siła dla kuszy, pudła przed `oCNpc::OnDamage`; założona broń i plecak mają wagę, obrażenia i typ (`fillBag`), z nich liczą się krwawienie i koszt wytrzymałości. Sprawdzone i dobre: miecze, czary, tiki ognia i krwawienia, `ATR_INTELLECT` | czeka na test |
 | 27.12.2026 | 0.9.94 + APK | ZBIERZ na własnym, zielonym miejscu (`lib/buttons.js`, `touch.places`, `color`), liczby wytrzymałości bez dzielenia przez 10 | czeka na test |
 | 27.12.2026 | 0.9.93 + APK | ZBIERZ przy skrzyniach z funkcją skryptu, wyzwalaczem i kluczem; rozmiar okna ekwipunku w *Ustawieniach gry* (`lib/inventorysize.js`, `inventory.layout`) | działa: ZBIERZ i rozmiar ekwipunku; ZBIERZ zajmował miejsce BIEGU (0.9.94) |
@@ -673,6 +674,7 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/locks.js` | zamknięte skrzynie: akcja naciska klawisz wtyczki dla siły, runy albo wytrychów |
 | `mods/union/lib/rhythm.js` | jak często pracują wtyczki: pełne tempo, gdy coś się dzieje, inaczej połowa |
 | `mods/union/lib/buttons.js` | miejsca przycisków wtyczek na ekranie telefonu |
+| `mods/union/lib/statwindow.js` | strona *Okno statystyk*: na całą wysokość ekranu, wielkość liter (`[Union] bStatsFullHeight`, `iStatsLetters`) |
 | `mods/union/lib/inventorysize.js` | strona *Rozmiar ekwipunku*: kolumny, wiersze, kratki, opis i napisy (`[Union] iInventory…`) |
 | `mods/union/lib/worldsearch.js` | `oCWorld::SearchVobByName` dla wtyczek: punkty świata OpenGothic jako voby |
 

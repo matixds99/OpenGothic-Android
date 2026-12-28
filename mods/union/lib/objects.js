@@ -1570,6 +1570,9 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         /// the character of the number that the game gives (-2: the hero)
         byNumber: id => id === 0 ? undefined : id === HERO_ID ? game.player || undefined : [...around].find(c => c.id === id && c.valid !== false),
         numberOf: c => c === undefined || c === null ? 0 : c.isPlayer === true ? HERO_ID : c.id | 0, ctrlOf: ptr => u32(ptr + N.anictrl), humanOf: ptr => u32(ptr + N.human_ai), statesOf: ptr => N.state === undefined ? 0 : ptr + N.state, frameOf, paint, fight: (ptr, c) => fightOf(ptr, c, 100), chanceOf: (ptr, talent) => (chances.get(ptr) || [])[talent], npcObject, itemObject, weaponOf, munitionOf, reachOf, hit: b => { const before = blow; blow = b; return before; }, tell: (name, ...args) => script(name, ...args),
+        /// An attribute that a plugin has written into the character itself: the game gets it at the end of the hook, and until then the plugin has
+        /// to read its own number (New Balance counts the damage of a hit from the health after it). undefined: it has changed nothing
+        changedAttribute(ptr, id) { const before = written.get(ptr); if (before === undefined || !(id < before.length)) return undefined; const now = union.i32(ptr + N.attribute + id * 4); return now === before[id] ? undefined : now; },
         /// the health and the protection that the plugin has now, and a blow that takes the health: without a hook of a plugin for it
         cry, healthOf: ptr => union.i32(ptr + N.attribute), protectionOf: (ptr, i) => N.protection === undefined ? 0 : u32(ptr + N.protection + i * 4) | 0,
         takeHealth(ptr, value, spares, by) { const left = Math.max(spares ? 1 : 0, union.i32(ptr + N.attribute) - value); u32(ptr + N.attribute, left); if (left <= 0) fall(ptr, true, by); }, collectOf: ptr => { settle(ptr); collect(ptr); }, settleAll, fall,

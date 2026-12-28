@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <optional>
 
 #include "utils/string_frm.h"
 #include "world/objects/npc.h"
@@ -1054,23 +1055,20 @@ GameMenu::LogView GameMenu::touchLogView() const {
   }
 
 std::vector<const QuestLog::Quest*> GameMenu::touchLogQuests() const {
-  static const QuestStat tabs[4] = {QuestStat::Current, QuestStat::Old, QuestStat::Failed, QuestStat::Log};
+  const auto tabs = touchLogTabLists();
   std::vector<const QuestLog::Quest*> ret;
   if(auto ql = Gothic::inst().questLog()) {
     for(size_t i=0; i<ql->questCount(); ++i) {
       auto& quest = ql->quest(ql->questCount()-i-1); // the newest is the first
-      if(isCompatible(quest,tabs[std::clamp(touchLog.tab,0,3)]))
+      if(isCompatible(quest,tabs[size_t(std::clamp(touchLog.tab,0,3))]))
         ret.push_back(&quest);
       }
     }
   return ret;
   }
 
-/// Names of the sections are taken from the buttons of the menu, in the order of the screen
-std::array<std::string,4> GameMenu::touchLogTabNames() const {
-  std::array<std::string,4> names = {"Current","Finished","Failed","Info"};
-
-  // the sections are the selectable texts of the left column
+/// The sections are the selectable texts of the left column, in the order of the screen. Empty: the menu has less than 4 of them
+std::vector<const GameMenu::Item*> GameMenu::touchLogTabItems() const {
   auto collect = [&](bool selectableOnly) {
     std::vector<const Item*> found;
     for(const auto& it:hItems) {
@@ -1093,11 +1091,68 @@ std::array<std::string,4> GameMenu::touchLogTabNames() const {
   auto found = collect(true);
   if(found.size()<4)
     found = collect(false);
-  if(found.size()>=4) {
-    for(size_t i=0; i<4; ++i)
-      names[i] = found[i]->handle->text[0];
-    }
+  if(found.size()<4)
+    return {};
+  found.resize(4);
+  return found;
+  }
+
+/// Names of the sections are taken from the buttons of the menu
+std::array<std::string,4> GameMenu::touchLogTabNames() const {
+  std::array<std::string,4> names = {"Current","Finished","Failed","Info"};
+  const auto found = touchLogTabItems();
+  for(size_t i=0; i<found.size(); ++i)
+    names[i] = found[i]->handle->text[0];
   return names;
+  }
+
+/// What each section shows: the list that its button opens ("EFFECTS <name of the list>"), else what the name of the button says. A mod may
+/// have them in another order than the game (New Balance: the notes before the failed missions)
+std::array<GameMenu::QuestStat,4> GameMenu::touchLogTabLists() const {
+  static constexpr std::array<QuestStat,4> normal = {QuestStat::Current, QuestStat::Old, QuestStat::Failed, QuestStat::Log};
+  static constexpr std::string_view        effects = "EFFECTS ";
+  auto upper = [](std::string_view s) {
+    std::string r(s);
+    for(auto& c:r)
+      c = char(std::toupper(uint8_t(c)));
+    return r;
+    };
+  auto listOf = [&](const Item& button) -> std::optional<QuestStat> {
+    for(int a=0; a<zenkit::IMenuItem::select_action_count; ++a) {
+      const auto cmd = upper(button.handle->on_sel_action_s[a]);
+      if(cmd.find(effects)!=0)
+        continue;
+      for(const auto& it:hItems)
+        if(it.handle!=nullptr && it.handle->type==zenkit::MenuItemType::LISTBOX && upper(it.name)==std::string_view(cmd).substr(effects.size()))
+          return toStatus(it.handle->user_string[0]);
+      }
+    const auto name = upper(button.name);
+    if(name.find("FAILED")!=std::string::npos)
+      return QuestStat::Failed;
+    if(name.find("OLD")!=std::string::npos)
+      return QuestStat::Old;
+    if(name.find("CUR")!=std::string::npos || name.find("ACT")!=std::string::npos)
+      return QuestStat::Current;
+    if(name.find("LOG")!=std::string::npos)
+      return QuestStat::Log;
+    return std::nullopt;
+    };
+
+  auto lists = normal;
+  const auto found = touchLogTabItems();
+  for(size_t i=0; i<found.size(); ++i) {
+    const auto l = listOf(*found[i]);
+    // an unknown button, or two for one list: nothing says where the rest belongs
+    if(!l || std::find(lists.begin(),lists.begin()+ptrdiff_t(i),*l)!=lists.begin()+ptrdiff_t(i)) {
+      static bool told = false;
+      if(!told)
+        Log::i("Journal: the button ",found[i]->name," has no list of its own, the sections are in the order of the game");
+      told = true;
+      return normal;
+      }
+    lists[i] = *l;
+    }
+  return lists;
   }
 
 void GameMenu::mobileLogTouch(float px, float py, int phase) {

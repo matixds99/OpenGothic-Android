@@ -40,6 +40,7 @@ const { createHotkeys } = require("./lib/hotkeys.js");
 const { createLocks, lockScript } = require("./lib/locks.js");
 const { createRhythm, SHORTEST } = require("./lib/rhythm.js");
 const { createInventorySize } = require("./lib/inventorysize.js");
+const { createStatWindow } = require("./lib/statwindow.js");
 const { placeButtons } = require("./lib/buttons.js");
 const { combinationOf } = require("./lib/keynames.js");
 const { createWindows } = require("./lib/windows.js");
@@ -472,8 +473,11 @@ const barRows = name => name.toUpperCase() !== "UNION_ABI.DLL" ? [] : Object.ent
     { id: `status ${id}`, type: "switch", label, hint, value: isOn(BAR_SETTINGS[id]), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }));
 events.on("world:change", () => statusBars.newGame());
 
+/// how large the window of the statistics is (lib/statwindow.js)
+const statWindow = createStatWindow({ value: settingOf, set: values => { for (const [key, v] of Object.entries(values)) setSetting(`UNION.${key}`, v); } });
+
 /// the buttons for the keys of the plugins (lib/hotkeys.js); the player may turn each of them off
-const HOTKEYS = "KEYS", HOTKEY_SETTINGS = { sprint: "bButtonSprint", summons: "bButtonSummons", ammo: "bButtonAmmo", combo: "bButtonCombo" };
+const HOTKEYS = "KEYS", HOTKEY_SETTINGS = { sprint: "bButtonSprint", summons: "bButtonSummons", ammo: "bButtonAmmo", combo: "bButtonCombo", snc: "bButtonSnc" };
 const wantedKeys = new Map();           // the search goes through all the settings of the plugins: once, until one of them changes
 const hotkeyWanted = name => {
     if (!wantedKeys.has(name)) { const v = settingOf("Union", HOTKEY_SETTINGS[name]); wantedKeys.set(name, v === null || v === undefined || Number(v) !== 0); }
@@ -511,8 +515,8 @@ const windows = createWindows({
 events.on("world:change", () => { windows.newGame(); if (locks !== null) locks.newGame(); });
 /// their switches are with the plugin that has the keys
 const HOTKEY_LABELS = {
-    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"] },
-    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], summons: ["Button: summons", "commands for the summoned creatures"], ammo: ["Button: arrows and bolts", "choose the kind"], combo: ["Button: combo", "one tap: a step to the left and a blow, with a weapon in the hand"] }
+    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"], snc: ["Przycisk: SnC", "rozwój za zadane obrażenia, jest tylko w tym trybie gry"] },
+    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], summons: ["Button: summons", "commands for the summoned creatures"], ammo: ["Button: arrows and bolts", "choose the kind"], combo: ["Button: combo", "one tap: a step to the left and a blow, with a weapon in the hand"], snc: ["Button: SnC", "growth from the damage you do, only in this mode of the game"] }
 };
 const hotkeyRows = name => hotkeys === null || name.toUpperCase() !== "UNION_ABI.DLL" ? [] : Object.entries(HOTKEY_LABELS[language] || HOTKEY_LABELS.en).map(([id, [label, hint]]) => (
     { id: `hotkey ${id}`, type: "switch", label, hint, value: hotkeyWanted(id), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }));
@@ -679,6 +683,7 @@ function start() {
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
         r.define();
         runtime = r;
+        r.views.enlarge(() => statWindow.sizes());
         if (worn !== null) { r.wears(worn); keepsPlaces(); }
         farTicks(true);
         cameraOn(true);
@@ -1068,6 +1073,8 @@ if (typeof menu !== "undefined") {
         set: values => { for (const [key, v] of Object.entries(values)) setSetting(`UNION.${key}`, v); }
     });
     const sized = bagSize !== null && bagSize.apply();
+    // the window of the statistics (lib/statwindow.js) belongs to the plugin with these settings
+    const ownPages = [{ id: "stats", after: "0", ...statWindow }, ...(sized ? [{ id: "size", after: "1", ...bagSize }] : [])];
 
     // the settings that a plugin draws itself over an empty page of the options (New Balance: "Ustawienia gry")
     const drawer = plugins.map(p => isOff(p.name) || p.state === "unneeded" ? null : createGameSettings({
@@ -1078,7 +1085,7 @@ if (typeof menu !== "undefined") {
             return id !== undefined ? settings()[id] : union.setting ? union.setting(section, key) : null;
         },
         set: (section, key, value) => setSetting(`${section}.${key}`, value),
-        restart: () => GothicJS.restart(), own: sized ? [{ id: "size", after: "1", ...bagSize }] : [],
+        restart: () => GothicJS.restart(), own: ownPages,
         keep: { get: () => storage.get("game settings texts", {}), set: texts => { storage.set("game settings texts", texts); storage.save(); } }
     })).find(s => s !== null);
     if (drawer !== undefined) {

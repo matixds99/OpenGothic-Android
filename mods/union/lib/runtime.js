@@ -149,7 +149,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         union.define(npc.getAttribute, { args: 1 }, (self, id) => {
             const who = isAttacker(self) ? attacker : characters.get(self);
             if (!who) return 0;
-            return isAttacker(self) ? (id === ATR_STRENGTH ? who.strength : id === ATR_DEXTERITY ? who.dexterity : 0) : attributesOf(who)[id] || 0;
+            return isAttacker(self) ? (id === ATR_STRENGTH ? who.strength : id === ATR_DEXTERITY ? who.dexterity : 0) : objects.changedAttribute(self, id) ?? (attributesOf(who)[id] || 0);
         });
         union.define(npc.getWeaponMode, {}, self => isAttacker(self) ? attacker.weaponMode : characters.has(self) ? weaponMode(characters.get(self)) : 0);
         union.define(npc.getWeapon, {}, self => isAttacker(self) ? (attacker.weapon ? weaponPtr : 0) : objects.weaponOf(self));

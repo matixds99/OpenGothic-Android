@@ -615,8 +615,8 @@ void Controls::buildGame(const Anchor&) {
   // The buttons of mods, around the jump and the action. They are the last ones: they come and go with what the player looks at,
   // and the places of the other buttons in the list must not change under the fingers, see modButtons
   if(!dead || editing) {
-    static const float at[MaxModButtons][2] = {{134,308},{198,304},{72,330},{236,352},{172,357}};
-    static const char* ids[MaxModButtons]   = {"mod1","mod2","mod3","mod4","mod5"};
+    static const float at[MaxModButtons][2] = {{134,308},{198,304},{72,330},{236,352},{172,357},{372,296}};
+    static const char* ids[MaxModButtons]   = {"mod1","mod2","mod3","mod4","mod5","mod6"};
     for(size_t i=0; i<modLabels.size(); ++i)
       if(!modLabels[i].empty() || editing)
         icon(ids[i],right(at[i][0]),bottom(at[i][1]),52,modLabels[i].c_str(),Key::Enter,false,Special::FirstModButton+int(i));

@@ -201,7 +201,9 @@ class GameMenu : public Tempest::Widget {
     void                                  paintTouchFrame(Tempest::Painter& p, const Tempest::Rect& r);
     LogView                               touchLogView() const;
     std::vector<const QuestLog::Quest*>   touchLogQuests() const;
+    std::vector<const Item*>              touchLogTabItems() const;
     std::array<std::string,4>             touchLogTabNames() const;
+    std::array<QuestStat,4>               touchLogTabLists() const;
     void                                  mobileLogTouch(float x, float y, int phase);
     void                                  mobileLogTap(float x, float y);
     void                                  paintTouchLog(Tempest::Painter& p);

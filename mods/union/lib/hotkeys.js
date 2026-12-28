@@ -17,18 +17,18 @@ const NEAR = 600, PLACE = 180;          // cm: a creature that has come, how far
 const LEAST = 520, TEXT_PART = 0.5;     // of 8192: the least height of a row for a finger, how much of it the letters take
 
 // what the plugin takes itself (its Gothic_Keys.ini is seldom there, and nobody changes the keys of a keyboard on a phone)
-const NORMAL = { KEY_SPRINT: "GRAVE ACCENT", KEY_ATTACK_SUMMONS: "G", KEY_SUMMON_CHANGEMOD: "LSHIFT + R", KEY_SUMMON_TELEPORT: "LSHIFT + E", KEY_RESET_SUMMONS: "LSHIFT + G" };
+const NORMAL = { KEY_SPRINT: "GRAVE ACCENT", KEY_ATTACK_SUMMONS: "G", KEY_SUMMON_CHANGEMOD: "LSHIFT + R", KEY_SUMMON_TELEPORT: "LSHIFT + E", KEY_RESET_SUMMONS: "LSHIFT + G", KEY_SHOW_SNC: "LSHIFT + Z" };
 
 const TEXTS = {
     pl: {
-        combo: "COMBO", sprint: "BIEG", summons: "STWORY", arrows: "STRZAŁY", bolts: "BEŁTY", close: "ZAMKNIJ",
+        combo: "COMBO", sprint: "BIEG", summons: "STWORY", arrows: "STRZAŁY", bolts: "BEŁTY", close: "ZAMKNIJ", snc: "SnC",
         attack: "ATAK", active: "AKTYWNE", passive: "PASYWNE", teleport: "PRZYWOŁAJ", reset: "ODEŚLIJ",
         none: "Nie masz takiej amunicji: ", now: "Już używasz: ", noFocus: "Najpierw wybierz cel.", wait: "Przywołanie możliwe za (s): ",
         ITRW_ARROW: "Zwykłe", ITRW_ADDON_FIREARROW: "Ogniste", ITRW_ADDON_MAGICARROW: "Magiczne", ITRW_HOLYARROW: "Poświęcone", ITRW_POISONARROW: "Zatrute", ITRW_EXPLOSIVEARROW: "Wybuchające",
         ITRW_BOLT: "Zwykłe", ITRW_ADDON_MAGICBOLT: "Magiczne", ITRW_HOLYBOLT: "Poświęcone", ITRW_PIERCINGBOLT: "Przebijające", ITRW_SHARPBOLT: "Ostre", ITRW_CRUSHINGBOLT: "Miażdżące", ITRW_EXPLOSIVEBOLT: "Wybuchające"
     },
     en: {
-        combo: "COMBO", sprint: "SPRINT", summons: "SUMMONS", arrows: "ARROWS", bolts: "BOLTS", close: "CLOSE",
+        combo: "COMBO", sprint: "SPRINT", summons: "SUMMONS", arrows: "ARROWS", bolts: "BOLTS", close: "CLOSE", snc: "SnC",
         attack: "ATTACK", active: "ACTIVE", passive: "PASSIVE", teleport: "CALL", reset: "DISMISS",
         none: "You have none of these: ", now: "In use already: ", noFocus: "Choose a target first.", wait: "They can be called again in (s): ",
         ITRW_ARROW: "Common", ITRW_ADDON_FIREARROW: "Fire", ITRW_ADDON_MAGICARROW: "Magic", ITRW_HOLYARROW: "Holy", ITRW_POISONARROW: "Poisoned", ITRW_EXPLOSIVEARROW: "Explosive",
@@ -97,6 +97,9 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
         if (c.again) startCombo();
     }
 
+    /// the growth of the hero from the damage he does (SnC of New Balance): the plugin works in this way of the game only, the scripts say it with a number
+    const grows = () => { const mode = variable("RX_FMODE"); return mode !== null && mode !== 0 && keysOf("KEY_SHOW_SNC") !== null; };
+
     function look() {
         const h = hero(), out = [];
         if (alive(h)) {
@@ -104,6 +107,7 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
             const kind = wanted("ammo") ? weaponOf(h) : null;
             if (kind !== null) out.push({ slot: 1, id: "ammo", text: t(kind), on: panel !== null && panel.id === "ammo" });
             if (wanted("summons") && SUMMONS.some(([, key]) => keysOf(key) !== null) && creatures().length > 0) out.push({ slot: 2, id: "summons", text: t("summons"), on: panel !== null && panel.id === "summons" });
+            if (wanted("snc") && grows()) out.push({ slot: 5, id: "snc", text: t("snc"), on: true });
         }
         if (hold !== null && wanted("combo") && armed(h)) out.push({ slot: 3, id: "combo", text: t("combo"), on: combo !== null });
         else endCombo();
@@ -232,10 +236,12 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
             if (wanted("ammo") && Object.values(AMMO).some(a => has(a.equip))) out.push({ slot: 1, id: "ammo", text: t("arrows"), on: true });
             if (wanted("summons") && variable("RX_SUMMON_ID") !== null) out.push({ slot: 2, id: "summons", text: t("summons"), on: true });
             if (wanted("combo") && hold !== null) out.push({ slot: 3, id: "combo", text: t("combo"), on: true });
+            if (wanted("snc") && grows()) out.push({ slot: 5, id: "snc", text: t("snc"), on: true });
             return out;
         },
         press(id) {
             if (id === "sprint") sprint();
+            else if (id === "snc") send("KEY_SHOW_SNC");
             else if (id === "combo") { if (combo !== null) combo.again = true; else if (hold !== null && armed(hero())) startCombo(); }
             else if (id === "ammo" || id === "summons") { panel = panel !== null && panel.id === id ? null : { id, down: -1 }; shape = null; }
             since = Infinity;

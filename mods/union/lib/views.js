@@ -12,6 +12,9 @@ const BLEND_ADD = 3;                    // zRND_ALPHA_FUNC_ADD
 /// `textures` is {of(name): address, name(address)}, the pictures as objects of the engine. `text` reads a zSTRING, `makeText(address, text)` makes one, `display` is the object `screen` of the game
 const FADE = /^(BLACK|WHITE)(\.TGA)?$|FADE/;
 
+/// A window of a plugin that is not larger than a number of pixels of its own (New Balance: 1024), so it is small on a phone with many of them
+const ENLARGED = /^ASTMENU(\.TGA)?$/, PAGE = /^ASTBACKINFO\d+(\.TGA)?$/;
+
 function createViews({ union, view, text, makeText, display, textures = null, fonts = null }) {
     const f = view.functions;
     const views = new Map();            // address -> what is not in the memory of the plugins
@@ -43,6 +46,29 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         if (owner === 0 || owner === screenPtr || ptr === screenPtr) return own;
         const o = place(owner), kx = o.width / VIRTUAL, ky = o.height / VIRTUAL;
         return { x: o.x + own.x * kx, y: o.y + own.y * ky, width: own.width * kx, height: own.height * ky };
+    }
+
+    /// How a window is drawn: the ones of ENLARGED with all that is in them up to the edge of the screen, the texts of their
+    /// pages (PAGE) with larger letters. {letters: 1.2, fill: true} from the settings (lib/statwindow.js). The plugin keeps its own places, only the picture is larger
+    let sizes = () => null;
+    const NORMAL = { letters: 1, scale: 1, x: 0, y: 0 };
+    function enlarged(ptr) {
+        let top = ptr;
+        for (let i = 0; i < 16 && state(top).owner !== 0 && state(top).owner !== screenPtr; ++i) top = state(top).owner;
+        // a page is measured before the plugin puts it into its window for the first time
+        const page = PAGE.test(blitName(ptr).back), frame = top !== screenPtr && ENLARGED.test(blitName(top).back);
+        const s = page || frame ? sizes() : null, p = place(top);
+        if (s === null || p.width <= 0 || p.height <= 0) return NORMAL;
+        const letters = page ? s.letters : 1;
+        if (!frame) return { letters, scale: 1, x: 0, y: 0 };
+        const scale = s.fill ? Math.max(1, Math.min(VIRTUAL / p.width, VIRTUAL / p.height)) : 1;
+        // it grows from its middle, and stays on the screen
+        const from = (at, length) => Math.max(0, Math.min(VIRTUAL - length * scale, at + length * (1 - scale) / 2)) - at * scale;
+        return { letters, scale, x: from(p.x, p.width), y: from(p.y, p.height) };
+    }
+    function drawnPlace(ptr, e = enlarged(ptr)) {
+        const p = place(ptr);
+        return e === NORMAL ? p : { x: p.x * e.scale + e.x, y: p.y * e.scale + e.y, width: p.width * e.scale, height: p.height * e.scale };
     }
 
     /// the fields in pixels, plugins read them too
@@ -137,7 +163,7 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         const v = blitName(ptr);
         if (v.back) {
             const alpha = Math.max(0, Math.min(255, get(ptr, "alpha")));
-            const p = alpha === 0 ? null : place(ptr);
+            const p = alpha === 0 ? null : drawnPlace(ptr);
             if (p !== null) { drawn.push({ back: v.back, area: Math.max(0, p.width) * Math.max(0, p.height), ...p }); if (isRead(texture(v.back))) items.push({ image: texture(v.back), x: p.x, y: p.y, width: p.width, height: p.height, color: withAlpha(union.u32(ptr + view.tint), alpha), add: get(ptr, "blend") === BLEND_ADD }); }
         }
         blitText(ptr);
@@ -146,10 +172,13 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
     function blitText(ptr) {
         const v = state(ptr);
         if (v.texts.length === 0) return;
-        const p = place(ptr), now = Date.now();
+        const e = enlarged(ptr), p = drawnPlace(ptr, e), now = Date.now();
         v.texts = v.texts.filter(t => t.until === 0 || t.until > now);
-        for (const t of lines(labels(v.texts, p), p, t => display.textSize(t.text, t.font).height))
-            items.push({ text: t.text, font: t.font, x: p.x + t.x * p.width / VIRTUAL, y: p.y + t.y * p.height / VIRTUAL, color: t.color, ...(t.scale !== 1 ? { scale: t.scale } : {}) });
+        for (const t of lines(labels(v.texts, p), p, t => display.textSize(t.text, t.font).height)) {
+            // the letters grow in their line: half up, half down
+            const scale = t.scale * e.scale * e.letters, up = e.letters === 1 ? 0 : display.textSize(t.text, t.font).height * t.scale * e.scale * (e.letters - 1) / 2;
+            items.push({ text: t.text, font: t.font, x: p.x + t.x * p.width / VIRTUAL, y: p.y + t.y * p.height / VIRTUAL - up, color: t.color, ...(scale !== 1 ? { scale } : {}) });
+        }
     }
 
     function drawChildren(ptr, depth = 0) {
@@ -170,8 +199,8 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
 
     /// the size of a text in the units of the window
     function textSize(ptr, string) {
-        const p = place(ptr), s = display.textSize(string, fontOf(ptr));
-        return { width: Math.round(s.width * VIRTUAL / Math.max(1, p.width)), height: Math.round(s.height * VIRTUAL / Math.max(1, p.height)) };
+        const p = place(ptr), s = display.textSize(string, fontOf(ptr)), { letters } = enlarged(ptr);
+        return { width: Math.round(s.width * letters * VIRTUAL / Math.max(1, p.width)), height: Math.round(s.height * VIRTUAL / Math.max(1, p.height)) };
     }
 
     /// the last text whose width a plugin has asked for: it is about to put it at a place that depends on it
@@ -295,6 +324,8 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
 
     return {
         define,
+        /// how large the windows of ENLARGED are: `fn` gives {letters, fill}, or null for the ones of the plugin
+        enlarge(fn) { sizes = fn; },
         /// a window of the whole screen with a picture, as the engine makes one (oCGame::OpenLoadscreen): it is not drawn
         make(back) {
             const ptr = union.alloc(view.size);

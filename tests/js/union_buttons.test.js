@@ -229,3 +229,25 @@ test("the combo: one press holds the step to the left for 200 ms, presses the bl
         stop(x); x.run(400); assert.equal(x.held.size, 0); x.hero.weaponState = 2; x.hero.dead = false; x.off.clear(); x.run(2000); assert.equal(x.held.size, 0, "it does not begin again by itself");
     }
 });
+
+test("the button of SnC: only in the way of the game where the hero grows from the damage, it presses the key of the plugin", () => {
+    const g = game();
+    for (const mode of [undefined, 0]) {
+        if (mode !== undefined) g.vars.RX_FMODE = mode;
+        assert.deepEqual(g.ids(), ["sprint"]);
+        assert.ok(!g.h.all().some(b => b.id === "snc"), "not in the editor either");
+    }
+    g.vars.RX_FMODE = 1;
+    assert.deepEqual(g.ids(), ["sprint", "snc"]);
+    assert.deepEqual(g.h.buttons().map(b => [b.slot, b.text]), [[0, "BIEG"], [5, "SnC"]]);
+    g.h.press("snc");
+    // on a phone Z is a button of the game, the plugins know it by another number
+    const phone = createHotkeys({ ...g.options, phone: true });
+    phone.press("snc");
+    assert.deepEqual(g.pressed, [combinationOf("LSHIFT + Z"), combinationOf("LSHIFT + Z", true)]);
+    g.keys.KEY_SHOW_SNC = "LSHIFT + X";
+    g.h.press("snc");
+    assert.deepEqual(g.pressed[2], combinationOf("LSHIFT + X"));
+    g.off.add("snc");
+    assert.deepEqual(g.ids(), ["sprint"]);
+});

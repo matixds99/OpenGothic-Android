@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.96: SnC, większe okno statystyk, zakładki dziennika
+
+**Potrzebny nowy APK i zip.** Z samym zipem działają: SnC, przycisk SnC (na wolnym miejscu) i okno statystyk. Nowy APK jest potrzebny do
+zakładek dziennika i własnego miejsca przycisku SnC. Sprawdzone na prawdziwej wtyczce na komputerze (bez dziennika), w grze jeszcze nie.
+
+- **SnC** (rozwój za zadane obrażenia) nie liczyło nic: wtyczka porównuje życie przed ciosem i po nim, a dostawała dwa razy to samo. Teraz
+  miecz i łuk dają punkty, a punkty i przedmiot zamieniają się w siłę, zręczność i życie.
+- **Przycisk SnC** otwiera okno rozwoju. Jest tylko w tym trybie gry, można go wyłączyć w *Ustawieniach gry* i przesunąć w edytorze przycisków.
+- **Okno statystyk** zajmuje całą wysokość ekranu i ma większe litery. Rozmiar zmienia się w *Ustawieniach gry*, strona *Okno statystyk*.
+- **Dziennik:** zakładki pokazywały nie swoją listę, gdy mod miał je w innej kolejności niż gra (*Bestiariusz* i *Handel i rzemiosło*
+  były zamienione). Teraz każda otwiera listę, którą wskazuje jej przycisk w menu.
+
 ### 0.9.95: skalowanie łuków, kusz i krwawienia, waga przedmiotów
 
 **Potrzebny nowy APK i zip.** Z samym zipem działają waga i krwawienie, łuki i kusze liczą się po staremu. Policzone na prawdziwej wtyczce

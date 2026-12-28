@@ -65,3 +65,18 @@ test("a character without a pointer (an old APK) is only an object of the plugin
     assert.ok(objects.npcObject(c) >= 0x20000000);
     assert.ok(!("pointer" in c));
 });
+
+test("a plugin that has just written an attribute of a character reads its own number, else the one of the game (SnC: the health before and after a hit)", () => {
+    const union = memory();
+    union.i32 = a => union.u32(a) | 0; union.u16 = union.u8 = union.u32; union.ints = (a, n) => Array.from({ length: n }, (_, i) => union.i32(a + i * 4));
+    const objects = objectsOf(union), wolf = Object.assign(character(2), { health: 80, maxHealth: 100, mana: 0, maxMana: 0, strength: 30, dexterity: 10 });
+    const ptr = objects.npcObject(wolf), health = ptr + require("../../mods/union/lib/tables.js").G2.fields.oCNpc.attribute;
+    assert.strictEqual(objects.changedAttribute(ptr, 0), undefined, "nothing is written yet");
+    objects.paint(wolf);
+    assert.strictEqual(union.i32(health), 80);
+    assert.strictEqual(objects.changedAttribute(ptr, 0), undefined);
+    union.u32(health, 27);
+    assert.strictEqual(objects.changedAttribute(ptr, 0), 27);
+    assert.strictEqual(objects.changedAttribute(ptr, 1), undefined, "the others are of the game");
+    assert.strictEqual(objects.changedAttribute(ptr, 9), undefined);
+});
