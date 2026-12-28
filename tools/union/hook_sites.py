@@ -24,7 +24,7 @@ SITES = {
     "oCNpc::Equip": "", "oCNpc::EquipArmor": "", "oCNpc::EquipWeapon": "", "oCNpc::EquipFarWeapon": "", "oCNpc::UnequipItem": "",
     "oCNpc::AddItemEffects": "", "oCNpc::RemoveItemEffects": "", "oCNpc::ChangeAttribute": "",
     "oCNpc::IsHostile": "", "oCNpc::CanSense": "", "oCNpc::FreeLineOfSight": "(class zCVob *)", "oCNpc::IsMonster": "",
-    "oCNpc::CanDrawWeapon": "", "oCNpc::DoDie": "", "oCNpc::DoTakeVob": "",
+    "oCNpc::CanDrawWeapon": "", "oCNpc::DoDie": "", "oCNpc::DoTakeVob": "", "oCNpc::DoShootArrow": "",
     "oCNpc::EV_DrawWeapon": "", "oCNpc::EV_RemoveWeapon": "", "oCNpc::EV_AttackForward": "", "oCNpc::EV_AttackLeft": "",
     "oCNpc::EV_AttackRight": "", "oCNpc::EV_AttackRun": "", "oCNpc::EV_Parade": "", "oCNpc::EV_ShootAt": "", "oCNpc::EV_CastSpell": "",
     "oCNpc::EV_PlayAni": "", "oCNpc::EV_StandUp": "", "oCNpc::EV_GotoVob": "", "oCNpc::EV_UseItemToState": "",

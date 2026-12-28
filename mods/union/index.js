@@ -22,6 +22,7 @@ const { effectScript } = require("./lib/scriptfx.js");
 const { callScript, createScriptCalls } = require("./lib/scriptcalls.js");
 const { archolosScripts, isArcholos } = require("./lib/archolos.js");
 const { attackScripts } = require("./lib/attackstart.js");
+const { journalScripts, createScriptJournal } = require("./lib/scriptjournal.js");
 const { createAttitudes } = require("./lib/attitudes.js");
 const { createHeroName } = require("./lib/heroname.js");
 const { createHumans } = require("./lib/humans.js");
@@ -291,13 +292,13 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return [...archolosScripts(sc), ...attackScripts(sc)]; watchAttitudes(); return [...attackScripts(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), falls === null ? "" : falls.script(sc)]; } });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return [...archolosScripts(sc), ...attackScripts(sc), ...journalScripts(sc)]; watchAttitudes(); return [...attackScripts(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), falls === null ? "" : falls.script(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) autorun = null;
     if (autorun !== null) plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
     if (autorun !== null) patchFiles(false);
     // the story of The Chronicles of Myrtana does not go on without its part: it is there without plugins too, and with the row Scripts off
-    const story = createAutorun({ union: { scripts: () => [], ninja: () => [], setting: () => null }, log: t => console.log(t), own: (e, sc) => [...archolosScripts(sc), ...attackScripts(sc)] });
+    const story = createAutorun({ union: { scripts: () => [], ninja: () => [], setting: () => null }, log: t => console.log(t), own: (e, sc) => [...archolosScripts(sc), ...attackScripts(sc), ...journalScripts(sc)] });
     events.on("parser", e => {
         if (autorun === null || isOff(SCRIPTS)) {
             try { if (isArcholos(e)) story.onParser(e, parser); }
@@ -562,6 +563,8 @@ events.on("net:connect", () => farNpcs.player(1));
 events.on("net:disconnect", () => farNpcs.player(-1));
 
 const number = name => { const s = typeof world === "undefined" ? null : world.symbol(name); return s === null || s === undefined || s.value === undefined ? null : s.value; };
+// the bestiary and the bounties of The Chronicles of Myrtana, see lib/scriptjournal.js
+const scriptJournal = createScriptJournal({ scripts: typeof scripts === "undefined" ? null : scripts, rules: typeof rules === "undefined" ? null : rules, number: name => number(name) || 0, log: t => console.log(t) });
 const hotkeys = typeof touch === "undefined" || !touch.buttons ? null : createHotkeys({
     setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key),
     press: keys => runtime.pointer.press(keys, key => runtime.hooks.key(key)), wasAsked: key => runtime.pointer.wasAsked(key),
@@ -590,7 +593,7 @@ const windows = createWindows({
     setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key), press: keys => runtime.pointer.press(keys, () => { }),
     has: name => scriptsOf().symbol(name) !== null, drawn: () => runtime.views.drawn(), phone: GothicJS.platform === "android", log: t => console.log(t)
 });
-events.on("world:change", () => { windows.newGame(); if (locks !== null) locks.newGame(); });
+events.on("world:change", () => { windows.newGame(); if (locks !== null) locks.newGame(); scriptJournal.newGame(); });
 /// their switches are with the plugin that has the keys
 const HOTKEY_LABELS = {
     pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"], snc: ["Przycisk: SnC", "rozwój za zadane obrażenia, jest tylko w tym trybie gry"], quick: ["Przycisk: mikstury", "mikstury, ostrzenie broni i wskrzeszenie w jednej liście"] },
@@ -1063,6 +1066,7 @@ events.on("touch:pointer", e => { if (hotkeys !== null && hotkeys.isOpen()) hotk
 // A menu of the game opens. A plugin has a window of its own for it, or its hooks want to know the name (the difficulty of a new game). The game
 // shows the settings of the plugins then, so they are in its file before
 events.on("menu:open", e => {
+    if (/MENU_LOG/i.test(e.name)) scriptJournal.opening();
     if (runtime === null) return;
     if (inWorld !== "" && plugins.some(p => p.loaded) && windows.opens(e.name)) { e.open = false; return; }
     runtime.hooks.refresh();

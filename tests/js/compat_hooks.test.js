@@ -27,7 +27,7 @@ test("the game calls every place that it says it answers", () => {
 
 test("the rules of Archolos 2.0 are in JavaScript, the program has only the places and the functions", () => {
     const { HOOKS } = require("../../mods/union/lib/scripthooks.js");
-    assert.deepStrictEqual(HOOKS.map(h => h.at).sort(), [0x6A1A0A, 0x736898, 0x762996, 0x749393, 0x7120E0, 0x662E60, 0x712B8D, 0x6C316B].sort());
+    assert.deepStrictEqual(HOOKS.map(h => h.at).sort(), [0x6A1A0A, 0x736898, 0x762996, 0x749393, 0x7120E0, 0x662E60, 0x712B8D, 0x6C316B, 0x7446B0, 0x724D41].sort());
     const all = files => files.map(f => fs.readFileSync(f, "utf8")).join("\n");
     const common = path.join(__dirname, "../../common");
     const sources = all(fs.readdirSync(common, { recursive: true }).filter(f => f.endsWith(".cpp")).map(f => path.join(common, f)));

@@ -76,3 +76,26 @@ test("the scripts hear of an item that is used, its function stays", () => {
     assert.equal(h.run(r => { asked.push(r); return {}; }, {}, [{}, 0]), undefined);
     assert.deepEqual(asked, [{ ecx: { arg: 0 } }]);
 });
+
+test("a crossbow with several bolts asks the scripts before every shot, the overlay is taken off for the others", () => {
+    const h = at("oCNpc::DoShootArrow"), asked = [], off = [];
+    const names = { HUMANSCBOWT0NORELOADMDS: "HUMANS_CBOWT0_NoReload.MDS", HUMANSCBOWT1NORELOADMDS: "HUMANS_CBOWT1_NoReload.MDS" };
+    const self = { overlays: ["Humans_1hST1.MDS", "humans_cbowt1_noreload.mds"], removeOverlay: n => off.push(n) };
+    const shoot = (range, crossbow) => h.run(r => { asked.push(r); return {}; }, self, [{}, range, crossbow], null, null, n => names[n] || null);
+    for (const range of [3, -23, -13, -3]) assert.equal(shoot(range, 1), undefined);
+    assert.deepEqual(asked, [1, 2, 3, 4].map(() => ({ ecx: self })));
+    assert.deepEqual(off, []);
+    shoot(0, 0);
+    assert.deepEqual(off, [], "a bow is not loaded so");
+    shoot(0, 1); shoot(1, 1);
+    assert.equal(asked.length, 4);
+    assert.deepEqual(off, ["humans_cbowt1_noreload.mds", "humans_cbowt1_noreload.mds"]);
+    h.run(() => null, { overlays: undefined }, [{}, 0, 1], null, null, () => null);
+});
+
+test("the scripts say how easily a pick breaks", () => {
+    const h = at("oCMobLockable::PickLock#dice");
+    assert.equal(h.run(r => { assert.deepEqual(r, { ecx: 100 }); return { ecx: 200 }; }), 200);
+    assert.equal(h.run(() => ({ ecx: 0 })), undefined);
+    assert.equal(h.run(() => null), undefined, "no script is there");
+});

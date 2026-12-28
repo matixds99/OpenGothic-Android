@@ -35,6 +35,11 @@ using namespace Tempest;
 
 static const float scriptDiv=8192.0f;
 
+/// the names of MENU.DAT, in any case
+static bool sameName(std::string_view a, std::string_view b) {
+  return std::equal(a.begin(),a.end(),b.begin(),b.end(),[](char x, char y) { return std::toupper(uint8_t(x))==std::toupper(uint8_t(y)); });
+  }
+
 struct GameMenu::ListContentDialog : Dialog {
   ListContentDialog(Item& textView):textView(textView) {
     setFocusPolicy(ClickFocus);
@@ -88,7 +93,6 @@ struct GameMenu::ListViewDialog : Dialog {
     setFocusPolicy(ClickFocus);
     setCursorShape(HiddenCursor);
     setFocus(true);
-    status = toStatus(list);
     }
 
   void mouseDownEvent(MouseEvent& e) override {
@@ -176,27 +180,16 @@ struct GameMenu::ListViewDialog : Dialog {
   void paintShadow(PaintEvent&) override {}
 
   size_t numQuests() const {
-    return size_t(GameMenu::numQuests(Gothic::inst().questLog(),status));
+    return topicsOf(list).size();
     }
 
   const QuestLog::Quest* selectedQuest() const {
-    int32_t num = 0;
-    if(auto ql=Gothic::inst().questLog()) {
-      for(size_t i=0; i<ql->questCount(); ++i) {
-        auto& quest = ql->quest(ql->questCount()-i-1);
-        if(!isCompatible(quest,status))
-          continue;
-        if(num==list.value)
-          return &quest;
-        ++num;
-        }
-      }
-    return nullptr;
+    const auto topics = topicsOf(list);
+    return list.value>=0 && size_t(list.value)<topics.size() ? topics[size_t(list.value)] : nullptr;
     }
 
   GameMenu& owner;
   Item&     list;
-  QuestStat status = QuestStat::Log;
   };
 
 struct GameMenu::KeyEditDialog : Dialog {
@@ -415,14 +408,36 @@ bool GameMenu::isCompatible(const QuestLog::Quest& q, QuestStat st) {
   return (uint8_t(q.status)==uint8_t(st) && q.section!=QuestLog::Section::Note);
   }
 
-int32_t GameMenu::numQuests(const QuestLog* ql, QuestStat st) {
-  if(ql==nullptr)
-    return 0;
-  int32_t num = 0;
-  for(size_t i=0; i<ql->questCount(); ++i)
-    if(isCompatible(ql->quest(i),st))
-      ++num;
-  return num;
+/// the name of the list that a button of the journal shows ("EFFECTS <name of the list>"), or nothing
+std::string_view GameMenu::openedList(const Item& button) {
+  static constexpr std::string_view effects = "EFFECTS ";
+  for(const auto& cmd:button.handle->on_sel_action_s)
+    if(cmd.size()>effects.size() && sameName(std::string_view(cmd).substr(0,effects.size()),effects))
+      return std::string_view(cmd).substr(effects.size());
+  return "";
+  }
+
+const Scripting::JournalList* GameMenu::modList(std::string_view name) {
+  for(const auto& l:Scripting::ModHost::inst().gameRules().journalTopics)
+    if(!name.empty() && sameName(l.name,name))
+      return &l;
+  return nullptr;
+  }
+
+/// what is in a list of the journal, as it is on the screen: the newest is the first
+std::vector<const QuestLog::Quest*> GameMenu::topicsOf(const Item& list) {
+  std::vector<const QuestLog::Quest*> ret;
+  if(auto* l = modList(list.name)) {
+    for(const auto& t:l->topics)
+      ret.push_back(&t.quest);
+    return ret;
+    }
+  const auto st = toStatus(list);
+  if(auto ql = Gothic::inst().questLog())
+    for(size_t i=ql->questCount(); i>0; --i)
+      if(isCompatible(ql->quest(i-1),st))
+        ret.push_back(&ql->quest(i-1));
+  return ret;
   }
 
 void GameMenu::initItems() {
@@ -1061,8 +1076,13 @@ GameMenu::LogView GameMenu::touchLogView() const {
   auto fy = [&](float n) { return f.y+int(float(f.h)*n); };
 
   // slots of the sections are drawn by the picture of the menu
-  for(int i=0; i<4; ++i)
-    v.tab[i] = Tempest::Rect(fx(0.045f),fy(0.150f+0.1255f*float(i)),int(float(f.w)*0.317f),int(float(f.h)*0.1255f));
+  size_t tabs = 4;
+  for(const auto& l:Scripting::ModHost::inst().gameRules().journalTopics)
+    if(l.open)
+      ++tabs;
+  const float tabH = 0.1255f*4.f/float(tabs);
+  for(size_t i=0; i<tabs; ++i)
+    v.tab.emplace_back(fx(0.045f),fy(0.150f+tabH*float(i)),int(float(f.w)*0.317f),int(float(f.h)*tabH));
 
   v.area = Tempest::Rect(fx(0.380f),fy(0.070f),int(float(f.w)*0.560f),int(float(f.h)*0.845f));
   v.back = Tempest::Rect(v.area.x,v.area.y,int(float(f.h)*0.085f),int(float(f.h)*0.085f));
@@ -1070,8 +1090,13 @@ GameMenu::LogView GameMenu::touchLogView() const {
   }
 
 std::vector<const QuestLog::Quest*> GameMenu::touchLogQuests() const {
-  const auto tabs = touchLogTabLists();
   std::vector<const QuestLog::Quest*> ret;
+  if(auto* l = touchLogModList()) {
+    for(const auto& t:l->topics)
+      ret.push_back(&t.quest);
+    return ret;
+    }
+  const auto tabs = touchLogTabLists();
   if(auto ql = Gothic::inst().questLog()) {
     for(size_t i=0; i<ql->questCount(); ++i) {
       auto& quest = ql->quest(ql->questCount()-i-1); // the newest is the first
@@ -1082,8 +1107,18 @@ std::vector<const QuestLog::Quest*> GameMenu::touchLogQuests() const {
   return ret;
   }
 
+/// the list of a mod that the chosen section shows, or null
+const Scripting::JournalList* GameMenu::touchLogModList() const {
+  int at = 4;
+  for(const auto& l:Scripting::ModHost::inst().gameRules().journalTopics)
+    if(l.open && at++==touchLog.tab)
+      return &l;
+  return nullptr;
+  }
+
 /// The sections are the selectable texts of the left column, in the order of the screen. Empty: the menu has less than 4 of them
 std::vector<const GameMenu::Item*> GameMenu::touchLogTabItems() const {
+  const bool modLists = !Scripting::ModHost::inst().gameRules().journalTopics.empty();
   auto collect = [&](bool selectableOnly) {
     std::vector<const Item*> found;
     for(const auto& it:hItems) {
@@ -1091,10 +1126,12 @@ std::vector<const GameMenu::Item*> GameMenu::touchLogTabItems() const {
         continue;
       if(it.handle->type==zenkit::MenuItemType::LISTBOX || it.handle->type==zenkit::MenuItemType::SLIDER)
         continue;
-      if(it.handle->pos_x>3600 || it.handle->pos_y<600 || it.handle->pos_y>5600)
+      if(it.handle->pos_x>3600 || it.handle->pos_y<600 || it.handle->pos_y>(modLists && selectableOnly ? 7000 : 5600))
         continue;
       if(selectableOnly && !isSelectable(it.handle))
         continue;
+      if(modList(openedList(it))!=nullptr)
+        continue;   // a section of its own behind the ones of the game
       found.push_back(&it);
       }
     std::sort(found.begin(),found.end(),[](const Item* a, const Item* b){
@@ -1113,11 +1150,20 @@ std::vector<const GameMenu::Item*> GameMenu::touchLogTabItems() const {
   }
 
 /// Names of the sections are taken from the buttons of the menu
-std::array<std::string,4> GameMenu::touchLogTabNames() const {
-  std::array<std::string,4> names = {"Current","Finished","Failed","Info"};
+std::vector<std::string> GameMenu::touchLogTabNames() const {
+  std::vector<std::string> names = {"Current","Finished","Failed","Info"};
   const auto found = touchLogTabItems();
   for(size_t i=0; i<found.size(); ++i)
     names[i] = found[i]->handle->text[0];
+  for(const auto& l:Scripting::ModHost::inst().gameRules().journalTopics) {
+    if(!l.open)
+      continue;
+    auto title = l.title;
+    for(const auto& it:hItems)
+      if(it.handle!=nullptr && sameName(openedList(it),l.name) && !it.handle->text[0].empty())
+        title = it.handle->text[0];
+    names.push_back(title);
+    }
   return names;
   }
 
@@ -1204,10 +1250,10 @@ void GameMenu::mobileLogTouch(float px, float py, int phase) {
 
 void GameMenu::mobileLogTap(float px, float py) {
   const auto v = touchLogView();
-  for(int i=0; i<4; ++i) {
+  for(size_t i=0; i<v.tab.size(); ++i) {
     if(!v.tab[i].contains(int(px),int(py)))
       continue;
-    touchLog.tab        = i;
+    touchLog.tab        = int(i);
     touchLog.sel        = 0;
     touchLog.notes      = false;
     touchLog.listScroll = 0;
@@ -1254,16 +1300,17 @@ void GameMenu::paintTouchLog(Painter& p) {
 
   // sections: the text is in the middle of its slot, the chosen one is bright
   const auto names = touchLogTabNames();
-  for(int i=0; i<4; ++i) {
-    ReadingFont font(textPx,i==touchLog.tab ? Gold : Color(1.f));
+  touchLog.tab = std::min(touchLog.tab,int(v.tab.size())-1);
+  for(size_t i=0; i<v.tab.size() && i<names.size(); ++i) {
+    ReadingFont font(textPx,int(i)==touchLog.tab ? Gold : Color(1.f));
     const auto& r  = v.tab[i];
     const int   pw = r.w-int(24*ms);
-    while(font.pixelSize()>1 && font.textSize(pw,names[size_t(i)]).h>r.h)
+    while(font.pixelSize()>1 && font.textSize(pw,names[i]).h>r.h)
       font.shrink();
-    const int   th = font.textSize(pw,names[size_t(i)]).h;
-    font.drawText(p,r.x+int(12*ms),r.y+(r.h-th)/2+font.pixelSize(),pw,0,names[size_t(i)],Tempest::AlignHCenter);
-    if(i==touchLog.tab) {
-      const int   tw = font.textSize(pw,names[size_t(i)]).w;
+    const int   th = font.textSize(pw,names[i]).h;
+    font.drawText(p,r.x+int(12*ms),r.y+(r.h-th)/2+font.pixelSize(),pw,0,names[i],Tempest::AlignHCenter);
+    if(int(i)==touchLog.tab) {
+      const int   tw = font.textSize(pw,names[i]).w;
       const float cy = float(r.y)+float(r.h)*0.5f;
       const float d  = 4.5f*ms;
       touchDiamond(p,float(r.x+r.w/2-tw/2)-14*ms,cy,d,Gold);
@@ -1292,7 +1339,7 @@ void GameMenu::paintTouchLog(Painter& p) {
       if(!it.handle->text[0].empty())
         row += it.handle->text[0]+" ";
       }
-    const auto& tab = v.tab[3];
+    const auto& tab = v.tab.back();
     const int top = tab.y+tab.h;
     const int rowHeight = std::max(1,(f.y+int(float(f.h)*0.90f)-top)/2);
     ReadingFont font(textPx*0.85f);
@@ -1380,7 +1427,18 @@ void GameMenu::paintTouchLog(Painter& p) {
   const Tempest::Rect view(a.x,a.y+hh+int(12*ms),a.w,a.h-hh-int(12*ms));
   const int tw = view.w-2*pad;
 
-  int total = pad;
+  // the picture of a topic of a mod is over its text
+  const Tempest::Texture2d* image = nullptr;
+  if(auto* l = touchLogModList(); l!=nullptr && !l->topics[size_t(touchLog.sel)].image.empty())
+    image = Resources::loadTexture(l->topics[size_t(touchLog.sel)].image);
+  int ih = 0, iw = 0;
+  if(image!=nullptr && !image->isEmpty()) {
+    const float k = std::min(float(tw)/float(image->w()),float(view.h)*0.6f/float(image->h()));
+    iw = int(float(image->w())*k);
+    ih = int(float(image->h())*k);
+    }
+
+  int total = pad+(ih>0 ? ih+pad : 0);
   for(auto& e:q.entry)
     total += fnt.textSize(tw,e).h+pad*2;
   touchLog.textMax    = std::max(0,total-view.h);
@@ -1388,6 +1446,11 @@ void GameMenu::paintTouchLog(Painter& p) {
 
   p.setScissor(view.x,view.y,view.w,view.h);
   int y = view.y+pad-int(touchLog.textScroll);
+  if(ih>0) {
+    p.setBrush(*image);
+    p.drawRect(view.x+(view.w-iw)/2,y,iw,ih,0,0,image->w(),image->h());
+    y += ih+pad;
+    }
   for(auto& e:q.entry) {
     fnt.drawText(p,view.x+pad,y+fnt.pixelSize(),tw,0,e,Tempest::AlignLeft);
     y += fnt.textSize(tw,e).h+pad;
@@ -1530,12 +1593,11 @@ void GameMenu::drawItem(Painter& p, Item& hItem) {
     drawSlider(p,hItem,x,y,szX,szY);
     }
   else if(item->type==zenkit::MenuItemType::LISTBOX) {
-    if(auto ql = Gothic::inst().questLog()) {
+    if(Gothic::inst().questLog()!=nullptr) {
       const int px = int(float(w()*item->frame_sizex)/scriptDiv);
       const int py = int(float(h()*item->frame_sizey)/scriptDiv);
 
-      auto st = toStatus(hItem);
-      drawQuestList(p, hItem, x+px,y+py, szX-2*px,szY-2*py, *ql,st);
+      drawQuestList(p, hItem, x+px,y+py, szX-2*px,szY-2*py, topicsOf(hItem));
       }
     }
   else if(item->type==zenkit::MenuItemType::INPUT) {
@@ -1581,18 +1643,16 @@ void GameMenu::drawSlider(Painter& p, Item& it, int x, int y, int sw, int sh) {
   }
 
 void GameMenu::drawQuestList(Painter& p, Item& it, int x, int y, int w, int h,
-                             const QuestLog& log, QuestStat st) {
+                             const std::vector<const QuestLog::Quest*>& topics) {
   int     itY       = y;
   int32_t listId    = -1;
-  int32_t listLen   = numQuests(&log,st);
+  int32_t listLen   = int32_t(topics.size());
   int32_t listBegin = it.scroll;
   int32_t listEnd   = listLen;
 
   const float scale = fontScale();
-  for(size_t i=0; i<log.questCount(); i++) {
-    auto& quest = log.quest(log.questCount()-i-1);
-    if(!isCompatible(quest,st))
-      continue;
+  for(auto* topic:topics) {
+    auto& quest = *topic;
     ++listId;
     if(listId<listBegin)
       continue;

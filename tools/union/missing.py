@@ -41,18 +41,25 @@ KNOWN = {
     "nic nie da": "oCNpc::EV_DrawWeapon1 oCNpc::SetModelScale oCNpc::EV_PlaySound oCNpc_States::CheckRoutines oCMsgMovement::IsOverlay "
                   "oCMsgWeapon::IsOverlay oCNpc::OnMessage oCNpc::CleanUp oCNpc::InsertInLists oCNpc::GetWaypoint oCNpc::EV_RemoveWeapon2 "
                   "oCAniCtrl_Human::PC_JumpForward oCAniCtrl_Human::InterpolateAim oCNpc::IsSpellActive oCNpc::EV_DamagePerFrame "
-                  "oCViewDialogTrade::OnTransferRight oCAIHuman::ChangeCamModeBySituation oCItemContainer::OpenPassive",
+                  "oCViewDialogTrade::OnTransferRight oCAIHuman::ChangeCamModeBySituation oCItemContainer::OpenPassive "
+                  "oCAIHuman::PC_SlowMove oCNpc::EV_DrawWeapon2",
     # the rules of it are in the module: lib/focusinfo.js, lib/statusbars.js
     "jest": "oCGame::UpdatePlayerStatus",
     "odłożone": "oCAIHuman::FightMelee zCEventManager::OnMessage",
 }
 KNOWN = {n: why for why, names in KNOWN.items() for n in names.split()}
+# New Balance: the calls of oCNpc::SetInteractItem, all of them go to one repair of a leak of the memory of the old engine
+KNOWN_CALLS = {a: "nic nie da" for a in (0x71FCF7, 0x72115B, 0x7211EA, 0x71DBBD, 0x720D91, 0x721E5C, 0x735C0C, 0x754B07, 0x754B77, 0x754848, 0x75465C,
+                                         0x755064, 0x7550C6, 0x755BB3, 0x755C36, 0x7544C4, 0x72E492, 0x74C5CA, 0x73E209, 0x70ED7E)}
 
 # the scripts of Archolos: what the game does itself without the hook (docs/ARCHOLOS_AUDIT_2026-10-24.md), by the name of the script function
 SCRIPTS = [
-    ("jest", r"^OCITEMCONTAINER__DRAW_HOOK$|^OCITEM__RENDERITEM_HOOK$|^PLAYERSTATUSCONDITIONEND_HOOK$"),   # lib/unread.js, lib/scripthooks.js
+    ("jest", r"^OCITEMCONTAINER__DRAW_HOOK$|^OCITEM__RENDERITEM_HOOK$|^PLAYERSTATUSCONDITIONEND_HOOK$|^BREAKLOCKPICKCHANCE_HOOK$"    # lib/unread.js, lib/scripthooks.js
+             r"|^OCMENU_LOG__|^MENUITEM_(HIDE|SHOW)_HOOK$|^ZCMENUITEMLIST__DRAWFRONT_HOOK$|^ZCMENUITEMTEXT__HANDLEEVENT_HOOK$"               # lib/scriptjournal.js
+             # the program: who may save, an item that is taken under water; the description of an item is made when it is shown
+             r"|^CGAMEMANAGER__MENUENABLED_HOOK$|^OCNPC__EV_TAKEVOB_HOOK$|^OCITEM__INITBYSCRIPT_HOOK$"),
     # the series of blows of an enemy: the old engine breaks it off, OpenGothic does not
-    ("działa inaczej", r"^CATINV_|^_HOOK_OCNPC_EV_ATTACKFORWARD_HITCOMBO_NPC$|^HIDEFOCUSFORPARTYMEMBERS_|^OCAIHUMAN__PC_DIVING_HOOK$"),
+    ("działa inaczej", r"^CATINV_|^_HOOK_OCNPC_EV_ATTACKFORWARD_HITCOMBO_NPC$|^HIDEFOCUSFORPARTYMEMBERS_|^OCAIHUMAN__PC_DIVING_HOOK$|^OCNPCINVENTORY__UNPACK|^INVTRANSPARENCYHACK_"),
     ("nic nie da", r"^OCNPCSTATES_CHANGEROUTINE_HOOK$|^TELEMETRY_"),       # only the text of an error of the old engine, the statistics
     ("odłożone", r"CLIPBOARD|^GLOBAL(LOCK|ALLOC)$"),            # the clipboard of Windows
 ]
@@ -118,7 +125,7 @@ def rows_of(path, game, engine, api):
     ret = []
     def add(source, kind, a, ok, note="", why=None):
         name, off = game.owner(a)
-        state = why if why and not ok else "jest" if ok else KNOWN.get(name, "brak") if off == 0 else "brak"
+        state = why if why and not ok else "jest" if ok else KNOWN.get(name, "brak") if off == 0 else KNOWN_CALLS.get(a, "brak")
         ret.append(Row(source, kind, a, name, off, state, theme(name), note))
     low = path.lower()
     if low.endswith(".dll"):

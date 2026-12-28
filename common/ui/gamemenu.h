@@ -25,6 +25,7 @@ class MenuRoot;
 class Npc;
 class GthFont;
 class ScriptPage;
+namespace Scripting { struct JournalList; }
 namespace touchdraw { struct PanelGeom; }
 
 class GameMenu : public Tempest::Widget {
@@ -178,7 +179,7 @@ class GameMenu : public Tempest::Widget {
     /// The journal is a screen of its own
     struct LogView {
       Tempest::Rect                       frame;   // picture of the menu
-      Tempest::Rect                       tab[4];
+      std::vector<Tempest::Rect>          tab;     // the sections of the game, then the ones of a mod
       Tempest::Rect                       area;    // list of the quests or the notes
       Tempest::Rect                       back;    // from the notes to the list
       };
@@ -201,8 +202,9 @@ class GameMenu : public Tempest::Widget {
     void                                  paintTouchFrame(Tempest::Painter& p, const Tempest::Rect& r);
     LogView                               touchLogView() const;
     std::vector<const QuestLog::Quest*>   touchLogQuests() const;
+    const Scripting::JournalList*         touchLogModList() const;
     std::vector<const Item*>              touchLogTabItems() const;
-    std::array<std::string,4>             touchLogTabNames() const;
+    std::vector<std::string>              touchLogTabNames() const;
     std::array<QuestStat,4>               touchLogTabLists() const;
     void                                  mobileLogTouch(float x, float y, int phase);
     void                                  mobileLogTap(float x, float y);
@@ -226,7 +228,7 @@ class GameMenu : public Tempest::Widget {
     void                                  drawItem(Tempest::Painter& p, Item& it);
     void                                  drawSlider(Tempest::Painter& p, Item& it, int x, int y, int w, int h);
     void                                  drawQuestList(Tempest::Painter& p, Item& it, int x, int y, int w, int h,
-                                                        const QuestLog& log, QuestStat st);
+                                                        const std::vector<const QuestLog::Quest*>& topics);
 
     Item*                                 selectedItem();
     Tempest::Rect                         itemRect(const Item& item) const;
@@ -267,7 +269,10 @@ class GameMenu : public Tempest::Widget {
     static QuestStat                      toStatus(std::string_view str);
     static QuestStat                      toStatus(const Item& list);
     static bool                           isCompatible(const QuestLog::Quest& q, QuestStat st);
-    static int32_t                        numQuests(const QuestLog* q, QuestStat st);
+    static std::vector<const QuestLog::Quest*> topicsOf(const Item& list);
+    /// the lists of the journal that a mod fills
+    static const Scripting::JournalList*  modList(std::string_view name);
+    static std::string_view               openedList(const Item& button);
 
     void                                  set(std::string_view item, const Tempest::Texture2d* value);
     void                                  set(std::string_view item, const uint32_t value);

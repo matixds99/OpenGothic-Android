@@ -6,9 +6,11 @@
 
 const ARROW = { size: 256, owner: 92 };             // oCAIArrow: the character that has shot
 const HEALTH_ONLY = 2;                               // oCGame::UpdatePlayerStatus: only the bar of the health is there
+const FULL = [0, 1];                                 // C_Item.range of a crossbow that is loaded after every shot
+const NO_RELOAD = ["HUMANSCBOWT0NORELOADMDS", "HUMANSCBOWT1NORELOADMDS", "HUMANSCBOWT2NORELOADMDS"];
 const HURTS = 6, KEEPS = 1;                          // the places in the arguments, see engineplace.h of the game
 
-/// `at` the address that the scripts hook, `run(hook, self, args, original)`: undefined goes on as without it. `hook(registers)` is null when no script hooks it
+/// `at` the address that the scripts hook, `run(hook, self, args, original, tell, text)`: undefined goes on as without it. `hook(registers)` is null when no script hooks it
 const HOOKS = [
     // an arrow has met a character, before the dice: [esp+24] is the chance to hit, [esp+28] the target. 0: it does not hurt (the companions of the hero)
     { place: "oCAIArrow::ReportCollisionToAI", at: 0x6A1A0A, run: (hook, self, args, original) => {
@@ -38,6 +40,20 @@ const HOOKS = [
     { place: "oCItem::GetDescription", at: 0x7120E0, run: hook => { hook({ ecx: { arg: 0 } }); return undefined; } },
     // an item is used: the scripts write down which letters the hero has read (lib/unread.js)
     { place: "oCItem::GetStateEffectFunc", at: 0x712B8D, run: hook => { hook({ ecx: { arg: 0 } }); return undefined; } },
+    // a crossbow shoots, before the animation: C_Item.range is the number of the bolts in it, the scripts count them and take the loading away with an overlay
+    // until the last one. They look for this overlay in a list of the engine that is not here: for another crossbow it is taken off here
+    { place: "oCNpc::DoShootArrow", at: 0x7446B0, run: (hook, self, args, original, tell, text) => {
+        if (!args[2]) return undefined;
+        if (!FULL.includes(args[1])) { hook({ ecx: self }); return undefined; }
+        const plain = n => String(n || "").toUpperCase().replace(/\.MDS$/, ""), names = NO_RELOAD.map(n => text(n)).filter(n => n);
+        for (const o of Array.isArray(self.overlays) ? self.overlays : []) if (names.some(n => plain(n) === plain(o))) self.removeOverlay(o);
+        return undefined;
+    } },
+    // a wrong turn of a pick: ecx are the sides of the die that is thrown against the skill, more of them break it sooner
+    { place: "oCMobLockable::PickLock#dice", at: 0x724D41, run: hook => {
+        const r = hook({ ecx: 100 });
+        return r === null || r.ecx <= 0 ? undefined : r.ecx;
+    } },
     // the scripts have hidden the status of the hero, and they may want his health all the same (the contest of the drinkers): [0, 1] as arguments
     { place: "oCGame::UpdatePlayerStatus", at: 0x6C316B, run: (hook, self, args) => {
         if (args[0] !== 0 || args[1] === 0) return undefined;
@@ -52,6 +68,7 @@ const HOOKS = [
 /// `nothing(hero)`: tells the player that there is nothing to take
 function createScriptHooks({ scripts, around, lego, nothing, log = () => { } }) {
     const able = scripts !== null && typeof scripts.hook === "function";
+    const text = name => scripts.text ? scripts.text(name, 0) : null;       // a constant of the scripts
     let on = false;
     return {
         /// once in a frame: the places are taken when the scripts with LeGo are there, and given back for another game
@@ -62,7 +79,7 @@ function createScriptHooks({ scripts, around, lego, nothing, log = () => { } }) 
             const missing = [];
             for (const h of HOOKS) {
                 const hook = registers => scripts.hook(h.at, registers);
-                if (!around(h.place, now ? (self, args, original) => h.run(hook, self, args, original, nothing) : null)) missing.push(h.place);
+                if (!around(h.place, now ? (self, args, original) => h.run(hook, self, args, original, nothing, text) : null)) missing.push(h.place);
             }
             if (now && missing.length > 0) log(`the scripts do not hear of ${missing.join(", ")}: the program is older`);
         },

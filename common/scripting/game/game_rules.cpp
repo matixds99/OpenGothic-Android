@@ -54,8 +54,51 @@ void fields(JSContext* ctx, JSValueConst o, const char* key, std::map<std::strin
   JS_FreeValue(ctx,obj);
   }
 
+/// fn for every element of the array `key` of an object
+template<class F>
+bool each(JSContext* ctx, JSValueConst o, const char* key, int64_t limit, F fn) {
+  JSValue    arr = JS_GetPropertyStr(ctx,o,key);
+  int64_t    n   = 0;
+  const bool ok  = JS_IsArray(arr) && JS_GetLength(ctx,arr,&n)==0;
+  for(int64_t i=0; ok && i<std::min(n,limit); ++i) {
+    JSValue e = JS_GetPropertyInt64(ctx,arr,i);
+    if(JS_IsObject(e))
+      fn(JSValueConst(e));
+    JS_FreeValue(ctx,e);
+    }
+  JS_FreeValue(ctx,arr);
+  return ok;
+  }
+
+std::string gameText(JSContext* ctx, JSValueConst o, const char* key) {
+  JSValue     v   = JS_GetPropertyStr(ctx,o,key);
+  std::string ret = JS_IsString(v) ? utf8ToGame(js::str(ctx,v)) : "";
+  JS_FreeValue(ctx,v);
+  return ret;
+  }
+
+/// journalTopics: [{name, title, open, topics: [{name, image, entries}]}]
+void topics(JSContext* ctx, JSValueConst o, std::vector<JournalList>& out) {
+  std::vector<JournalList> lists;
+  const bool given = each(ctx,o,"journalTopics",8,[&](JSValueConst e) {
+    auto& l = lists.emplace_back();
+    l.name  = gameText(ctx,e,"name");
+    l.title = gameText(ctx,e,"title");
+    js::getBool(ctx,e,"open",l.open);
+    each(ctx,e,"topics",512,[&](JSValueConst t) {
+      auto& topic = l.topics.emplace_back();
+      topic.quest.name = gameText(ctx,t,"name");
+      topic.image      = gameText(ctx,t,"image");
+      for(auto& entry:texts(ctx,t,"entries",32))
+        topic.quest.entry.push_back(utf8ToGame(entry));
+      });
+    });
+  if(given)
+    out = std::move(lists);
+  }
+
 /// rules.configure({freeAim, turnFree, stepsFree, sureShots, talkVolume, hourSeconds, newTopicFirst, skipTalk, lastOverlays,
-/// journalLists, active}): what is given is changed, the rest stays. The first mod counts, see GameRules
+/// journalLists, journalTopics, active}): what is given is changed, the rest stays. The first mod counts, see GameRules
 JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto& r = js::mod(ctx).rules;
   r.active = true;
@@ -74,6 +117,7 @@ JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   if(r.hourSeconds>0.f)
     r.hourSeconds = std::max(r.hourSeconds,5.f);
   fields(ctx,o,"journalLists",r.journalLists,16);
+  topics(ctx,o,r.journalTopics);
   JSValue last = JS_GetPropertyStr(ctx,o,"lastOverlays");
   if(JS_IsArray(last))
     r.lastOverlays = texts(ctx,o,"lastOverlays",16);

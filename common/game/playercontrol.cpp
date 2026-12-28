@@ -22,6 +22,7 @@ static Scripting::Place bowModePlace      ("oCAIHuman::BowMode","text,int");   /
 static Scripting::Place strafePlace       ("oCAIHuman::PC_Strafe","int");      // every frame of a side step: -1 left, 1 right
 static Scripting::Place openDeadNpcPlace  ("oCNpc::OpenDeadNpc",  "npc");
 static Scripting::Place pickLockPlace     ("oCMobLockable::PickLock",std::string(Interactive::MOB_ARGS)+",int");   // the mob, the key L or R
+static Scripting::Place lockDicePlace     ("oCMobLockable::PickLock#dice",std::string(Interactive::MOB_ARGS)+",int");   // a wrong turn: the pick breaks when a die of so many sides (100) is above the skill
 static Scripting::Place lockActionPlace   ("oCMobLockable::Interact",Interactive::MOB_ARGS);   // the action key at a locked chest or door in the focus, 1: a mod has done it
 
 namespace {
@@ -1187,7 +1188,8 @@ void PlayerControl::implPickLock(Npc& pl, Interactive& inter, char ch) {
     if(!Scripting::ModHost::inst().hudOptions().keepLock)
       pickLockProgress = 0;
     const int32_t dex = Gothic::inst().version().game==2 ? pl.attribute(ATR_DEXTERITY) : (100 - pl.talentValue(TALENT_PICKLOCK));
-    if(dex<=int32_t(script.rand(100)))  {
+    const int32_t sides = lockDicePlace(pl,inter.placeArgs({100}),[] { return 100; });
+    if(dex<=int32_t(script.rand(uint32_t(std::max(sides,1)))))  {
       script.invokePickLock(pl,0,1);
       pl.delItem(ItKE_lockpick,1);
       if(pl.inventory().itemCount(ItKE_lockpick)==0) {

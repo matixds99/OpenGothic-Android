@@ -5,7 +5,20 @@
 #include <string>
 #include <vector>
 
+#include "game/questlog.h"
+
 namespace Scripting {
+
+/// A list of the journal that a mod fills (rules.configure, journalTopics): the bestiary of the scripts. The texts are the ones of the game
+struct JournalList {
+  struct Topic {
+    QuestLog::Quest quest;
+    std::string     image;               // a texture over the text, or empty
+    };
+  std::string        name, title;        // the name of the list in MENU.DAT; the title is for a menu without a button for it
+  bool               open = true;        // false: the journal does not show it yet
+  std::vector<Topic> topics;             // as they are on the screen
+  };
 
 /// What a mod changes in the rules of the game (rules.configure in JS). Everything is vanilla until a running mod sets `active`,
 /// and again when the mod stops.
@@ -26,6 +39,7 @@ struct GameRules {
   // what a list of the journal shows: the name of the list in MENU.DAT -> CURRENTMISSIONS, OLDMISSIONS, FAILEDMISSIONS or LOG.
   // A list that is not here shows what its USERSTRING says
   std::map<std::string,std::string> journalLists;
+  std::vector<JournalList> journalTopics;
   std::vector<std::string> lastOverlays;   // the animations of these win over the ones that come later
   };
 

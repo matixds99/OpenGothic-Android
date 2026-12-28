@@ -107,6 +107,7 @@ const CALLS = [
     { name: "oCNpc::CanDrawWeapon", place: "oCNpc::CanDrawWeapon", args: [], result: "bool" },
     { name: "oCNpc::DoDie", place: "oCNpc::DoDie", args: ["npc:0"], result: "void" },
     { name: "oCNpc::DoTakeVob", place: "oCNpc::DoTakeVob", args: ["item:0"], result: "bool" },
+    { name: "oCNpc::DoShootArrow", place: "oCNpc::DoShootArrow", args: ["=1"], result: "bool" },
     { name: "oCNpc::EV_DrawWeapon", place: "oCNpc::EV_DrawWeapon", args: ["msg:oCMsgWeapon"], result: "int", often: true },
     { name: "oCNpc::EV_RemoveWeapon", place: "oCNpc::EV_RemoveWeapon", args: ["msg:oCMsgWeapon"], result: "int", often: true },
     { name: "oCNpc::EV_AttackForward", place: "oCNpc::EV_AttackForward", args: ["msg:oCMsgAttack"], result: "int", often: true, blow: true },

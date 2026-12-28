@@ -605,6 +605,7 @@ class Npc final {
     bool       implCloseWeapon(bool noAnim);
     bool       implDoAttack(Anim anim, BodyState bs);
     bool       implShootBow(Interactive* focOverride);
+    bool       implShootArrow(Interactive* focOverride, int32_t munition);
     void       implCommitSpell();
     int32_t    investSpell();
     void       implFallDamage(const Tempest::Vec3& fallSpeed);

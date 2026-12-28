@@ -50,6 +50,7 @@ static Scripting::Place canDrawWeaponPlace  ("oCNpc::CanDrawWeapon",  "");
 // a character dies (the killer, or none), a character picks up an item from the ground
 static Scripting::Place doDiePlace          ("oCNpc::DoDie",          "npc,int");   // who has killed him, 1: the weapon stays in his hand
 static Scripting::Place doTakeVobPlace      ("oCNpc::DoTakeVob",      "item");
+static Scripting::Place doShootArrowPlace   ("oCNpc::DoShootArrow",   "item,int,int");   // the weapon, C_Item.range of it, 1: a crossbow
 // the messages of the AI of the original (oCNpc::EV_*), done by the game: {the subtype of the message, the target, the text, two numbers}.
 // The result: 1 when it is done; a hook that does not call the original and gives 0 lets the game do it again in the next frame
 static Scripting::Place evDrawWeaponPlace   ("oCNpc::EV_DrawWeapon",    "int,npc,text,int,int");
@@ -6174,6 +6175,13 @@ bool Npc::implShootBow(Interactive* focOverride) {
   if(!hasAmmunition())
     return false;
 
+  // oCNpc::DoShootArrow of the original: only when the shot begins now, not while the weapon is being loaded
+  if(doShootArrowPlace.isWrapped() && (bs==BS_AIMNEAR || bs==BS_AIMFAR))
+    return doShootArrowPlace(*this,{active,active->handle().range,int32_t(active->isCrossbow())},[&] { return int32_t(implShootArrow(focOverride,munition)); })!=0;
+  return implShootArrow(focOverride,munition);
+  }
+
+bool Npc::implShootArrow(Interactive* focOverride, int32_t munition) {
   if(!setAnim(Anim::Attack))
     return false;
 

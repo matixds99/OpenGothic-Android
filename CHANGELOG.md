@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.117: bestiariusz i zlecenia w dzienniku Kronik, kusze na trzy bełty
+
+**Potrzebny nowy APK i zip razem.** Zip działa też na starszym APK, ale bez tych nowości. Sprawdzone składnią C++ i testami, na telefonie jeszcze nie.
+
+- **Kroniki, dziennik:** dwie nowe sekcje, bestiariusz i zlecenia na głowy. Pojawiają się, gdy bohater je odblokuje. Wpis ma obrazek, a potwór także obrażenia, odporności i słabości.
+- **Kroniki, kusze „strzelające serią”:** trzy bełty bez przeładowania, potem przeładowanie. Dotąd ładowały się po każdym strzale.
+- **Kroniki, wytrychy:** łamią się częściej, jak w oryginale. Szansę zmniejszają premie złodzieja, a zręczność działa jak dotąd.
+- **Dla wtyczek:** hak `oCNpc::DoShootArrow` (postać strzela z łuku lub kuszy), w obu grach.
+- Nowy moduł `lib/scriptjournal.js`. Mostki: `rules.configure({journalTopics})`, miejsca `oCNpc::DoShootArrow` i `oCMobLockable::PickLock#dice`.
+- Lista braków: 20 haków New Balance to jedna łatka na wyciek pamięci starego silnika, tu niepotrzebna.
+
 ### 0.9.116: wspólne mostki dla New Balance i Kronik
 
 **Potrzebny nowy APK i zip razem.** Zip działa też na starszym APK, ale bez tych nowości. Sprawdzone składnią C++ i testami, na telefonie jeszcze nie.
