@@ -34,8 +34,28 @@ std::vector<std::string> texts(JSContext* ctx, JSValueConst o, const char* key, 
   return ret;
   }
 
+/// The fields of an object that are texts
+void fields(JSContext* ctx, JSValueConst o, const char* key, std::map<std::string,std::string>& out, uint32_t limit) {
+  JSValue         obj   = JS_GetPropertyStr(ctx,o,key);
+  JSPropertyEnum* names = nullptr;
+  uint32_t        n     = 0;
+  if(JS_IsObject(obj) && JS_GetOwnPropertyNames(ctx,&names,&n,obj,JS_GPN_STRING_MASK|JS_GPN_ENUM_ONLY)==0) {
+    out.clear();
+    for(uint32_t i=0; i<n && i<limit; ++i) {
+      JSValue name = JS_AtomToString(ctx,names[i].atom);
+      JSValue v    = JS_GetProperty(ctx,obj,names[i].atom);
+      if(JS_IsString(v))
+        out[js::str(ctx,name)] = js::str(ctx,v);
+      JS_FreeValue(ctx,v);
+      JS_FreeValue(ctx,name);
+      }
+    JS_FreePropertyEnum(ctx,names,n);
+    }
+  JS_FreeValue(ctx,obj);
+  }
+
 /// rules.configure({splashTargets, splashDamage, freeAim, aimImage, aimSize, stepsFree, talkVolume, hourSeconds, newTopicFirst, skipTalk, lastOverlays,
-/// active}): what is given is changed, the rest stays. The first mod counts, see GameRules
+/// journalLists, active}): what is given is changed, the rest stays. The first mod counts, see GameRules
 JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto& r = js::mod(ctx).rules;
   r.active = true;
@@ -58,6 +78,7 @@ JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   if(JS_IsString(image))
     r.aimImage = js::str(ctx,image);
   JS_FreeValue(ctx,image);
+  fields(ctx,o,"journalLists",r.journalLists,16);
   JSValue last = JS_GetPropertyStr(ctx,o,"lastOverlays");
   if(JS_IsArray(last))
     r.lastOverlays = texts(ctx,o,"lastOverlays",16);

@@ -115,6 +115,12 @@ function lockColor(l) {
     return l.pick ? 0xFFAF00 : 0x4B4B4B;
 }
 
+/// The speed as the player has set it. An older program gives the one of the last frame (67 ms for 27: 2.4814815521240234), the steps are 0.5
+function speedText(speed) {
+    const exact = Math.round(speed * 100) / 100;
+    return `x${Math.abs(speed - exact) < 1e-5 ? exact : Math.round(speed * 2) / 2}`;
+}
+
 /// `value(section, key)` is a setting or null, `seen(id, normal)` keeps what is taken without one.
 /// `game` are the objects of the game: {hud, savegame, screen, world, player, npcs, effects, touch}
 function createTools({ game, gothic, value, seen, language }) {
@@ -308,7 +314,7 @@ function createTools({ game, gothic, value, seen, language }) {
         if (on("ShowGameTime") || speed !== 1) {
             const time = game.world.time(), parts = [];
             if (on("ShowGameTime")) parts.push(`${time.hour}:${two(time.minute)}`);
-            if (speed !== 1) parts.push(`x${speed}`);
+            if (speed !== 1) parts.push(speedText(speed));
             out.push([picture("ICON_CLOCK.TGA"), speed !== 1 ? RED : WHITE, parts.join(" ")]);
         }
         const ammo = on("ShowMunitionAmount") ? hero.ammo : null;
@@ -376,3 +382,4 @@ exports.createTools = createTools;
 exports.translate = translate;
 exports.labelOf = labelOf;
 exports.lockColor = lockColor;
+exports.speedText = speedText;

@@ -1707,8 +1707,6 @@ uint64_t MainWindow::tick() {
   if(total>dt) {
     maxStep = 75;
     total   = std::max(dt,std::min<uint64_t>(total,2*maxStep));
-    // touch.speed(): how fast the game goes in this frame
-    Scripting::ModHost::inst().speedNow = dt>0 ? float(total)/float(dt) : 1.f;
     }
 #endif
   if(dialogs.isActive())

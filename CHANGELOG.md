@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.100: zakładki dziennika i liczba przy przyspieszeniu
+
+**Potrzebny nowy APK i zip.** Liczba przy zegarze działa już z samym zipem i starym APK. W grze jeszcze niesprawdzone.
+
+- **Dziennik**: „Zakończone zadania” i „Bestiariusz” były zamienione. Gra brała zawartość listy z jej opisu (`USERSTRING`), a oryginał
+  rozpoznaje listy po nazwie (`MENU_ITEM_LIST_MISSIONS_OLD` i inne). Teraz robi tak samo. Nazwy są w `mods/union/lib/journal.js`,
+  a w C++ jest mostek `journalLists` w `rules.configure`. Bez Uniona dziennik działa jak dotąd.
+- Po pierwszym otwarciu dziennika log pokazuje, który przycisk otwiera którą listę (`Journal: …`).
+- **Przyspieszenie**: przy zegarze jest liczba z ustawień (`x2.5`), a nie dokładna prędkość ostatniej klatki (`x2.4814815521240234`).
+
 ### 0.9.99: zasady czarów obszarowych w JavaScript
 
 **Potrzebny nowy APK i zip.** W grze czary obszarowe mają działać tak samo jak w 0.9.98.

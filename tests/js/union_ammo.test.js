@@ -5,7 +5,8 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs"), path = require("node:path");
 const { createObjects } = require("../../mods/union/lib/objects.js");
-const { followJournal } = require("../../mods/union/lib/journal.js");
+const { speedText } = require("../../mods/union/lib/tools.js");
+const { followJournal, nameLists } = require("../../mods/union/lib/journal.js");
 const tables = require("../../mods/union/lib/tables.js");
 const engines = require("../../mods/union/lib/engines.js");
 
@@ -81,6 +82,18 @@ test("Log_AddEntry of a plugin is a rule of the game", () => {
     assert.deepEqual(given, []);
     assert.equal(followJournal({ union: { isPatched: (a, n) => a === 0x6E3DF0 && n === 5 }, address, rules }), true);
     assert.deepEqual(given, [{ newTopicFirst: true }]);
+});
+
+test("the lists of the journal are known by their names, as in the original: a mod may have other texts in USERSTRING", () => {
+    const given = [];
+    nameLists(null);
+    nameLists({ configure: r => given.push(r) });
+    assert.deepEqual(given, [{ journalLists: { MENU_ITEM_LIST_MISSIONS_ACT: "CURRENTMISSIONS", MENU_ITEM_LIST_MISSIONS_OLD: "OLDMISSIONS", MENU_ITEM_LIST_MISSIONS_FAILED: "FAILEDMISSIONS", MENU_ITEM_LIST_LOG: "LOG" } }]);
+});
+
+test("the speed of the game in the line of the clock is the one that the player has set", () => {
+    // whole milliseconds of a frame: 67 for 27, 82 for 33, 40 for 16
+    for (const [speed, text] of [[2.4814815521240234, "x2.5"], [82 / 33, "x2.5"], [40 / 16, "x2.5"], [2.5, "x2.5"], [2, "x2"], [3, "x3"], [1.5, "x1.5"], [Math.fround(1.2), "x1.2"], [49 / 33, "x1.5"]]) assert.equal(speedText(speed), text);
 });
 
 test("a lock: the plugins see that it is shut where the engine has it, and SetLocked of a plugin opens it in the game", () => {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -24,6 +25,9 @@ struct GameRules {
   bool        skipTalk       = false;   // Shift, or a finger held on the screen, skips the whole talk up to the next choice
   float       hourSeconds    = 0.f;     // the length of an hour of the game, 0: of the game
   bool        newTopicFirst  = false;   // a new entry moves its topic to the begin of the journal
+  // what a list of the journal shows: the name of the list in MENU.DAT -> CURRENTMISSIONS, OLDMISSIONS, FAILEDMISSIONS or LOG.
+  // A list that is not here shows what its USERSTRING says
+  std::map<std::string,std::string> journalLists;
   std::vector<std::string> lastOverlays;   // the animations of these win over the ones that come later
   };
 

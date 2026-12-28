@@ -63,7 +63,7 @@ JSValue pointer(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return JS_UNDEFINED;
   }
 
-/// touch.speed(): how fast the game runs now, 1 is normal. touch.toggleSpeed(): as the button of the speed
+/// touch.speed(): how fast the player has set the game that runs fast now, 1 is normal. touch.toggleSpeed(): as the button of the speed
 JSValue speed(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   return JS_NewFloat64(ctx,double(ModHost::inst().speedNow));
   }

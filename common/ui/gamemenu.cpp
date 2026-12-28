@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cctype>
 #include <optional>
+#include <utility>
 
 #include "utils/string_frm.h"
 #include "world/objects/npc.h"
@@ -87,7 +88,7 @@ struct GameMenu::ListViewDialog : Dialog {
     setFocusPolicy(ClickFocus);
     setCursorShape(HiddenCursor);
     setFocus(true);
-    status = toStatus(list.handle->user_string[0]);
+    status = toStatus(list);
     }
 
   void mouseDownEvent(MouseEvent& e) override {
@@ -384,6 +385,19 @@ GameMenu::QuestStat GameMenu::toStatus(std::string_view str) {
   if(str=="LOG")
     return QuestStat::Log;
   return QuestStat::Log;
+  }
+
+/// What a list of the journal shows. A mod may know it by the name of the list (rules.configure, journalLists)
+GameMenu::QuestStat GameMenu::toStatus(const Item& list) {
+  const auto& known = Scripting::ModHost::inst().gameRules().journalLists;
+  if(!known.empty()) {
+    auto name = list.name;
+    for(auto& c:name)
+      c = char(std::toupper(uint8_t(c)));
+    if(auto it = known.find(name); it!=known.end())
+      return toStatus(it->second);
+    }
+  return toStatus(list.handle->user_string[0]);
   }
 
 /// a mod colors the topics that the player has not read: green a new one, orange one with a new entry
@@ -1117,14 +1131,19 @@ std::array<GameMenu::QuestStat,4> GameMenu::touchLogTabLists() const {
       c = char(std::toupper(uint8_t(c)));
     return r;
     };
+  static bool firstTime = true;
+  const bool  tell      = std::exchange(firstTime,false);   // once in the log: the names are different in each mod
   auto listOf = [&](const Item& button) -> std::optional<QuestStat> {
     for(int a=0; a<zenkit::IMenuItem::select_action_count; ++a) {
       const auto cmd = upper(button.handle->on_sel_action_s[a]);
       if(cmd.find(effects)!=0)
         continue;
       for(const auto& it:hItems)
-        if(it.handle!=nullptr && it.handle->type==zenkit::MenuItemType::LISTBOX && upper(it.name)==std::string_view(cmd).substr(effects.size()))
-          return toStatus(it.handle->user_string[0]);
+        if(it.handle!=nullptr && it.handle->type==zenkit::MenuItemType::LISTBOX && upper(it.name)==std::string_view(cmd).substr(effects.size())) {
+          if(tell)
+            Log::i("Journal: ",button.name," -> ",it.name," (",it.handle->user_string[0],"), status ",int(toStatus(it)));
+          return toStatus(it);
+          }
       }
     const auto name = upper(button.name);
     if(name.find("FAILED")!=std::string::npos)
@@ -1514,7 +1533,7 @@ void GameMenu::drawItem(Painter& p, Item& hItem) {
       const int px = int(float(w()*item->frame_sizex)/scriptDiv);
       const int py = int(float(h()*item->frame_sizey)/scriptDiv);
 
-      auto st = toStatus(item->user_string[0]);
+      auto st = toStatus(hItem);
       drawQuestList(p, hItem, x+px,y+py, szX-2*px,szY-2*py, *ql,st);
       }
     }

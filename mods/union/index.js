@@ -35,7 +35,7 @@ const { createBlasts } = require("./lib/blasts.js");
 const { createBlink } = require("./lib/blink.js");
 const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
-const { followJournal } = require("./lib/journal.js");
+const { followJournal, nameLists } = require("./lib/journal.js");
 const { createCamera } = require("./lib/camera.js");
 const { quickLoops } = require("./lib/looptime.js");
 const { createHotkeys } = require("./lib/hotkeys.js");
@@ -728,6 +728,7 @@ function start() {
     if (typeof scripts !== "undefined") for (const { name, types } of runtime.externals.list()) scripts.define(name, (...args) => scriptCall(name, args), types);
     // the places of the engine that the plugins have hooked: the game asks them from now on
     runtime.hooks.refresh();
+    nameLists(has.rules ? rules : null);
     // zMiscUtils has a setting of its own for this rule
     if (!addons.some(a => a.file === "ZMISCUTILS.DLL")) followJournal({ union, address: engine.logAddEntry, rules: has.rules ? rules : null, log: t => console.log(t) });
     for (const p of plugins) if (p.loaded) judge(p);

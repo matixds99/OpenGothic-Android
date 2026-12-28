@@ -265,6 +265,7 @@ class GameMenu : public Tempest::Widget {
     void                                  setDefaultKeys(std::string_view preset);
 
     static QuestStat                      toStatus(std::string_view str);
+    static QuestStat                      toStatus(const Item& list);
     static bool                           isCompatible(const QuestLog::Quest& q, QuestStat st);
     static int32_t                        numQuests(const QuestLog* q, QuestStat st);
 
