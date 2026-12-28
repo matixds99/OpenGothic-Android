@@ -172,9 +172,9 @@ void CollisionZone::tick(uint64_t /*dt*/) {
   if(pfx!=nullptr) {
     auto dim = pfx->shpDim*pfx->shpScale(owner->tickCount()-time0);
     size = dim;
-    if(grows) {
+    if(grows>0) {
       const float way = pfx->velAvg*std::min(float(owner->tickCount()-time0),pfx->lspPartAvg);
-      size += Tempest::Vec3(std::clamp(way,0.f,600.f));
+      size += Tempest::Vec3(std::clamp(way,0.f,grows));
       }
     }
   /*

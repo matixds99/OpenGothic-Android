@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.98** (28.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.99** (28.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -500,6 +500,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 28.12.2026 | 0.9.99 + APK | zasady czarów obszarowych z C++ do JS (`lib/blasts.js`): zasięg, już trafiony, przyjaciele innych postaci | czeka na test |
 | 28.12.2026 | 0.9.98 + APK | czary obszarowe ranią wrogów obok celu (`oCVisualFX::SetCollisionEnabled`, `lib/blasts.js`), wtyczka dostaje efekt i poziom czaru (`pFXHit`, `nSpellLevel`), bez nich czary nie podpalały; przycisk MIKSTURY na siódmym miejscu; Błysk dwoma stuknięciami (`lib/blink.js`, zdarzenie `touch:world`) | czeka na test |
 | 28.12.2026 | 0.9.97 | własne obrażenia postaci (`oCNpc::damage`) w pamięci wtyczek: New Balance dolicza je potworom bez broni drugi raz, tylko niektórym gildiom | czeka na test |
 | 28.12.2026 | 0.9.96 + APK | SnC liczy obrażenia (`oCNpc::GetAttribute` oddaje to, co wtyczka przed chwilą zapisała), przycisk SnC na szóstym miejscu, większe okno statystyk (`lib/statwindow.js`, `views.enlarge`), zakładki dziennika według listy z menu (`touchLogTabLists`) | czeka na test |
@@ -676,7 +677,7 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/worn.js` | hełm, trofeum i artefakt bohatera: rzeczy, na które OpenGothic nie ma miejsca |
 | `mods/union/lib/summonedwisp.js` | ognik ze skryptów (`WISP_DETECTOR`), którego w oryginale prowadzi wtyczka |
 | `mods/union/lib/summons.js` | przywołańcy bohatera: odchodzą przy przemianie, zmianie świata i wczytaniu |
-| `mods/union/lib/blasts.js` | kogo omija wybuch czaru bohatera |
+| `mods/union/lib/blasts.js` | wybuch czaru: jak daleko sięga i kogo omija |
 | `mods/union/lib/blink.js` | Błysk: dwa stuknięcia pokazują miejsce, zasady wtyczki |
 | `mods/union/lib/locks.js` | zamknięte skrzynie: akcja naciska klawisz wtyczki dla siły, runy albo wytrychów |
 | `mods/union/lib/rhythm.js` | jak często pracują wtyczki: pełne tempo, gdy coś się dzieje, inaczej połowa |

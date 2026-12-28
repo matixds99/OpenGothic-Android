@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.99: zasady czarów obszarowych w JavaScript
+
+**Potrzebny nowy APK i zip.** W grze czary obszarowe mają działać tak samo jak w 0.9.98.
+
+- Zasięg wybuchu, pomijanie tego, kogo trafił już sam czar, i omijanie przyjaciół innych postaci są teraz w `mods/union/lib/blasts.js`.
+  W C++ został mostek: gra mówi, kogo sięgają cząsteczki, i pyta o resztę.
+- Zasięg to jedna liczba (`REACH`, 600 cm), więc zmiana wymaga od teraz tylko zipa.
+
 ### 0.9.98: czary obszarowe, podpalenia, szybkie menu, Błysk
 
 **Potrzebny nowy APK i zip.** Hak czarów obszarowych i podpalenia sprawdzone na prawdziwej wtyczce na komputerze, w grze jeszcze nic.

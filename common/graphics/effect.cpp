@@ -11,9 +11,9 @@
 
 using namespace Tempest;
 
-// The place of the original engine (scripting/engineplace.h): whom a spell hits (the name of its effect, the character, the spell)
-static Scripting::Place effectCollidePlace("oCVisualFX::CanThisCollideWith","text,npc,int");
-// whether an effect of a spell hits all the characters that its particles reach (1), or only what it touches itself (0)
+// The place of the original engine (scripting/engineplace.h): whom a spell hits (the name of its effect, the character, the spell, `blast` of canCollide)
+static Scripting::Place effectCollidePlace("oCVisualFX::CanThisCollideWith","text,npc,int,int");
+// how far (cm) the particles of an effect of a spell hit everyone whom they reach, 0: only what it touches itself
 static Scripting::Place effectSpreadPlace("oCVisualFX::SetCollisionEnabled","text,int,int");
 
 Effect::Effect(PfxEmitter&& pfx, std::string_view node)
@@ -323,10 +323,10 @@ void Effect::setObjectMesh(const MeshObjects::Mesh* mesh) {
     pfx.setMeshEmitter(objectMesh,nullptr);
   }
 
-bool Effect::canCollide(Npc& caster, Npc& npc, const VisualFx* vfx, int32_t spellId) {
+bool Effect::canCollide(Npc& caster, Npc& npc, const VisualFx* vfx, int32_t spellId, int32_t blast) {
   if(!effectCollidePlace.isWrapped() || &caster==&npc)
     return true;
-  return effectCollidePlace(caster,{std::string(vfx!=nullptr ? vfx->dbgName : ""),&npc,spellId},[] { return 1; })!=0;
+  return effectCollidePlace(caster,{std::string(vfx!=nullptr ? vfx->dbgName : ""),&npc,spellId,blast},[] { return 1; })!=0;
   }
 
 void Effect::setBullet(Bullet* b, World& owner) {
@@ -446,23 +446,22 @@ void Effect::setupCollision(World& owner) {
     auto n   = origin;
     auto sId = splId;
     auto b   = bullet;
-    // the original keeps the box of the whole particle effect: who is in it is hit, so the explosion of a spell hurts the ones around
-    const bool spread = effectSpreadPlace.isWrapped() && b==nullptr && n!=nullptr && spellAssigned &&
-                        effectSpreadPlace(*n,{std::string(vfx->dbgName),1,sId},[vfx] { return int32_t(std::string_view(vfx->dbgName).find("_SPREAD")!=std::string_view::npos); })!=0;
+    // the original keeps the box of the whole particle effect: who is in it is hit, so the explosion of a spell hurts the ones around.
+    // Which effects do so, how far and whom they hit is told by the mod
+    const int32_t reach = effectSpreadPlace.isWrapped() && b==nullptr && n!=nullptr && spellAssigned ?
+                          effectSpreadPlace(*n,{std::string(vfx->dbgName),1,sId},[] { return 0; }) : 0;
     const Npc*    hit   = met;
     const int32_t level = splLevel;
-    pfx.setPhysicsEnable(owner,[vfx,n,sId,b,spread,hit,level](Npc& npc) {
+    pfx.setPhysicsEnable(owner,[vfx,n,sId,b,reach,hit,level](Npc& npc) {
       if(b!=nullptr) {
         b->onEffectCollide(npc);
         }
       else if(n!=&npc) {
         auto src = (n!=nullptr ? n : &npc);
-        if(spread && (&npc==hit || npc.world().script().isFriendlyFire(*src,npc)))
-          return;
-        if(!canCollide(*src,npc,vfx,sId))
+        if(!canCollide(*src,npc,vfx,sId,reach<=0 ? 0 : &npc==hit ? 2 : 1))
           return;
         npc.takeDamage(*src,b,vfx,sId,level);
         }
-      },spread);
+      },float(reach));
     }
   }

@@ -163,7 +163,7 @@ void PfxEmitter::setMeshEmitter(const PfxEmitterMesh* m, const Pose* pose) {
     v.next->setMeshEmitter(m,pose);
   }
 
-void PfxEmitter::setPhysicsEnable(World& p, std::function<void (Npc&)> cb, bool grows) {
+void PfxEmitter::setPhysicsEnable(World& p, std::function<void (Npc&)> cb, float grows) {
   std::lock_guard<std::recursive_mutex> guard(bucket->parent.sync);
   auto& v = bucket->get(id);
   zone = CollisionZone(p, v.pos, bucket->decl);

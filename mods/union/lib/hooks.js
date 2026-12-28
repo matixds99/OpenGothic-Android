@@ -7,6 +7,7 @@
 
 const ESCAPE = 0x01;                                      // DIK_ESCAPE
 
+const { isSpread, reachOf } = require("./blasts.js");
 const SITES = require("./sites.js");
 const { createArmor } = require("./armor.js");
 const { entryOf } = require("./calls.js");
@@ -205,7 +206,7 @@ const CALLS = [
     { name: "oCAIHuman::BowMode", place: "oCAIHuman::BowMode", made: "aim" },
     { name: "zCRigidBody::SetVelocity", place: "oCAIHuman::PC_Strafe", made: "steps" },
     { name: "oCItem::RenderItem", made: "signs" },
-    // the class of the collision that a hook gives to the effect is the answer (`meets`): 1, everyone whom the particles reach is hit
+    // the class of the collision that a hook gives to the effect is the answer (`meets`): how far the particles hit everyone, or 0
     { name: "oCVisualFX::SetCollisionEnabled", place: "oCVisualFX::SetCollisionEnabled", this: "effect", args: ["int:1"], result: "int", meets: true },
     { name: "oCVisualFX::ProcessCollision", place: "oCVisualFX::ProcessCollision", this: "effect", args: ["met:1"], result: "int", deep: true },
     { name: "oCNpc::FocusCheck", place: "oCNpc::FocusCheck", args: ["npc:0", "=130", "=0", "=0", "=0"], result: "bool", question: true, deep: true },
@@ -236,9 +237,6 @@ function onlyOwnConditions(npc, item) {
 const FALLS = new Set(["oCNpc::ChangeAttribute", "oCNpc::DropUnconscious", "oCNpc::DoDie"]);
 const REACH = "oCNpc::GetFightRange", FIGHT_RANGE = "oCNpc::SetFightRange";
 const SAVES = new Set(["CGameManager::Write_Savegame", "oCSavegameManager::SetAndWriteSavegame"]);
-
-/// what a spell does around the place of the hit. The original gives such an effect no number of a spell (oCVisualFX::ProcessCollision), only its name
-const isSpread = effect => typeof effect === "string" && effect.includes("_SPREAD");
 
 function createHooks({ made = {}, symbols = null, shots = null, union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, first = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null, falls = null, slots = {} }) {
     const { functions, fields, calls = {}, objects: layouts = {} } = SITES[gothic] || { functions: {}, fields: {} };
@@ -1089,10 +1087,8 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
             }
             if (s.gives !== undefined) return 1;
             if (s.meets === true) {
-                const meets = shots.meets(thisPtr);
-                if (meets !== undefined) return meets;
-                if (!call.ran) { call.ran = true; call.result = run(all) >>> 0; }
-                return call.result | 0;
+                const meets = shots.meets(thisPtr);         // without a class it is the original: a blast hits around itself
+                return reachOf(meets === undefined ? isSpread(args[0]) : meets === 1);
             }
             if (s.result === "npc") return objects.numberOf(objects.character(r >>> 0));
             if (s.result === "void") return call.ran ? call.result | 0 : 0;

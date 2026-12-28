@@ -43,8 +43,9 @@ class Effect final {
     /// The particles come from the whole surface of the mesh of an item (a weapon, an arrow): the shape MESH of its particle effect
     void     setObjectMesh(const MeshObjects::Mesh* mesh);
     void     setBullet   (Bullet* b, World& owner);
-    /// whether the effect of a spell of `caster` hits the character (oCVisualFX::CanThisCollideWith)
-    static bool canCollide(Npc& caster, Npc& npc, const VisualFx* vfx, int32_t spellId);
+    /// whether the effect of a spell of `caster` hits the character (oCVisualFX::CanThisCollideWith). `blast`: 1 the particles have reached
+    /// it (oCVisualFX::SetCollisionEnabled), 2 and the spell itself has hit it before
+    static bool canCollide(Npc& caster, Npc& npc, const VisualFx* vfx, int32_t spellId, int32_t blast = 0);
     void     setSpellId  (int32_t splId, World& owner);
     bool     isActiveSpell(int32_t id) const { return root!=nullptr && spellAssigned && active && splId==id; }
 

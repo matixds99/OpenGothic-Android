@@ -230,18 +230,18 @@ test("a plugin puts a rune on in the spell book of the engine and marks it: the 
     does = "nothing"; assert.equal(equip(), 0, "the plugin does not allow it");
 });
 
-test("SetCollisionEnabled: the class of the collision that the hook gives is the answer, without one the game or the original", () => {
+test("SetCollisionEnabled: the class of the collision that the hook gives is the answer, how far the blast goes; without one it is the original", () => {
     const NAME = "oCVisualFX::SetCollisionEnabled", { box, projectile } = G2.effects.collision, setClass = G2.functions["zCVob::SetCollisionClass"][0], typeOf = G2.effects.oCVisualFX && 0x48A180;
     const h = hero(), seen = [];
-    const ask = (work, fx = "FX_SPREAD", own = 7) => { let ran = 0; const g = game(work, [NAME], { effects: true }); return [g.ask(NAME, h, [fx, 1, 24], () => { ++ran; return own; }), ran]; };
+    const ask = (work, fx = "FX_SPREAD", own = 0) => { let ran = 0; const g = game(work, [NAME], { effects: true }); return [g.ask(NAME, h, [fx, 1, 24], () => { ++ran; return own; }), ran]; };
     const giving = cls => (n, p, a, { union }) => { seen.push([a[0], union.u32(p + L.zCVob.visual) !== 0, typeOf ? union.answers.get(typeOf)(p) : null]); union.answers.get(setClass)(p, cls); return 0; };
-    assert.deepEqual(ask(giving(box)), [1, 0]);
+    assert.deepEqual(ask(giving(box)), [600, 0]);
     assert.deepEqual(ask(giving(projectile)), [0, 0]);
     ask(giving(box), "FX_BALL");
     assert.deepEqual(seen.map(s => s.slice(0, 2)), [[1, true], [1, true], [1, true]], "it is on, and the effect has a picture");
     if (typeOf) assert.deepEqual(seen.map(s => s[2]), [0, 0, 24], "a blast has no number of a spell, as in the original");
-    assert.deepEqual(ask((n, p, a, { original }) => original()), [7, 1], "the hook leaves it to the original");
-    assert.deepEqual(ask(() => 0), [7, 1], "the hook has not said anything");
+    assert.deepEqual(ask((n, p, a, { original }) => original()), [600, 1], "the hook leaves it to the original: a blast");
+    assert.deepEqual([ask(() => 0)[0], ask(() => 0, "FX_BALL")[0]], [600, 0], "the hook has not said anything");
 });
 
 test("the hit of a spell: its effect and its level for the hooks, in an older program nothing new", () => {
