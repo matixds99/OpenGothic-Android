@@ -6,8 +6,8 @@ Plik robi `tools/union/missing.py`, nie zmieniaj go ręcznie. Są tu tylko nazwy
 
 | Kto | Co | Razem | Jest | Brak | Gra robi to inaczej, zbędne lub odłożone |
 |---|---|--:|--:|--:|--:|
-| Kroniki (skrypty) | wywoływane funkcje | 101 | 72 | 4 | 25 |
-| Kroniki (skrypty) | haki | 77 | 43 | 8 | 26 |
+| Kroniki (skrypty) | wywoływane funkcje | 133 | 70 | 44 | 19 |
+| Kroniki (skrypty) | haki | 102 | 40 | 40 | 22 |
 | UNION_ABI.DLL | wywoływane funkcje | 951 | 620 | 326 | 5 |
 | UNION_ABI.DLL | haki | 319 | 116 | 191 | 12 |
 
@@ -19,21 +19,26 @@ Funkcje, w które wpina się więcej niż jeden z nich.
 |---|---|---|
 | `CGameManager::Read_Savegame` | Kroniki (skrypty) `0x42A040`; UNION_ABI.DLL `0x42A27E` | Kroniki (skrypty): jest; UNION_ABI.DLL: brak |
 | `CGameManager::Write_Savegame` | Kroniki (skrypty) `0x42A2D0`; UNION_ABI.DLL `0x42A2D0`; UNION_ABI.DLL `0x42A5CC` | Kroniki (skrypty): jest; UNION_ABI.DLL: część |
+| `oCAIArrow::ReportCollisionToAI` | Kroniki (skrypty) `0x6A1A0A`; UNION_ABI.DLL `0x6A1530`; UNION_ABI.DLL `0x6A1A16` | Kroniki (skrypty): brak; UNION_ABI.DLL: część |
 | `oCAIHuman::ChangeCamModeBySituation` | Kroniki (skrypty) `0x69D415`; UNION_ABI.DLL `0x69CD60` | Kroniki (skrypty): brak; UNION_ABI.DLL: brak |
-| `oCAIHuman::CheckFocusVob` | Kroniki (skrypty) `0x69B947`; UNION_ABI.DLL `0x69B7A0` | Kroniki (skrypty): działa inaczej; UNION_ABI.DLL: brak |
+| `oCAniCtrl_Human::HitCombo` | Kroniki (skrypty) `0x6B0260`; UNION_ABI.DLL `0x6B0260` | Kroniki (skrypty): brak; UNION_ABI.DLL: jest |
 | `oCGame::ChangeLevel` | Kroniki (skrypty) `0x6C7290`; Kroniki (skrypty) `0x6C7ACB`; UNION_ABI.DLL `0x6C752B` | Kroniki (skrypty): jest; UNION_ABI.DLL: brak |
 | `oCGame::ConsoleEvalFunc` | Kroniki (skrypty) `0x6CFDF8`; UNION_ABI.DLL `0x6CE57D`; UNION_ABI.DLL `0x6CE5F6` | Kroniki (skrypty): jest; UNION_ABI.DLL: brak |
-| `oCGame::UpdatePlayerStatus` | Kroniki (skrypty) `0x6C31D6`; Kroniki (skrypty) `0x6C36DB`; UNION_ABI.DLL `0x6C3140` | Kroniki (skrypty): jest; UNION_ABI.DLL: brak |
+| `oCGame::UpdatePlayerStatus` | Kroniki (skrypty) `0x6C316B`; Kroniki (skrypty) `0x6C31D6`; Kroniki (skrypty) `0x6C356C`; UNION_ABI.DLL `0x6C3140` | Kroniki (skrypty): część; UNION_ABI.DLL: brak |
+| `oCInformationManager::OnTradeBegin` | Kroniki (skrypty) `0x662E60`; UNION_ABI.DLL `0x662E60` | Kroniki (skrypty): brak; UNION_ABI.DLL: jest |
+| `oCItem::GetStateEffectFunc` | Kroniki (skrypty) `0x712B8D`; UNION_ABI.DLL `0x712B80` | Kroniki (skrypty): brak; UNION_ABI.DLL: brak |
+| `oCItem::RenderItem` | Kroniki (skrypty) `0x713AC0`; UNION_ABI.DLL `0x713AC0` | Kroniki (skrypty): brak; UNION_ABI.DLL: jest |
+| `oCItemContainer::Draw` | Kroniki (skrypty) `0x707C99`; UNION_ABI.DLL `0x7076B0` | Kroniki (skrypty): brak; UNION_ABI.DLL: brak |
 | `oCItemContainer::DrawItemInfo` | Kroniki (skrypty) `0x706E40`; UNION_ABI.DLL `0x706E40` | Kroniki (skrypty): jest; UNION_ABI.DLL: brak |
 | `oCItemContainer::OpenPassive` | Kroniki (skrypty) `0x7086D0`; UNION_ABI.DLL `0x7086D0` | Kroniki (skrypty): działa inaczej; UNION_ABI.DLL: brak |
-| `oCNpc::CollectFocusVob` | Kroniki (skrypty) `0x733EA4`; Kroniki (skrypty) `0x733EB7`; UNION_ABI.DLL `0x733A10` | Kroniki (skrypty): działa inaczej; UNION_ABI.DLL: brak |
+| `oCNpc::DoDie` | Kroniki (skrypty) `0x736898`; UNION_ABI.DLL `0x736760` | Kroniki (skrypty): brak; UNION_ABI.DLL: jest |
 | `oCNpc::EV_AttackFinish` | Kroniki (skrypty) `0x751AF0`; UNION_ABI.DLL `0x752273` | Kroniki (skrypty): jest; UNION_ABI.DLL: brak |
-| `oCNpc::OpenDeadNpc` | Kroniki (skrypty) `0x762A18`; UNION_ABI.DLL `0x762970` | Kroniki (skrypty): działa inaczej; UNION_ABI.DLL: jest |
+| `oCNpc::OpenDeadNpc` | Kroniki (skrypty) `0x762996`; Kroniki (skrypty) `0x762A18`; UNION_ABI.DLL `0x762970` | Kroniki (skrypty): działa inaczej; UNION_ABI.DLL: jest |
+| `oCNpc::PutInInv` | Kroniki (skrypty) `0x749393`; UNION_ABI.DLL `0x749350` | Kroniki (skrypty): brak; UNION_ABI.DLL: jest |
 | `oCNpcContainer::CreateList` | Kroniki (skrypty) `0x70B6B5`; UNION_ABI.DLL `0x70B570` | Kroniki (skrypty): działa inaczej; UNION_ABI.DLL: brak |
 | `oCNpcInventory::HandleEvent` | Kroniki (skrypty) `0x70F251`; UNION_ABI.DLL `0x70E040`; UNION_ABI.DLL `0x70ED7E` | Kroniki (skrypty): działa inaczej; UNION_ABI.DLL: brak |
 | `oCNpcInventory::Insert` | Kroniki (skrypty) `0x70C8A8`; UNION_ABI.DLL `0x70C730` | Kroniki (skrypty): jest; UNION_ABI.DLL: brak |
 | `oCViewDialogTrade::OnTransferRight` | Kroniki (skrypty) `0x68BBA6`; UNION_ABI.DLL `0x68BB10` | Kroniki (skrypty): brak; UNION_ABI.DLL: nic nie da |
-| `oCGame::HandleEvent` | Kroniki (skrypty) `0x6FD434`; UNION_ABI.DLL `0x6FC170` | Kroniki (skrypty): jest; UNION_ABI.DLL: jest |
 | `oCNpc::ChangeAttribute` | Kroniki (skrypty) `0x72FF60`; UNION_ABI.DLL `0x72FF60` | Kroniki (skrypty): jest; UNION_ABI.DLL: jest |
 | `oCNpc::CreateFallDamage` | Kroniki (skrypty) `0x681DA0`; UNION_ABI.DLL `0x681DA0` | Kroniki (skrypty): jest; UNION_ABI.DLL: jest |
 | `oCNpc::DropUnconscious` | Kroniki (skrypty) `0x735FAB`; UNION_ABI.DLL `0x735EB0` | Kroniki (skrypty): jest; UNION_ABI.DLL: jest |
@@ -45,45 +50,83 @@ Funkcje, w które wpina się więcej niż jeden z nich.
 
 ## Kroniki (skrypty): brakujące haki
 
-### Ekwipunek, przedmioty i handel (2)
+### Obrażenia i walka (3)
 
 | Funkcja | Adres | Skrypt |
 |---|---|---|
+| `oCAniCtrl_Human::HitCombo` | `0x6B0260` | _HOOK_OCNPC_EV_ATTACKFORWARD_HITCOMBO_NPC |
+| `oCAIArrow::ReportCollisionToAI` | `0x6A1A0A` (+0x4DA) | ARROWCOLLISION_HOOK |
+| `oCNpc::DoDie` | `0x736898` (+0x138) | OCNPC__DODIE_HOOK |
+
+### Ekwipunek, przedmioty i handel (12)
+
+| Funkcja | Adres | Skrypt |
+|---|---|---|
+| `oCItem::GetDescription` | `0x7120E0` | OCITEM__GETDESCRIPTION_HOOK |
+| `oCItem::RenderItem` | `0x713AC0` | OCITEM__RENDERITEM_HOOK |
+| `oCNpcInventory::UnpackItemsInCategory` | `0x710A20`, `0x710F4D` (+0x52D), `0x710F6C` (+0x54C) | OCNPCINVENTORY__UNPACKITEMSINCATEGORY_END_HOOK, OCNPCINVENTORY__UNPACKITEMSINCATEGORY_START_HOOK |
+| `oCItem::GetStateEffectFunc` | `0x712B8D` (+0xD) | OCITEM__GETSTATEEFFECTFUNC_HOOK |
+| `oCItem::InitByScript` | `0x711D8F` (+0x1BF) | OCITEM__INITBYSCRIPT_HOOK |
+| `oCItemContainer::Draw` | `0x707C99` (+0x5E9) | OCITEMCONTAINER__DRAW_HOOK |
+| `oCNpc::OpenDeadNpc` | `0x762996` (+0x26) | OCNPC__OPENDEADNPC_HOOK |
+| `oCNpc::PutInInv` | `0x749393` (+0x43) | OCNPC__PUTININV_HOOK |
 | `oCViewDialogTrade::OnTransferLeft` | `0x68B9D0` (+0x190) | TELEMETRY_ONTRADELEFTHOOK |
 | `oCViewDialogTrade::OnTransferRight` | `0x68BBA6` (+0x96) | TELEMETRY_ONTRADERIGHTHOOK |
 
-### Dialogi, dziennik i dokumenty (1)
+### Skrzynie, drzwi i inne moby (2)
 
 | Funkcja | Adres | Skrypt |
 |---|---|---|
+| `oCMobLockable::Interact` | `0x724001` (+0x311) | BREAKLOCKPICKCHANCE_HOOK |
+| `oCMobLockable::Unlock` | `0x724D41` (+0x2D1) | BREAKLOCKPICKCHANCE_HOOK |
+
+### Dialogi, dziennik i dokumenty (4)
+
+| Funkcja | Adres | Skrypt |
+|---|---|---|
+| `oCInformationManager::OnTradeBegin` | `0x662E60` | TRADECOUNTALLGOLD_ONTRADEBEGIN_HOOK |
+| `oCMenu_Log::SetLogTopics` | `0x47BF90` | OCMENU_LOG__SETLOGTOPICS_HOOK |
 | `zCViewDialogChoice::HandleEvent` | `0x68EBA0` | ZCVIEWDIALOGCHOICE__HANDLEEVENT_HOOK |
+| `zCViewDialogChoice::StartSelection` | `0x68EF70` | CRAFTINGVIEW_RESET |
 
-### AI, życie świata i cel (1)
+### AI, życie świata i cel (3)
 
 | Funkcja | Adres | Skrypt |
 |---|---|---|
+| `oCNpc::DoShootArrow` | `0x7446B0` | DOSHOOTARROW_HOOK |
 | `oCAIHuman::ChangeCamModeBySituation` | `0x69D415` (+0x6B5) | CATINV_DELAYMOBCAMERA |
+| `oCNpc::EV_TakeVob` | `0x75355C` (+0x7C) | OCNPC__EV_TAKEVOB_HOOK |
 
-### Zapis, wczytanie i przebieg gry (1)
+### Zapis, wczytanie i przebieg gry (5)
 
 | Funkcja | Adres | Skrypt |
 |---|---|---|
+| `oCGame::SetShowPlayerStatus` | `0x6C2D90` | STATUSBAROVERLAY_SETSHOW |
+| `CGameManager::MenuEnabled` | `0x42AD3C` (+0x24C) | CGAMEMANAGER__MENUENABLED_HOOK |
+| `oCGame::UpdatePlayerStatus` | `0x6C316B` (+0x2B), `0x6C356C` (+0x42C) | PLAYERSTATUSCONDITIONEND_HOOK, PLAYERSTATUSCONDITION_HOOK |
 | `oCSavegameInfo::Archive` | `0x437E55` (+0x4E5) | PATCHSAVEGAMEVERSION_HOOK |
 
-### Print, okna i menu (1)
+### Print, okna i menu (8)
 
 | Funkcja | Adres | Skrypt |
 |---|---|---|
+| `oCMenu_Log::ScreenDone` | `0x47BDE0` | OCMENU_LOG__CLOSE_HOOK |
+| `oCMenu_Log::ScreenInit` | `0x47B9B0` | OCMENU_LOG__SCREENINIT |
+| `zCMenuItem::Hide` | `0x4E03A0` | MENUITEM_HIDE_HOOK |
+| `zCMenuItem::Show` | `0x4E0360` | MENUITEM_SHOW_HOOK |
+| `zCMenuItemList::DrawFront` | `0x4E6550` | ZCMENUITEMLIST__DRAWFRONT_HOOK |
+| `zCMenuItemText::HandleEvent` | `0x4E3340` | ZCMENUITEMTEXT__HANDLEEVENT_HOOK |
 | `zCView::SetTransparency` | `0x7A6060` | INVTRANSPARENCYHACK_HOOK |
+| `zCViewStatusBar::SetValue` | `0x46F860` | STATUSBAROVERLAY_KEEPONTOP |
 
-### Wnętrze starego silnika (2)
+### Wnętrze starego silnika (3)
 
 OpenGothic robi to po swojemu, rzadko warto.
 
 | Funkcja | Adres | Skrypt |
 |---|---|---|
-| `HandleResultString` | `0x4344A3` (+0x15E3) | HANDLERESULTSTRING_MARVINMODE_REPLACEHOOK |
-| `zERROR::SetTarget` | `0x44E056` (+0x106) | ZERROR_SETTARGET_HOOK |
+| `oCLogScreen::Show` | `0x47F3E0` | OCMENU_LOG__SHOW_HOOK |
+| `HandleResultString` | `0x43324C` (+0x38C), `0x4344A3` (+0x15E3) | HANDLERESULTSTRING_GODMODE_REPLACEHOOK, HANDLERESULTSTRING_MARVINMODE_REPLACEHOOK |
 
 ## UNION_ABI.DLL: brakujące haki
 
@@ -289,15 +332,90 @@ OpenGothic robi to po swojemu, rzadko warto.
 
 ## Kroniki (skrypty): brakujące funkcje
 
-### Wnętrze starego silnika (4)
+### Obrażenia i walka (4)
+
+| Funkcja | Adres | Skrypt |
+|---|---|---|
+| `oCAniCtrl_Human::IsInCombo` | `0x6B1430` | OCANICTRL_HUMAN_ISINCOMBO |
+| `oCAniCtrl_Human::SetFightAnis` | `0x6AAA40` | FIXAIMANIMS |
+| `oCNpc::DropUnconscious` | `0x735EB0` | NPC_DROPUNCONSCIOUS |
+| `oCNpc::GetWeaponMode` | `0x738C40` | OCNPC_GETWEAPONMODE |
+
+### Czary i efekty (1)
+
+| Funkcja | Adres | Skrypt |
+|---|---|---|
+| `oCSpell::EndTimedEffect` | `0x486E10` | OCSPELL__ENDTIMEDEFFECT |
+
+### Ekwipunek, przedmioty i handel (1)
+
+| Funkcja | Adres | Skrypt |
+|---|---|---|
+| `zCActiveSnd::RemoveSoundByVobSlot` | `0x4F7440` | STOPALLSOUNDSBYNPCSLOT |
+
+### Dialogi, dziennik i dokumenty (2)
+
+| Funkcja | Adres | Skrypt |
+|---|---|---|
+| `oCDocumentManager::GetNextAvailableID` | `0x65F3B0` | OCDOCUMENTMANAGER__GETNEXTAVAILABLEID |
+| `oCDocumentManager::HandleEvent` | `0x65F450` | OCDOCUMENTMANAGER__HANDLEEVENT |
+
+### AI, życie świata i cel (2)
+
+| Funkcja | Adres | Skrypt |
+|---|---|---|
+| `oCNpc::AddEffect` | `0x759530` | NPC_ADDEFFECT |
+| `oCNpc::RemoveEffect` | `0x7597D0` | NPC_REMOVEEFFECT |
+
+### Zapis, wczytanie i przebieg gry (2)
+
+| Funkcja | Adres | Skrypt |
+|---|---|---|
+| `oCGame::Pause` | `0x6C8AD0` | STARTMENUS |
+| `oCGame::Unpause` | `0x6C8D50` | STARTMENUS |
+
+### Print, okna i menu (23)
+
+| Funkcja | Adres | Skrypt |
+|---|---|---|
+| `zCMenu::Create` | `0x4DABE0` | STARTMENUS |
+| `zCMenu::Release` | `0x4DAB80` | STARTMENUS |
+| `zCMenu::Run` | `0x4DB9A0` | STARTMENUS |
+| `zCMenuItem::GetIsDisabled` | `0x4E1DF0` | ZCMENUITEM__UPDATEFX_REPLACEFUNC |
+| `zCMenuItem::Hide` | `0x4E03A0` | ZCMENUITEM__HIDE |
+| `zCMenuItem::Show` | `0x4E0360` | ZCMENUITEM__SHOW |
+| `zCMenuItem::UpdateSize` | `0x4E1200` | ZCMENUITEM__UPDATEFX_REPLACEFUNC |
+| `zCMenuItemList::DeleteContent` | `0x4E5EC0` | ZCMENUITEMLIST__DELETECONTENT |
+| `zCMenuItemList::DrawFront` | `0x4E6550` | ZCMENUITEMLIST__DRAWFRONT |
+| `zCMenuItemList::Hide` | `0x4E5E80` | ZCMENUITEMLIST__HIDE |
+| `zCMenuItemList::InsertEnd` | `0x4E5F10` | ZCMENUITEMLIST__INSERTEND |
+| `zCMenuItemList::JumpToNextEntry` | `0x4E6C60` | ZCMENUITEMLIST__JUMPTONEXTENTRY |
+| `zCMenuItemList::JumpToPrevEntry` | `0x4E6C80` | ZCMENUITEMLIST__JUMPTOPREVENTRY |
+| `zCMenuItemList::ShowContent` | `0x4E6AB0` | ZCMENUITEMLIST__SHOWCONTENT |
+| `zCMenuItemText::DrawFront` | `0x4E2810` | ZCMENUITEMTEXT__DRAWFRONT |
+| `zCMenuItemText::SetText` | `0x4E34F0` | ZCMENUITEMTEXT_SETTEXT |
+| `zCOption::Parm` | `0x465270` | ZCOPTION__PARM |
+| `zCView::Blit` | `0x7A63C0` | CATINV_DRAWCATEGORY |
+| `zCView::InsertItem` | `0x7ABAD0` | CATINV_DRAWCATEGORY |
+| `zCView::RemoveItem` | `0x7ABD10` | CATINV_DRAWCATEGORY |
+| `zCView::SetAlphaBlendFunc` | `0x7A6070` | CATINV_DRAWCATEGORY |
+| `zCView::SetFont` | `0x7A98F0` | ZCMENUITEM__UPDATEFX_REPLACEFUNC |
+| `zCView::SetTransparency` | `0x7A6060` | CATINV_DRAWCATEGORY |
+
+### Wnętrze starego silnika (9)
 
 OpenGothic robi to po swojemu, rzadko warto.
 
 | Funkcja | Adres | Skrypt |
 |---|---|---|
+| `oCMOB::GetModel` | `0x71BEE0` | OCMOB_GETMODEL |
+| `zCMorphMesh::StartAnimation` | `0x5A2E10` | MORPHMESH_STARTANIMATION |
+| `zCMorphMesh::StopAnimation` | `0x5A2ED0` | MORPHMESH_STOPANIMATION |
 | `zCRenderer::DrawTile` | `0x5D3CF0` | ZCRENDERER_DRAWTILE |
 | `zCRnd_D3D::DrawLine` | `0x64D8E0` | ZRND_D3D_DRAWLINE |
+| `zCSkyControler_Outdoor::SetRainFXWeight` | `0x5EB230` | STARTRAINNOW |
 | `zCVisual::LoadVisual` | `0x606AD0` | ZCVISUAL_LOADVISUAL |
+| `zCVob::GetVisual` | `0x616B20` | ZCVOB_GETVISUAL |
 | `zCVob::SetCollDet` | `0x6D0000` | ZCVOB_SETCOLL |
 
 ## UNION_ABI.DLL: brakujące funkcje

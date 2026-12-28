@@ -13,7 +13,7 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
   za wcześnie, więc pisała, że brakuje prawie wszystkich. Naprawdę gra obsługuje 116 z 319 haków New Balance.
 - **Nowe narzędzie `tools/union/missing.py`**: z logu, pliku DLL albo audytu skryptów robi listę braków z podziałem na tematy, pokazuje miejsca
   wspólne dla New Balance i Kronik i wypisuje szkielet nowego haka (`--skeleton`).
-- Lista: [docs/union/BRAKI.md](docs/union/BRAKI.md).
+- Lista: [docs/union/BRAKI.md](docs/union/BRAKI.md). Kroniki są w niej w wersji 2.0.1.
 
 ### Launcher bez kafelka New Balance, gałąź nazywa się teraz `touch-ui`
 

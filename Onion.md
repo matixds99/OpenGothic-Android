@@ -102,11 +102,12 @@ wiedza o tym, co robi New Balance.
 ### Haki: co jest i co da się zbudować
 
 **Aktualna lista braków: [docs/union/BRAKI.md](docs/union/BRAKI.md).** Robi ją narzędzie z logu gry (Union 0.9.104 lub nowszy pisze w nim wszystkie haki,
-kilka sekund po wczytaniu świata), z pliku DLL albo z audytu skryptów. Kroniki nie mają własnych haków w DLL: podpinają się pod te same adresy
-skryptami (Ikarus i LeGo, `common/game/compatibility`).
+kilka sekund po wczytaniu świata), z pliku DLL albo z audytu skryptów. Kroniki podpinają się pod te same adresy skryptami (Ikarus i LeGo,
+`common/game/compatibility`). Lista jest z Kronik 2.0.1 (`docs/archolos-audit/2026-12-28`). Ta wersja wczytuje też własną `KmLib.dll`, której gra nie
+uruchamia; muzykę z niej zastępuje kod w C++. `tools/ikarus/analyze.py` robi taki spis z `GOTHIC.DAT`.
 
 ```bash
-python3 -I tools/union/missing.py <gothic-api> <folder na wynik> log.txt UNION_ABI.DLL docs/archolos-audit/2026-10-24/addresses.csv
+python3 -I tools/union/missing.py <gothic-api> <folder na wynik> log.txt UNION_ABI.DLL docs/archolos-audit/2026-12-28/addresses.csv
 python3 -I tools/union/missing.py <gothic-api> <folder na wynik> --skeleton oCNpc::EV_Strafe
 ```
 
