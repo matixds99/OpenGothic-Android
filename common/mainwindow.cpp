@@ -2479,6 +2479,21 @@ void MainWindow::setupMobileControls() {
     camera->onRotateMouse(PointF(dy,-dx));
     player.onRotateMouse(-dx,-dy);
     };
+  androidControls.worldTap = [this](float x, float y) {
+    auto camera = Gothic::inst().camera();
+    if(mobileContext()!=Mobile::Mode::Game || camera==nullptr || camera->isCutscene() || Gothic::inst().isPause() || w()<=0 || h()<=0)
+      return;
+    // the ray of the point: a near and a far point of the view-projection
+    auto inv = camera->viewProj();
+    inv.inverse();
+    Tempest::Vec3 a(2.f*x/float(w())-1.f, 2.f*y/float(h())-1.f, 0.f);
+    Tempest::Vec3 b(a.x,a.y,0.5f);
+    inv.project(a);
+    inv.project(b);
+    const auto dir = b-a;
+    if(dir.length()>0.001f)
+      Scripting::game::touchWorld(x*8192.f/float(w()),y*8192.f/float(h()),a,dir/dir.length());
+    };
   androidControls.menuTouch = [this](float x, float y, int phase) {
     if(modMenu.isActive())
       modMenu.mobileTouch(x,y,phase); else

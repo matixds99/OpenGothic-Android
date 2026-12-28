@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.97** (28.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.98** (28.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -103,20 +103,20 @@ wiedza o tym, co robi New Balance.
 
 `UNION_ABI` (New Balance) zmienia silnik w 308 miejscach. 241 z nich to całe funkcje z nazwą, reszta to adresy w środku funkcji. Hak działa,
 gdy gra ma w tym miejscu `Scripting::Place` (most w C++) albo zdarzenie, a `lib/hooks.js` ma go w `CALLS`, z adresem w `lib/sites.js`.
-Stan 0.9.89 dla 241 funkcji z nazwą:
+Stan 0.9.98 dla 241 funkcji z nazwą:
 
 | Grupa | Ile | Co to jest |
 |---|---|---|
-| **Działa** | **111** | wiersze `CALLS` w `lib/hooks.js`, tabela w docs/UNION.md |
+| **Działa** | **112** | wiersze `CALLS` w `lib/hooks.js`, tabela w docs/UNION.md |
 | Działa inaczej | 4 | zasięg ciosu: `SetFightRangeBase`, `SetFightRangeFist`, `SetFightRangeG`, `IsSameHeight` (liczy go `lib/objects.js`) |
 | Nic nie da | 32 | hak tylko woła oryginał, albo gra robi to samo lub nie ma tego wcale (`EV_DrawWeapon1`, `SetModelScale`, `EV_PlaySound`...). Z grupy SI: `CheckRoutines` (kto walczy, kończy walkę przed zmianą zajęcia: gra też tak robi), `IsOverlay` (kolejka gry trzyma kolejność), `oCNpc::OnMessage` (gra sama podnosi leżącego bohatera), `CleanUp`, `InsertInLists`, `GetWaypoint`. Z bohatera, czarów i handlu: `EV_RemoveWeapon2`, `PC_JumpForward`, `InterpolateAim`, `IsSpellActive`, `EV_DamagePerFrame`, `OnTransferRight` |
 | Zostało: SI i życie świata | 1 | `zCEventManager::OnMessage` (postać, która chwilowo nie słucha poleceń): zostawione, przerwana sekwencja zostawiłaby ją zamrożoną |
 | Zostało: bohater | 22 | walka bronią i czarem (`FightMelee`, `MagicMode`...), zbieranie celów (`CollectFocusVob`...), skoki |
-| Zostało: czary | 10 | efekty `oCVisualFX` (start, ruch, koniec) |
+| Zostało: czary | 9 | efekty `oCVisualFX` (start, ruch, koniec) |
 | Zostało: ekwipunek i handel | 11 | `oCNpcInventory`, `oCItemContainer`, opis przedmiotu |
 | Wnętrze starego silnika | 50 | kamera, menu, konsola, dźwięk, fizyka, pliki, mapa: OpenGothic robi to po swojemu, a okna i kamerę ma `mods/union` |
 
-Zostały więc 44 funkcje, które mają sens w grze. Małych już nie ma, to funkcje średnie i duże.
+Zostały więc 43 funkcje, które mają sens w grze. Małych już nie ma, to funkcje średnie i duże.
 
 Trzy haki z grupy „działa” (`BowMode`, `zCRigidBody::SetVelocity`, `oCItem::RenderItem`) ruszają w oryginale modelem i oknami starego silnika. Mod nie
 uruchamia ich kodu, tylko robi to samo w JS (`made` w `lib/hooks.js`: `lib/aimwalk.js`, `lib/sidesteps.js`, `lib/itemsigns.js`), gdy wtyczka je zahaczy.
@@ -162,6 +162,9 @@ Union składa się z silnika (C++, w APK) i moda (JavaScript). Mod jest wbudowan
 | `not supported` | nie wystartowała, pod spodem jest powód |
 | `needs a newer APK` | mod jest nowszy niż APK |
 | `off` | wyłączona przez gracza |
+
+- **Przycisk MIKSTURY**: lista z miksturami, ostrzeniem broni i wskrzeszeniem (tylko to, co jest w skryptach moda).
+- **Błysk**: z runą albo zwojem w ręku dwa szybkie stuknięcia w wolne miejsce ekranu przenoszą tam bohatera.
 
 ## Jak to działa
 
@@ -497,6 +500,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 28.12.2026 | 0.9.98 + APK | czary obszarowe ranią wrogów obok celu (`oCVisualFX::SetCollisionEnabled`, `lib/blasts.js`), wtyczka dostaje efekt i poziom czaru (`pFXHit`, `nSpellLevel`), bez nich czary nie podpalały; przycisk MIKSTURY na siódmym miejscu; Błysk dwoma stuknięciami (`lib/blink.js`, zdarzenie `touch:world`) | czeka na test |
 | 28.12.2026 | 0.9.97 | własne obrażenia postaci (`oCNpc::damage`) w pamięci wtyczek: New Balance dolicza je potworom bez broni drugi raz, tylko niektórym gildiom | czeka na test |
 | 28.12.2026 | 0.9.96 + APK | SnC liczy obrażenia (`oCNpc::GetAttribute` oddaje to, co wtyczka przed chwilą zapisała), przycisk SnC na szóstym miejscu, większe okno statystyk (`lib/statwindow.js`, `views.enlarge`), zakładki dziennika według listy z menu (`touchLogTabLists`) | czeka na test |
 | 28.12.2026 | 0.9.95 + APK | strzał jak w oryginale: pusta lista obrażeń i strzała z obrażeniami łuku (`munitionOf`), siła dla kuszy, pudła przed `oCNpc::OnDamage`; założona broń i plecak mają wagę, obrażenia i typ (`fillBag`), z nich liczą się krwawienie i koszt wytrzymałości. Sprawdzone i dobre: miecze, czary, tiki ognia i krwawienia, `ATR_INTELLECT` | czeka na test |
@@ -672,6 +676,8 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/worn.js` | hełm, trofeum i artefakt bohatera: rzeczy, na które OpenGothic nie ma miejsca |
 | `mods/union/lib/summonedwisp.js` | ognik ze skryptów (`WISP_DETECTOR`), którego w oryginale prowadzi wtyczka |
 | `mods/union/lib/summons.js` | przywołańcy bohatera: odchodzą przy przemianie, zmianie świata i wczytaniu |
+| `mods/union/lib/blasts.js` | kogo omija wybuch czaru bohatera |
+| `mods/union/lib/blink.js` | Błysk: dwa stuknięcia pokazują miejsce, zasady wtyczki |
 | `mods/union/lib/locks.js` | zamknięte skrzynie: akcja naciska klawisz wtyczki dla siły, runy albo wytrychów |
 | `mods/union/lib/rhythm.js` | jak często pracują wtyczki: pełne tempo, gdy coś się dzieje, inaczej połowa |
 | `mods/union/lib/buttons.js` | miejsca przycisków wtyczek na ekranie telefonu |

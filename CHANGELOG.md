@@ -5,6 +5,21 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.98: czary obszarowe, podpalenia, szybkie menu, Błysk
+
+**Potrzebny nowy APK i zip.** Hak czarów obszarowych i podpalenia sprawdzone na prawdziwej wtyczce na komputerze, w grze jeszcze nic.
+
+- **Czary obszarowe** (deszcz ognia, wybuch i inne z efektem `_SPREAD`) ranią też wrogów obok celu, jak w oryginale (hak
+  `oCVisualFX::SetCollisionEnabled`). Wybuch bohatera omija jego towarzyszy, przyzwańców i tych, którzy nie są wrogami.
+- **Podpalenia i inne obrażenia w czasie od czarów**: wtyczka poznaje je po nazwie efektu, a dotąd jej nie dostawała, więc czary nie podpalały.
+  Teraz dostaje nazwę efektu i poziom naładowania (`pFXHit`, `nSpellLevel`).
+- Czar naładowany na wyższy poziom przychodzi do wtyczki z obrażeniami tego poziomu, a nie pierwszego.
+- **Przycisk MIKSTURY** (siódme miejsce, wyłącznik `bButtonQuick`): lista z życiem, maną, wytrzymałością, szybkością, antidotum, ostrzeniem broni
+  i wskrzeszeniem. Naciska klawisze wtyczki, a są na niej tylko te rzeczy, które są w skryptach moda.
+- **Błysk** (runa i zwój): dwa szybkie stuknięcia w wolne miejsce ekranu przenoszą tam bohatera. Zasady wtyczki: do 30 m od kamery, niezbyt
+  stromy grunt, 60 many z runy, 30 ze zwoju. Nowe zdarzenie `touch:world`.
+- Efekt ze skryptów z pustą liczbą (`morph.fov`, `earthquake.eqk`) nie kończy już gry błędem.
+
 ### 0.9.97: własne obrażenia potworów bez broni jak w oryginale
 
 **Wystarczy zip.** Zmierzone na prawdziwej wtyczce New Balance na komputerze, w grze jeszcze nie.

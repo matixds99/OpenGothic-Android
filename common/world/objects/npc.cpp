@@ -126,10 +126,11 @@ static bool aiMessage(Scripting::Place& place, Npc& self, int32_t subtype, Npc* 
   }
 
 /// the damage descriptor of the original, as arguments
-static std::vector<Scripting::Place::Arg> damageArgs(Npc& attacker, const DamageCalculator::Damage& dmg, int32_t spell, bool dontKill, int32_t kinds, const Bullet* b) {
+static std::vector<Scripting::Place::Arg> damageArgs(Npc& attacker, const DamageCalculator::Damage& dmg, int32_t spell, bool dontKill, int32_t kinds, const Bullet* b,
+                                                     const VisualFx* fx, int32_t level) {
   const bool shot = b!=nullptr && !b->isSpell();
   std::vector<Scripting::Place::Arg> a;
-  a.reserve(14);
+  a.reserve(16);
   a.push_back(&attacker);
   for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
     a.push_back(dmg.val[i]);
@@ -138,6 +139,9 @@ static std::vector<Scripting::Place::Arg> damageArgs(Npc& attacker, const Damage
   a.push_back(kinds);
   a.push_back(shot ? Scripting::game::instanceName(attacker.world(),b->itemClass()) : std::string());
   a.push_back(shot ? b->damageBonus() : 0);
+  // the effect of the spell that has met this one, and how far the spell was charged
+  a.push_back(spell!=0 && fx!=nullptr ? std::string(fx->dbgName) : std::string());
+  a.push_back(level);
   return a;
   }
 
@@ -2902,7 +2906,7 @@ void Npc::takeDamage(Npc &other, const Bullet* b) {
     }
   }
 
-void Npc::takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, int32_t splId) {
+void Npc::takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, int32_t splId, int32_t level) {
   if(isDown())
     return;
   // the spells that help or charm are not hits
@@ -2925,8 +2929,12 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, int32_t s
     bMask = owner.script().canNpcCollideWithSpell(*this,&other,splId);
     }
   if(bMask!=COLL_DONOTHING)
-    Effect::onCollide(owner,vfx,position(),this,&other,splId);
+    Effect::onCollide(owner,vfx,position(),this,&other,splId,level);
+  hitFx    = vfx;
+  hitLevel = level;
   takeDamage(other,b,bMask,splId,true);
+  hitFx    = nullptr;
+  hitLevel = 1;
   }
 
 void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32_t splId, bool isSpell, const DamageCalculator::Damage* custom) {
@@ -2945,7 +2953,7 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
     kinds = spl.damage_type;
     for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
       if((kinds&(1<<i))!=0)
-        dmg[i] = spl.damage_per_level;
+        dmg[i] = spl.damage_per_level*hitLevel;
     }
   else if(b!=nullptr) {
     dmg = b->damage();
@@ -2963,7 +2971,7 @@ void Npc::takeDamage(Npc& other, const Bullet* b, const CollideMask bMask, int32
       return;
       }
     }
-  onDamagePlace(*this,damageArgs(other,dmg,splId,dontKill,kinds,b),[&](const std::vector<Scripting::Place::Arg>& a) {
+  onDamagePlace(*this,damageArgs(other,dmg,splId,dontKill,kinds,b,hitFx,hitLevel),[&](const std::vector<Scripting::Place::Arg>& a) {
     // only what a hook has changed: the hit of the game stays as it is without that
     DamageCalculator::Damage given   = dmg;
     bool                     changed = false;
@@ -3005,7 +3013,7 @@ void Npc::implTakeDamage(Npc& other, const Bullet* b, const CollideMask bMask, i
     damageType = spl.damage_type;
     for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
       if((damageType&(1<<i))!=0)
-        dmg[i] = spl.damage_per_level;
+        dmg[i] = spl.damage_per_level*(b==nullptr ? hitLevel : 1);
     }
 
   if(!isSpell || splCat==SpellCategory::SPELL_BAD) {
@@ -3017,7 +3025,7 @@ void Npc::implTakeDamage(Npc& other, const Bullet* b, const CollideMask bMask, i
       return 0;
       };
     if(onDamageScriptPlace.isWrapped())
-      onDamageScriptPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType,b),work); else
+      onDamageScriptPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType,b,hitFx,hitLevel),work); else
       work();
     }
 
@@ -3037,7 +3045,7 @@ void Npc::implTakeDamage(Npc& other, const Bullet* b, const CollideMask bMask, i
   bool hookKeeps = false;
   const bool missed = b!=nullptr && b->hitRoll()>=0 && DamageCalculator::isMiss(*b,b->hitRoll());
   if(onDamageHitPlace.isWrapped() && !missed) {
-    onDamageHitPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType,b),[&](const std::vector<Scripting::Place::Arg>& a) {
+    onDamageHitPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType,b,hitFx,hitLevel),[&](const std::vector<Scripting::Place::Arg>& a) {
       for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
         dmg[i] = Scripting::Place::intOf(a,1+i,dmg[i]);
       hookKeeps = Scripting::Place::intOf(a,1+zenkit::DamageType::NUM+1,int32_t(dontKill))!=0 && !dontKill;
@@ -3081,7 +3089,7 @@ void Npc::implTakeDamage(Npc& other, const Bullet* b, const CollideMask bMask, i
   return 0;
   };
   if(onDamageAnimPlace.isWrapped())
-    onDamageAnimPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType,b),anim); else
+    onDamageAnimPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType,b,hitFx,hitLevel),anim); else
     anim();
 
   if(hitResult.hasHit && (!isSpell || splCat==SpellCategory::SPELL_BAD))
@@ -3111,7 +3119,7 @@ void Npc::implTakeDamage(Npc& other, const Bullet* b, const CollideMask bMask, i
     return 0;
     };
     if(onDamageEventsPlace.isWrapped())
-      onDamageEventsPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType,b),events); else
+      onDamageEventsPlace(*this,damageArgs(other,dmg,splId,dontKill,damageType,b,hitFx,hitLevel),events); else
       events();
     }
   }
@@ -4969,6 +4977,7 @@ void Npc::implCommitSpell() {
 
     auto& b = aimAt.has_value() ? owner.shootSpell(*active,*this,nullptr,&*aimAt) : owner.shootSpell(*active, *this, currentTarget);
     b.setDamage(dmg);
+    b.setSpellLevel(lvl);
     b.setOrigin(this);
     b.setTarget(nullptr);
     visual.setMagicWeaponKey(owner,SpellFxKey::Init);

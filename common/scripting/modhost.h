@@ -290,7 +290,7 @@ class ModHost final {
     std::vector<Mod*> watchersOf(std::string_view name) const;
     /// The buttons of all running mods on the screen of a phone, at most MaxTouchButtons
     std::vector<TouchButton> touchButtons() const;
-    static constexpr size_t  MaxTouchButtons = 6;
+    static constexpr size_t  MaxTouchButtons = 7;
     /// The actions of the game that the running mods hold down (input.hold): a bit for every KeyCodec::Action
     uint32_t heldActions() const;
     /// a mod wants the locked chests and doors in the focus also while the hero has a weapon or a spell in his hands (focus.locks)

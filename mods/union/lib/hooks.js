@@ -205,6 +205,8 @@ const CALLS = [
     { name: "oCAIHuman::BowMode", place: "oCAIHuman::BowMode", made: "aim" },
     { name: "zCRigidBody::SetVelocity", place: "oCAIHuman::PC_Strafe", made: "steps" },
     { name: "oCItem::RenderItem", made: "signs" },
+    // the class of the collision that a hook gives to the effect is the answer (`meets`): 1, everyone whom the particles reach is hit
+    { name: "oCVisualFX::SetCollisionEnabled", place: "oCVisualFX::SetCollisionEnabled", this: "effect", args: ["int:1"], result: "int", meets: true },
     { name: "oCVisualFX::ProcessCollision", place: "oCVisualFX::ProcessCollision", this: "effect", args: ["met:1"], result: "int", deep: true },
     { name: "oCNpc::FocusCheck", place: "oCNpc::FocusCheck", args: ["npc:0", "=130", "=0", "=0", "=0"], result: "bool", question: true, deep: true },
     { name: "oCSpawnManager::DeleteNpc", place: "oCSpawnManager::DeleteNpc", this: "spawnManager", args: ["npc:0"], result: "void", must: true },
@@ -234,6 +236,9 @@ function onlyOwnConditions(npc, item) {
 const FALLS = new Set(["oCNpc::ChangeAttribute", "oCNpc::DropUnconscious", "oCNpc::DoDie"]);
 const REACH = "oCNpc::GetFightRange", FIGHT_RANGE = "oCNpc::SetFightRange";
 const SAVES = new Set(["CGameManager::Write_Savegame", "oCSavegameManager::SetAndWriteSavegame"]);
+
+/// what a spell does around the place of the hit. The original gives such an effect no number of a spell (oCVisualFX::ProcessCollision), only its name
+const isSpread = effect => typeof effect === "string" && effect.includes("_SPREAD");
 
 function createHooks({ made = {}, symbols = null, shots = null, union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, first = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null, falls = null, slots = {} }) {
     const { functions, fields, calls = {}, objects: layouts = {} } = SITES[gothic] || { functions: {}, fields: {} };
@@ -414,10 +419,15 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
                 }
             }
             set(p, C, "pItemWeapon", weapon);
-            first(p, C, "dwFieldsValid", 1 | 2 | (weapon !== 0 ? 8 : 0) | 32 | 64 | 128 | 512);
+            // the effect of the spell (the plugins burn by its name), not in an older APK
+            const effect = args[6 + DAMAGES], level = args[7 + DAMAGES] | 0, spread = isSpread(effect);
+            const fx = spell !== 0 && attacker !== 0 && typeof effect === "string" && effect !== "" && shots !== null && shots.known()
+                ? shots.spellEffect(`${key} damage`, effect, attacker, ptrOf(self), { spell: spread ? 0 : spell, level: Math.max(1, level), kinds, damage: args.slice(1, 1 + DAMAGES).reduce((a, b) => a + b, 0) }) : 0;
+            set(p, C, "pFXHit", fx);
+            first(p, C, "dwFieldsValid", 1 | 2 | (weapon !== 0 ? 8 : 0) | (fx !== 0 ? 16 : 0) | 32 | 64 | 128 | 512);
             if (objects.fight) { if (attacker !== 0) objects.fight(attacker, args[0]); if (isCharacter(self)) objects.fight(ptrOf(self), self); }
             if (!whole && attacker !== 0 && objects.ownDamage) objects.ownDamage(attacker, melee || spell !== 0 || by.weaponState > 1 ? inList : d);
-            set(p, C, "nSpellID", spell); first(p, C, "nSpellLevel", 1); set(p, C, "enuModeDamage", kinds);
+            set(p, C, "nSpellID", spread ? 0 : spell); first(p, C, "nSpellLevel", Math.max(1, level)); set(p, C, "enuModeDamage", kinds);
             const ary = at(p, C, "aryDamage");
             if (ary !== 0) d.forEach((v, i) => union.u32(ary + i * 4, v >>> 0));
             set(p, C, "fDamageTotal", floatBits(d.reduce((a, b) => a + b, 0)));
@@ -513,7 +523,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
             shots.moves(shot.vob);
             return shot.ai;
         }
-        if (kind === "effect") return shots.spellEffect(s.address, String(args[0]), selfPtr, ptrOf(self.target));
+        if (kind === "effect") return shots.spellEffect(s.address, String(args[0]), selfPtr, ptrOf(self.target), { spell: isSpread(args[0]) ? 0 : args[2] | 0, visible: s.meets === true });
         if (kind === "mob") return mobOf(s, args);
         if (kind === "anictrl") return objects.ctrlOf(selfPtr);
         return objects.engineObject ? objects.engineObject(kind) : 0;
@@ -1078,6 +1088,12 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
                 return steps;
             }
             if (s.gives !== undefined) return 1;
+            if (s.meets === true) {
+                const meets = shots.meets(thisPtr);
+                if (meets !== undefined) return meets;
+                if (!call.ran) { call.ran = true; call.result = run(all) >>> 0; }
+                return call.result | 0;
+            }
             if (s.result === "npc") return objects.numberOf(objects.character(r >>> 0));
             if (s.result === "void") return call.ran ? call.result | 0 : 0;
             return s.result === "bool" ? (r !== 0 ? 1 : 0) : r | 0;

@@ -148,6 +148,7 @@ class Controller {
     std::function<void(float,float)>     look;
     std::function<void(float,float,int)> menuTouch;
     std::function<void(float,float)>     menuTap;
+    std::function<void(float,float)>     worldTap;   // a tap on a free place of the game
     std::function<void(float)>           menuScroll;
     std::function<void(int)>             action;
 

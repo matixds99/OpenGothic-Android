@@ -575,7 +575,7 @@ class Npc final {
     bool      doAttack(Anim anim, BodyState bs);
     void      commitSpell();
     void      takeDamage(Npc& other, const Bullet* b);
-    void      takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, int32_t splId);
+    void      takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, int32_t splId, int32_t level = 1);
     bool      isTargetableBySpell(TargetType t) const;
 
     void      emitSoundEffect(std::string_view sound, float range, bool freeSlot);
@@ -797,6 +797,8 @@ class Npc final {
     Npc*                           lastHit          = nullptr;
     char                           lastHitType      = 'A';
     int32_t                        lastHitSpell     = 0;
+    const VisualFx*                hitFx            = nullptr; // the effect of the spell that hits now, for the hooks of the damage
+    int32_t                        hitLevel         = 1;
 
     // spell cast
     CastState                      castLevel        = CS_NoCast;

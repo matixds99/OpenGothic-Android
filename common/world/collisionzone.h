@@ -29,6 +29,8 @@ class CollisionZone final {
 
     Tempest::Vec3 position() const { return pos; }
     void          setPosition(const Tempest::Vec3& p);
+    /// the zone goes as far as the particles have flown: their speed for the time of their life, at most 6 m
+    void          setGrowing(bool g) { grows = g; }
 
     const std::vector<Npc*>& intersections() const { return intersect; }
 
@@ -54,6 +56,7 @@ class CollisionZone final {
     Type              type = T_BBox;
     Tempest::Vec3     pos, size;
     const ParticleFx* pfx = nullptr;
+    bool              grows = false;
 
     std::vector<Npc*> intersect;
   };

@@ -297,11 +297,20 @@ GlobalFx GlobalEffects::addScreenBlend(const std::string* argv, size_t argc) {
   return GlobalFx(scrEff.back());
   }
 
+/// a number of an effect of the scripts; an empty or a wrong text (SPELLFX_BLINK_FOV) is 0 and does not end the game
+static float numberOf(const std::string& text) {
+  try {
+    return std::stof(text);
+    }
+  catch(...) {
+    return 0;
+    }
+  }
+
 GlobalFx GlobalEffects::addMorphFov(const std::string* argv, size_t argc) {
   double val[4] = {0,0,0,0};
-  for(size_t i=0; i<argc && i<4; ++i) {
-    val[i] = std::stof(argv[i]);
-    }
+  for(size_t i=0; i<argc && i<4; ++i)
+    val[i] = numberOf(argv[i]);
   Morph m;
   m.amplitude = float(val[0]);
   m.speed     = float(val[1]);
@@ -318,8 +327,8 @@ GlobalFx GlobalEffects::addEarthQuake(const std::string* argv, size_t argc) {
     return GlobalFx();
 
   Quake q;
-  q.arg0 = std::stof(argv[0]);
-  q.loop = std::stof(argv[1]);
+  q.arg0 = numberOf(argv[0]);
+  q.loop = numberOf(argv[1]);
   q.off  = parseVec3(argv[2]);
 
   q.timeLoop = uint64_t(q.loop * 1000.f);

@@ -91,13 +91,20 @@ function createShots({ union, gothic, objects, makeText, setText = makeText, tex
     const isStill = vob => (u32(vob + FLAGS[gothic]) & PHYSICS) === 0;
 
     /// the effect of a spell in flight or at work: whose it is (the origin and the inflictor), its target and its name
-    function spellEffect(key, name, caster, target) {
+    /// `more`: {spell, level, kinds, damage} what the effect tells of itself; `visible`: it has a picture (a hook asks for it before it gives the class of
+    /// the collision)
+    function spellEffect(key, name, caster, target, more = {}) {
         const V = L.oCVisualFX;
         if (V === undefined || trafo === undefined) return 0;
         const p = object("oCVisualFX", key);
         for (let i = 0; i < 64; i += 4) u32(p + trafo + i, u32(caster + trafo + i));
         u32(p + V.origin, caster); u32(p + V.inflictor, caster); u32(p + V.target, target);
         text(p + V.fxName, name);
+        const s = state(p);
+        s.name = name; s.from = s.inflictor = caster; s.to = target;
+        s.values = { spell: more.spell || 0, level: more.level || 1, kind: more.kinds || 0, damage: more.damage ? bitsOf(more.damage) : 0 };
+        met.delete(p);
+        if (more.visible !== undefined) u32(p + L.zCVob.visual, more.visible ? object("oCVisualFX", "the picture of an effect") : 0);
         return p;
     }
 
@@ -105,6 +112,7 @@ function createShots({ union, gothic, objects, makeText, setText = makeText, tex
     // x, y, z), stop(name), sound(name, x, y, z)} of the game
     // What a newer app has too: length(name) in ms (undefined: it cannot tell, 0: no such sound), everywhere(name) a sound without a place,
     // silence() all the sounds end, zones(on) the music of the zones; and fly(flight) of lib/flights.js
+    const met = new Map();
     const made = new Map(), names = new Map(), sounds = new Map(), soundAt = new Map(), told = new Set();
     let parser = 0, handle = 0;
     const state = self => {
@@ -221,6 +229,9 @@ function createShots({ union, gothic, objects, makeText, setText = makeText, tex
             u32(list + 8, n + all.length);
             return 0;
         });
+        // the class of the collision of an effect: the box of all the particles, or what the thing itself touches
+        const setClass = (site.functions || {})["zCVob::SetCollisionClass"], classes = E.collision;
+        if (setClass !== undefined && classes !== undefined) union.define(setClass[0], { args: setClass[1] }, (self, cls) => { met.set(self, cls === classes.box ? 1 : 0); return 0; });
         const V = {
             Open: nothing, SetOrigin: (self, vob) => { from(self, vob); return 0; }, SetInflictor: (self, vob) => { by(self, vob); return 0; },
             GetOrigin: self => state(self).from, GetTarget: self => state(self).to, GetInflictor: self => state(self).inflictor,
@@ -253,8 +264,12 @@ function createShots({ union, gothic, objects, makeText, setText = makeText, tex
     }
     const bits = new DataView(new ArrayBuffer(4));
     const floatOf = v => { bits.setUint32(0, v >>> 0); return bits.getFloat32(0); };
+    const bitsOf = v => { bits.setFloat32(0, v); return bits.getUint32(0); };
 
-    return { known, arrow, velocity, falls, report, landed, isStill, moves, spellEffect, isParser, symbolOf, define, launch, playEverywhere, clear };
+    /// what the last hook has made of the collision of the effect: 1 the box of the particles, 0 a projectile, undefined: nothing
+    const meets = p => met.get(p);
+
+    return { known, meets, arrow, velocity, falls, report, landed, isStill, moves, spellEffect, isParser, symbolOf, define, launch, playEverywhere, clear };
 }
 
 exports.createShots = createShots;

@@ -105,7 +105,7 @@ enum Setting : int {
 constexpr int CategoryCount = 9;
 constexpr int MaxTabs       = 24;
 constexpr int MaxExtras     = 4;
-constexpr int MaxModButtons = 6;
+constexpr int MaxModButtons = 7;
 
 /// The tabs of the categories and the buttons that a mod has added
 struct InventoryTabs {
@@ -139,7 +139,7 @@ inline float hotbarSlot(float buttons) {
 constexpr const char* HudIds[] = {
   "menu", "character", "speed", "log", "map", "sneak", "walk", "stepleft", "stepright", "stepforward", "stepback",
   "action", "hitleft", "hitright", "block", "jump", "inventory", "target", "spells", "weapon", "quicksave", "human",
-  "mod1", "mod2", "mod3", "mod4", "mod5", "mod6"
+  "mod1", "mod2", "mod3", "mod4", "mod5", "mod6", "mod7"
   };
 constexpr int HudIdCount = int(sizeof(HudIds)/sizeof(HudIds[0]));
 
@@ -200,7 +200,7 @@ struct Button {
   };
 
 struct Event {
-  enum Kind { Down, Up, Look, Text, Tap, Scroll, Special, MenuTouch, Opacity };
+  enum Kind { Down, Up, Look, Text, Tap, Scroll, Special, MenuTouch, Opacity, WorldTap };
 
   Kind     kind = Down;
   Key      key  = Key::Enter;
@@ -305,6 +305,7 @@ class Controls {
       float    grabX = 0, grabY = 0;  // where the finger holds the button, from its center
       float    startX = 0, startY = 0;
       float    x = 0, y = 0;
+      uint64_t downAt   = 0;
       uint64_t repeatAt = 0;
       uint64_t holdAt   = 0;      // the editor of the HUD: when a held button is hidden or shown
       bool     held     = false;  // it has been hidden or shown by holding

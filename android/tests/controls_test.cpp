@@ -1,5 +1,5 @@
 // Host-side test of the touch controls state machine. It has no Android dependencies:
-//   c++ -std=c++17 -I common android/tests/controls_test.cpp common/ui/mobilecontrolsmodel.cpp && ./a.out
+//   c++ -std=c++20 -I common android/tests/controls_test.cpp common/ui/mobilecontrolsmodel.cpp && ./a.out
 #include "ui/mobilecontrolsmodel.h"
 
 #include <cmath>
@@ -967,7 +967,31 @@ void settingsLanguage() {
   CHECK(special(c,Special::Mods).label==std::string("Mody"));
   }
 
+void tapOnTheWorld() {
+  // a short tap on a free place of the game is told, a turn of the camera and a long touch are not
+  Controls c;
+  c.configure(2400,1080,Mode::Game);
+  auto taps = [&](float toX, uint64_t ms) {
+    c.tick(T0);
+    c.down(1,1300,300,T0);
+    if(toX!=1300)
+      c.move(1,toX,300);
+    c.tick(T0+ms);
+    c.up(1,toX,300);
+    int n = 0;
+    for(const auto& e:c.drain())
+      n += e.kind==Event::WorldTap ? 1 : 0;
+    return n;
+    };
+  CHECK(taps(1300,100)==1);
+  CHECK(taps(1500,100)==0);
+  CHECK(taps(1300,800)==0);
+  c.configure(2400,1080,Mode::Menu);
+  CHECK(taps(1300,100)==0);
+  }
+
 int main() {
+  tapOnTheWorld();
   settingsRows();
   sideStepOption();
   hotbarFollowsButtons();

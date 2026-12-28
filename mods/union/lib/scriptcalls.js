@@ -14,6 +14,8 @@ const CALLS = {
     UNION_STAND_UP: ["void", "var C_NPC a", "AI_StandUpQuick(a);", ["AI_STANDUPQUICK"]],
     // a character that hangs in a fight forgets its orders, the loop of its state gives new ones (lib/standoff.js)
     UNION_NEW_ORDERS: ["void", "var C_NPC a", "Npc_ClearAIQueue(a);", ["NPC_CLEARAIQUEUE"]],
+    // the last scroll of the hand is gone (lib/blink.js)
+    UNION_PUT_AWAY: ["void", "var C_NPC a", "AI_RemoveWeapon(a);", ["AI_REMOVEWEAPON"]],
     UNION_SEND_PERC: ["void", "var C_NPC a, var int perc, var C_NPC b, var C_NPC c", "Npc_SendPassivePerc(a, perc, b, c);", ["NPC_SENDPASSIVEPERC"]],
     UNION_SINGLE_PERC: ["void", "var C_NPC a, var C_NPC b, var int perc", "Npc_SendSinglePerc(a, b, perc);", ["NPC_SENDSINGLEPERC"]],
     // a character begins the fight with another one: a human, a monster. Npc_GetTarget puts the target into OTHER for the state

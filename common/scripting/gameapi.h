@@ -2,6 +2,8 @@
 
 #include "modjs.h"
 
+#include <Tempest/Vec>
+
 #include <functional>
 #include <string>
 #include <string_view>
@@ -99,6 +101,8 @@ int64_t npcIndex(World& world, const Npc& npc);
 void        touchButton(size_t index);
 /// a finger on the window of a mod (touch.pointer): 0..8192, phase 0 down, 1 move, 2 up
 void        touchPointer(float x, float y, int phase);
+/// touch:world: a tap on a free place of the game (0..8192), `from` and `dir` are the ray of the camera through it
+void        touchWorld(float x, float y, const Tempest::Vec3& from, const Tempest::Vec3& dir);
 /// What the player looks at in this frame, for the object `focus`
 void        noteFocus(const Focus& f);
 

@@ -44,6 +44,7 @@ function createPointer({ union, display, views, busy = () => false, opened = () 
     const held = key => { const name = NAME_OF.get(key); return name !== undefined && keyboard !== null && keyboard.isDown(name); };
 
     const told = new Set();                             // the keys that the plugins have been told are down, see `state`
+    const answered = new Set();                         // the keys of the buttons on the screen that a plugin has been told since they were pressed
     let combination = null;                             // the keys that a button on the screen presses now
     function isDown(key) {
         // the plugins want every other modifier up, and on the screen walking is Shift and the action is Control
@@ -51,6 +52,7 @@ function createPointer({ union, display, views, busy = () => false, opened = () 
         if (up || !down.has(key) && !held(key)) { if (told.delete(key) && state !== null) state(key, 0); return false; }
         const first = !told.has(key);
         told.add(key);
+        answered.add(key);
         if (state === null) return true;
         if (first) state(key, 1);
         return state(key) !== 0;
@@ -107,12 +109,15 @@ function createPointer({ union, display, views, busy = () => false, opened = () 
         press(keys, event) {
             const key = keys[keys.length - 1];
             combination = keys;
+            answered.delete(key);
             for (const k of keys) { if (told.delete(k) && state !== null) state(k, 0); down.add(k); }
             event(key);
             return told.has(key);
         },
         /// a plugin has asked for the key while it was down
         isAsked: key => told.has(key),
+        /// the same since the last press of a button, also when the key is up again
+        wasAsked: key => answered.has(key),
         isOn: () => on,
         /// a key or a finger is on its way to the plugins, or their window has the mouse
         wants: () => on || down.size > 0 || fresh.size > 0 || toggled.size > 0 || waiting.length > 0 || from !== null || closing > 0,

@@ -30,3 +30,9 @@ test("two buttons for one place: the later one goes to a free one, not to the on
     assert.deepEqual(ids([b("a", 0), b("b", 1), b("c", 2), b("d", 3), b("e", 3)], 5), ["a", "b", "c", "d"]);
     assert.deepEqual(ids([], 5), []);
 });
+
+test("the potions have the seventh place, in a program without it a free one", () => {
+    const all = [b("sprint", 0), b("loot", 4), b("snc", 5), b("quick", 6)];
+    assert.deepEqual(ids(all, 7), ["sprint", null, null, null, "loot", "snc", "quick"]);
+    assert.deepEqual(ids(all, 6), ["sprint", "quick", null, null, "loot", "snc"]);
+});

@@ -13,6 +13,8 @@ using namespace Tempest;
 
 // The place of the original engine (scripting/engineplace.h): whom a spell hits (the name of its effect, the character, the spell)
 static Scripting::Place effectCollidePlace("oCVisualFX::CanThisCollideWith","text,npc,int");
+// whether an effect of a spell hits all the characters that its particles reach (1), or only what it touches itself (0)
+static Scripting::Place effectSpreadPlace("oCVisualFX::SetCollisionEnabled","text,int,int");
 
 Effect::Effect(PfxEmitter&& pfx, std::string_view node)
   :pfx(std::move(pfx)), nodeSlot(node) {
@@ -379,7 +381,7 @@ void Effect::bindAttaches(const Pose& p, const Skeleton& to) {
     pfx.setMesh(meshEmitter,pose);
   }
 
-void Effect::onCollide(World& world, const VisualFx* root, const Vec3& pos, Npc* npc, Npc* other, int32_t splId) {
+void Effect::onCollide(World& world, const VisualFx* root, const Vec3& pos, Npc* npc, Npc* other, int32_t splId, int32_t level) {
   if(root==nullptr)
     return;
 
@@ -398,6 +400,10 @@ void Effect::onCollide(World& world, const VisualFx* root, const Vec3& pos, Npc*
 
   if(vfx!=nullptr) {
     Effect eff(*vfx,world,pos,SpellFxKey::Collide);
+    if(effectSpreadPlace.isWrapped()) {
+      eff.met      = npc;
+      eff.splLevel = level;
+      }
     eff.setSpellId(splId,world);
     eff.setOrigin(other);
     eff.setActive(true);
@@ -440,16 +446,23 @@ void Effect::setupCollision(World& owner) {
     auto n   = origin;
     auto sId = splId;
     auto b   = bullet;
-    pfx.setPhysicsEnable(owner,[vfx,n,sId,b](Npc& npc) {
+    // the original keeps the box of the whole particle effect: who is in it is hit, so the explosion of a spell hurts the ones around
+    const bool spread = effectSpreadPlace.isWrapped() && b==nullptr && n!=nullptr && spellAssigned &&
+                        effectSpreadPlace(*n,{std::string(vfx->dbgName),1,sId},[vfx] { return int32_t(std::string_view(vfx->dbgName).find("_SPREAD")!=std::string_view::npos); })!=0;
+    const Npc*    hit   = met;
+    const int32_t level = splLevel;
+    pfx.setPhysicsEnable(owner,[vfx,n,sId,b,spread,hit,level](Npc& npc) {
       if(b!=nullptr) {
         b->onEffectCollide(npc);
         }
       else if(n!=&npc) {
         auto src = (n!=nullptr ? n : &npc);
+        if(spread && (&npc==hit || npc.world().script().isFriendlyFire(*src,npc)))
+          return;
         if(!canCollide(*src,npc,vfx,sId))
           return;
-        npc.takeDamage(*src,b,vfx,sId);
+        npc.takeDamage(*src,b,vfx,sId,level);
         }
-      });
+      },spread);
     }
   }

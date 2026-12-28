@@ -2,6 +2,8 @@
 
 #include <Tempest/Log>
 
+#include <algorithm>
+
 #include "world/objects/npc.h"
 #include "worldobjects.h"
 #include "world.h"
@@ -26,7 +28,7 @@ CollisionZone::CollisionZone(World& w, const Tempest::Vec3& pos, const Tempest::
 
 CollisionZone::CollisionZone(CollisionZone&& other)
   : owner(other.owner), cb(std::move(other.cb)), time0(other.time0), type(other.type), pos(other.pos), size(other.size),
-    pfx(other.pfx), intersect(std::move(other.intersect)) {
+    pfx(other.pfx), grows(other.grows), intersect(std::move(other.intersect)) {
   other.owner = nullptr;
   if(owner!=nullptr) {
     owner->enableCollizionZone (*this);
@@ -47,6 +49,7 @@ CollisionZone& CollisionZone::operator =(CollisionZone&& other) {
   std::swap(pos,       other.pos);
   std::swap(size,      other.size);
   std::swap(pfx,       other.pfx);
+  std::swap(grows,     other.grows);
   std::swap(intersect, other.intersect);
 
   if(other.owner!=nullptr)
@@ -169,6 +172,10 @@ void CollisionZone::tick(uint64_t /*dt*/) {
   if(pfx!=nullptr) {
     auto dim = pfx->shpDim*pfx->shpScale(owner->tickCount()-time0);
     size = dim;
+    if(grows) {
+      const float way = pfx->velAvg*std::min(float(owner->tickCount()-time0),pfx->lspPartAvg);
+      size += Tempest::Vec3(std::clamp(way,0.f,600.f));
+      }
     }
   /*
   if(intersect.size()==0) {

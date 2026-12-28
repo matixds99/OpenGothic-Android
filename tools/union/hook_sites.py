@@ -55,6 +55,8 @@ SITES = {
     "zCVob::RemoveVobFromWorld": "", "zCVob::RotateWorld": "", "zCVob::SetVisual": "(class zCVisual *)", "zCVob::SetVisual#text": "zSTRING", "zCWorld::TraceRayNearestHit": "zCArray", "zCWorld::TraceRayNearestHit#vob": "&,class zCVob *",
     # 0.9.84: the aim with the bow, the acrobatic roll, the signs of the items, a spell that has met a character, the focus of the hero
     "oCAIHuman::BowMode": "", "zCRigidBody::SetVelocity": "", "oCItem::RenderItem": "(class zCWorld *", "oCVisualFX::ProcessCollision": "", "oCNpc::FocusCheck": "",
+    # 0.9.98: whom the particles of a spell hit: the class that the hook of a plugin gives to the effect (lib/shots.js)
+    "oCVisualFX::SetCollisionEnabled": "", "zCVob::SetCollisionClass": "",
     # 0.9.73: a boss that goes to another place at once looks for room there
     "oCVob::SearchNpcPosition": "",
 }
@@ -70,7 +72,7 @@ OBJECTS = {
     "oCMsgMagic": "what level manaInvested target activeSpell", "oCMsgConversation": "text name target ani",
     "oCMsgMovement": "targetName targetVob targetMode ani", "oCMsgState": "function", "oCMsgManipulate": "name slot targetVob flag",
     "oCSpell": "effect manaTimer spellInitDone spellEnergy manaInvestTime isMultiEffect spellCaster spellCasterNpc spellTarget spellTargetNpc saveNpc manaInvested spellLevel spellStatus spellID spellEnabled",
-    "oSDamageDescriptor": "dwFieldsValid pVobAttacker pNpcAttacker pItemWeapon nSpellID nSpellLevel enuModeDamage enuModeWeapon aryDamage fDamageTotal fDamageMultiplier strVisualFX fTimeDuration fTimeInterval fDamagePerInterval bDamageDontKill fDamageReal fDamageEffective",
+    "oSDamageDescriptor": "dwFieldsValid pVobAttacker pNpcAttacker pFXHit pItemWeapon nSpellID nSpellLevel enuModeDamage enuModeWeapon aryDamage fDamageTotal fDamageMultiplier strVisualFX fTimeDuration fTimeInterval fDamagePerInterval bDamageDontKill fDamageReal fDamageEffective",
     "oCInfo": "name pd told instance listChoices", "Tpd": "npc nr important description trade permanent", "oCInfoChoice": "Text Function",
     "oCTriggerChangeLevel": "levelName startVob", "oCSavegameInfo": "m_SlotNr m_Name m_WorldName",
     # a mob (lib/hooks.js `this: "mob"`): the name of the object, the focus name, the fields of oCMobInter and of the locks
@@ -250,7 +252,11 @@ def main():
         text.append(f"        fxParser: 0x{parser:X},")
         # who is in a box of the world, and the room in the list for them (zCArray<zCVob*>::AllocDelta)
         near, room = (next(a for a, s in sigs if n in s) for n in ("zCBspBase::CollectVobsInBBox3D(", "zCArray<class zCVob *>::AllocDelta("))
-        text.append(f"        inBox: 0x{near:X}, room: 0x{room:X}")
+        text.append(f"        inBox: 0x{near:X}, room: 0x{room:X},")
+        # the classes of a collision: who is in the box of the effect, or only what the thing itself hits
+        names = open(os.path.join(here, "Names.txt"), encoding="latin1").read()
+        box, shot = (int(m.group(1), 16) if m else 0 for m in (re.search(r"0x([0-9A-Fa-f]{8}) .*" + n + "::s_oCollObjClass", names) for n in ("zCCollObjectBoxPassThrough", "zCCollObjectProjectile")))
+        text.append(f"        collision: {{ box: 0x{box:X}, projectile: 0x{shot:X} }}")
         text.append("    },")
         text.append("    files: {")
         made = []

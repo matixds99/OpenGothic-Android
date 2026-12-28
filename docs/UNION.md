@@ -48,9 +48,11 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/xpbar.js` | the bar of `Union_XP_Bar`, with its place on the screen of a phone |
 | `mods/union/lib/wisp.js` | the wisp of `Union_Ognik`, made of the effects and the items of OpenGothic with the numbers of the plugin |
 | `mods/union/lib/summons.js` | the summoned creatures of the hero (`aivar[91]` is `RX_SUMMON_ID`) go when he becomes a creature, in another world and after a savegame is loaded, with the rules of New Balance |
+| `mods/union/lib/blasts.js` | whom the blast of a spell of the hero does not hit |
+| `mods/union/lib/blink.js` | the Blink (`ITRU_BLINK`, `ITSC_BLINK`): two quick taps on the world show the place, the rules are the ones of the plugin, which has the mouse for it |
 | `mods/union/lib/locks.js` | the action at a locked chest (the place `oCMobLockable::Interact`) presses the key of the plugin for what the hero holds: `KEY_BREAKCHEST_STR` with a weapon or the rune, `KEY_BREAKCHEST_DEX` with empty hands; `focus.locks` puts the chest into the focus of a fight |
 | `mods/union/lib/rhythm.js` | how often the plugins have their frame: about 60 times in a second while something happens (a fight, a window or a key of a plugin, things that fly, a picture that changes, the start of a world), about 30 without it. `[Union] bSavePower=0`: always the full pace |
-| `mods/union/lib/buttons.js` | the places of the buttons of the plugins on the screen of a phone: the first that wants a place has it, the fifth one is only for the loot, the sixth for SnC |
+| `mods/union/lib/buttons.js` | the places of the buttons of the plugins on the screen of a phone: the first that wants a place has it, the fifth one is only for the loot, the sixth for SnC, the seventh for the potions |
 | `mods/union/lib/statwindow.js` | the page *Okno statystyk* among the categories of `lib/gamesettings.js`: the window of the statistics (`ASTMENU.TGA`) as high as the screen, larger letters (`[Union] bStatsFullHeight`, `iStatsLetters`). `lib/views.js` enlarges it while it draws (`enlarge`), the plugin does not know of it |
 | `mods/union/lib/inventorysize.js` | the page *Rozmiar ekwipunku* (size of the inventory on a touch screen) among the categories of `lib/gamesettings.js`, or a page of its own in a game without them: columns, rows, slots, description, texts (`[Union] iInventoryColumns`, `iInventoryRows`, `iInventorySlot`, `iInventoryInfoWidth`, `iInventoryInfoHeight`, `iInventoryText`) |
 | `mods/union/lib/tools.js` | the rules of `zUtilities`, OpenGothic draws it (`hud`, `screen.draw`) |
@@ -143,6 +145,7 @@ in the program and leave the function as it is, `Hook_CallPatch`, see `lib/calls
 | `oCAIArrow::SetupAIVob` | an arrow or a bolt is shot (`World::shootBullet`). `this` has the item with its matrix and its body: a hook may change the velocity and take the gravity off (New Balance: some bosses shoot straight and faster). It aims at the middle of the target |
 | `oCAIArrow::CanThisCollideWith` | an arrow in flight meets a character: a no lets it fly on. New Balance: the shots of some characters hit only their own target |
 | `oCAIArrow::ReportCollisionToAI` | an arrow has hit the world or a character. When the hook takes the physics from the item, the game stops the arrow and does no hit of its own (New Balance: the explosive bolts and arrows) |
+| `oCVisualFX::SetCollisionEnabled` | an effect of a spell begins to collide. The class that the hook gives to it (`zCVob::SetCollisionClass`) is the answer: the box of the particles (everyone whom they reach is hit) or a projectile; without a class it is the original, where `_SPREAD` is the box. The zone in the game grows with the particles, up to 6 m. The one who has been hit already is left out, and for the hero everyone who is no enemy (`lib/blasts.js`) |
 | `oCVisualFX::CanThisCollideWith` | a spell meets a character. `this` has the caster, the target and the name of the effect. New Balance: a spell does not hurt the ones of the same side, `_SPREAD` does |
 | `oCSpawnManager::SummonNpc` | a creature is summoned (`Wld_SpawnNpcRange`): it is there after the original |
 | `oCNpc::FindNextFightAction` | the next move of a character in a fight (`FightAlgo::fetchInstructions`), not for the hero: the hooks may give another one, the numbers are the ones of `C_FightAI` |
@@ -189,11 +192,12 @@ A tap while it runs is one more after it. The weapon put away, a window, a menu 
 | sprint | the scripts have `B_HOTKEY_SPRINT` | presses `KEY_SPRINT`; lit while `SPRINT_ACTIVE` is 1. When no plugin asks for the key in `HandleEvent`, it calls `B_HOTKEY_SPRINT` |
 | summons | a living creature with aivar 91 = `RX_SUMMON_ID` is within 60 m | a list: `KEY_ATTACK_SUMMONS`, `KEY_SUMMON_CHANGEMOD`, `KEY_SUMMON_TELEPORT`, `KEY_RESET_SUMMONS`. The plugin keeps its own list of the creatures, and not every creature of this engine is in it: what has not happened after 300 ms is done by the module |
 | SnC | `RX_FMODE` of the scripts is not 0 (the hero grows from the damage that he does) | presses `KEY_SHOW_SNC` (`LSHIFT + Z`), the window of the plugin |
+| potions | the scripts have `B_HOTKEY_HEALTH_POTION_01` or a function of the panel of the plugin | a list: `KEY_USE_FAST_HEALTH_POTION`, `_MANA_`, `_STAMINA_`, `_SPEED_`, `_ANTIDOTE_`, `KEY_USE_SHARP`, `KEY_USE_RESSURECTION`. When nobody asks for the key, `RX_QUICKPANEL_WEAPONSHARP`, `RX_QUICKPANEL_RESSURECT` or the key of the game (`PLAYER_HOTKEY_LAME_HEAL`, `_POTION`) does it |
 | arrows, bolts | the hero wears a bow or a crossbow and the scripts have `EQUIPARROW`, `EQUIPBOLT` | a list of the kinds with their numbers, calls the function of the scripts |
 
 `pointer.press(keys, event)` holds the keys down until the next frame of the plugins is over, with every other modifier up; the hooks of `HandleEvent`
 get the key first. A key that a plugin has used (it clears the byte of the key itself) is up until the next press. Another key: `KEY_SPRINT` and the
-others in `[KEYS]` of `Gothic.ini`; a button is turned off by `bButtonSprint`, `bButtonSummons`, `bButtonAmmo`, `bButtonCombo`, `bButtonSnc` = 0 in `[Union]` or in the page of
+others in `[KEYS]` of `Gothic.ini`; a button is turned off by `bButtonSprint`, `bButtonSummons`, `bButtonAmmo`, `bButtonCombo`, `bButtonSnc`, `bButtonQuick` = 0 in `[Union]` or in the page of
 `UNION_ABI.DLL`. The log has `[button]` lines.
 
 ### A window that is used with the arrows

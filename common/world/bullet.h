@@ -53,6 +53,9 @@ class Bullet final : public DynamicWorld::BulletCallback {
     // the part of every damage of a shot that is an attribute of the shooter and not of the bow (the hooks of the damage)
     int32_t  damageBonus() const { return bonus; }
     void     setDamageBonus(int32_t v) { bonus=v; }
+    // how far the spell was charged, from 1
+    int32_t  spellLevel() const { return level; }
+    void     setSpellLevel(int32_t v) { level=v; }
 
     float    critChance() const { return critCh; }
     void     setCritChance(float v) { critCh=v; }
@@ -85,6 +88,7 @@ class Bullet final : public DynamicWorld::BulletCallback {
     float                     hitCh      = 1.f;
     float                     critCh     = 0.f;
     int32_t                   bonus      = 0;
+    int32_t                   level      = 1;
     mutable int32_t           roll       = -1;
 
     MeshObjects::Mesh         view;

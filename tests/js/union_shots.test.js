@@ -114,6 +114,7 @@ function game(work, hooked = NAMES, more = {}) {
     const shot = createShots({ union: m.union, gothic: "G2", objects, makeText: m.makeText, textOf: m.textOf, log() { } });
     const hooks = createHooks({ union: m.union, gothic: "G2", objects, shots: shot, views: { hasWindow: () => false }, makeText: m.makeText, setText: m.makeText, textOf: m.textOf, answers: new Map(),
         watch: () => true, wrap: (name, fn) => { places.set(name, fn); return true; }, guarded: (place, value, fn) => fn(), log: t => log.push(t) });
+    if (more.effects) shot.define();
     hooks.define(); hooks.refresh();
     return { ...m, hooks, log, calls, asked, npcObject, ask: (name, self, args, original) => places.get(name)(self, args, original) };
 }
@@ -227,4 +228,30 @@ test("a plugin puts a rune on in the spell book of the engine and marks it: the 
     assert.equal(equip(), 1, "taken off");
     does = "original"; assert.equal(equip(), 1, "the hook has asked the game itself");
     does = "nothing"; assert.equal(equip(), 0, "the plugin does not allow it");
+});
+
+test("SetCollisionEnabled: the class of the collision that the hook gives is the answer, without one the game or the original", () => {
+    const NAME = "oCVisualFX::SetCollisionEnabled", { box, projectile } = G2.effects.collision, setClass = G2.functions["zCVob::SetCollisionClass"][0], typeOf = G2.effects.oCVisualFX && 0x48A180;
+    const h = hero(), seen = [];
+    const ask = (work, fx = "FX_SPREAD", own = 7) => { let ran = 0; const g = game(work, [NAME], { effects: true }); return [g.ask(NAME, h, [fx, 1, 24], () => { ++ran; return own; }), ran]; };
+    const giving = cls => (n, p, a, { union }) => { seen.push([a[0], union.u32(p + L.zCVob.visual) !== 0, typeOf ? union.answers.get(typeOf)(p) : null]); union.answers.get(setClass)(p, cls); return 0; };
+    assert.deepEqual(ask(giving(box)), [1, 0]);
+    assert.deepEqual(ask(giving(projectile)), [0, 0]);
+    ask(giving(box), "FX_BALL");
+    assert.deepEqual(seen.map(s => s.slice(0, 2)), [[1, true], [1, true], [1, true]], "it is on, and the effect has a picture");
+    if (typeOf) assert.deepEqual(seen.map(s => s[2]), [0, 0, 24], "a blast has no number of a spell, as in the original");
+    assert.deepEqual(ask((n, p, a, { original }) => original()), [7, 1], "the hook leaves it to the original");
+    assert.deepEqual(ask(() => 0), [7, 1], "the hook has not said anything");
+});
+
+test("the hit of a spell: its effect and its level for the hooks, in an older program nothing new", () => {
+    const D = L.oSDamageDescriptor, h = hero(), seen = [];
+    const g = game((n, p, a, { union, textOf }) => {
+        const fx = union.u32(a[0] + D.pFXHit);
+        seen.push([fx !== 0 && textOf(fx + L.oCVisualFX.fxName), union.u32(a[0] + D.nSpellID), union.u32(a[0] + D.nSpellLevel), (union.u32(a[0] + D.dwFieldsValid) & 16) !== 0]);
+        return 0;
+    });
+    const hit = (spell, ...more) => g.ask("oCNpc::OnDamage_Hit", wolf(), [h, 0, 0, 0, 90, 0, 0, 0, 0, spell, 0, 8, ...more], () => 0);
+    hit(24, 0, "", "FX_BALL", 3); hit(24, 0, "", "FX_BALL_SPREAD", 2); hit(24); hit(0, 0, "", "", 1);
+    assert.deepEqual(seen, [["FX_BALL", 24, 3, true], ["FX_BALL_SPREAD", 0, 2, true], [false, 24, 1, false], [false, 0, 1, false]]);
 });

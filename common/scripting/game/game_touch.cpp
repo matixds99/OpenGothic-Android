@@ -101,6 +101,19 @@ void game::touchPointer(float x, float y, int phase) {
     },[](JSContext*, JSValueConst) {});
   }
 
+void game::touchWorld(float x, float y, const Tempest::Vec3& from, const Tempest::Vec3& dir) {
+  auto& host = ModHost::inst();
+  if(!host.hasHandlers("touch:world"))
+    return;
+  host.filter("touch:world",[&](JSContext* ctx) {
+    JSValue o = JS_NewObject(ctx);
+    const std::pair<const char*,float> all[] = {{"x",x},{"y",y},{"fromX",from.x},{"fromY",from.y},{"fromZ",from.z},{"dirX",dir.x},{"dirY",dir.y},{"dirZ",dir.z}};
+    for(auto& i:all)
+      JS_SetPropertyStr(ctx,o,i.first,JS_NewFloat64(ctx,double(i.second)));
+    return o;
+    },[](JSContext*, JSValueConst) {});
+  }
+
 /// touch: the controls of the touch interface (Android). On a computer the calls do nothing.
 void game::installTouch(JSContext* ctx) {
   JSValue global = JS_GetGlobalObject(ctx);

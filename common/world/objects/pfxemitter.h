@@ -38,7 +38,7 @@ class PfxEmitter {
 
     void     setTarget(const Npc* tg);
 
-    void     setPhysicsEnable (World& physic, std::function<void(Npc& npc)> cb);
+    void     setPhysicsEnable (World& physic, std::function<void(Npc& npc)> cb, bool grows = false);   // grows: the zone goes on with the particles
     void     setPhysicsDisable();
 
     uint64_t effectPrefferedTime() const;

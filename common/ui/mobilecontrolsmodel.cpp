@@ -615,8 +615,8 @@ void Controls::buildGame(const Anchor&) {
   // The buttons of mods, around the jump and the action. They are the last ones: they come and go with what the player looks at,
   // and the places of the other buttons in the list must not change under the fingers, see modButtons
   if(!dead || editing) {
-    static const float at[MaxModButtons][2] = {{134,308},{198,304},{72,330},{236,352},{172,357},{372,296}};
-    static const char* ids[MaxModButtons]   = {"mod1","mod2","mod3","mod4","mod5","mod6"};
+    static const float at[MaxModButtons][2] = {{134,308},{198,304},{72,330},{236,352},{172,357},{372,296},{364,352}};
+    static const char* ids[MaxModButtons]   = {"mod1","mod2","mod3","mod4","mod5","mod6","mod7"};
     for(size_t i=0; i<modLabels.size(); ++i)
       if(!modLabels[i].empty() || editing)
         icon(ids[i],right(at[i][0]),bottom(at[i][1]),52,modLabels[i].c_str(),Key::Enter,false,Special::FirstModButton+int(i));
@@ -722,6 +722,7 @@ void Controls::down(int id, float x, float y, uint64_t now) {
     }
 
   Finger f;
+  f.downAt = now;
   f.startX = f.x = x;
   f.startY = f.y = y;
   for(size_t i=layout.size(); i-->0;) {
@@ -980,6 +981,13 @@ void Controls::up(int id, float x, float y) {
        std::hypot(x-f.startX,y-f.startY)>slop)
       return;
     activate(button);
+    return;
+    }
+
+  // a short tap on a free place of the game: the joystick or the camera has not been used, a mod may take it (touch:world)
+  if(current==Mode::Game && (f.camera || f.joystick) && !keyboard && !settingsOpen && !f.cancelled &&
+     std::hypot(x-f.startX,y-f.startY)<=slop && lastTick>=f.downAt && lastTick-f.downAt<=350) {
+    events.push_back({Event::WorldTap,Key::Enter,x,y});
     return;
     }
 

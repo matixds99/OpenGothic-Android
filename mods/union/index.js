@@ -31,6 +31,8 @@ const { createPlaces, PLAIN } = require("./lib/places.js");
 const { createWorn } = require("./lib/worn.js");
 const { createSummonedWisp } = require("./lib/summonedwisp.js");
 const { createSummons, summonScript } = require("./lib/summons.js");
+const { createBlasts } = require("./lib/blasts.js");
+const { createBlink } = require("./lib/blink.js");
 const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
 const { followJournal } = require("./lib/journal.js");
@@ -477,7 +479,7 @@ events.on("world:change", () => statusBars.newGame());
 const statWindow = createStatWindow({ value: settingOf, set: values => { for (const [key, v] of Object.entries(values)) setSetting(`UNION.${key}`, v); } });
 
 /// the buttons for the keys of the plugins (lib/hotkeys.js); the player may turn each of them off
-const HOTKEYS = "KEYS", HOTKEY_SETTINGS = { sprint: "bButtonSprint", summons: "bButtonSummons", ammo: "bButtonAmmo", combo: "bButtonCombo", snc: "bButtonSnc" };
+const HOTKEYS = "KEYS", HOTKEY_SETTINGS = { sprint: "bButtonSprint", summons: "bButtonSummons", ammo: "bButtonAmmo", combo: "bButtonCombo", snc: "bButtonSnc", quick: "bButtonQuick" };
 const wantedKeys = new Map();           // the search goes through all the settings of the plugins: once, until one of them changes
 const hotkeyWanted = name => {
     if (!wantedKeys.has(name)) { const v = settingOf("Union", HOTKEY_SETTINGS[name]); wantedKeys.set(name, v === null || v === undefined || Number(v) !== 0); }
@@ -486,7 +488,7 @@ const hotkeyWanted = name => {
 const number = name => { const s = typeof world === "undefined" ? null : world.symbol(name); return s === null || s === undefined || s.value === undefined ? null : s.value; };
 const hotkeys = typeof touch === "undefined" || !touch.buttons ? null : createHotkeys({
     setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key),
-    press: keys => runtime.pointer.press(keys, key => runtime.hooks.key(key)),
+    press: keys => runtime.pointer.press(keys, key => runtime.hooks.key(key)), wasAsked: key => runtime.pointer.wasAsked(key),
     call: (name, ...args) => { try { return scriptsOf().call(name, ...args); } catch (e) { console.warn(`${name}: ${e.message}`); return undefined; } },
     has: name => scriptsOf().symbol(name) !== null,
     variable: number, hero, around: radius => typeof npcs === "undefined" ? [] : npcs.nearby(radius),
@@ -515,8 +517,8 @@ const windows = createWindows({
 events.on("world:change", () => { windows.newGame(); if (locks !== null) locks.newGame(); });
 /// their switches are with the plugin that has the keys
 const HOTKEY_LABELS = {
-    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"], snc: ["Przycisk: SnC", "rozwój za zadane obrażenia, jest tylko w tym trybie gry"] },
-    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], summons: ["Button: summons", "commands for the summoned creatures"], ammo: ["Button: arrows and bolts", "choose the kind"], combo: ["Button: combo", "one tap: a step to the left and a blow, with a weapon in the hand"], snc: ["Button: SnC", "growth from the damage you do, only in this mode of the game"] }
+    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"], snc: ["Przycisk: SnC", "rozwój za zadane obrażenia, jest tylko w tym trybie gry"], quick: ["Przycisk: mikstury", "mikstury, ostrzenie broni i wskrzeszenie w jednej liście"] },
+    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], summons: ["Button: summons", "commands for the summoned creatures"], ammo: ["Button: arrows and bolts", "choose the kind"], combo: ["Button: combo", "one tap: a step to the left and a blow, with a weapon in the hand"], snc: ["Button: SnC", "growth from the damage you do, only in this mode of the game"], quick: ["Button: potions", "potions, the whetstone and the raising of a creature in one list"] }
 };
 const hotkeyRows = name => hotkeys === null || name.toUpperCase() !== "UNION_ABI.DLL" ? [] : Object.entries(HOTKEY_LABELS[language] || HOTKEY_LABELS.en).map(([id, [label, hint]]) => (
     { id: `hotkey ${id}`, type: "switch", label, hint, value: hotkeyWanted(id), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }));
@@ -572,6 +574,13 @@ const wornFocus = typeof focus === "undefined" ? null : worn === null ? focus : 
 /// the creatures that the hero has summoned (lib/summons.js)
 const summons = typeof npcs === "undefined" || typeof scripts === "undefined" ? null : createSummons({
     around: radius => npcs.nearby(radius), variable: number, hero, humans: firstCreature, forget: pet => { try { if (scripts.symbol("UNION_NO_SUMMONS") !== null) scriptsOf().call("UNION_NO_SUMMONS", pet); } catch (e) { console.warn(`UNION_NO_SUMMONS: ${e.message}`); } }, log: t => console.log(t) });
+/// the Blink: two quick taps show the place (lib/blink.js); an older program does not tell the taps
+const blink = typeof world === "undefined" || typeof world.ray !== "function" || typeof scripts === "undefined" ? null : createBlink({
+    hero, ray: (...a) => world.ray(...a), effect: (...a) => typeof effects !== "undefined" && typeof effects.visual === "function" && effects.visual(...a), variable: number,
+    call: createScriptCalls({ scripts, log: t => console.warn(t) }), say: t => screen.print(t), language: () => language, log: t => console.log(t) });
+if (blink !== null) events.on("touch:world", e => { if (runtime !== null && inWorld !== "") blink.tap(e); });
+/// the blast of a spell of the hero hits only his enemies (lib/blasts.js); before the hooks, which may answer without the game
+if (typeof scripts !== "undefined") atPlace.first("oCVisualFX::CanThisCollideWith", createBlasts({ partyMember: GothicJS.game === "G1" ? 36 : 15, summonId: () => number("RX_SUMMON_ID") }));
 /// the wisp of the scripts, which a plugin leads (lib/summonedwisp.js)
 const summonedWisp = typeof npcs === "undefined" || typeof items === "undefined" || typeof scripts === "undefined" ? null : createSummonedWisp({
     game: { items, npcs }, hero, variable: number, humans: firstCreature, exists: name => scripts.symbol(name) !== null, say: t => screen.print(t), language: () => language, fetch: fetched, log: t => console.log(t) });

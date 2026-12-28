@@ -143,6 +143,8 @@ exports.G2 = {
         "oCItem::RenderItem": [0x713AC0, 3, "(zCWorld *,zCViewBase *,float)"],
         "oCVisualFX::ProcessCollision": [0x4958D0, 1, "(zSVisualFXColl &)"],
         "oCNpc::FocusCheck": [0x7331C0, 5, "(zCVob const *,int,int,float,float &)"],
+        "oCVisualFX::SetCollisionEnabled": [0x48D330, 1, "(int)"],
+        "zCVob::SetCollisionClass": [0x61E610, 1, "(zCCollisionObjectDef *)"],
         "oCVob::SearchNpcPosition": [0x77C860, 1, "(zVEC3 &)"],
     },
     // a CALL of the function in the program: a plugin may change the calls and not the begin of the function
@@ -160,7 +162,7 @@ exports.G2 = {
         oCMsgState: { vtable: 0x83DD2C, size: 0x70, function: 0x44 },
         oCMsgManipulate: { vtable: 0x83DD9C, size: 0x78, name: 0x44, slot: 0x58, targetVob: 0x6C, flag: 0x70 },
         oCSpell: { vtable: 0x830260, size: 0xB0, effect: 0x28, manaTimer: 0x44, spellInitDone: 0x60, spellEnergy: 0x7C, manaInvestTime: 0x80, isMultiEffect: 0x98, spellCaster: 0x30, spellCasterNpc: 0x34, spellTarget: 0x38, spellTargetNpc: 0x3C, saveNpc: 0x40, manaInvested: 0x48, spellLevel: 0x4C, spellStatus: 0x50, spellID: 0x54, spellEnabled: 0x5C },
-        oSDamageDescriptor: { vtable: 0x0, size: 0xD4, dwFieldsValid: 0x0, pVobAttacker: 0x4, pNpcAttacker: 0x8, pItemWeapon: 0x14, nSpellID: 0x18, nSpellLevel: 0x20, enuModeDamage: 0x24, enuModeWeapon: 0x28, aryDamage: 0x2C, fDamageTotal: 0x4C, fDamageMultiplier: 0x50, strVisualFX: 0x6C, fTimeDuration: 0x80, fTimeInterval: 0x84, fDamagePerInterval: 0x88, bDamageDontKill: 0x8C, fDamageReal: 0xA0, fDamageEffective: 0xA4 },
+        oSDamageDescriptor: { vtable: 0x0, size: 0xD4, dwFieldsValid: 0x0, pVobAttacker: 0x4, pNpcAttacker: 0x8, pFXHit: 0x10, pItemWeapon: 0x14, nSpellID: 0x18, nSpellLevel: 0x20, enuModeDamage: 0x24, enuModeWeapon: 0x28, aryDamage: 0x2C, fDamageTotal: 0x4C, fDamageMultiplier: 0x50, strVisualFX: 0x6C, fTimeDuration: 0x80, fTimeInterval: 0x84, fDamagePerInterval: 0x88, bDamageDontKill: 0x8C, fDamageReal: 0xA0, fDamageEffective: 0xA4 },
         oCInfo: { vtable: 0x83C44C, size: 0x5C, name: 0x8, pd: 0x1C, told: 0x4C, instance: 0x50, listChoices: 0x54 },
         Tpd: { vtable: 0x0, size: 0x30, npc: 0x0, nr: 0x4, important: 0x8, description: 0x14, trade: 0x28, permanent: 0x2C },
         oCInfoChoice: { vtable: 0x0, size: 0x18, Text: 0x0, Function: 0x14 },
@@ -198,7 +200,8 @@ exports.G2 = {
         zCSndSys_MSS: { "LoadSoundFX(zSTRING const&)": [0x4ED960, 1], "LoadSoundFXScript(zSTRING const&)": [0x4EE120, 1], "GetPlayingTimeMSEC(zSTRING const&)": [0x4F40E0, 1], "PlaySound(zCSoundFX*,int)": [0x4EF7B0, 2], "PlaySound(zCSoundFX*,int,int,float,float)": [0x4F0B70, 5], "PlaySound3D(zCSoundFX*,zCVob*,int,zCSoundSystem::zTSound3DParams*)": [0x4F10F0, 4], "PlaySound3D(zSTRING const&,zCVob*,int,zCSoundSystem::zTSound3DParams*)": [0x4F1060, 4], "StopSound(int const&)": [0x4F2300, 1], "StopAllSounds()": [0x4F23C0, 0], "UpdateSound3D(int const&,zCSoundSystem::zTSound3DParams*)": [0x4F2410, 2], "IsSoundActive(int const&)": [0x4F3FD0, 1] },
         zCSndFX_MSS: { "GetPlayingTimeMSEC()": [0x4F6370, 0], "SetVolume(float)": [0x4F58F0, 1], "SetLooping(int)": [0x4F6610, 1], "IsLooping()": [0x4EE0F0, 0], "SetIsFixed(int)": [0x4EE100, 1], "GetIsFixed()": [0x4EE110, 0] },
         fxParser: 0x8CE6EC,
-        inBox: 0x531110, room: 0x418540
+        inBox: 0x531110, room: 0x418540,
+        collision: { box: 0x8D832C, projectile: 0x8D8368 }
     },
     files: {
         make: { "zCObjectFactory::CreateZFile(zSTRING const&)": [0x5AB940, 1], "zFILE_VDFS::zFILE_VDFS()": [0x448BF0, 0], "zFILE_VDFS::zFILE_VDFS(zSTRING const&)": [0x448E20, 1], "zFILE_FILE::zFILE_FILE()": [0x442FD0, 0], "zFILE_FILE::zFILE_FILE(zSTRING const&)": [0x443450, 1], "zFILE_VDFS::~zFILE_VDFS()": [0x448ED0, 0], "zFILE_FILE::~zFILE_FILE()": [0x443580, 0] },
@@ -346,6 +349,8 @@ exports.G1 = {
         "oCItem::RenderItem": [0x672F70, 3, "(zCWorld *,zCViewBase *,float)"],
         "oCVisualFX::ProcessCollision": [0x48D110, 1, "(zSVisualFXColl &)"],
         "oCNpc::FocusCheck": [0x6905D0, 5, "(zCVob const *,int,int,float,float &)"],
+        "oCVisualFX::SetCollisionEnabled": [0x485640, 1, "(int)"],
+        "zCVob::SetCollisionClass": [0x5F1080, 1, "(zCCollisionObjectDef *)"],
         "oCVob::SearchNpcPosition": [0x6D3B10, 1, "(zVEC3 &)"],
     },
     // a CALL of the function in the program: a plugin may change the calls and not the begin of the function
@@ -363,7 +368,7 @@ exports.G1 = {
         oCMsgState: { vtable: 0x7DE4FC, size: 0x70, function: 0x44 },
         oCMsgManipulate: { vtable: 0x7DE564, size: 0x78, name: 0x44, slot: 0x58, targetVob: 0x6C, flag: 0x70 },
         oCSpell: { vtable: 0x7D20B8, size: 0xB0, effect: 0x28, manaTimer: 0x44, spellInitDone: 0x60, spellEnergy: 0x7C, manaInvestTime: 0x80, isMultiEffect: 0x98, spellCaster: 0x30, spellCasterNpc: 0x34, spellTarget: 0x38, spellTargetNpc: 0x3C, saveNpc: 0x40, manaInvested: 0x48, spellLevel: 0x4C, spellStatus: 0x50, spellID: 0x54, spellEnabled: 0x5C },
-        oSDamageDescriptor: { vtable: 0x0, size: 0xCC, dwFieldsValid: 0x0, pVobAttacker: 0x4, pNpcAttacker: 0x8, pItemWeapon: 0x14, nSpellID: 0x18, nSpellLevel: 0x1C, enuModeDamage: 0x20, enuModeWeapon: 0x24, aryDamage: 0x28, fDamageTotal: 0x48, fDamageMultiplier: 0x4C, strVisualFX: 0x68, fTimeDuration: 0x7C, fTimeInterval: 0x80, fDamagePerInterval: 0x84, fDamageReal: 0x98, fDamageEffective: 0x9C },
+        oSDamageDescriptor: { vtable: 0x0, size: 0xCC, dwFieldsValid: 0x0, pVobAttacker: 0x4, pNpcAttacker: 0x8, pFXHit: 0x10, pItemWeapon: 0x14, nSpellID: 0x18, nSpellLevel: 0x1C, enuModeDamage: 0x20, enuModeWeapon: 0x24, aryDamage: 0x28, fDamageTotal: 0x48, fDamageMultiplier: 0x4C, strVisualFX: 0x68, fTimeDuration: 0x7C, fTimeInterval: 0x80, fDamagePerInterval: 0x84, fDamageReal: 0x98, fDamageEffective: 0x9C },
         oCInfo: { vtable: 0x7DCD8C, size: 0x5C, name: 0x8, pd: 0x1C, told: 0x4C, instance: 0x50, listChoices: 0x54 },
         Tpd: { vtable: 0x0, size: 0x30, npc: 0x0, nr: 0x4, important: 0x8, description: 0x14, trade: 0x28, permanent: 0x2C },
         oCInfoChoice: { vtable: 0x0, size: 0x18, Text: 0x0, Function: 0x14 },
@@ -401,7 +406,8 @@ exports.G1 = {
         zCSndSys_MSS: { "LoadSoundFX(zSTRING const&)": [0x4E0370, 1], "LoadSoundFXScript(zSTRING const&)": [0x4E0B50, 1], "GetPlayingTimeMSEC(zSTRING const&)": [0x4E5FA0, 1], "PlaySound(zCSoundFX*,int)": [0x4E2140, 2], "PlaySound(zCSoundFX*,int,int,float,float)": [0x4E3220, 5], "PlaySound3D(zCSoundFX*,zCVob*,int,zCSoundSystem::zTSound3DParams*)": [0x4E37D0, 4], "PlaySound3D(zSTRING const&,zCVob*,int,zCSoundSystem::zTSound3DParams*)": [0x4E3740, 4], "StopSound(int const&)": [0x4E4610, 1], "StopAllSounds()": [0x4E46D0, 0], "UpdateSound3D(int const&,zCSoundSystem::zTSound3DParams*)": [0x4E4700, 2], "IsSoundActive(int const&)": [0x4E5E90, 1] },
         zCSndFX_MSS: { "GetPlayingTimeMSEC()": [0x4E80E0, 0], "SetVolume(float)": [0x4E7650, 1], "SetLooping(int)": [0x4E8380, 1], "IsLooping()": [0x4E0B40, 0] },
         fxParser: 0x869E6C,
-        inBox: 0x51E7C0, room: 0x418010
+        inBox: 0x51E7C0, room: 0x418010,
+        collision: { box: 0x8735BC, projectile: 0x8735D4 }
     },
     files: {
         make: { "zCObjectFactory::CreateZFile(zSTRING const&)": [0x58BD60, 1], "zFILE_VDFS::zFILE_VDFS()": [0x444B60, 0], "zFILE_VDFS::zFILE_VDFS(zSTRING const&)": [0x444D90, 1], "zFILE_FILE::zFILE_FILE()": [0x43F0C0, 0], "zFILE_FILE::zFILE_FILE(zSTRING const&)": [0x43F540, 1], "zFILE_VDFS::~zFILE_VDFS()": [0x444E40, 0], "zFILE_FILE::~zFILE_FILE()": [0x43F670, 0] },

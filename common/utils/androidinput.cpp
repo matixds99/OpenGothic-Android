@@ -795,6 +795,10 @@ void AndroidInput::Controller::dispatch(Window& window, Mobile::Mode mode, const
       if(input.code)
         Gothic::flushSettings();
       break;
+    case Mobile::Event::WorldTap:
+      if(mode==Mobile::Mode::Game && worldTap)
+        worldTap(input.x,input.y);
+      break;
     case Mobile::Event::MenuTouch:
       if(menuTouch)
         menuTouch(input.x,input.y,int(input.code));

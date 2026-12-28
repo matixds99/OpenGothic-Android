@@ -181,7 +181,7 @@ void Bullet::hitLand(zenkit::MaterialGroup matId) {
       s.play();
       }
     }
-  Effect::onCollide(*wrld,vfx.handle(),obj->position(),nullptr,ow,spellId());
+  Effect::onCollide(*wrld,vfx.handle(),obj->position(),nullptr,ow,spellId(),level);
   vfx.setLooped(false);
   vfx.setPhysicsDisable();
   wrld->runEffect(std::move(vfx));
@@ -207,7 +207,7 @@ void Bullet::hitNpc(Npc& npc) {
     const bool friendlyFire = wrld->script().isFriendlyFire(*ow, npc);
     if(!friendlyFire) {
       if(isSpell())
-        npc.takeDamage(*ow,this,vfx.handle(),spellId()); else
+        npc.takeDamage(*ow,this,vfx.handle(),spellId(),level); else
         npc.takeDamage(*ow,this);
       }
     }

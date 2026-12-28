@@ -53,7 +53,7 @@ class Effect final {
     void     setPhysicsDisable();
 
     void     bindAttaches  (const Pose& pose, const Skeleton& to);
-    static void onCollide  (World& owner, const VisualFx* root, const Tempest::Vec3& pos, Npc* npc, Npc* other, int32_t splId);
+    static void onCollide  (World& owner, const VisualFx* root, const Tempest::Vec3& pos, Npc* npc, Npc* other, int32_t splId, int32_t level = 1);
 
   private:
     void               syncAttaches(const Tempest::Matrix4x4& pos);
@@ -81,6 +81,8 @@ class Effect final {
     Bullet*               bullet = nullptr;
     int32_t               splId  = 0;
     bool                  spellAssigned = false;
+    int32_t               splLevel      = 1;
+    const Npc*            met           = nullptr; // whom the spell has hit when this effect has begun: its particles do not hit him again
 
     std::string_view      nodeSlot;
     size_t                boneId   = size_t(-1);
