@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.119: broń, celowanie i Jorn w Kronikach
+
+**Wystarczy zip.** Sprawdzone testami, a zakładanie broni także na skryptach Kronik 2.0.1 poza grą. Na telefonie jeszcze nie.
+
+- **Kroniki, znikająca broń:** po rozmowie zaczętej z bronią w ręku nóż, kilof, siekiera i młot wracają do ręki. Skrypt zabiera je na koniec rozmowy i zakłada na nowo, a zakładanie nie działało w pozycji walki.
+- **Kroniki, celowanie:** gdy bohater ma wyciągniętą broń, towarzysz nie wchodzi w cel. Dotąd cel zostawał na Jornie i ciosy w potwora obok nie trafiały. Decyduje funkcja skryptów `C_CanFocusNpc`, jak w oryginale. Pozostałe jej zasady też działają.
+- **Kroniki, Jorn i topielce:** gdy skrypt każe towarzyszowi zostawić najbliższego wroga (pływa, jest za daleko, za wysoko albo za przeszkodą), towarzysz sprawdza trzech następnych. W oryginale patrzy tylko na najbliższego. W logu jest wtedy linia `[companion]` z powodem.
+- **Skrypty wtyczek:** `MEM_InstToPtr(slf)` ze zmienną działa jak w oryginalnym kompilatorze.
+- Nowe moduły `lib/equipweapon.js` i `lib/companions.js`.
+
 ### 0.9.118: ostatnie haki Kronik
 
 **Potrzebny nowy APK i zip razem.** Zip działa też na starszym APK, ale bez tych nowości. Sprawdzone składnią C++ i testami, na telefonie jeszcze nie.

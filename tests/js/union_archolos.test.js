@@ -172,7 +172,7 @@ test("the loader gives them to the parser of the game, and index.js uses it for 
     for (const n of ["KM_PERFRAME_OLD", "_FF_HOOK_OLD", "B_FUCKITEMFLAGS_OLD", "B_UNFUCKITEMFLAGS_OLD", "INIT_FADESCREEN_ALWAYS_OLD"]) assert.ok(names.includes(n), n);
     assert.ok(!logs.some(t => /not compiled/.test(t)), logs.join("\n"));
     const index = fs.readFileSync(path.join(ROOT, "mods", "union", "index.js"), "utf8");
-    assert.match(index, /if \(lego\.scan\(sc\)\) return \[\.\.\.archolosScripts\(sc\), \.\.\.attackScripts\(sc\), \.\.\.journalScripts\(sc\), \.\.\.scriptWorld\.scripts\(sc\)\];/);
+    assert.match(index, /if \(lego\.scan\(sc\)\) return \[\.\.\.archolosScripts\(sc\), \.\.\.attackScripts\(sc\), \.\.\.weaponScripts\(sc\), \.\.\.journalScripts\(sc\), \.\.\.scriptWorld\.scripts\(sc\)\];/);
     // the program has only the bridges: the rules of this modification are not in it
     for (const f of ["directmemory.cpp", "directmemory_events.cpp"])
         assert.doesNotMatch(fs.readFileSync(path.join(ROOT, "common/game/compatibility", f), "utf8"), /KM_PerFrame|frameSelf/);

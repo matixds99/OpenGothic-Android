@@ -887,7 +887,8 @@ function createCompiler(script) {
                 reference(e, ns);
                 return { dt: T.FUNC };
             case T.INSTANCE:
-                if ((want === T.INT || want === T.FUNC) && sc.isConst(s)) { emit(OP.PUSHI, s.index); return { dt: T.INT }; }
+                // where a number is wanted an instance is its symbol, a variable too: MEM_InstToPtr(slf) of Ikarus
+                if (want === T.INT || (want === T.FUNC && sc.isConst(s))) { emit(OP.PUSHI, s.index); return { dt: T.INT }; }
                 reference(e, ns);
                 return { dt: T.INSTANCE, cls: classOf(s) };
             case T.PROTOTYPE: case T.CLASS: emit(OP.PUSHI, s.index); return { dt: T.INT };

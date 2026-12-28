@@ -38,6 +38,8 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/unread.js` | The Chronicles of Myrtana: the sign on the letters that the hero has not read |
 | `mods/union/lib/surehits.js` | a plugin has taken the dice out of `oCAIArrow::ReportCollisionToAI`: an arrow that has met somebody hurts him (`sureShots`) |
 | `mods/union/lib/attackstart.js` | who is attacked fights at once: an order behind `ZS_Attack` in `B_Attack`, compiled into the scripts of every game |
+| `mods/union/lib/equipweapon.js` | The Chronicles of Myrtana: `EquipWeapon` puts a weapon into an empty hand in the stance of a fight too, compiled around the function of the scripts |
+| `mods/union/lib/companions.js` | The Chronicles of Myrtana: who can be in the focus (`C_CanFocusNpc`), and the next enemies of a companion that leaves the nearest one |
 | `mods/union/lib/itemtext.js` | the comparison of the weapons, the columns of the history and the name at the slot of Union_Adv_Inventory (`inventory:item`, `inventory:paint`); the search is in `inventory.js` (`inventory:key`, `inventory:find`) |
 | `mods/union/lib/quicksaves.js` | the numbers and the slots of the quick saves of zUtilities (`save:quick`, `load:quick`) |
 | `mods/union/lib/theft.js` | whether somebody who minds a theft sees the hero, for the color of the things of zUtilities |
@@ -478,6 +480,15 @@ symbols it has to have.
 `lib/attackstart.js` goes around `B_Attack` in the same way, in every game. The game runs the loop of a daily routine once more before a new state that is
 alone in the orders of a character (`AI_StartState` in `common/world/objects/npc.cpp`). `ZS_Guide_Player_Loop` orders the whole way to the next point then, and
 the guide fought only when it was there. `AI_StopLookAt` behind the state is enough for the state to begin at once.
+
+`lib/equipweapon.js` goes around `EquipWeapon`. The Chronicles of Myrtana takes the knife and the tools of the hero away at the end of a talk and equips them
+again (`RefreshStackedItems`). `EquipWeapon` refuses while a weapon is drawn: the original looks into the hand, which is empty then, OpenGothic goes by the
+stance, and the hero was left without his weapon.
+
+`lib/companions.js` has two rules for such a modification. `oCNpc::FocusCheck` asks the function `C_CanFocusNpc` of the scripts (at most 5 times in a second for
+one character): a companion is not in the focus of a hero who fights. `oCNpc::AssessEnemy_S`: a character notices the nearest enemy only, as in the original,
+and `B_AssessEnemy` lets a companion leave the one that swims, is behind something, farther than 15 m or too high. Then up to three others are given to
+`B_AssessEnemy`. The log says it: `[companion] Jorn leaves ... at 200 cm: it swims, attacks ...`.
 
 The scripts of such a modification hook functions of the engine themselves (HookEngine). Twelve of them are called by `lib/scripthooks.js`: the row in
 `HOOKS` has the place of the game, the address, the registers that the function reads and what its answer changes. An arrow does not hurt the companions
