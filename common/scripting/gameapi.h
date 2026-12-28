@@ -165,6 +165,7 @@ struct FocusStyle {
   float                scale    = 1.f;   // of the font of the name
   bool                 hasBar   = false;
   HudBar               bar;       // the health of the character
+  std::string          barBack, barFill;   // the pictures of the bar, empty: the ones of the game
   bool                 numbers  = false; // the mod has drawn the number of it
   std::vector<ModOverlay::Item> items;   // what the mod draws over all that
   };

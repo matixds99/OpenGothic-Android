@@ -145,6 +145,7 @@ exports.G2 = {
         "oCNpc::FocusCheck": [0x7331C0, 5, "(zCVob const *,int,int,float,float &)"],
         "oCVisualFX::SetCollisionEnabled": [0x48D330, 1, "(int)"],
         "zCVob::SetCollisionClass": [0x61E610, 1, "(zCCollisionObjectDef *)"],
+        "oCItem::GetStateEffectFunc": [0x712B80, 1, "(int)"],
         "oCVob::SearchNpcPosition": [0x77C860, 1, "(zVEC3 &)"],
     },
     // a CALL of the function in the program: a plugin may change the calls and not the begin of the function
@@ -351,6 +352,7 @@ exports.G1 = {
         "oCNpc::FocusCheck": [0x6905D0, 5, "(zCVob const *,int,int,float,float &)"],
         "oCVisualFX::SetCollisionEnabled": [0x485640, 1, "(int)"],
         "zCVob::SetCollisionClass": [0x5F1080, 1, "(zCCollisionObjectDef *)"],
+        "oCItem::GetStateEffectFunc": [0x672420, 1, "(int)"],
         "oCVob::SearchNpcPosition": [0x6D3B10, 1, "(zVEC3 &)"],
     },
     // a CALL of the function in the program: a plugin may change the calls and not the begin of the function

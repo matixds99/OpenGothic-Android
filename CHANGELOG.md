@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.116: wspólne mostki dla New Balance i Kronik
+
+**Potrzebny nowy APK i zip razem.** Zip działa też na starszym APK, ale bez tych nowości. Sprawdzone składnią C++ i testami, na telefonie jeszcze nie.
+
+- **Kroniki, nieprzeczytane listy i książki:** mają w ekwipunku znak, dopóki bohater ich nie przeczyta.
+- **Kroniki, pasek życia:** widać go u góry ekranu, gdy skrypt chowa resztę interfejsu, np. w konkursie picia.
+- **New Balance, strzały:** strzała lub bełt, który doleciał, zawsze rani. Dotąd gra losowała trafienie z umiejętności i odległości, a wtyczka na PC to losowanie wyłącza. Dotyczy też wrogów.
+- **New Balance, paski wrogów:** rzadcy, legendarni i epiccy mają własne ramki paska życia.
+- **Dla wtyczek:** hak `oCItem::GetStateEffectFunc` widzi używany przedmiot i może podać inną funkcję.
+- Mostki: miejsca `oCItem::GetStateEffectFunc` i `oCGame::UpdatePlayerStatus`, `rules.configure({sureShots})`, `barBack` i `barFill` w `hud:focus`, `nutrition` w `hud:label`, `world.symbol(nazwa, miejsce)`.
+- Seria ciosów wrogów z Kronik nie potrzebowała mostka: poprawia błąd starego silnika, którego OpenGothic nie ma.
+
 ### 0.9.115: zaatakowany przewodnik walczy od razu (Jorn w Kronikach)
 
 **Wystarczy zip.** C++ bez zmian. Sprawdzone testami i na skryptach Kronik 2.0.1 poza grą, na telefonie jeszcze nie.

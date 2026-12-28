@@ -50,6 +50,7 @@ static Scripting::Place loadGamePlace     ("oCGame::LoadGame",                  
 static Scripting::Place loadSavegamePlace ("oCGame::LoadSavegame",                 "int,int");
 static Scripting::Place writeSavegamePlace("CGameManager::Write_Savegame",         "int");
 static Scripting::Place setAndWritePlace  ("oCSavegameManager::SetAndWriteSavegame","int,text");
+static Scripting::Place statusPlace       ("oCGame::UpdatePlayerStatus",           "int,int");   // is it shown, have the scripts hidden it (showPlayerStatus)
 
 /// the number of a slot of a savegame from its file (save_slot_3.sav: 3, a quick save: 0)
 static int32_t slotNumber(std::string_view slot) {
@@ -310,7 +311,11 @@ void MainWindow::paintEvent(PaintEvent& event) {
         world->script().dmaFocus(*pl,focus);
       // CoM hides the status of the player in a camera of a cutscene (OCGAME__UPDATEPLAYERSTATUS_REPLACECHECKINGGLOBALCUTSCENE)
       // a mod of Ikarus can hide the status of the player itself (MEM_Game.showPlayerStatus = 0)
-      const bool inCamera = world->script().dmaCutsceneStatusHidden() || !world->script().dmaPlayerStatusShown();
+      const bool byScripts = !world->script().dmaPlayerStatusShown();
+      const bool shown     = !(world->script().dmaCutsceneStatusHidden() || byScripts);
+      // a mod may answer for the place of the original engine that draws the status: 0 nothing, 1 all of it, 2 only the health of the hero
+      const int  status    = statusPlace(nullptr,{int32_t(shown),int32_t(byScripts)},[shown] { return int32_t(shown); });
+      const bool inCamera  = status!=1;
       if(!inCamera) {
         paintFocus(p,focus,vp);
         CombatFx::inst().paint(p,vp,w(),h(),Gothic::interfaceScale(this));
@@ -322,6 +327,8 @@ void MainWindow::paintEvent(PaintEvent& event) {
 #else
       const bool     screenBars = !Gothic::inst().isDesktop();
 #endif
+      if(auto pl = Gothic::inst().player(); pl!=nullptr && status==2 && !pl->isDead())
+        drawBar(p,barHp,w()/2,10,float(pl->attribute(ATR_HITPOINTS))/float(std::max(1,pl->attribute(ATR_HITPOINTSMAX))),AlignHCenter|AlignTop);
       if(auto pl = Gothic::inst().player(); pl!=nullptr && !inCamera && !pl->isDead()){
 #ifdef OPENGOTHIC_TOUCH_UI
         drawTouchBars(p,*pl);
@@ -936,7 +943,9 @@ void MainWindow::paintFocus(Painter& p, const Focus& focus, const Matrix4x4& vp)
 
   if(hasBar) {
     const auto& bar = style.bar;
-    drawBar(p,barHp,bar.rect.x,bar.rect.y,bar.rect.w,float(bar.value)/float(std::max(1,bar.max)),AlignLeft|AlignTop);
+    const auto* back = style.barBack.empty() ? nullptr : Resources::loadTexture(style.barBack);
+    const auto* fill = style.barFill.empty() ? nullptr : Resources::loadTexture(style.barFill);
+    drawBar(p,fill!=nullptr ? fill : barHp,bar.rect.x,bar.rect.y,bar.rect.w,float(bar.value)/float(std::max(1,bar.max)),AlignLeft|AlignTop,back);
 
     // a mod asks for it (combat.configure): health of the enemy as a number, right under its bar
     const auto co = Scripting::ModHost::inst().combatOptions();
@@ -1031,7 +1040,7 @@ void MainWindow::drawBar(Painter &p, const Tempest::Texture2d* bar, int x, int y
   drawBar(p,bar,x,y,int(200.f*scale*float(std::min(w(),800))/800.f),v,flg);
   }
 
-void MainWindow::drawBar(Painter &p, const Tempest::Texture2d* bar, int x, int y, int width, float v, AlignFlag flg) {
+void MainWindow::drawBar(Painter &p, const Tempest::Texture2d* bar, int x, int y, int width, float v, AlignFlag flg, const Tempest::Texture2d* frame) {
   if(barBack==nullptr || bar==nullptr)
     return;
   const float destW   = float(width);
@@ -1048,8 +1057,10 @@ void MainWindow::drawBar(Painter &p, const Tempest::Texture2d* bar, int x, int y
   if(flg & AlignBottom)
     y-=int(destH);
 
-  p.setBrush(*barBack);
-  p.drawRect(x,y,int(destW),int(destH), 0,0,barBack->w(),barBack->h());
+  if(frame==nullptr)
+    frame = barBack;
+  p.setBrush(*frame);
+  p.drawRect(x,y,int(destW),int(destH), 0,0,frame->w(),frame->h());
 
   int   dy = int(0.5f*(destH-destHin));
   float pd = 9.f*k;

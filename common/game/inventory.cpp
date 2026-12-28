@@ -46,6 +46,7 @@ static Scripting::Place equipFarWeaponPlace  ("oCNpc::EquipFarWeapon",   "item")
 static Scripting::Place unequipItemPlace     ("oCNpc::UnequipItem",      "item");
 static Scripting::Place addItemEffectsPlace  ("oCNpc::AddItemEffects",   "item");
 static Scripting::Place removeItemEffectsPlace("oCNpc::RemoveItemEffects","item");
+static Scripting::Place stateEffectPlace     ("oCItem::GetStateEffectFunc","item,int");   // the function of an item that is used, the number of the state
 
 const Item& Inventory::Iterator::operator*() const {
   return *owner->items[at];
@@ -1042,11 +1043,18 @@ bool Inventory::implUse(Item* it, Npc &owner, uint8_t slotHint, bool force) {
   // owner.stopDlgAnim();
   setCurrentItem(it->clsId());
   if(itData.on_state[0]!=0){
-    auto& vm = owner.world().script();
-    vm.invokeItem(&owner,uint32_t(itData.on_state[0]),it);
-    if(owner.isPlayer())
-      if(auto* fn = vm.findSymbol(size_t(itData.on_state[0])))
-        Scripting::game::onUseFunction(fn->name());
+    // oCItem::GetStateEffectFunc of the original: a mod may name another function or none. It may change the inventory too: the item is found again
+    const int32_t own = itData.on_state[0];
+    const int32_t fn  = stateEffectPlace(owner,{it,0},[own] { return own; });
+    if(stateEffectPlace.isWrapped())
+      it = findByClass(cls);
+    if(fn>0 && it!=nullptr) {
+      auto& vm = owner.world().script();
+      vm.invokeItem(&owner,uint32_t(fn),it);
+      if(owner.isPlayer())
+        if(auto* sym = vm.findSymbol(size_t(fn)))
+          Scripting::game::onUseFunction(sym->name());
+      }
     }
 
   if(deleteLater)

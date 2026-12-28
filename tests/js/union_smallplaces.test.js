@@ -5,10 +5,10 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { createHooks } = require("../../mods/union/lib/hooks.js");
 const SITES = require("../../mods/union/lib/sites.js");
-const TURN = "oCAniCtrl_Human::TurnDegrees", TRACE = "oCNpc::EV_RobustTrace", FOLLOW = "oCNpc::RbtGotoFollowPosition", TAKE = "oCNpc::PutInInv", END = "oCSpell::EndTimedEffect";
+const TURN = "oCAniCtrl_Human::TurnDegrees", TRACE = "oCNpc::EV_RobustTrace", FOLLOW = "oCNpc::RbtGotoFollowPosition", TAKE = "oCNpc::PutInInv", END = "oCSpell::EndTimedEffect", STATE = "oCItem::GetStateEffectFunc";
 
 function game(gothic, work) {
-    const S = SITES[gothic], names = [TURN, TRACE, FOLLOW, TAKE, END], at = new Map(names.map(n => [S.functions[n][0], n])), words = new Map(), places = new Map(), answers = new Map(), people = new Map();
+    const S = SITES[gothic], names = [TURN, TRACE, FOLLOW, TAKE, END, STATE], at = new Map(names.map(n => [S.functions[n][0], n])), words = new Map(), places = new Map(), answers = new Map(), people = new Map();
     let next = 0x5000, focus = null, calls = 0;
     const u32 = (a, v) => v === undefined ? words.get(a) || 0 : void words.set(a, v >>> 0);
     const npcObject = c => { const ptr = 0x1000 + c.id * 16; people.set(ptr, c); return ptr; };
@@ -53,5 +53,15 @@ for (const gothic of ["G2", "G1"]) {
         g.places.get(END)(g.hero, [-1, g.hero, 1, 0], () => { ++ran; return 0; });
         assert.deepEqual(seen, [47, 0x1010, 0x1010]);
         assert.equal(ran, 1);
+    });
+
+    test(`a hook sees the item that is used and may name another function of it, ${gothic}`, () => {
+        const seen = [], book = { instance: "ITWR_BOOK", count: 1 };
+        let other = 0;
+        const g = game(gothic, ({ ptr, args, original }) => { seen.push([ptr, args[0]]); return other || original(); });
+        assert.equal(g.places.get(STATE)(g.hero, [book, 0], () => 77), 77);
+        other = 55;
+        assert.equal(g.places.get(STATE)(g.hero, [book, 0], () => 77), 55);
+        assert.deepEqual(seen, [[0x4000, 0], [0x4000, 0]]);
     });
 }

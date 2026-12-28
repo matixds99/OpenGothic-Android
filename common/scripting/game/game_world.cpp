@@ -37,9 +37,14 @@ JSValue symbol(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto*      s    = name.empty() ? nullptr : world->script().findSymbol(name);
   if(s==nullptr)
     return JS_NULL;
+  // an array: the place in it, the first one without `at`
+  int32_t at = 0;
+  if(argc>1 && JS_IsNumber(argv[1]))
+    JS_ToInt32(ctx,&at,argv[1]);
+  const bool inside = at>=0 && uint32_t(at)<s->count();
   JSValue o = JS_NewObject(ctx);
   JS_SetPropertyStr(ctx,o,"index",JS_NewUint32(ctx,uint32_t(s->index())));
-  JS_SetPropertyStr(ctx,o,"value",s->type()==zenkit::DaedalusDataType::INT && !s->is_member() && s->count()>0 ? JS_NewInt32(ctx,s->get_int()) : JS_NULL);
+  JS_SetPropertyStr(ctx,o,"value",s->type()==zenkit::DaedalusDataType::INT && !s->is_member() && inside ? JS_NewInt32(ctx,s->get_int(uint16_t(at))) : JS_NULL);
   JS_SetPropertyStr(ctx,o,"text", s->type()==zenkit::DaedalusDataType::STRING && !s->is_member() && s->count()>0 ? JS_NewString(ctx,gameToUtf8(s->get_string()).c_str()) : JS_NULL);
   return o;
   }
@@ -371,7 +376,7 @@ void game::installWorld(JSContext* ctx) {
   js::fn(ctx,world,"name",    name,0);
   js::fn(ctx,world,"time",    time,0);
   js::fn(ctx,world,"isPaused",isPaused,0);
-  js::fn(ctx,world,"symbol",  symbol,1);
+  js::fn(ctx,world,"symbol",  symbol,2);
   js::fn(ctx,world,"setTime", setTime,2);
   js::fn(ctx,world,"waypoint",waypoint,1);
   js::fn(ctx,world,"changeLevel",changeLevel,2);

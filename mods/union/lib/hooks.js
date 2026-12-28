@@ -161,6 +161,7 @@ const CALLS = [
     { name: "zCMenu::HandleEvent", event: "menu:open" },
     // 0.9.38: small places that a player sees: a talk, a dead body, a dropped item, a teleport, the best weapon, an overlay, the pause
     { name: "oCNpc::CanBeTalkedTo", place: "oCNpc::CanBeTalkedTo", args: [], result: "bool" },
+    { name: "oCItem::GetStateEffectFunc", place: "oCItem::GetStateEffectFunc", this: "item", args: ["int:1"], result: "int" },
     { name: "oCNpc::OpenDeadNpc", place: "oCNpc::OpenDeadNpc", args: [], result: "void" },
     { name: "oCNpc::DoDropVob", place: "oCNpc::DoDropVob", args: ["item:0"], result: "bool" },
     { name: "oCNpc::BeamTo", place: "oCNpc::BeamTo", args: ["text:0"], result: "bool" },
@@ -524,6 +525,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
         if (kind === "effect") return shots.spellEffect(s.address, String(args[0]), selfPtr, ptrOf(self.target), { spell: isSpread(args[0]) ? 0 : args[2] | 0, visible: s.meets === true });
         if (kind === "mob") return mobOf(s, args);
         if (kind === "anictrl") return objects.ctrlOf(selfPtr);
+        if (kind === "item") return argument("item:0", s.address, self, selfPtr, args, ptrOf, backs);
         return objects.engineObject ? objects.engineObject(kind) : 0;
     }
 

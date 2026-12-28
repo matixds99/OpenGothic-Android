@@ -15,6 +15,7 @@ struct GameRules {
   bool        freeAim        = false;   // the shot goes where the camera looks, nothing turns the hero to the target
   // The weapons (bits) with which the game does not turn the hero to the one in the focus: 1 in the hand, 2 bow and crossbow, 4 magic
   int         turnFree       = 0;
+  bool        sureShots      = false;   // an arrow that has met a character hurts it, the skill and the way do not decide
   // the walk
   bool        stepsFree      = false;   // a jump back and the steps to the side do not turn the hero to the enemy
   // the rest

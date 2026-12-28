@@ -23,6 +23,21 @@ test("without a plugin that has asked for the settings nothing changes", () => {
     assert.deepEqual([e.color, e.name, e.barPart], [undefined, undefined, undefined]);
 });
 
+test("the bar of a rare, a legendary and an epic enemy has its own frame, when the pictures are there", () => {
+    const has = new Set(["BAR_EPIC.TGA", "BAR_HEALTH_EPIC.TGA", "BAR_RARE.TGA", "BAR_HEALTH_RARE.TGA", "BAR_LEGEND.TGA"]);
+    const s = make({ bHealthAboveTarget: 1 }, { hasImage: n => has.has(n) });
+    const bar = (rank, id, more) => { const e = s.show(man(0, { id, aiVar: n => n === 94 ? rank : 0, ...more })); return [e.barBack, e.barFill]; };
+    assert.deepEqual(bar(30, 1), ["BAR_EPIC.TGA", "BAR_HEALTH_EPIC.TGA"]);
+    assert.deepEqual(bar(10, 2), ["BAR_RARE.TGA", "BAR_HEALTH_RARE.TGA"]);
+    assert.deepEqual(bar(20, 3), [undefined, undefined], "one of the two pictures is not there");
+    assert.deepEqual(bar(0, 4), [undefined, undefined]);
+    has.add("BAR_BACK_NEW.TGA").add("BAR_HEALTH_NEW.TGA");
+    assert.deepEqual(bar(0, 5), ["BAR_BACK_NEW.TGA", "BAR_HEALTH_NEW.TGA"]);
+    assert.deepEqual(bar(30, 6, { dead: true }), [undefined, undefined]);
+    const other = make({}, { hasImage: () => true });
+    assert.equal(other.show(man(0, { aiVar: () => 30 })).barBack, undefined, "no plugin has asked for it");
+});
+
 test("the name has the color of the attitude, a dead one has none", () => {
     const s = make({ bSetColorNames: 1 });
     assert.deepEqual([0, 1, 2, 3].map((a, id) => s.show(man(a, { id })).color), [0xAC1207, 0xDF7900, 0xF5F7E1, 0x34C804]);

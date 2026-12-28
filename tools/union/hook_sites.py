@@ -57,6 +57,8 @@ SITES = {
     "oCAIHuman::BowMode": "", "zCRigidBody::SetVelocity": "", "oCItem::RenderItem": "(class zCWorld *", "oCVisualFX::ProcessCollision": "", "oCNpc::FocusCheck": "",
     # 0.9.98: whom the particles of a spell hit: the class that the hook of a plugin gives to the effect (lib/shots.js)
     "oCVisualFX::SetCollisionEnabled": "", "zCVob::SetCollisionClass": "",
+    # 0.9.116: the function that an item runs when it is used
+    "oCItem::GetStateEffectFunc": "",
     # 0.9.73: a boss that goes to another place at once looks for room there
     "oCVob::SearchNpcPosition": "",
 }

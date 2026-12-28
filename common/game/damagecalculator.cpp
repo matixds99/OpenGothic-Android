@@ -6,6 +6,7 @@
 #include "world/bullet.h"
 #include "gothic.h"
 #include "scripting/gameapi.h"
+#include "scripting/modhost.h"
 
 #include <Tempest/Log>
 
@@ -80,6 +81,8 @@ DamageCalculator::Val DamageCalculator::damageFall(Npc& npc, float speed) {
   }
 
 bool DamageCalculator::isMiss(const Bullet& b, int32_t roll) {
+  if(Scripting::ModHost::inst().gameRules().sureShots)
+    return false;
   float dist      = b.pathLength();
   float hitChance = float(roll)/100.f;
   float hitCh     = 0;

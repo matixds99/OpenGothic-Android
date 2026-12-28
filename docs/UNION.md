@@ -33,6 +33,8 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/humans.js` | the human guilds above 15 (`GIL_SEPERATOR_HUM` of the scripts, 21 in New Balance): the values of `GIL_HUMAN` in `Gil_Values`, `oCNpc::IsHuman` and `oCNpc::IsMonster` |
 | `mods/union/lib/falls.js` | the falls: the height of a fall from the speed that the game gives, the height without harm and the damage of a guild |
 | `mods/union/lib/bars.js` | the numbers of the bars, the health over the name, the icons, the preview of the healing and the middle of the screen of the one who aims (`hud:bars`, `hud:focus`, `focus.aiming`) |
+| `mods/union/lib/unread.js` | The Chronicles of Myrtana: the sign on the letters that the hero has not read |
+| `mods/union/lib/surehits.js` | a plugin has taken the dice out of `oCAIArrow::ReportCollisionToAI`: an arrow that has met somebody hurts him (`sureShots`) |
 | `mods/union/lib/attackstart.js` | who is attacked fights at once: an order behind `ZS_Attack` in `B_Attack`, compiled into the scripts of every game |
 | `mods/union/lib/itemtext.js` | the comparison of the weapons, the columns of the history and the name at the slot of Union_Adv_Inventory (`inventory:item`, `inventory:paint`); the search is in `inventory.js` (`inventory:key`, `inventory:find`) |
 | `mods/union/lib/quicksaves.js` | the numbers and the slots of the quick saves of zUtilities (`save:quick`, `load:quick`) |
@@ -42,7 +44,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/hotkeys.js` | buttons on the screen that press the keys of the plugins: the sprint, the summoned creatures, the arrows; the combo |
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
-| `mods/union/lib/focusinfo.js` | what `oCGame::UpdatePlayerStatus` of the original shows (OpenGothic has no such function): the color and the signs of the name in the focus, the health over it and as a number, the bar of the stagger, the bars of the hero, and with which weapons the game does not turn him to the enemy. Only for settings that a plugin has asked for (`options.current`) |
+| `mods/union/lib/focusinfo.js` | what `oCGame::UpdatePlayerStatus` of the original shows (OpenGothic has no such function): the color and the signs of the name in the focus, the health over it and as a number, the bar of the stagger, the frame of the bar of a rare enemy (AIVAR 94), the bars of the hero, and with which weapons the game does not turn him to the enemy. Only for settings that a plugin has asked for (`options.current`) |
 | `mods/union/lib/gamesettings.js` | the settings that a plugin draws itself over an empty page of the options (New Balance: *Ustawienia gry*), as a page of the mod |
 | `mods/union/lib/itemdata.js` | the fields of an item from the scripts, for the items that a plugin makes from the number of an instance |
 | `mods/union/lib/life.js` | the state loop, the interruption by a hit, the danger for the music, the dead bodies: the objects of the original that these hooks need |
@@ -104,6 +106,7 @@ in the program and leave the function as it is, `Hook_CallPatch`, see `lib/calls
 | `oCNpc::DoDie` | a character dies (the killer): a hook that does not call the original keeps it alive |
 | `oCNpc::DoTakeVob` | a character picks up an item from the ground |
 | `oCNpc::DoDropVob` | a character drops an item (`Npc::dropItem`): a hook that does not call the original keeps it |
+| `oCItem::GetStateEffectFunc` | an item is used (`Inventory::implUse`): what the hook gives back is the function that runs, 0 or less none |
 | `oCNpc::CanBeTalkedTo`, `oCNpc::OpenDeadNpc` | the player talks to a character, the player opens a dead or knocked out one (`PlayerControl::interact`): a no of a hook keeps the talk or the bag closed |
 | `oCNpc::BeamTo` | a character is teleported to a way point (`AI_Teleport`), the text is the name of the point |
 | `oCNpc::EquipBestWeapon` | a character takes its best melee weapon (2) or bow (4) (`AI_EquipBestMeleeWeapon`, `AI_EquipBestRangedWeapon`) |
@@ -473,10 +476,11 @@ symbols it has to have.
 alone in the orders of a character (`AI_StartState` in `common/world/objects/npc.cpp`). `ZS_Guide_Player_Loop` orders the whole way to the next point then, and
 the guide fought only when it was there. `AI_StopLookAt` behind the state is enough for the state to begin at once.
 
-The scripts of such a modification hook functions of the engine themselves (HookEngine). Six of them are called by `lib/scripthooks.js`: the row in
+The scripts of such a modification hook functions of the engine themselves (HookEngine). Eight of them are called by `lib/scripthooks.js`: the row in
 `HOOKS` has the place of the game, the address, the registers that the function reads and what its answer changes. An arrow does not hurt the companions
 (`oCAIArrow::ReportCollisionToAI`), the one who may not be robbed keeps his weapon and his body stays closed (`oCNpc::DoDie`, `OpenDeadNpc`), an item writes
-its description (`oCNpc::PutInInv`, `oCItem::GetDescription`), the gold is counted in a trade (`OnTradeBegin`). `scripts.hook` of the program runs the functions.
+its description (`oCNpc::PutInInv`, `oCItem::GetDescription`), the gold is counted in a trade (`OnTradeBegin`), a letter that is
+used is a read one (`oCItem::GetStateEffectFunc`), the health alone is there while the scripts hide the status (`oCGame::UpdatePlayerStatus`). `scripts.hook` of the program runs the functions.
 
 To make the next one work: its missing hooks are in the tab Union and in the command `union` of the console, with the names of the
 functions of the engine. A function that OpenGothic does too gets its place in `lib/hooks.js` (above): then it works for every plugin

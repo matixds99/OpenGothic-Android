@@ -265,6 +265,8 @@ bool game::focusStyle(const Focus& focus, FocusStyle& out) {
       if(const auto name = text(ctx,o,"name"); !name.empty())
         out.name = utf8ToGame(name);
       js::getBool(ctx,o,"numbers",out.numbers);
+      out.barBack = text(ctx,o,"barBack");
+      out.barFill = text(ctx,o,"barFill");
       JSValue at = JS_GetPropertyStr(ctx,o,"at"), bar = JS_GetPropertyStr(ctx,o,"bar"), items = JS_GetPropertyStr(ctx,o,"items");
       if(JS_IsObject(at)) {
         move(ctx,at,"x",out.at.x,sw);
@@ -360,6 +362,7 @@ const game::HudIcon* game::itemLabel(const Item& it) {
       put(ctx,o,"wear",       double(h.wear));
       put(ctx,o,"material",   double(h.material));
       put(ctx,o,"hp",         double(h.hp));
+      put(ctx,o,"nutrition",  double(h.nutrition));
       put(ctx,o,"gold",       it.isGold());
       put(ctx,o,"useFunction",stateFunction(*world,it));
       return o;

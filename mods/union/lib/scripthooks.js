@@ -5,6 +5,7 @@
 "use strict";
 
 const ARROW = { size: 256, owner: 92 };             // oCAIArrow: the character that has shot
+const HEALTH_ONLY = 2;                               // oCGame::UpdatePlayerStatus: only the bar of the health is there
 const HURTS = 6, KEEPS = 1;                          // the places in the arguments, see engineplace.h of the game
 
 /// `at` the address that the scripts hook, `run(hook, self, args, original)`: undefined goes on as without it. `hook(registers)` is null when no script hooks it
@@ -35,6 +36,14 @@ const HOOKS = [
     // the function of an item writes its description: when the hero gets it and before it is shown
     { place: "oCNpcInventory::Insert", at: 0x749393, run: hook => { hook({ esi: { arg: 0 } }); return undefined; } },
     { place: "oCItem::GetDescription", at: 0x7120E0, run: hook => { hook({ ecx: { arg: 0 } }); return undefined; } },
+    // an item is used: the scripts write down which letters the hero has read (lib/unread.js)
+    { place: "oCItem::GetStateEffectFunc", at: 0x712B8D, run: hook => { hook({ ecx: { arg: 0 } }); return undefined; } },
+    // the scripts have hidden the status of the hero, and they may want his health all the same (the contest of the drinkers): [0, 1] as arguments
+    { place: "oCGame::UpdatePlayerStatus", at: 0x6C316B, run: (hook, self, args) => {
+        if (args[0] !== 0 || args[1] === 0) return undefined;
+        const r = hook({ eax: 0 });
+        return r === null || r.eax === 0 ? undefined : HEALTH_ONLY;
+    } },
     // the trade is open: the scripts count the gold until it is over
     { place: "oCInformationManager::OnTradeBegin", at: 0x662E60, run: (hook, self, args, original) => { const r = original(); hook({}); return r; } }
 ];

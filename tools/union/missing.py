@@ -41,15 +41,19 @@ KNOWN = {
     "nic nie da": "oCNpc::EV_DrawWeapon1 oCNpc::SetModelScale oCNpc::EV_PlaySound oCNpc_States::CheckRoutines oCMsgMovement::IsOverlay "
                   "oCMsgWeapon::IsOverlay oCNpc::OnMessage oCNpc::CleanUp oCNpc::InsertInLists oCNpc::GetWaypoint oCNpc::EV_RemoveWeapon2 "
                   "oCAniCtrl_Human::PC_JumpForward oCAniCtrl_Human::InterpolateAim oCNpc::IsSpellActive oCNpc::EV_DamagePerFrame "
-                  "oCViewDialogTrade::OnTransferRight",
+                  "oCViewDialogTrade::OnTransferRight oCAIHuman::ChangeCamModeBySituation oCItemContainer::OpenPassive",
+    # the rules of it are in the module: lib/focusinfo.js, lib/statusbars.js
+    "jest": "oCGame::UpdatePlayerStatus",
     "odłożone": "oCAIHuman::FightMelee zCEventManager::OnMessage",
 }
 KNOWN = {n: why for why, names in KNOWN.items() for n in names.split()}
 
 # the scripts of Archolos: what the game does itself without the hook (docs/ARCHOLOS_AUDIT_2026-10-24.md), by the name of the script function
 SCRIPTS = [
-    ("działa inaczej", r"^CATINV_(?!DELAYMOBCAMERA)|^HIDEFOCUSFORPARTYMEMBERS_|^OCAIHUMAN__PC_DIVING_HOOK$"),
-    ("nic nie da", r"^OCNPCSTATES_CHANGEROUTINE_HOOK$"),       # only the text of an error of the old engine
+    ("jest", r"^OCITEMCONTAINER__DRAW_HOOK$|^OCITEM__RENDERITEM_HOOK$|^PLAYERSTATUSCONDITIONEND_HOOK$"),   # lib/unread.js, lib/scripthooks.js
+    # the series of blows of an enemy: the old engine breaks it off, OpenGothic does not
+    ("działa inaczej", r"^CATINV_|^_HOOK_OCNPC_EV_ATTACKFORWARD_HITCOMBO_NPC$|^HIDEFOCUSFORPARTYMEMBERS_|^OCAIHUMAN__PC_DIVING_HOOK$"),
+    ("nic nie da", r"^OCNPCSTATES_CHANGEROUTINE_HOOK$|^TELEMETRY_"),       # only the text of an error of the old engine, the statistics
     ("odłożone", r"CLIPBOARD|^GLOBAL(LOCK|ALLOC)$"),            # the clipboard of Windows
 ]
 
@@ -82,6 +86,7 @@ class Engine:
         text = text[text.index("::isHookAnswered"):]
         self.hooks = {value[n] for n in re.findall(r"HookAdr::(\w+)", text[:text.index("};")])}
         self.hooks |= set(node(f'require("{lib}/scripthooks.js").HOOKS.map(h=>h.at)'))      # and the ones that the module calls (scripts.hook)
+        self.patched = {int(x, 16) for x in re.findall(r"G2: 0x([0-9A-F]{6})", open(os.path.join(LIB, "surehits.js"), encoding="utf8").read())}
         self.registered = set()
         for f in sorted(os.listdir(COMPAT)):
             text = read(f)
@@ -138,7 +143,9 @@ def rows_of(path, game, engine, api):
     else:
         for name, hooks in from_log(path).items():
             for a, on in hooks.items():
-                add(name, "hak", a, on)
+                # an older log does not know the hooks that came after it
+                f, off = game.owner(a)
+                add(name, "hak", a, on or a in engine.patched or off == 0 and f in engine.calls)
         if not ret:
             sys.exit(f"{path}: no line \"X.DLL: hooks 1/N: ...\" (Union 0.9.104 or newer writes it, some seconds after the world is loaded)")
     return ret

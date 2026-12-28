@@ -86,7 +86,8 @@ class MainWindow : public Tempest::Window {
     Scripting::game::HudBar hudBar(const char* id, const Tempest::Rect& r, int value, int max) const;
     bool paintBarsByMod(Tempest::Painter& p, const char* layout, const std::vector<Scripting::game::HudBar>& bars, bool freeGap);
     void drawBar(Tempest::Painter& p, const Tempest::Texture2d *bar, int x, int y, float v, Tempest::AlignFlag flg);
-    void drawBar(Tempest::Painter& p, const Tempest::Texture2d *bar, int x, int y, int width, float v, Tempest::AlignFlag flg);
+    void drawBar(Tempest::Painter& p, const Tempest::Texture2d *bar, int x, int y, int width, float v, Tempest::AlignFlag flg,
+                 const Tempest::Texture2d* frame = nullptr);   // `frame`: instead of the one of the game
 #ifdef OPENGOTHIC_TOUCH_UI
     void drawTouchBars(Tempest::Painter& p, Npc& pl);
 #endif

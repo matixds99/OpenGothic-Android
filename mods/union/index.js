@@ -47,6 +47,8 @@ const { createCamera } = require("./lib/camera.js");
 const { quickLoops } = require("./lib/looptime.js");
 const { createFarNpcs } = require("./lib/farnpcs.js");
 const { createScriptHooks } = require("./lib/scripthooks.js");
+const { createSureHits } = require("./lib/surehits.js");
+const { createUnread } = require("./lib/unread.js");
 const { createHotkeys } = require("./lib/hotkeys.js");
 const { createLocks, lockScript } = require("./lib/locks.js");
 const { createRhythm, SHORTEST } = require("./lib/rhythm.js");
@@ -384,13 +386,14 @@ const bars = createBars({ screen: typeof screen === "undefined" ? null : screen,
     aiming: () => typeof focus !== "undefined" && typeof focus.aiming === "function" && focus.aiming() });
 const barHud = typeof hud === "undefined" ? null : bars.hud(hud), aimRules = typeof rules === "undefined" ? null : bars.rules(rules);
 const made = { aim: createAimWalk({ hero, rules: aimRules, setting: optionOf, exists: picturesOfGame, log: t => console.warn(t) }),
-    steps: createSideSteps({ hero, log: t => console.warn(t) }) };
+    steps: createSideSteps({ hero, log: t => console.warn(t) }),
+    hits: createSureHits({ rules: aimRules, word: at => union.u32(at), game: GothicJS.game, log: t => console.log(t) }) };
 if (typeof hud !== "undefined" && typeof inventory !== "undefined" && typeof focus !== "undefined")
     made.signs = createItemSigns({ game: { hud, inventory: bagsFor("signs"), savegame, screen, focus, get player() { return hero(); } }, setting: optionOf, others: () => ({ labels: tools !== null, frames: addons.some(a => a.file === "ZMARKITEMS.DLL") }), log: t => console.warn(t) });
 /// what a plugin shows with the one in the focus and with the bars of the hero. A setting that no plugin has asked for is null
 const askedOption = (section, key) => runtime === null ? null : runtime.options.current(section, key);
 if (typeof hud !== "undefined") {
-    made.focus = createFocusInfo({ game: { hud: barHud, rules: typeof rules === "undefined" ? null : rules, get player() { return hero(); } }, setting: askedOption, drawn: () => tools !== null,
+    made.focus = createFocusInfo({ game: { hud: barHud, rules: typeof rules === "undefined" ? null : rules, get player() { return hero(); } }, setting: askedOption, drawn: () => tools !== null, hasImage: picturesOfGame,
         npcVar: (who, index) => runtime === null ? 0 : Number(runtime.externals.run(NPC_VAR, [who, index])) || 0, language: () => language, log: t => console.log(t) });
     events.on("hud:focus", made.focus.focus);
 }
@@ -548,6 +551,13 @@ const scriptHooks = createScriptHooks({
         try { scripts.call("PLAYER_PLUNDER_IS_EMPTY"); } finally { scripts.instance("self", null); }
     }
 });
+/// the sign on the letters that the hero has not read (lib/unread.js)
+if (typeof hud !== "undefined" && typeof world !== "undefined") {
+    const unread = createUnread({ symbol: (name, at) => { const s = world.symbol(name, at); return s === null || typeof s.value !== "number" ? null : s.value; }, hud: barHud, hasImage: picturesOfGame });
+    events.on("hud:label", unread.label);
+    events.on("player:use", unread.used);
+    events.on("world:change", unread.newGame);
+}
 events.on("net:connect", () => farNpcs.player(1));
 events.on("net:disconnect", () => farNpcs.player(-1));
 

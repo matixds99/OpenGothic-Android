@@ -11,11 +11,14 @@ const PICKPOCKET = 6, HAS_PICKED = 6;                      // NPC_TALENT_PICKPOC
 // the own values of a character in the plugin (RX_GetNpcVar): the stagger, 1000 is all of it, and whether the rage of Beliar has changed him
 const NPC_VAR = "RX_GETNPCVAR", STAGGER = 0x98, STAGGER_ALL = 1000, RAGE = 0xD0;
 const MELEE = 1, RANGED = 2, MAGIC = 4;                    // rules.configure: turnFree
+// the pictures of the bar of an enemy by its rank, AIVAR 94: rare, legendary, epic; the last row is for all the others
+const RANK = 94, FRAMES = [[30, "BAR_EPIC.TGA", "BAR_HEALTH_EPIC.TGA"], [20, "BAR_LEGEND.TGA", "BAR_HEALTH_LEGE.TGA"], [10, "BAR_RARE.TGA", "BAR_HEALTH_RARE.TGA"],
+    [null, "BAR_BACK_NEW.TGA", "BAR_HEALTH_NEW.TGA"]];
 const AGAIN = 200;                                         // ms: what is asked about the one in the focus
 
 /// `setting(section, key)`: a number, null when no plugin has asked for it. `npcVar(who, index)`: 0 without the plugin. `drawn()`: another part of this
 /// mod (the bars of ItemsAndStatusbar) decides about the names and the numbers already
-function createFocusInfo({ game, setting, npcVar = () => 0, drawn = () => false, language = () => "pl", log = () => { } }) {
+function createFocusInfo({ game, setting, npcVar = () => 0, drawn = () => false, hasImage = () => false, language = () => "pl", log = () => { } }) {
     let given = "", turns = 0, clock = 0, last = { id: null, at: 0 };
     const known = key => setting(SECTION, key) !== null, on = key => (setting(SECTION, key) || 0) !== 0;
 
@@ -43,7 +46,8 @@ function createFocusInfo({ game, setting, npcVar = () => 0, drawn = () => false,
         const steal = names && alive && on("bToggleShowCanSteal") && hero.weaponState === 0 && hero.talent(PICKPOCKET) > 0 && !who.aiVar(HAS_PICKED) && who.canPickpocket(hero);
         const place = alive ? setting(BELIAR, "RX_BeliarRage_ShowVisualPos") || 0 : 0, rage = place !== 0 && npcVar(who, RAGE) !== 0 ? place : 0;
         const stagger = alive && on("bGlobalStaggerEnabled") && on("bShowStaggerVisual") ? Math.max(0, Math.min(1, npcVar(who, STAGGER) / STAGGER_ALL)) : 0;
-        return { id: who.id, at: clock, color, begin: (rage === 1 ? "* " : "") + (steal ? "$ " : ""), end: rage === 2 ? " *" : "", stagger };
+        const rank = names && alive && known("bHealthAboveTarget") ? who.aiVar(RANK) : null, frame = rank === null ? undefined : FRAMES.find(f => f[0] === rank || f[0] === null);
+        return { id: who.id, at: clock, frame: frame !== undefined && hasImage(frame[1]) && hasImage(frame[2]) ? frame : undefined, color, begin: (rage === 1 ? "* " : "") + (steal ? "$ " : ""), end: rage === 2 ? " *" : "", stagger };
     }
 
     return {
@@ -57,6 +61,7 @@ function createFocusInfo({ game, setting, npcVar = () => 0, drawn = () => false,
             if (last.color !== undefined) e.color = last.color;
             if (last.begin !== "" || last.end !== "") e.name = last.begin + (e.name || who.name) + last.end;
             if (last.stagger > 0) e.barPart = last.stagger;
+            if (last.frame !== undefined) { e.barBack = last.frame[1]; e.barFill = last.frame[2]; }
         }
     };
 }
