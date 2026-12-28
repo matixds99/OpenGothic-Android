@@ -317,64 +317,9 @@ if(ANDROID)
       # RAR 4 (RAR 1.5 to 4.x): the decoder of libarchive breaks some of them (WastelandMod2_PL.rar), junrar is a port of UnRAR
       "com.github.junrar:junrar:8.1.2")
 
-  # Gothic II New Balance: the engine of the mod (the submodule nb/, the fork of OpenGothic by the author of the port of NB) changes
-  # the engine in many places, so it is built as a project of its own, with its own Tempest and ZenKit, and goes into the APK as
-  # libGothic2NotrNB.so next to libGothic2Notr.so (android/java/.../NbGameActivity.java, a process of its own). Without the submodule
-  # (git submodule update --init --recursive nb) the APK has no New Balance and the launcher no card for it.
-  if(NOT TEMPEST_ANDROID_GRADLE_BUILD AND TARGET OpenGothic-apk AND EXISTS "${CMAKE_SOURCE_DIR}/nb/lib/Tempest/Engine/CMakeLists.txt")
-    include(ExternalProject)
-    set(NB_JNI "${CMAKE_BINARY_DIR}/nb-jni")
-    # custom GPU drivers (Turnip) in New Balance too: its Tempest (nb/lib/Tempest, the same commit as ours) gets the loader of
-    # Vulkan of ours (volk, libadrenotools), patches/tempest-gpu-driver.patch as lib/Tempest; a tree that has it is left alone
-    find_package(Git QUIET)
-    set(NB_GPU_PATCH "${CMAKE_SOURCE_DIR}/patches/tempest-gpu-driver.patch")
-    if(GIT_FOUND AND EXISTS "${NB_GPU_PATCH}" AND EXISTS "${CMAKE_SOURCE_DIR}/nb/lib/Tempest/.git")
-      execute_process(
-        COMMAND "${GIT_EXECUTABLE}" apply --ignore-whitespace --check --reverse "${NB_GPU_PATCH}"
-        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/nb/lib/Tempest"
-        RESULT_VARIABLE NB_GPU_PATCHED OUTPUT_QUIET ERROR_QUIET)
-      if(NOT NB_GPU_PATCHED EQUAL 0)
-        execute_process(
-          COMMAND "${GIT_EXECUTABLE}" apply --ignore-whitespace "${NB_GPU_PATCH}"
-          WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/nb/lib/Tempest"
-          RESULT_VARIABLE NB_GPU_APPLIED ERROR_VARIABLE NB_GPU_ERROR)
-        if(NB_GPU_APPLIED EQUAL 0)
-          message(STATUS "New Balance: patches/tempest-gpu-driver.patch applied")
-        else()
-          message(WARNING "New Balance: patches/tempest-gpu-driver.patch does not apply, New Balance has no custom GPU drivers:\n${NB_GPU_ERROR}")
-        endif()
-      endif()
-    endif()
-    ExternalProject_Add(nb-engine
-      SOURCE_DIR "${CMAKE_SOURCE_DIR}/nb"
-      BINARY_DIR "${CMAKE_BINARY_DIR}/nb"
-      CMAKE_GENERATOR "${CMAKE_GENERATOR}"
-      CMAKE_ARGS
-        "-DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}"
-        "-DANDROID_ABI=${ANDROID_ABI}"
-        "-DANDROID_PLATFORM=${ANDROID_PLATFORM}"
-        "-DANDROID_STL=c++_static"
-        "-DCMAKE_BUILD_TYPE=Release"
-        "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
-        "-DGLSLANGVALIDATOR=${GLSLANGVALIDATOR}"
-        # the loader of Vulkan of nb/lib/Tempest (patches/tempest-gpu-driver.patch) takes them from our lib/
-        "-DTEMPEST_VOLK_DIR=${CMAKE_SOURCE_DIR}/lib/volk"
-        "-DTEMPEST_ADRENOTOOLS_DIR=${CMAKE_SOURCE_DIR}/lib/libadrenotools"
-        # only the library: the APK is ours (add_android_apk of the project of NB stops at the options of the link)
-        "-DTEMPEST_ANDROID_GRADLE_BUILD=ON"
-      BUILD_COMMAND "${CMAKE_COMMAND}" --build <BINARY_DIR> --target Gothic2Notr
-      INSTALL_COMMAND "${CMAKE_COMMAND}" -E copy <BINARY_DIR>/opengothic/libGothic2Notr.so "${NB_JNI}/${ANDROID_ABI}/libGothic2NotrNB.so"
-      BUILD_ALWAYS ON
-      USES_TERMINAL_BUILD ON)
-    add_dependencies(OpenGothic-apk nb-engine)
-    # the library is packed by Gradle like a prebuilt one (configure_file of add_android_apk writes build.gradle anew at every configure)
-    file(APPEND "${CMAKE_BINARY_DIR}/OpenGothic-apk/build.gradle"
-      "\n// Gothic II New Balance (CMakeLists.txt, nb-engine)\nandroid.sourceSets.main.jniLibs.srcDirs += ['${NB_JNI}']\n")
-  endif()
-
   # Gothic 3: the Android port of matixds99/Gothic-3-Android (the submodule g3/, branch dev). It is a Tempest engine of its own that
   # reads the .pak files of Gothic 3, not an OpenGothic: it has its own main() and classes (World, Viewer, ...) that would clash with
-  # ours in one library, so it is built as a project of its own (as New Balance above) and goes into the APK as libgothic3.so
+  # ours in one library, so it is built as a project of its own and goes into the APK as libgothic3.so
   # (android/java/.../Gothic3GameActivity.java, a process of its own). It uses our Tempest (lib/Tempest, the same commit that the port
   # names, already patched by cmake/tempestpatch.cmake), so Tempest is not cloned a second time. Without the submodule
   # (git submodule update --init g3) the APK has no Gothic 3 and the launcher no card for it.

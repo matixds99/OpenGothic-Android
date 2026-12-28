@@ -83,12 +83,6 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode">
             <meta-data android:name="android.app.lib_name" android:value="Gothic2Notr" />
         </activity>
-        <!-- Gothic II New Balance: the engine of the mod (nb/, libGothic2NotrNB.so) in a process of its own -->
-        <activity android:name="org.opengothic.app.NbGameActivity" android:exported="false" android:process=":nb"
-            android:screenOrientation="userLandscape"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode">
-            <meta-data android:name="android.app.lib_name" android:value="Gothic2NotrNB" />
-        </activity>
         <!-- Gothic 3: the port of matixds99/Gothic-3-Android (g3/, libgothic3.so), a Tempest engine of its own, in a process of its own -->
         <activity android:name="org.opengothic.app.Gothic3GameActivity" android:exported="false" android:process=":g3"
             android:screenOrientation="userLandscape"

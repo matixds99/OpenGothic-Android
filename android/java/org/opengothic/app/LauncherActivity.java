@@ -100,14 +100,12 @@ public final class LauncherActivity extends Activity {
         new GameDef("Gothic1", "Gothic", "", 65540, "covers/gothic1.webp", "-"),
         new GameDef("Gothic2", "Gothic II", "Noc Kruka", 39510, "covers/gothic2.webp", "-"),
         new GameDef("Myrtana", "The Chronicles of Myrtana", "Archolos", 1467450, "covers/myrtana.webp", "TheChroniclesOfMyrtana.ini"),
-        // Gothic II with the mod New Balance in a folder of its own, played with the engine of the mod (NbGameActivity); no download from Steam
-        new GameDef("NewBalance", "Gothic II", "New Balance", 0, "covers/newbalance.webp", NbEngine.INI),
         // Gothic 3 (the port of matixds99/Gothic-3-Android, the submodule g3/) is played from a folder of the PC copy on the phone: no
         // download from Steam, no ZIP, no ini; the card has no cover file (Gothic3Engine.cover draws it)
         new GameDef(Gothic3Engine.FOLDER, "Gothic 3", "", 0, "", "-"),
     };
-    private static final int NB = 3;
-    private static final int G3 = 4;
+    private static final int G2 = 1;
+    private static final int G3 = 3;
 
     /** The names that Steam gives the languages of a game and what the player reads. */
     private static final String[][] LANGUAGES = {
@@ -147,7 +145,6 @@ public final class LauncherActivity extends Activity {
     private volatile int importing = -1;  // the game that is imported or removed now
     private volatile String importText = "";
     private int importTarget = -1;
-    private int originalSaveGame = 1;    // the game that the chosen save of the original goes to (Gothic II or New Balance)
     private int folderTarget = -1;        // the game that waits for the access to the files of the phone to choose a folder for it
     private int saveImportMode = SaveImport.OVERWRITE;
     private String saveGameId = "gothic2_notr";
@@ -522,9 +519,9 @@ public final class LauncherActivity extends Activity {
             info.append("\n\n");
         }
         info.append(Texts.t("A driver is a .zip package with meta.json, like the ones of the emulators (Turnip for Adreno, e.g. K11MCH1/AdrenoToolsDrivers on GitHub). "
-                        + "It works from the next start of the game, for OpenGothic, New Balance and Gothic 3. If the game crashes with it, the launcher goes back to the phone's driver.",
+                        + "It works from the next start of the game, for OpenGothic and Gothic 3. If the game crashes with it, the launcher goes back to the phone's driver.",
                 "Sterownik to paczka .zip z meta.json, taka jak dla emulatorów (Turnip dla Adreno, np. K11MCH1/AdrenoToolsDrivers na GitHubie). "
-                        + "Działa od następnego uruchomienia gry, w OpenGothic, New Balance i Gothic 3. Gdy gra się z nim wywali, launcher wróci do sterownika telefonu."));
+                        + "Działa od następnego uruchomienia gry, w OpenGothic i Gothic 3. Gdy gra się z nim wywali, launcher wróci do sterownika telefonu."));
 
         // all in one scrolled view: the launcher is in landscape, the drivers, the text and the games do not fit in a title
         LinearLayout body = new LinearLayout(this);
@@ -560,7 +557,7 @@ public final class LauncherActivity extends Activity {
         use.setPadding(0, dp(10), 0, 0);
         body.addView(use);
         final String[] engines = GpuDriver.ENGINES;
-        final String[] engineNames = {"OpenGothic (Gothic, Gothic II, " + Texts.t("mods", "mody") + ")", "Gothic II New Balance", "Gothic 3"};
+        final String[] engineNames = {"OpenGothic (Gothic, Gothic II, " + Texts.t("mods", "mody") + ")", "Gothic 3"};
         for (int k = 0; k < engines.length; ++k) {
             final String engine = engines[k];
             android.widget.CheckBox box = new android.widget.CheckBox(this);
@@ -745,9 +742,9 @@ public final class LauncherActivity extends Activity {
         return page;
     }
 
-    /** The game has its card in this build (New Balance and Gothic 3 need their engine in the APK). */
+    /** The game has its card in this build (Gothic 3 needs its engine in the APK). */
     private boolean cardAvailable(int game) {
-        return !(game == NB && !NbEngine.packaged(this)) && !(game == G3 && !Gothic3Engine.packaged(this));
+        return game != G3 || Gothic3Engine.packaged(this);
     }
 
     private Set<String> hiddenTiles() {
@@ -1194,9 +1191,9 @@ public final class LauncherActivity extends Activity {
         return found;
     }
 
-    /** The mods of the ini files are for the games of our engine: New Balance has its own ini and engine, Gothic 3 none. */
+    /** The mods of the ini files are for the games of our engine: Gothic 3 has none. */
     private static boolean hasMods(int game) {
-        return game != NB && game != G3;
+        return game != G3;
     }
 
     /** The ini of the mod that the tile was played with last, by the folder of the game ("mod_Gothic2"), and its title for the tile. */
@@ -1208,6 +1205,8 @@ public final class LauncherActivity extends Activity {
     }
 
     private List<GameMods.Mod> modsOf(int game) {
+        if (game == G2)
+            NewBalance.writeIni(this, rootOf(game));
         return hasMods(game) ? GameMods.find(rootOf(game), GAMES[game].ini, Texts.polish()) : new ArrayList<GameMods.Mod>();
     }
 
@@ -1388,32 +1387,21 @@ public final class LauncherActivity extends Activity {
             playGothic3();
             return;
         }
-        if (game == NB) {
-            // System/GothicII.ini of the mod is written here: the player does not copy it
-            String problem = NbEngine.prepare(this, rootOf(game));
-            if (problem != null) {
-                new AlertDialog.Builder(this).setTitle(GAMES[game].title + " " + GAMES[game].subtitle)
-                        .setMessage(problem).setPositiveButton("OK", null).show();
-                return;
-            }
-        }
         lastPlayed = game;
         // a mod from Spine that is still in the folder of the game would be loaded with the game
         SpineActivation.restore(new File(external, "spine"));
         prefs.edit().putInt("game", game).putLong("started", System.currentTimeMillis()).apply();
         // an installation from before the choice was written down: the language of the phone (CoM started in Russian with the volumes
         // of two languages, Polish was chosen)
-        if (game != NB)
-            Texts.writeGameLanguage(new File(external, GAMES[game].folder), Texts.steamLanguage(), false);
+        Texts.writeGameLanguage(new File(external, GAMES[game].folder), Texts.steamLanguage(), false);
         // the engine reads which of the installations it is and which mod (the ini of it): it has no command line.
-        // The engine of New Balance takes only a full path, and works in the folder of the game (its saves and logs are there).
-        String path = game == NB ? rootOf(game).getAbsolutePath() : GameRoots.gameTxt(this, GAMES[game].folder);
+        String path = GameRoots.gameTxt(this, GAMES[game].folder);
         try {
-            GameRoots.writeGameTxt(external, path, ini, game == NB ? rootOf(game) : WorkDir.forGame(this, GAMES[game].folder, rootOf(game)));
+            GameRoots.writeGameTxt(external, path, ini, WorkDir.forGame(this, GAMES[game].folder, rootOf(game)));
         } catch (IOException ignored) {
             // the engine takes Gothic II then
         }
-        startActivity(new Intent(this, game == NB ? NbGameActivity.class : GameActivity.class));
+        startActivity(new Intent(this, GameActivity.class));
     }
 
     private void chooseLanguage(final int game, final boolean classic) {
@@ -1598,7 +1586,6 @@ public final class LauncherActivity extends Activity {
                                     "Wybierz jeden folder zapisu z oryginalnego Gothica II, np. Saves/savegame1. "
                                             + "Zostanie wczytany przy następnej Nowej grze i zapisany jako nowy slot."))
                             .setPositiveButton(Texts.t("Choose folder", "Wybierz folder"), (d, w) -> {
-                                originalSaveGame = 1;
                                 Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
                                 startActivityForResult(open, REQUEST_ORIGINAL_SAVE);
                             })
@@ -1630,7 +1617,7 @@ public final class LauncherActivity extends Activity {
 
     /** Copies the chosen original save folder into the Gothic II installation on a thread. */
     private void runOriginalSaveImport(final Uri tree) {
-        final File root = rootOf(originalSaveGame);
+        final File root = rootOf(G2);
         new Thread(() -> {
             String failure = null;
             try {
@@ -1668,12 +1655,10 @@ public final class LauncherActivity extends Activity {
         }
         if (hasMods(game) && isInstallation(game, rootOf(game)))
             menu.getMenu().add(0, 7, 0, Texts.t("Choose a mod", "Wybierz modyfikację"));
-        if (game == NB && isInstallation(game, rootOf(game)))
-            menu.getMenu().add(0, 6, 1, Texts.t("Import a save from the PC", "Importuj zapis z PC"));
         // Gothic 3 has a log of its own (next to its Data folder), the other games share the one of OpenGothic
         if (game == G3 ? Gothic3Engine.hasLog(rootOf(game)) : Logs.hasLog(this))
             menu.getMenu().add(0, 3, 2, Texts.t("Share the log of the game", "Udostępnij log gry"));
-        NbInstallUi.addMenu(menu.getMenu(), game == NB);   // New Balance installer
+        NbInstallUi.addMenu(menu.getMenu(), game == G2);   // New Balance installer
         menu.setOnMenuItemClickListener(item -> {
             if (NbInstallUi.onMenu(this, item))   // New Balance installer
                 return true;
@@ -1699,21 +1684,6 @@ public final class LauncherActivity extends Activity {
                     break;
                 case 7:
                     chooseMod(game, modsOf(game), false);
-                    break;
-                case 6:
-                    // the engine of New Balance reads Saves/import at the next New game, like ours
-                    new AlertDialog.Builder(this)
-                            .setTitle(Texts.t("Save from the PC", "Zapis z PC"))
-                            .setMessage(Texts.t("Choose one save folder of New Balance from the PC, like Saves/savegame1. It is loaded at the "
-                                            + "next New game (experimental: not everything of the mod may work in it).",
-                                    "Wybierz jeden folder zapisu New Balance z komputera, np. Saves/savegame1. Zostanie wczytany przy "
-                                            + "następnej Nowej grze (eksperymentalne: nie wszystko z moda może w nim działać)."))
-                            .setPositiveButton(Texts.t("Choose folder", "Wybierz folder"), (d, w) -> {
-                                originalSaveGame = NB;
-                                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQUEST_ORIGINAL_SAVE);
-                            })
-                            .setNegativeButton(Texts.t("Cancel", "Anuluj"), null)
-                            .show();
                     break;
                 default:
                     pickArchive(game);

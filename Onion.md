@@ -1,6 +1,6 @@
 # Onion: Union w OpenGothic
 
-Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
+Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
 Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.103** (28.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
@@ -96,7 +96,7 @@ Union to wtyczka JavaScript (`mods/union`). W C++ jest tylko most:
 
 Silnik gry nie dostaje poprawek pod jeden mod. Gdy czegoś brakuje, silnik daje JS małe, ogólne narzędzie (np. `world.setFarTicks`), a
 o jego użyciu decyduje JS. Poprawki silnika z 0.9.25–0.9.35 zostały cofnięte w 0.9.36 (zbroja, warunki zbroi i dalekie postacie są
-teraz w JS; kamera scenek i rozmowy od 0.9.37 też, przez ogólne `camera` dla JS). Gałąź `touch-ui` (osobny port NB w C++) służy tylko jako
+teraz w JS; kamera scenek i rozmowy od 0.9.37 też, przez ogólne `camera` dla JS). Dawna gałąź `touch-ui` (osobny port NB w C++, już usunięta) służyła tylko jako
 wiedza o tym, co robi New Balance.
 
 ### Haki: co jest i co da się zbudować
@@ -123,8 +123,7 @@ uruchamia ich kodu, tylko robi to samo w JS (`made` w `lib/hooks.js`: `lib/aimwa
 
 ### Który kafelek
 
-Union działa tylko w silniku OpenGothic z gałęzi `Onion`. Kafelek **New Balance** uruchamia osobny silnik autora moda (`nb/`, gałąź `touch-ui`),
-który Uniona nie ma: log pisze wtedy `This build of the game has no Union` i `NB summary`. New Balance z Unionem uruchamia się kafelkiem
+Osobnego kafelka **New Balance** już nie ma (uruchamiał silnik bez Uniona). New Balance z Unionem uruchamia się kafelkiem
 **Gothic II** z folderem New Balance, wybierając w oknie startu mod `GothicII.ini`. Log pisze wtedy `mod of the installation: GothicII.ini`
 i `started Union`.
 
@@ -134,7 +133,7 @@ i `started Union`.
 bash update.sh
 ```
 
-Skrypt pobiera gałąź `Onion` i buduje APK. Odrzuca przy tym lokalne zmiany w plikach repozytorium. Gotowy plik to `Download/Gothic-Onion.apk`.
+Skrypt pobiera gałąź `touch-ui` i buduje APK. Odrzuca przy tym lokalne zmiany w plikach repozytorium. Gotowy plik to `Download/Gothic-Onion.apk`.
 Każdy APK z tego samego telefonu ma ten sam podpis, więc nowy instaluje się na starym.
 
 ### Zip czy nowy APK?
@@ -435,8 +434,6 @@ Pełna tabela jest w [docs/UNION.md](docs/UNION.md#what-works).
 - Większości hooków w środku silnika, np. w rysowaniu ekwipunku i menu.
 - Klawiszy dla DLL poza oknami: wtyczka, która czeka na klawisz w trakcie gry, go nie dostanie. W oknie z myszą działa „wstecz” (Esc).
 
-Osobny silnik New Balance (`nb/`) to inny projekt. Union go nie używa i nie zmienia.
-
 ## Postęp prac
 
 ### New Balance krok po kroku
@@ -651,7 +648,7 @@ Czego szukać w `log.txt`:
 | `The plugins that run as DLL have stopped` | stanęły wszystkie DLL, powód jest w tej samej linii |
 | `in a mod: union: B_...` w `crash.log` | gra padła w trakcie funkcji skryptu, na którą odpowiadał mod (nowy APK) |
 | `[talk] X has not taken ZS_Talk, its scripts called: ...` | postać nie odpowiedziała: co zawołał `B_AssessTalk`, z wartościami (`C_REFUSETALK{...}=1` to odmowa) |
-| `This build of the game has no Union` | to nie jest silnik Onion, np. kafelek New Balance z silnikiem autora moda, patrz [Który kafelek](#który-kafelek) |
+| `This build of the game has no Union` | to nie jest silnik Onion: APK z innej gałęzi albo starszy, z osobnym kafelkiem New Balance, patrz [Który kafelek](#który-kafelek) |
 
 ## Dla programistów
 

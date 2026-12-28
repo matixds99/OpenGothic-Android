@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# Pobiera najnowsza galaz Onion (Union) razem z submodulami i buduje APK w Termux:
+# Pobiera najnowsza galaz touch-ui (Union, dawniej Onion) razem z submodulami i buduje APK w Termux:
 #   bash update.sh
 #
-#   g3 -> dev, nb -> touch-ui, reszta submodulow -> zapisane commity
+#   g3 -> dev, reszta submodulow -> zapisane commity
 #
-# Skrypt pracuje na repo, w ktorym lezy, i buduje tylko galaz Onion. Lokalne zmiany w plikach repo sa odrzucane.
+# Skrypt pracuje na repo, w ktorym lezy, i buduje tylko galaz touch-ui. Lokalne zmiany w plikach repo sa odrzucane.
 # Galaz Gothic ma swoj wlasny update.sh w swoim repo.
 set -euo pipefail
 
-BRANCH="Onion"
+BRANCH="touch-ui"
 G3_BRANCH="dev"
-NB_BRANCH="touch-ui"
 
 log()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[!]\033[0m %s\n' "$*" >&2; }
@@ -20,7 +19,6 @@ die()  { printf '\033[1;31m[X]\033[0m %s\n' "$*" >&2; exit 1; }
 branch_for() {
   case "$1" in
     g3) echo "$G3_BRANCH" ;;
-    nb) echo "$NB_BRANCH" ;;
   esac
 }
 
@@ -32,7 +30,7 @@ nested() {
     git -C "$1" submodule update --init --recursive --force
 }
 
-# silnik z wlasna galezia (g3, nb): bez niego OpenGothic tez sie zbuduje, wiec blad jest tylko ostrzezeniem
+# silnik z wlasna galezia (g3): bez niego OpenGothic tez sie zbuduje, wiec blad jest tylko ostrzezeniem
 update_engine() {
   local path="$1" branch="$2"
   if [ ! -e "$path/.git" ]; then
@@ -45,7 +43,7 @@ update_engine() {
 
 main() {
   case "${1:-$BRANCH}" in
-    "$BRANCH"|OpenGothic-Onion) ;;
+    "$BRANCH"|Onion|OpenGothic-Onion) ;;
     *) die "Ten skrypt buduje tylko galaz $BRANCH. Galaz ${1} buduj w jej wlasnym repo." ;;
   esac
 

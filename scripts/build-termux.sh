@@ -1,11 +1,10 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Builds in Termux one APK with three engines: OpenGothic (libGothic2Notr.so), Gothic II New Balance (submodule nb/,
-# libGothic2NotrNB.so) and Gothic 3 (submodule g3/, libgothic3.so). The launcher shows a card for each engine.
+# Builds in Termux one APK with two engines: OpenGothic (libGothic2Notr.so) and Gothic 3 (submodule g3/,
+# libgothic3.so). The launcher shows a card for each engine.
 # The first run configures CMake with the NDK toolchain of an earlier build on this phone (build/android/CMakeCache.txt of
 # ~/Gothic, ~/OpenGothic-Android or another clone in the home folder), or with ANDROID_NDK.
 #
 # Usage:  bash scripts/build-termux.sh          - everything
-#         bash scripts/build-termux.sh nb       - only rebuild New Balance (then pack the APK)
 #         bash scripts/build-termux.sh g3       - only rebuild Gothic 3 (then pack the APK)
 #         bash scripts/build-termux.sh og       - only OpenGothic (then pack the APK)
 #         bash scripts/build-termux.sh clean    - everything, OpenGothic from the beginning (long)
@@ -23,7 +22,7 @@ OUT="${GOTHIC_OUT:-/storage/emulated/0/Download}"
 NAME=Gothic-Onion
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 WHAT="${1:-all}"
-case "$WHAT" in all|og|nb|g3|clean) ;; *) echo "Nie znam: $WHAT (all, og, nb, g3, clean)" >&2; exit 1 ;; esac
+case "$WHAT" in all|og|g3|clean) ;; *) echo "Nie znam: $WHAT (all, og, g3, clean)" >&2; exit 1 ;; esac
 
 STEP="przygotowanie"
 PROBLEMS=""
@@ -61,7 +60,7 @@ VERSION="$(git log -1 --format='%h %s' 2>/dev/null || echo '?')"
 BRANCH="$(git symbolic-ref --quiet --short HEAD 2>/dev/null || echo '?')"
 echo "== $SRC"
 echo "== Galaz $BRANCH, $VERSION"
-[ "$BRANCH" = Onion ] || echo "!! To nie jest galaz Onion"
+[ "$BRANCH" = touch-ui ] || echo "!! To nie jest galaz touch-ui"
 mkdir -p "$OUT"
 [ ! -f "$OUT/$NAME.apk" ] || mv -f "$OUT/$NAME.apk" "$OUT/$NAME-poprzedni.apk"
 
@@ -146,7 +145,6 @@ engine() {
   cmake --build "$B" --target "$1" -j2 || { echo "!! $2 sie nie zbudowal" >&2; PROBLEMS="$PROBLEMS $2 (w APK zostaje jego poprzednia wersja, jesli byla);"; }
 }
 has() { ninja -C "$B" -t targets all 2>/dev/null | grep -q "^$1:"; }
-case "$WHAT" in all|clean|nb) engine nb-engine "New Balance" nb ;; esac
 case "$WHAT" in all|clean|g3) engine g3-engine "Gothic 3" g3 ;; esac
 
 # the hooks of libadrenotools (custom GPU drivers, Turnip): CMakeLists.txt copies them to gpu-jni only in its target gpu-hooks,

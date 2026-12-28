@@ -160,8 +160,8 @@ final class GpuDriver {
         }
     }
 
-    /** The engines, as EngineActivity.engineKey names them: OpenGothic, New Balance, Gothic 3. */
-    static final String[] ENGINES = {"og", "nb", "g3"};
+    /** The engines, as EngineActivity.engineKey names them: OpenGothic, Gothic 3. */
+    static final String[] ENGINES = {"og", "g3"};
 
     /** Does the engine take the custom driver: the player may keep the phone's one for a game (one driver is not as good everywhere). */
     static boolean usedBy(Context c, String engine) {

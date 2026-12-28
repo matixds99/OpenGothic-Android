@@ -13,7 +13,7 @@ import android.view.WindowManager;
 
 /**
  * The game itself. Controls are drawn and handled by the native engine, there is no Java view under the surface.
- * The engine is the library of the subclass: GameActivity (OpenGothic), NbGameActivity (the engine of New Balance, nb/) or
+ * The engine is the library of the subclass: GameActivity (OpenGothic) or
  * Gothic3GameActivity (the port of Gothic 3, g3/). Each has a process of its own, the libraries are never loaded together.
  */
 abstract class EngineActivity extends NativeActivity {

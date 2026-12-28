@@ -5,7 +5,7 @@ installed on a PC first. The same unpacker for a PC is `tools/nb_unpack.py` (Pyt
 
 ## In the launcher
 
-New Balance card → menu (three dots) → **Unpack the installer (.exe)** → choose `NewBalanceMod.exe` (the files
+Gothic II card → menu (three dots) → **New Balance: unpack the installer (.exe)** → choose `NewBalanceMod.exe` (the files
 `NewBalanceMod-1.bin` … `-4.bin` must lie next to it) → choose the font → **Unpack**.
 
 - The files go to a new folder **`NewBalance_mod`** next to the exe.
@@ -14,8 +14,8 @@ New Balance card → menu (three dots) → **Unpack the installer (.exe)** → c
 - Every file is checked against the SHA1 stored in the installer and written only when it matches. A stopped unpacking
   goes on where it stopped: finished files are skipped.
 - The folder has only the files of the mod. New Balance also needs Gothic II: copy the files into the folder of Gothic II
-  (merge `Data`, `System`, `_work`) and choose it with **Use a folder on the phone**; `NbEngine` writes
-  `System/GothicII.ini` by itself.
+  (merge `Data`, `System`, `_work`) and choose it with **Use a folder on the phone** on the card of Gothic II;
+  `NewBalance.java` writes `System/GothicII.ini` when it is missing, the mod of that name is chosen in **Play**.
 
 Files: `NbInstaller.java` (headers, `.bin` files, SHA1, x86 filter), `Lzma1Decoder.java` (LZMA1 decoder, the APK has no
 libraries), `NbInstallService.java` (the service), `NbInstallUi.java` (choice of the exe, font, progress, result). They use no

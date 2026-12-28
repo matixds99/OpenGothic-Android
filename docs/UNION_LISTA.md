@@ -45,8 +45,7 @@ Funkcje do napisania, których brakuje poszczególnym wtyczkom (poza nimi potrze
 ## New Balance
 
 `UNION_ABI.DLL` wywołuje 982 funkcje silnika, podpina co najmniej 191 i używa co najmniej 668 pól, w tym 515, których nie używa żadna inna wtyczka
-(najwięcej w animacjach postaci, efektach czarów i cząsteczkach). Jego funkcje dla skryptów są odtwarzane w silniku New Balance (`nb/`),
-a nie tutaj. Z tej listy przydaje się to, co wspólne: 301 funkcji i 153 pola.
+(najwięcej w animacjach postaci, efektach czarów i cząsteczkach). Jego funkcje dla skryptów wywołuje mod Uniona (`lib/externals.js`). Z tej listy przydaje się to, co wspólne: 301 funkcji i 153 pola.
 
 ## Jak czytać listę
 

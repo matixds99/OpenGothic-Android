@@ -21,7 +21,7 @@ One native Android app for Gothic, Gothic II, The Chronicles of Myrtana: Archolo
 
 ---
 
-OpenGothic Android brings the classic Gothic games and community projects to Android through native engine ports, with a unified game library, mobile-friendly controls and graphics settings. Based on [OpenGothic](https://github.com/Try/OpenGothic), it combines three engines in a single APK rather than relying on a Windows emulator or cloud streaming.
+OpenGothic Android brings the classic Gothic games and community projects to Android through native engine ports, with a unified game library, mobile-friendly controls and graphics settings. Based on [OpenGothic](https://github.com/Try/OpenGothic), it combines two engines in a single APK rather than relying on a Windows emulator or cloud streaming.
 
 Bring your own game files, install a mod, and explore Khorinis, the Valley of Mines, Archolos or Myrtana directly on your phone.
 
@@ -32,13 +32,13 @@ Bring your own game files, install a mod, and explore Khorinis, the Valley of Mi
 | **Gothic** (2001) | OpenGothic | Steam, ZIP, existing folder |
 | **Gothic II: Night of the Raven** / Gold Edition | OpenGothic | Steam, ZIP, existing folder |
 | **The Chronicles of Myrtana: Archolos** (Kroniki Myrtany) | OpenGothic | Steam, ZIP, existing folder |
-| **Gothic II: New Balance** | Dedicated New Balance port | Existing folder, ZIP, on-device installer unpacking |
+| **Gothic II: New Balance** | OpenGothic with Union plugins (**Gothic II** card, mod `GothicII.ini`) | Existing folder, ZIP, on-device installer unpacking |
 | **Gothic 3** | Dedicated Gothic 3 port | Existing game folder |
 
-Each title has its own library entry. The full Gradle-built APK includes the dedicated New Balance and Gothic 3 engines when their submodules are present.
+Each title has its own library entry, except New Balance, which is a mod of the Gothic II card. The full Gradle-built APK includes the dedicated Gothic 3 engine when its submodule is present.
 
 > [!NOTE]
-> Supported means the app provides an engine and installation/launch path for the title. Development and compatibility work are ongoing. This is not a guarantee of full campaign completion, perfect rendering or compatibility with every mod. New Balance and Gothic 3 use their own engines; OpenGothic-specific features and settings should not be assumed to apply to them.
+> Supported means the app provides an engine and installation/launch path for the title. Development and compatibility work are ongoing. This is not a guarantee of full campaign completion, perfect rendering or compatibility with every mod. Gothic 3 uses its own engine; OpenGothic-specific features and settings should not be assumed to apply to it.
 
 ## Features
 
@@ -110,19 +110,19 @@ The same structure applies to Gothic and Archolos installations. After the impor
 **Already installed on a PC?**
 
 1. Copy your complete Gothic II + New Balance installation to your Android device, or import it as a ZIP.
-2. On the New Balance card, choose **A folder on the phone** (or the ZIP import option).
+2. On the Gothic II card, choose **A folder on the phone** (or the ZIP import option).
 3. Select the folder containing the game and the mod's `Data/AB_*.vdf` archives.
-4. Tap **Play**. The launcher generates the required `System/GothicII.ini` automatically.
+4. Tap **Play** and choose the mod `GothicII.ini`. The launcher writes a missing `System/GothicII.ini` automatically.
 
 **Installing without a PC?**
 
 1. Put `NewBalanceMod.exe` and its matching `NewBalanceMod-1.bin` through `NewBalanceMod-4.bin` files in the same folder.
-2. Open the New Balance card menu → **Unpack the installer (.exe)**.
+2. Open the Gothic II card menu → **New Balance: unpack the installer (.exe)**.
 3. Select the installer, choose a font and start unpacking.
 4. Merge the extracted `NewBalance_mod` files into an existing Gothic II installation.
-5. Select the resulting game folder on the New Balance card and tap **Play**.
+5. Select the resulting game folder on the Gothic II card, tap **Play** and choose the mod `GothicII.ini`.
 
-The unpacker verifies extracted files and can resume interrupted extraction. Allow sufficient storage (the extracted mod alone is roughly 10 GB). New Balance also supports importing a PC save through its card menu.
+The unpacker verifies extracted files and can resume interrupted extraction. Allow sufficient storage (the extracted mod alone is roughly 10 GB).
 
 See the [New Balance installer guide](docs/NB_INSTALLER.md) for details and current testing limitations.
 
@@ -206,7 +206,7 @@ See the [JavaScript modding API](docs/MODS.md) for manifests, examples and the a
 - Ikarus and LeGo support is incomplete. Mods depending on these libraries may be blocked or may not work correctly.
 - Plugins of Union (DLL) are experimental, see [docs/UNION.md](docs/UNION.md): three plugins work for now (one draws the bar of the experience), some more of them are loaded.
 - Other Windows-specific engine extensions such as Ninja, AST and the Gothic DX11 Renderer are not supported by the OpenGothic Android engine.
-- New Balance and Gothic 3 use separate ports, with their own compatibility and feature sets.
+- Gothic 3 uses a separate port, with its own compatibility and feature set.
 - See [Ikarus compatibility notes](docs/IKARUS.md) and [Archolos testing notes](docs/ARCHOLOS_TESTING.md) for known limitations.
 
 ## Game files, saves & updates
@@ -215,7 +215,6 @@ See the [JavaScript modding API](docs/MODS.md) for manifests, examples and the a
 | :--- | :--- |
 | Imported Gothic / Gothic II / Archolos installations | App-specific storage: `Gothic1/`, `Gothic2/`, `Myrtana/` |
 | OpenGothic saves, settings and logs | `Documents/OpenGothic/` with storage permission; otherwise app-internal files |
-| New Balance saves and logs | New Balance game folder |
 | Gothic 3 saves | `Gothic3Android/saves/` next to the game data |
 | Gothic 3 log | `Gothic3Android/Gothic3-log.txt` (with a fallback in Downloads) |
 
@@ -278,16 +277,15 @@ Use `-DCMAKE_BUILD_TYPE=Debug` for a debuggable build.
 ```mermaid
 flowchart TD
     L["Android launcher"] --> A["OpenGothic"]
-    L --> B["New Balance port · nb/"]
     L --> C["Gothic 3 port · g3/"]
     A --> D["Gothic / Gothic II / Archolos"]
-    B --> E["Gothic II: New Balance"]
+    A --> E["Gothic II: New Balance (Union)"]
     C --> F["Gothic 3"]
 ```
 
-The New Balance engine (`libGothic2NotrNB.so`) and Gothic 3 engine (`libgothic3.so`) are bundled as separate native libraries and run in separate Android processes. Gothic 3 is built using this repository's Tempest dependency. Missing engine submodules result in the corresponding game cards being omitted.
+The Gothic 3 engine (`libgothic3.so`) is bundled as a separate native library and runs in its own Android process. Gothic 3 is built using this repository's Tempest dependency. Without its submodule the Gothic 3 card is omitted.
 
-The alternative [android/build-apk.sh](android/build-apk.sh) script packages the core OpenGothic engine without Gradle, Steam integration or the dedicated New Balance/Gothic 3 engines.
+The alternative [android/build-apk.sh](android/build-apk.sh) script packages the core OpenGothic engine without Gradle, Steam integration or the dedicated Gothic 3 engine.
 
 See the [Android developer guide](android/README.md) for detailed build, ADB and logging instructions.
 
@@ -332,7 +330,7 @@ This project builds on the work of the Gothic community and the contributors to:
 
 - [Try/OpenGothic](https://github.com/Try/OpenGothic) — the original open-source engine reimplementation.
 - [Try/Tempest](https://github.com/Try/Tempest) — rendering and platform framework.
-- [matixds99/OpenGothic-Android](https://github.com/matixds99/OpenGothic-Android) — dedicated New Balance engine port.
+- [matixds99/OpenGothic-Android](https://github.com/matixds99/OpenGothic-Android) — Union plugins in OpenGothic, New Balance.
 - [matixds99/Gothic-3-Android](https://github.com/matixds99/Gothic-3-Android) — dedicated Gothic 3 engine port.
 - [Clockwork Origins / Spine](https://github.com/ClockworkOrigins/Spine) and [Sefaris](https://sefaris.eu) — community mod catalogs.
 

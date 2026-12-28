@@ -1,9 +1,19 @@
-# Lista zmian: gałąź Onion (Union)
+# Lista zmian: Onion (Union), gałąź touch-ui
 
 Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu JavaScript, na Androidzie.
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 28.12.2026
+
+### Launcher bez kafelka New Balance, gałąź nazywa się teraz `touch-ui`
+
+**Potrzebny nowy APK, zip bez zmian (0.9.103).** Na telefonie jeszcze niesprawdzone.
+
+- **Nie ma kafelka New Balance** ani jego osobnego silnika (`nb/`, `libGothic2NotrNB.so`), który Uniona nie miał. APK jest mniejszy i buduje
+  się krócej. New Balance uruchamia się kafelkiem **Gothic II**: folder z New Balance i mod `GothicII.ini`.
+- Brakujący `System/GothicII.ini` launcher zapisuje teraz z kafelka Gothic II. Istniejącego pliku nie zmienia.
+- Wypakowywanie instalatora New Balance (.exe) jest w menu kafelka Gothic II.
+- `update.sh` pobiera gałąź `touch-ui` (dawniej `Onion`, stara nazwa kończyła się błędem).
 
 ### 0.9.103: funkcje wtyczki, które zmieniają świat i rozmowy
 

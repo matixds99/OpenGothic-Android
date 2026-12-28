@@ -13,28 +13,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.TreeMap;
-import java.util.zip.ZipFile;
 
 /**
- * Gothic II New Balance, played with the engine of its author (nb/, NbGameActivity). The folder of the game is a copy of the
- * installation of the PC with the volumes of the mod (Data/AB_*.vdf). The mod needs System/GothicII.ini, which names them:
- * without it the engine loads the scripts of Night of the Raven. The launcher writes it, so nothing has to be copied by hand.
+ * Gothic II with the mod New Balance, played from the card of Gothic II. The folder of the game is a copy of the installation of
+ * the PC with the volumes of the mod (Data/AB_*.vdf), or Gothic II with the files of its installer (NbInstaller), which has no
+ * System/GothicII.ini. The mods of a game are found by their ini files, so the launcher writes it when it is missing.
  */
-final class NbEngine {
-    private NbEngine() {
+final class NewBalance {
+    private NewBalance() {
     }
 
-    static final String INI = "GothicII.ini";
-    private static final String LIBRARY = "lib/arm64-v8a/libGothic2NotrNB.so";
-
-    /** The engine of New Balance is in this APK (a build without the submodule nb/ has no such library). */
-    static boolean packaged(Context c) {
-        try (ZipFile apk = new ZipFile(c.getApplicationInfo().sourceDir)) {
-            return apk.getEntry(LIBRARY) != null;
-        } catch (IOException e) {
-            return false;
-        }
-    }
+    private static final String INI = "GothicII.ini";
 
     /** The volumes of the mod in Data (and its subfolders), by the name in upper case. */
     private static TreeMap<String, String> volumes(File root) {
@@ -57,43 +46,23 @@ final class NbEngine {
         }
     }
 
-    /**
-     * Makes the folder ready for the engine of New Balance: System/GothicII.ini of the mod, with the volumes that are in Data (the
-     * language of the installation decides between AB_Scripts_PL.vdf and others). An ini that is not the one of the mod is kept as
-     * GothicII.ini.bak. Returns null when the game can start, otherwise what the player has to do.
-     */
-    static String prepare(Context c, File root) {
-        TreeMap<String, String> found = volumes(root);
-        if (!found.containsKey("AB_SCRIPTS.VDF")) {
-            return Texts.t("This folder has no files of New Balance (Data/AB_Scripts.vdf). Choose the folder of Gothic II with New Balance "
-                            + "copied from the PC.",
-                    "W tym folderze nie ma plików New Balance (Data/AB_Scripts.vdf). Wskaż folder Gothic II z New Balance skopiowany z komputera.");
-        }
+    /** System/GothicII.ini of the mod for a folder that has its volumes and no such file. One that is there is never changed. */
+    static void writeIni(Context c, File root) {
         File system = new File(root, "System");
-        File ini = existing(system, INI);
+        if (existing(system, INI) != null)
+            return;
+        TreeMap<String, String> found = volumes(root);
+        if (!found.containsKey("AB_SCRIPTS.VDF"))
+            return;
         try {
             String template = new String(readAll(c.getAssets().open("nb/" + INI)), StandardCharsets.UTF_8);
-            String wanted = withVolumes(template, new ArrayList<>(found.values()));
-            if (ini != null) {
-                String now = new String(readAll(new java.io.FileInputStream(ini)), StandardCharsets.ISO_8859_1);
-                if (now.equals(wanted))
-                    return null;
-                // the ini of the mod written by an older launcher or by the player is replaced; another one is kept
-                if (!now.contains("New Balance")) {
-                    File bak = new File(system, INI + ".bak");
-                    if (!bak.exists() && !ini.renameTo(bak))
-                        throw new IOException("rename " + ini);
-                }
-            }
             if (!system.isDirectory() && !system.mkdirs())
                 throw new IOException("mkdir " + system);
-            try (OutputStream out = new FileOutputStream(ini != null && ini.exists() ? ini : new File(system, INI))) {
-                out.write(wanted.getBytes(StandardCharsets.ISO_8859_1));
+            try (OutputStream out = new FileOutputStream(new File(system, INI))) {
+                out.write(withVolumes(template, new ArrayList<>(found.values())).getBytes(StandardCharsets.ISO_8859_1));
             }
-            return null;
         } catch (IOException e) {
-            return Texts.t("Could not write System/GothicII.ini of New Balance: ", "Nie można zapisać System/GothicII.ini New Balance: ")
-                    + e.getMessage();
+            LifecycleLog.note("System/GothicII.ini of New Balance could not be written: " + e.getMessage());
         }
     }
 

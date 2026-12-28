@@ -18,7 +18,6 @@ import java.nio.charset.StandardCharsets;
  * which the player finds in any file manager, when the application may write there (the access to all the files, which the
  * folders of the phone need too); otherwise the files of the application, which are seen only with root.
  * The launcher writes it as the third line of game.txt and the engine goes there (InstallDetect::androidWorkPath).
- * The engine of New Balance works in the folder of the game: its saves and logs are there.
  */
 final class WorkDir {
     private WorkDir() {
