@@ -702,6 +702,14 @@ void PlayerControl::implMove(uint64_t dt) {
       }
     }
 
+  // a mod: with this weapon the game does not turn the hero to the one in the focus
+  const int  turnFree = Scripting::ModHost::inst().gameRules().turnFree;
+  const bool noTurn   = lockedNpc==nullptr &&
+                        ((ws==WeaponState::Bow || ws==WeaponState::CBow) ? (turnFree&2)!=0 : ws==WeaponState::Mage ? (turnFree&4)!=0 :
+                         ws!=WeaponState::NoWeapon && (turnFree&1)!=0);
+  if(noTurn)
+    allowRot = pl.isRotationAllowed();
+
   // DIAGNOSTICS: the player moves an npc that the spell of control has handed over; why it does not move (twice a second)
   if(w->isControlled(pl)) {
     static uint64_t lastLog = 0;
@@ -860,7 +868,7 @@ void PlayerControl::implMove(uint64_t dt) {
       return;
       }
     if(actrl[ActGeneric] || actrl[ActForward]) {
-      if(freeAim) {
+      if(freeAim || noTurn) {
         pl.setDirection(rot);
         pl.aimBow();
         }
@@ -893,7 +901,7 @@ void PlayerControl::implMove(uint64_t dt) {
 
   if(ws==WeaponState::Mage) {
     if(actrl[ActGeneric] || actrl[ActForward] || ctrl[KeyCodec::ActionGeneric]) {
-      if(freeAim) {
+      if(freeAim || noTurn) {
         pl.setDirection(rot);
         } else
       if(auto other = pl.target()) {
@@ -1098,7 +1106,7 @@ void PlayerControl::implMove(uint64_t dt) {
   // a mod: a jump back and side steps go straight, they do not turn the hero to the enemy (zMiscUtils)
   const bool straight = Scripting::ModHost::inst().gameRules().stepsFree && !pl.isFinishingMove() &&
                         (ani==Npc::Anim::MoveL || ani==Npc::Anim::MoveR || ani==Npc::Anim::MoveBack);
-  if(!straight && !freeAim && (actrl[ActGeneric] || ani==Npc::Anim::MoveL || ani==Npc::Anim::MoveR || pl.isFinishingMove())) {
+  if(!straight && !freeAim && !(noTurn && !pl.isFinishingMove()) && (actrl[ActGeneric] || ani==Npc::Anim::MoveL || ani==Npc::Anim::MoveR || pl.isFinishingMove())) {
     processAutoRotate(pl,rot,dt);
     }
 

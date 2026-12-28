@@ -14,6 +14,8 @@ struct HudOptions {
   int         barValues    = Off;       // numbers of the bars: over them, beside them, in them
   std::string barNames[3];              // before the numbers of health, mana and breath, in the code page of the game
   bool        focusBar     = false;     // the health of the character in the focus is over his name
+  int         focusValues  = -1;        // the number of the bar of the one in the focus as barValues, -1: like the bars of the hero
+  bool        hideBars     = false;     // the bars of the hero are not there
   bool        recovery     = false;     // the bars show in the inventory what the selected item gives back
   bool        usedAmmo     = false;     // the ammunition of the weapon is marked in the inventory
   bool        largeItem    = false;     // the model of the selected item is large

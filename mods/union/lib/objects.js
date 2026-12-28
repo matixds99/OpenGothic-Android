@@ -382,6 +382,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     const middleOf = (c, body) => (c.y || 0) + body.height / 2;
 
     let gameMan = 0, docs = 0, spawns = 0;
+    const spawnManager = () => { if (spawns === 0) spawns = union.alloc(0x40); return spawns; };
     const settingsOf = { find: () => undefined };             // options.js
     const attributesOf = c => [c.health, c.maxHealth, c.mana, c.maxMana, c.strength, c.dexterity];
     const paintedAt = new Map(), vars = new Map();           // address -> the frame; the AIVAR that are in the memory
@@ -1175,7 +1176,11 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         };
         answer("oCNpcInventory::GetAmount", "", (self, index) => countOf(self - N.inventory2, index));
         answer("oCNpcInventory::GetItem", "", (self, n) => { const all = bagOf(self - N.inventory2); return n < all.length ? all[n].ptr : 0; });
-        answer("oCNpcInventory::IsEmpty", "", self => bool(bagOf(self - N.inventory2).length === 0));
+        answer("oCNpcInventory::IsEmpty", "", self => {
+            const ptr = self - N.inventory2, c = isHero(ptr) || ptr === focusedNpc ? undefined : character(ptr);
+            // only the bag of the one in the focus is known whole. A plugin that takes the empty bodies away must not take the others
+            return bool(c === undefined ? bagOf(ptr).length === 0 : c.bodyEmpty === true);
+        });
         answer("oCNpcInventory::IsIn", "(int,", (self, index, n) => enough(find(self - N.inventory2, byIndex(index)), n));
         answer("oCNpcInventory::IsIn", "zSTRING", (self, name, n) => { const t = textOf(name); return enough(find(self - N.inventory2, i => sameName(i, t)), n); });
         // The arrows for the weapon, in the bag, and the one in the hand while the bow is drawn. The original has that one in a slot of the model,
@@ -1222,6 +1227,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         // --- the game
         answer("oCGame::GetSelfPlayerVob", "", () => heroPtr);
         answer("oCGame::GetGameWorld", "", () => worldPtr);
+        answer("oCGame::GetSpawnManager", "", () => spawnManager());
         answer("zCSession::GetWorld", "", () => worldPtr);
         answer("zCSession::GetCameraVob", "", () => heroPtr);
         answer("zCSession::GetViewport", "", () => u32(engine.view.screen));
@@ -1436,7 +1442,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCItem::GetInstance", "", self => u32(self + I.instanz));
         answer("zCConsole::AddEvalFunc", "", () => 0);
         answer("zCOption::ChangeDir", "", () => 1);
-        answer("zCOption::InsertChangeHandler", "", () => 1);
+        // (section, key, function of the plugin): called when the player changes the setting (lib/options.js)
+        answer("zCOption::InsertChangeHandler", "", (self, section, key, fn) => { if (settingsOf.watch && key !== 0) settingsOf.watch(textOf(section), union.str(key), fn); return 1; });
         // the sections of the settings, empty ones: a plugin reads the values with the functions of options.js
         const sections = new Map(), entries = new Map();
         const section = name => {
@@ -1602,7 +1609,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             if (name === "infoManager") return infoPtr;
             if (name === "dialogChoice") return infoPtr === 0 ? 0 : u32(infoPtr + fields.oCInformationManager.DlgChoice);
             if (name === "documentManager") { if (docs === 0) docs = union.alloc(0x40); return docs; }
-            if (name === "spawnManager") { if (spawns === 0) spawns = union.alloc(0x40); return spawns; }
+            if (name === "spawnManager") return spawnManager();
             return 0;
         },
         /// While a world is loaded there are no frames, and a character changes from one call to the next

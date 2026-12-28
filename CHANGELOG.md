@@ -5,6 +5,25 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.101: „Ustawienia gry” i nowa gra bez atrap
+
+**Potrzebny nowy APK i zip.** Sprawdzone na prawdziwej wtyczce na komputerze i testami, w grze jeszcze nic.
+
+- **Zmiana ustawienia w trakcie gry** dociera do wtyczki. Oryginał woła wtedy funkcję wtyczki (`zCOption::InsertChangeHandler`), u nas
+  nic się nie działo. Dotyczy trudności (życie, siła, ochrona i doświadczenie potworów, PN, życie za poziom) i combo z Gothic 1.
+  Zmiana w zwykłym menu gry też jest teraz odczytywana od razu po jego zamknięciu.
+- **Postać w celu**: kolor imienia według nastawienia, `$` przy tym, kogo można okraść, znak Gniewu Beliara, pasek życia nad postacią,
+  życie wroga liczbą, pasek zachwiania. Nowy plik `mods/union/lib/focusinfo.js`.
+- **Paski bohatera**: ukrywanie pasków, ich nazw i liczb. Domyślnie nazwy i liczby są widoczne, jak w oryginalnej wtyczce.
+- **Usuwanie pustych ciał** działa (brakowało `oCGame::GetSpawnManager`). Ciało, w którym coś jest, zostaje.
+- **Bez obracania do wroga** (broń biała, łuk, magia): działa po włączeniu. Na ekranie dotykowym domyślnie wyłączone.
+- Z „Ustawień gry” zniknęło 9 pozycji, które tu nic nie mogą zmienić: napisy na zapisach, stare menu zapisów, liczby w dzienniku wtyczki,
+  dwa układy ekwipunku wtyczki, „nie usuwaj ludzkich ciał” (OpenGothic ich nigdy nie usuwa), obrót ze starej walki, ślad krwi paktu
+  i ustawienie, którego sama wtyczka nie czyta.
+- **Nowa gra**: wszystkie opcje trafiają z menu do skryptów, sprawdzone strona po stronie.
+- Po kilku minutach gry log wypisuje ustawienia, o które nikt jeszcze nie zapytał (`settings of the page that nobody has asked for yet`).
+- Mostki w C++: `hideBars`, `focusValues` w `hud.configure`, `barPart` w `hud:focus`, `turnFree` w `rules.configure`.
+
 ### 0.9.100: zakładki dziennika i liczba przy przyspieszeniu
 
 **Potrzebny nowy APK i zip.** Liczba przy zegarze działa już z samym zipem i starym APK. Sprawdzone w grze na telefonie.

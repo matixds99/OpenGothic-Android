@@ -36,6 +36,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/hotkeys.js` | buttons on the screen that press the keys of the plugins: the sprint, the summoned creatures, the arrows; the combo |
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
+| `mods/union/lib/focusinfo.js` | what `oCGame::UpdatePlayerStatus` of the original shows (OpenGothic has no such function): the color and the signs of the name in the focus, the health over it and as a number, the bar of the stagger, the bars of the hero, and with which weapons the game does not turn him to the enemy. Only for settings that a plugin has asked for (`options.current`) |
 | `mods/union/lib/gamesettings.js` | the settings that a plugin draws itself over an empty page of the options (New Balance: *Ustawienia gry*), as a page of the mod |
 | `mods/union/lib/itemdata.js` | the fields of an item from the scripts, for the items that a plugin makes from the number of an instance |
 | `mods/union/lib/life.js` | the state loop, the interruption by a hit, the danger for the music, the dead bodies: the objects of the original that these hooks need |

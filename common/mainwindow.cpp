@@ -336,6 +336,8 @@ void MainWindow::paintEvent(PaintEvent& event) {
           bool showHealthBar = opt.showHealthBar;
           bool showManaBar   = (opt.showManaBar==2) || (opt.showManaBar==1 && (pl->weaponState()==WeaponState::Mage || inventory.isActive()));
           bool showSwimBar   = (opt.showSwimBar==2) || (opt.showSwimBar==1 && pl->isDive());
+          if(Scripting::ModHost::inst().hudOptions().hideBars)
+            showHealthBar = showManaBar = showSwimBar = false;
 
           const int  bw = barWidth(), bh = barHeight(bw);
           const int  values = Scripting::ModHost::inst().hudOptions().barValues;
@@ -854,6 +856,11 @@ void MainWindow::focusEvent(FocusEvent &event) {
 namespace {
 
 /// an icon with a text behind it, returns the width
+/// where the number of the bar of the one in the focus is
+int focusValues(const Scripting::HudOptions& hud) {
+  return !hud.active ? 0 : hud.focusValues>=0 ? hud.focusValues : hud.barValues;
+  }
+
 int drawHudIcon(Painter& p, const GthFont& fnt, const Scripting::game::HudIcon& i, int x, int y, int size) {
   int width = 0;
   if(auto* tex = i.image.empty() ? nullptr : Resources::loadTexture(i.image)) {
@@ -953,20 +960,29 @@ void MainWindow::drawBarBonus(Painter& p, const Texture2d* bar, const Rect& r, N
   }
 
 /// The health of the character in the focus, with its number and the icons of a mod: at the top of the screen, or over the name
-void MainWindow::paintFocusBar(Painter& p, const Npc& npc, const std::vector<Scripting::game::HudIcon>& icons, Rect bar, bool overName) {
+void MainWindow::paintFocusBar(Painter& p, const Npc& npc, const Scripting::game::FocusStyle& style, Rect bar, bool overName) {
   const int  hp  = npc.attribute(ATR_HITPOINTS);
   const int  max = npc.attribute(ATR_HITPOINTSMAX);
   drawBar(p,barHp,bar.x,bar.y,bar.w,float(hp)/float(std::max(1,max)),AlignLeft|AlignTop);
+  if(style.barPart>0.f && barMisc!=nullptr) {
+    // the thin bar of a mod lies on the lower edge
+    const int th = std::max(2,bar.h/4);
+    p.setBrush(Brush(*barMisc,Painter::Alpha));
+    p.drawRect(bar.x,bar.y+bar.h-th/2,std::max(1,int(float(bar.w)*style.barPart)),th,0,0,barMisc->w(),barMisc->h());
+    p.setBrush(Color(1.0));
+    }
 
-  const auto&   hud  = Scripting::ModHost::inst().hudOptions();
+  const auto&   hud    = Scripting::ModHost::inst().hudOptions();
+  const int     values = focusValues(hud);
+  const auto&   icons  = style.barIcons;
   const GthFont fnt  = Resources::font(Gothic::interfaceScale(this));
   const int     line = std::max(1,fnt.textSize("0").h);
   const auto    text = std::to_string(hp)+"/"+std::to_string(max);
   // the rows go up from a bar over a name and down from a bar at the top of the screen
   int edge = overName ? bar.y-line/4 : bar.y+bar.h+line/4;
-  if(hud.active && hud.barValues==Scripting::HudOptions::Inside)
-    drawBarText(p,bar,text,hud.barValues);
-  else if(hud.active && hud.barValues!=0) {
+  if(values==Scripting::HudOptions::Inside)
+    drawBarText(p,bar,text,values);
+  else if(values!=0) {
     const int tw = fnt.textSize(text).w;
     const int y  = overName ? edge : edge+line;
     fnt.tinted(Color(0.f,0.f,0.f,0.85f)).drawText(p,bar.x+(bar.w-tw)/2+1,y+1,text);
@@ -1047,10 +1063,10 @@ void MainWindow::paintFocus(Painter& p, const Focus& focus, const Matrix4x4& vp)
     // the bar stands over the name, there has to be a place for it and for what is over it
     const int bw   = barWidth();
     const int bh   = barHeight(bw);
-    const int over = bh+tsize.h/3+tsize.h+(style.barIcons.size()>1 ? tsize.h*5/4 : 0)+(hud.barValues!=0 ? tsize.h*5/4 : 0);
+    const int over = bh+tsize.h/3+tsize.h+(style.barIcons.size()>1 ? tsize.h*5/4 : 0)+(focusValues(hud)!=0 ? tsize.h*5/4 : 0);
     iy = std::clamp(iy,over,std::max(over,h()));
     const int bx = std::clamp(ix-bw/2,0,std::max(0,w()-bw));
-    paintFocusBar(p,*focus.npc,style.barIcons,Rect(bx,iy-tsize.h-tsize.h/3-bh,bw,bh),true);
+    paintFocusBar(p,*focus.npc,style,Rect(bx,iy-tsize.h-tsize.h/3-bh,bw,bh),true);
     }
   ix-=tsize.w/2;
   if(iy<tsize.h)
@@ -1083,11 +1099,11 @@ void MainWindow::paintFocus(Painter& p, const Focus& focus, const Matrix4x4& vp)
 
   if(hasBar && !(hud.active && hud.focusBar)) {
     const int bw = barWidth();
-    paintFocusBar(p,*focus.npc,style.barIcons,Rect(w()/2-bw/2,10,bw,barHeight(bw)),false);
+    paintFocusBar(p,*focus.npc,style,Rect(w()/2-bw/2,10,bw,barHeight(bw)),false);
 
     // a mod asks for it (combat.configure): health of the enemy as a number, right under its bar
     const auto co = Scripting::ModHost::inst().combatOptions();
-    if(co.active && co.showEnemyHp && barBack!=nullptr && !(hud.active && hud.barValues!=0)) {
+    if(co.active && co.showEnemyHp && barBack!=nullptr && focusValues(hud)==0) {
       const int   barW = int(200.f*scale*float(std::min(w(),800))/800.f);
       const int   barH = int(float(barBack->h())*float(barW)/float(std::max(barBack->w(),1)));
       const std::string text = std::to_string(focus.npc->attribute(ATR_HITPOINTS))+"/"+
@@ -1276,6 +1292,11 @@ void MainWindow::drawTouchBars(Painter& p, Npc& pl) {
   // the bars go with the controls: no stick and no hotbar in a cutscene, on a pause, when the player is down, in the settings
   if(androidControls.settingsVisible() || !(androidControls.movementAvailable() || androidControls.editingHud()))
     return;
+
+  if(hud.active && hud.hideBars) {
+    ModOverlay::inst().paint(p);
+    return;
+    }
 
   // above the hotbar of the controls, same units as the model
   // the hotbar follows the size of the buttons (settings), so do the bars over it

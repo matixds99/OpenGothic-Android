@@ -150,6 +150,7 @@ struct FocusStyle {
   uint32_t             color    = 0xFFFFFF;
   std::vector<HudIcon> nameIcons; // behind the name
   std::vector<HudIcon> barIcons;  // at the bar of the health
+  float                barPart  = 0.f;  // a thin second bar on the bar of the health, 0..1
   };
 /// hud:focus: how the thing in the focus looks, false when no mod asks for it
 bool focusStyle(const Focus& focus, FocusStyle& out);

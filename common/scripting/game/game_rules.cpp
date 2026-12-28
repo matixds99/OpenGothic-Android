@@ -54,7 +54,7 @@ void fields(JSContext* ctx, JSValueConst o, const char* key, std::map<std::strin
   JS_FreeValue(ctx,obj);
   }
 
-/// rules.configure({splashTargets, splashDamage, freeAim, aimImage, aimSize, stepsFree, talkVolume, hourSeconds, newTopicFirst, skipTalk, lastOverlays,
+/// rules.configure({splashTargets, splashDamage, freeAim, aimImage, aimSize, turnFree, stepsFree, talkVolume, hourSeconds, newTopicFirst, skipTalk, lastOverlays,
 /// journalLists, active}): what is given is changed, the rest stays. The first mod counts, see GameRules
 JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto& r = js::mod(ctx).rules;
@@ -66,6 +66,7 @@ JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   js::getInt (ctx,o,"splashTargets",r.splashTargets);
   js::getBool(ctx,o,"freeAim",      r.freeAim);
   js::getBool(ctx,o,"stepsFree",    r.stepsFree);
+  js::getInt (ctx,o,"turnFree",     r.turnFree);
   js::getBool(ctx,o,"newTopicFirst",r.newTopicFirst);
   js::getBool(ctx,o,"skipTalk",     r.skipTalk);
   real(ctx,o,"splashDamage",r.splashDamage,0.f,10.f);

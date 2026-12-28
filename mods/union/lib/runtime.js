@@ -106,6 +106,25 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const externals = createExternals({ instead, union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed, log });
     const options = createOptions({ union, option: engine.option, text: zstring, makeText, store, log, touch, size: () => display.size(), music: on => { if (typeof world3d.music === "function") world3d.music(on); } });
     objects.settings.find = options.find;
+    objects.settings.watch = options.watch;
+    /// the settings that the player has changed while the plugins run: their functions are called as the menu of the original does
+    function tellSettings() {
+        const o = ((tables[gothic] || {}).fields || {}).zCOptionEntry, entry = { ptr: 0 };
+        return options.tell((fn, section, key, value) => guarded(`the change of ${section}.${key}`, 0, () => {
+            if (o) {
+                if (entry.ptr === 0) { entry.ptr = union.alloc(o.size); for (const at of [o.varName, o.varValue, o.varValueTemp]) makeText(entry.ptr + at, ""); }
+                union.u32(entry.ptr + o.changed, 1);
+                setText(entry.ptr + o.varName, key);
+                for (const at of [o.varValue, o.varValueTemp]) setText(entry.ptr + at, value);
+            }
+            try {
+                symbols.pull();
+                union.call(fn, 0, entry.ptr);
+                symbols.push();
+            } catch (e) { symbols.restore(); throw e; }
+            return 0;
+        }));
+    }
     objects.settings.damage = (ptr, damage) => hooks.damaged(ptr, damage);
     objects.settings.felt = (by, c) => hooks.feels(by, c);
     let toldModels = false;
@@ -340,7 +359,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         });
     }
 
-    return { isBusy: () => flights.count() > 0, savesPower: () => every("bSavePower", 1) !== 0, itemData, wears: w => { objects.settings.worn = w; }, pointer, countFrame, turns, define, matches, isServed, attributeBonus, isHitAllowed, leave, hooks, beasts, nameOf, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, setGame, views, options, externals, symbols };
+    return { tellSettings, isBusy: () => flights.count() > 0, savesPower: () => every("bSavePower", 1) !== 0, itemData, wears: w => { objects.settings.worn = w; }, pointer, countFrame, turns, define, matches, isServed, attributeBonus, isHitAllowed, leave, hooks, beasts, nameOf, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, setGame, views, options, externals, symbols };
 }
 
 exports.createRuntime = createRuntime;

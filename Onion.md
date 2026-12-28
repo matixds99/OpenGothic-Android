@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to gałąź OpenGothic, która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.100** (28.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.101** (28.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -500,6 +500,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 28.12.2026 | 0.9.101 + APK | „Ustawienia gry” bez atrap: funkcje zmiany ustawień (`zCOption::InsertChangeHandler`), postać w celu i paski (`lib/focusinfo.js`), puste ciała (`oCGame::GetSpawnManager`), `turnFree`; 9 martwych pozycji ukrytych; opcje nowej gry sprawdzone | czeka na test |
 | 28.12.2026 | 0.9.100 + APK | dziennik: listy rozpoznawane po nazwach jak w oryginale (`rules.configure`, `journalLists`); przy zegarze prędkość z ustawień (`x2.5`) | działa: zakładki dziennika i `x2.5` przy zegarze |
 | 28.12.2026 | 0.9.99 + APK | zasady czarów obszarowych z C++ do JS (`lib/blasts.js`): zasięg, już trafiony, przyjaciele innych postaci | czeka na test |
 | 28.12.2026 | 0.9.98 + APK | czary obszarowe ranią wrogów obok celu (`oCVisualFX::SetCollisionEnabled`, `lib/blasts.js`), wtyczka dostaje efekt i poziom czaru (`pFXHit`, `nSpellLevel`), bez nich czary nie podpalały; przycisk MIKSTURY na siódmym miejscu; Błysk dwoma stuknięciami (`lib/blink.js`, zdarzenie `touch:world`) | działa: przycisk MIKSTURY; czary obszarowe, podpalenia i Błysk czekają na test |

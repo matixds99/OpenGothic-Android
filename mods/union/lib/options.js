@@ -6,7 +6,9 @@
 const OURS = new Set(["GAME", "VIDEO", "SOUND", "KEYS", "ENGINE", "INTERNAL", "PERFORMANCE", "OPTIONS", "SKY_OUTDOOR", "RENDERER_D3D", "MOBILE"]);
 // on a touch screen a window that only takes clicks at its own cursor cannot be used without it. These come before Gothic.ini (a copy from a PC may
 // have them off), the choice of the player in the tab Union comes first
-const FOR_TOUCH = new Map([["AST.BTOGGLECRAFTMOUSE", "1"]]);
+const FOR_TOUCH = new Map([["AST.BTOGGLECRAFTMOUSE", "1"],
+    // the hero is not turned to the enemy: made for a mouse that turns him, with a stick he would miss. The player may turn it on
+    ["AST.BSTRAFENFOCUSMELEE", "0"], ["AST.BSTRAFENFOCUSBOW", "0"], ["AST.BSTRAFENFOCUSMAG", "0"]]);
 // The menu of the game hides an entry by these (HIDEIFOPTIONSET: "Save the game" of New Balance). The plugin writes them in the moment when the
 // menu of the original engine opens, here the file is later than the menu: the entry stays, and the hook of the saving says no itself
 const FOR_MENU = new Map([["AST.BCANSAVEGAME", "1"]]);
@@ -48,7 +50,7 @@ function createOptions({ union, option, text, makeText, store, log = null, touch
         const id = `${section.toUpperCase()}.${key}`;
         const set = find(section, key);
         const value = set === undefined ? normal : kind === "text" ? set : kind === "bool" ? number(set) !== 0 : kind === "int" ? Math.trunc(number(set)) : number(set);
-        store.seen(id, normal);
+        store.seen(id, forced(section, key) ? value : normal);
         // for the log: the settings of the mouse of the plugins (the menus of crafting of New Balance want bToggleCraftMouse)
         if (!known.has(id) && /mouse|cursor/i.test(key) && log) log(`the setting [${section}] ${key} of a plugin: ${value} (${set === undefined ? "not set, what the plugin takes" : forced(section, key) ? "for the touch screen" : store.get(id) !== undefined ? "the tab Union" : "Gothic.ini"})`);
         known.set(id, { id, section, key, kind, normal, value });
@@ -77,6 +79,7 @@ function createOptions({ union, option, text, makeText, store, log = null, touch
         if (id === "SOUND.MUSICENABLED") music(number(value) !== 0);
         if (key === "" || find(section, key) === value) return 1;
         written.set(id, value);
+        if (before !== null && before.has(id)) before.get(id)[1] = value;    // the plugin, not the player
         // the choice of the player in the tab would come before the file at the next start
         if (!temporary && store.set && store.has(`${section.toUpperCase()}.${key}`)) store.set(`${section.toUpperCase()}.${key}`, value);
         if (!temporary && !OURS.has(section.toUpperCase())) waiting.set(id, [section, key, value]);
@@ -95,6 +98,29 @@ function createOptions({ union, option, text, makeText, store, log = null, touch
         union.keepSettings([...waiting.values()]);
         for (const [id, [, , value]] of waiting) { kept.set(id, value); if (!FOR_MENU.has(id)) written.delete(id); }
         waiting.clear();
+    }
+
+    // --- a setting that changes while the plugins run (zCOption::InsertChangeHandler): the original calls the function of the plugin in the menu
+    const watched = [];                 // {section, key, fn}
+    const touched = new Set();          // "SECTION.KEY": what the player has changed since then
+    let before = null;                  // "SECTION.KEY" -> [the setting, its text when the menu opened]
+    function watch(section, key, fn) { if (fn !== 0) watched.push({ section, key, fn }); }
+    /// another game: its scripts read the settings themselves
+    function settle() { touched.clear(); }
+    /// a menu opens
+    function mark() { if (before === null) before = new Map([...watched, ...known.values()].map(e => [nameOf(e.section, e.key), [e, find(e.section, e.key)]])); }
+    /// the menu is closed: true when a setting that a plugin knows has another value there
+    function turned() {
+        for (const [id, [e, t]] of before || []) if (find(e.section, e.key) !== t) touched.add(id);
+        before = null;
+        return touched.size > 0;
+    }
+    /// the functions of the settings that the player has changed, `call(fn, section, key, value)`
+    function tell(call) {
+        const all = watched.filter(w => touched.has(nameOf(w.section, w.key)));
+        touched.clear();
+        for (const w of all) { const t = find(w.section, w.key); call(w.fn, w.section, w.key, t === undefined ? "" : t); }
+        return all.length;
     }
 
     function define() {
@@ -134,7 +160,14 @@ function createOptions({ union, option, text, makeText, store, log = null, touch
     /// a setting of this mod itself, it is in the tab Union with the ones of the plugins
     const own = (section, key, normal) => read("int", section, key, normal);
 
-    return { define, find, own, keep, flush, changed: id => { written.delete(id.toUpperCase()); shown.delete(id.toUpperCase()); }, list: () => [...known.values()] };
+    /// a plugin or the scripts have asked for it; its value now as a number, null when nobody has asked
+    const asked = (section, key) => known.has(`${section.toUpperCase()}.${key}`);
+    function current(section, key) {
+        const e = known.get(`${section.toUpperCase()}.${key}`), t = find(section, key);
+        return e === undefined ? null : t !== undefined ? number(t) : Number(e.normal) || 0;
+    }
+
+    return { define, find, own, keep, flush, watch, settle, mark, turned, tell, asked, current, changed: id => { touched.add(id.toUpperCase()); written.delete(id.toUpperCase()); shown.delete(id.toUpperCase()); }, list: () => [...known.values()] };
 }
 
 exports.createOptions = createOptions;

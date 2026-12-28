@@ -5,7 +5,10 @@
 "use strict";
 
 // category: "[SECTION] NAME key=normal, ..."; a name with "=" has a list of values. Without the switches of Windows and of the renderer, the
-// numbers (places in pixels) and the settings that the game has in its own menu
+// numbers (places in pixels) and the settings that the game has in its own menu. Also without the ones that could change nothing here: the page
+// of the savegames, of the journal and of the bag of the plugin itself (bShowSaveSlotText, bUseOldSavegameMenu, bShowDiaryNumbers, bNewInvView,
+// pInvWithCategory: the game has its own ones), bodies that OpenGothic never takes away (bSafeHumanBodies), the turn of the old fight
+// (bDontForceRotateHero), the trail of blood (bKarmaPactBlood) and one that the plugin itself does not read (bToggleDynamicNpcFocus)
 const MENUS = {
     "UNION_ABI.DLL": {
         page: "MENU_OPT_CONTROLS_NEWOPTIONS", prefix: "RX_MENU_",
@@ -23,7 +26,7 @@ const MENUS = {
                "SHOW_THIEF_SYMBOL bToggleShowCanSteal=1, SHOW_HEALTHBAR_ABOVE bHealthAboveTarget=1, SHOW_DPS bEnableDPSCounter, " +
                "SHOW_DAMAGE_ON_HERO bShowDamagePlayerGot, SHOW_HIDE_STATUS_BARS bHideStatusBars, SHOW_LAST_SAVE enableSaveReminder=1, " +
                "SHOW_HERO_POCKET bShowPocket, SHOW_HERO_BAG bShowBag, SHOW_SKIP_LOGO bSkipLogo, SHOW_CURSED_FIST_HELP bFistBattleTip, " +
-               "SHOW_SCALE_NPC bScaleStr, SHOW_SAVE_SLOT bShowSaveSlotText=1, SHOW_MAGIC_LEVEL_CHARGE bToggle_SightColorAimBySpellLevel=1, " +
+               "SHOW_SCALE_NPC bScaleStr, SHOW_MAGIC_LEVEL_CHARGE bToggle_SightColorAimBySpellLevel=1, " +
                "SHOW_MAGIC_SPELL_TOOLTIP bToggleSpellHint, SHOW_HIDE_SMOKE_POTION_EFFECT bHidePotionSmokeEffect, " +
                "SHOW_POISON_DAM_SEPARATE bSeparatePoisonDam, SHOW_DEATH_SCREEN bShowDeadScreen=1, SHOW_HERO_HEALING bToggleHealAboveHead, " +
                "SHOW_HERO_REGEN_SEPARATE bToggleSeparateHealNumbers, SHOW_MANAREGEN bToggleManaAboveHead, " +
@@ -33,32 +36,32 @@ const MENUS = {
                "SHOW_DEATH_COUNTER bDeathCounterShow=1, SHOW_SCOUT_CURSOR bKeepScoutCursor, SHOW_HIDE_BARS_TEXT bHideBarsText, " +
                "SHOW_HIDE_BARS_VALUES bHideBarsTextValues, SHOW_HIDE_NPC_POCKETS bHidePocketsNpc=1, " +
                "SHOW_PAL_UNDEAD_PROC bShowEffectPalUndeadProc=1, SHOW_MAGIC_ADD_ICE bShowMagicIceAddEffects=1, " +
-               "SHOW_POISON_HERO bShowPoisonHero=1, SHOW_WIND_FIRE bWindFire=1, SHOW_DIARY_NUMBERS bShowDiaryNumbers=1, " +
+               "SHOW_POISON_HERO bShowPoisonHero=1, SHOW_WIND_FIRE bWindFire=1, " +
                "SHOW_HOTBARS_HELP bShowHelpTextForHotbars=1",
-            1: "[AST] INV_NEW_BY_CATEGORIES pInvWithCategory, INV_ITEM_CENTER_RENDER bShowInvRender=1, INV_ITEM_NEW bShowNewItems=1, " +
-               "INV_ITEM_QUEST bInvShowQuestItems=1, INV_ITEM_WEAPON_TYPE bToggleInventoryLabels, INV_FAST_KEYS bNewInvView, " +
-               "INV_SHOW_STAMINA bShowStaminaWhenInvOpen, MISC_SAVE_MENU_NEW bUseOldSavegameMenu",
+            1: "[AST] INV_ITEM_CENTER_RENDER bShowInvRender=1, INV_ITEM_NEW bShowNewItems=1, " +
+               "INV_ITEM_QUEST bInvShowQuestItems=1, INV_ITEM_WEAPON_TYPE bToggleInventoryLabels, " +
+               "INV_SHOW_STAMINA bShowStaminaWhenInvOpen",
             2: "[AST] GAMEPLAY_SAVES bCanSaveLeg=1, GAMEPLAY_AUTO_AIM AutoAIM, GAMEPLAY_HOTBAR bToggleHotbar=1, " +
                "GAMEPLAY_HOTBAR_BATTLE bCanRenderHotbarInBattle=1, GAMEPLAY_MAGIC_PANEL bToggleSpellBar=1, " +
                "GAMEPLAY_HARDBOSSES bToggleHardBosses=1, GAMEPLAY_PARTY_SPRINT bTogglePartySprint, " +
-               "GAMEPLAY_REMOVE_EMPTIES bRemoveEmptyBodys, GAMEPLAY_NEVER_REMOVE_HUMANS bSafeHumanBodies, " +
+               "GAMEPLAY_REMOVE_EMPTIES bRemoveEmptyBodys, " +
                "GAMEPLAY_MANUAL_AIM_TYPE= aimLastTextureId, GAMEPLAY_MANUAL_AIM_SIZE= aimLastTextureSize, " +
                "GAMEPLAY_MANUAL_MAGIC bToggleNontargetMagic=1, GAMEPLAY_MANUAL_MAGIC_TYPE= ntmLastCursorId, " +
-               "GAMEPLAY_MANUAL_MAGIC_SIZE= ntmLastTextureSize, GAMEPLAY_FOCUS_DEAD bToggleDynamicNpcFocus, " +
+               "GAMEPLAY_MANUAL_MAGIC_SIZE= ntmLastTextureSize, " +
                "GAMEPLAY_FOCUS_PEACE bHideBadFocus, GAMEPLAY_FOCUS_MELEE bStrafeNFocusMelee=1, GAMEPLAY_FOCUS_RANGE bStrafeNFocusBow=1, " +
                "GAMEPLAY_FOCUS_MAGIC bStrafeNFocusMag=1, GAMEPLAY_MUSIC_BOSS bToggleBossMusic=1, " +
                "GAMEPLAY_MUSIC_BOSS_ANIMAL bToggleMusicAnimalBoss, GAMEPLAY_HERO_REACTIONS bToggleHeroVoice=1, " +
                "GAMEPLAY_STAGGER bGlobalStaggerEnabled=1, GAMEPLAY_STAGGER_VISUAL bShowStaggerVisual, " +
                "GAMEPLAY_POISON_VISUAL bShowPoisonBarVisual=1, GAMEPLAY_FAST_SMOKE bFastSmoking, GAMEPLAY_CRIT_DUALS= bDualDepends, " +
                "GAMEPLAY_TIME_ACC bToggleWorldTimeAcceleration, GAMEPLAY_COMBOS_G1 bG1ComboEnable, " +
-               "GAMEPLAY_G2_AUTOROTATE bDontForceRotateHero, GAMEPLAY_NO_SPEED_BONUS FreezeHeroSpeedNormal, " +
+               "GAMEPLAY_NO_SPEED_BONUS FreezeHeroSpeedNormal, " +
                "GAMEPLAY_LOCKPICK_HELPER bToggleLockPickHelper=1, GAMEPLAY_WISP_REACTION bWispLootReaction, GAMEPLAY_STRAFE_NEW bNewStrafe, " +
                "GAMEPLAY_QUICKLOOT bQuickLootEnabled=1, GAMEPLAY_SETS_PANEL bToggleHotbarSets",
             4: "[BELIARS_RAGE] BR_SPAWN_MONSTERS RX_BeliarRage_Opt_SpawnMonsters=1, BR_HARD_CURSE RX_BeliarRage_Opt_HardCurse, " +
                "BR_STAMINA_REDUCE RX_BeliarRage_Opt_StaminaReduce=1, BR_DAMAGE_REDUCE RX_BeliarRage_Opt_AddDamageReduce=1, " +
                "BR_REGEN_ENEMIES RX_BeliarRage_Opt_RegenEnemies=1, BR_SOUND_BELIAR bSoundActive=1, " +
                "BR_VISUAL_SHOW= RX_BeliarRage_ShowVisualPos=1",
-            5: "[AST] KARMA_PACT_BLOOD bKarmaPactBlood=1, KARMA_SHOW_BLESS bKarmaShowBless=1"
+            5: "[AST] KARMA_SHOW_BLESS bKarmaShowBless=1"
         }
     }
 };
@@ -146,7 +149,7 @@ function createGameSettings({ plugin, text, value, set, restart, keep, own = [] 
             set(section, key, now === true ? 1 : now === false ? 0 : now);
         }
     }
-    return { page: menu.page, view, change, learn };
+    return { page: menu.page, view, change, learn, keys: () => categories.flatMap(c => c.rows.map(r => [r.section, r.key])) };
 }
 
 exports.createGameSettings = createGameSettings;

@@ -25,6 +25,7 @@ const { createHeroName } = require("./lib/heroname.js");
 const { createHumans } = require("./lib/humans.js");
 const { createFalls } = require("./lib/falls.js");
 const { createAimWalk } = require("./lib/aimwalk.js");
+const { createFocusInfo, NPC_VAR } = require("./lib/focusinfo.js");
 const { createSideSteps } = require("./lib/sidesteps.js");
 const { createItemSigns } = require("./lib/itemsigns.js");
 const { createPlaces, PLAIN } = require("./lib/places.js");
@@ -96,7 +97,7 @@ function setUseless(name, why) {
 /// time, and changed nothing of the hero or of the others, does nothing in its frames either.
 const doesNothing = (p, long) => p.loaded && runtime.externals.count(p.name) === 0 && !p.patches.some(x => runtime.isServed(x)) &&
     (p.broken || [PRE_LOOP, GAME_LOOP, POST_LOOP].every(id => p.silent.has(id)) || (long && !p.draws && !p.acts));
-const SOON = 100, LONG = 3 * 60 * 60;       // frames
+const SOON = 100, LONG = 3 * 60 * 60, ASKED = 5 * 60 * 60;       // frames
 
 const isOff = name => storage.get("off", []).includes(name);
 
@@ -129,7 +130,7 @@ const placeName = address => (runtime !== null && runtime.nameOf(address)) || he
 
 // what the plugins of Union 1.0 give to its core, the numbers are the places in the table of the core, see union.event
 const GAME_ENTRY = 0, GAME_INIT = 1, GAME_LOOP = 3, NEW_GAME_BEGIN = 6, NEW_GAME_END = 7, LOAD_GAME_BEGIN = 8, LOAD_GAME_END = 9, LEVEL_BEGIN = 10, LEVEL_END = 11, DEFINE_EXTERNALS = 16, PRE_LOOP = 17, POST_LOOP = 18, APPLY_OPTIONS = 20;
-let inWorld = "", initialised = false, optionsChanged = false;
+let inWorld = "", initialised = false, optionsChanged = false, menuSeen = false, gameSettings = null;
 
 // which plugin has asked for a setting: {"SECTION.key": name}, `asking` is the one that runs now
 const askedBy = new Map();
@@ -358,6 +359,13 @@ const made = { aim: createAimWalk({ hero, rules: typeof rules === "undefined" ? 
     steps: createSideSteps({ hero, log: t => console.warn(t) }) };
 if (typeof hud !== "undefined" && typeof inventory !== "undefined" && typeof focus !== "undefined")
     made.signs = createItemSigns({ game: { hud, inventory: bagsFor("signs"), savegame, screen, focus, get player() { return hero(); } }, setting: optionOf, others: () => ({ labels: tools !== null, frames: addons.some(a => a.file === "ZMARKITEMS.DLL") }), log: t => console.warn(t) });
+/// what a plugin shows with the one in the focus and with the bars of the hero. A setting that no plugin has asked for is null
+const askedOption = (section, key) => runtime === null ? null : runtime.options.current(section, key);
+if (typeof hud !== "undefined") {
+    made.focus = createFocusInfo({ game: { hud, rules: typeof rules === "undefined" ? null : rules, get player() { return hero(); } }, setting: askedOption, drawn: () => tools !== null,
+        npcVar: (who, index) => runtime === null ? 0 : Number(runtime.externals.run(NPC_VAR, [who, index])) || 0, language: () => language, log: t => console.log(t) });
+    events.on("hud:focus", made.focus.focus);
+}
 if (made.signs !== undefined) {
     events.on("hud:label", made.signs.label);
     events.on("player:use", e => made.signs.used(e.function));
@@ -466,7 +474,7 @@ function startAddons() {
 /// the bars that the scripts show with the functions of a plugin (the stamina), see lib/statusbars.js
 const BAR_SETTINGS = { bar: "bStaminaBar", digits: "bStaminaDigits" };
 const isOn = key => { const v = settingOf("Union", key); return v === null || v === undefined || Number(v) !== 0; };
-const statusBars = createStatusBars({ display, player: () => hero(), under: () => bar !== null, wanted: () => isOn(BAR_SETTINGS.bar), digits: () => isOn(BAR_SETTINGS.digits) });
+const statusBars = createStatusBars({ display, player: () => hero(), under: () => bar !== null, wanted: () => isOn(BAR_SETTINGS.bar) && !askedOption("AST", "bHideStatusBars"), digits: () => isOn(BAR_SETTINGS.digits) });
 const BAR_LABELS = {
     pl: { bar: ["Pasek wytrzymałości", "pasek, który pokazują skrypty moda"], digits: ["Liczby na pasku wytrzymałości", "ile zostało i ile jest najwięcej"] },
     en: { bar: ["Bar of the stamina", "the bar that the scripts of the mod show"], digits: ["Numbers on the bar of the stamina", "what is left and the most of it"] }
@@ -901,6 +909,7 @@ function frame(dt) {
             const [before, after] = !another ? [LEVEL_BEGIN, LEVEL_END] : session.loaded ? [LOAD_GAME_BEGIN, LOAD_GAME_END] : [NEW_GAME_BEGIN, NEW_GAME_END];
             if (!first) send(before);
             send(after);
+            runtime.options.settle();
             inGame = session.number;
         }
     }
@@ -910,6 +919,7 @@ function frame(dt) {
     // show the same picture again. A big plugin on a slow phone gets a third of the time and not all of it
     owed += dt;
     runtime.countFrame(dt);
+    if (menuSeen && !(world.isPaused && world.isPaused())) { menuSeen = false; if (runtime.options.turned()) optionsChanged = true; }
     if (!optionsChanged && (owed < SHORTEST || !rhythm.due(owed, cost, isQuick(), runtime.savesPower()))) return lastPicture.slice();
     ran = true;
     const passed = owed, start = Date.now();
@@ -917,7 +927,7 @@ function frame(dt) {
     if (!refresh(passed)) { lastPicture = []; return []; }
     runtime.views.begin();
     windows.before();
-    if (optionsChanged) { optionsChanged = false; send(APPLY_OPTIONS); for (const m of Object.values(made)) if (m.apply) m.apply(); }
+    if (optionsChanged) { optionsChanged = false; const n = runtime.tellSettings(); if (n > 0) console.log(`${n} settings with a function of a plugin have changed`); send(APPLY_OPTIONS); for (const m of Object.values(made)) if (m.apply) m.apply(); }
     // nothing of the game runs between the three: who SELF, OTHER... are is looked up for the first one
     send(PRE_LOOP); send(GAME_LOOP, false); send(POST_LOOP, false);
     runtime.options.keep();
@@ -926,6 +936,7 @@ function frame(dt) {
     runtime.collect();
     if (runtime.acts() > acts) for (const p of plugins) if (p.loaded && !p.acts && !p.silent.has(GAME_LOOP)) { p.acts = true; judge(p); }
     if (frames % 300 === 0) for (const p of plugins) if (p.loaded && runtime.externals.used(p.name) !== p.asked) { p.asked = runtime.externals.used(p.name); judge(p); }
+    if (frames + 1 === ASKED && gameSettings !== null) { const all = gameSettings.keys().filter(([s, k]) => !runtime.options.asked(s, k)); if (all.length > 0) console.log(`settings of the page that nobody has asked for yet: ${all.map(([, k]) => k).join(", ")}`); }
     if (++frames === SOON || frames === LONG) for (const p of plugins) if (doesNothing(p, frames === LONG)) setUseless(p.name, p.detail);
     lastPicture = runtime.views.end().slice();
     // the messages of the quests and of what one gets come in the middle of a conversation
@@ -939,7 +950,7 @@ function frame(dt) {
 }
 
 events.on("tick", e => {
-    if (runtime !== null && inWorld !== "") for (const m of Object.values(made)) m.tick();
+    if (runtime !== null && inWorld !== "") for (const m of Object.values(made)) m.tick(e && e.dt || 0);
     ran = false;
     const picture = frame(e && e.dt || 0), ofPlugins = picture.slice();
     if (bar !== null) picture.push(...bar.tick(e && e.dt || 0));
@@ -978,6 +989,8 @@ events.on("menu:open", e => {
     runtime.hooks.refresh();
     runtime.hooks.menu(e.name);
     runtime.options.flush();
+    runtime.options.mark();
+    menuSeen = true;
 });
 
 events.on("key:down", ({ key }) => {
@@ -1099,6 +1112,7 @@ if (typeof menu !== "undefined") {
         keep: { get: () => storage.get("game settings texts", {}), set: texts => { storage.set("game settings texts", texts); storage.save(); } }
     })).find(s => s !== null);
     if (drawer !== undefined) {
+        gameSettings = drawer;
         menu.page("game settings", "Ustawienia moda", { view: drawer.view, change: drawer.change, replaces: drawer.page });
         events.on("world:change", drawer.learn);
     } else if (sized) menu.page("inventory", "Ekwipunek", { view: bagSize.view, change: bagSize.change });

@@ -166,3 +166,12 @@ test("the direction of a character is the one of the game, a plugin turns a mons
     fn("zCVob::SetHeadingAtWorld")(w, 0x810); fn("zCVob::SetHeadingAtWorld")(h, 0x800);
     assert.equal(Math.round(wolf.rotation), 0);
 });
+
+for (const gothic of ["G2", "G1"]) test(`the bodies that a plugin takes away: only the empty ones, ${gothic}`, () => {
+    const w = world(gothic), { fn, objects, fields } = w, bag = c => objects.npcObject(c) + fields.oCNpc.inventory2;
+    const full = person({ id: 7, dead: true, bodyEmpty: false }), empty = person({ id: 8, dead: true, bodyEmpty: true });
+    assert.deepEqual([full, empty].map(c => fn("oCNpcInventory::IsEmpty")(bag(c), 1, 1)), [0, 1], "nobody looks at them");
+    const spawns = fn("oCGame::GetSpawnManager")(0);
+    assert.ok(spawns !== 0 && spawns === fn("oCGame::GetSpawnManager")(0));
+    assert.ok(!tables[gothic].own.includes(tables[gothic].functions["oCGame::GetSpawnManager"][0][0]), "the code of the program does not answer it");
+});

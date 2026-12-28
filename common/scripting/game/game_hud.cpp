@@ -38,6 +38,14 @@ std::string text(JSContext* ctx, JSValueConst obj, const char* key) {
   return s;
   }
 
+/// a text in the code page of the game, only when it is there
+void given(JSContext* ctx, JSValueConst obj, const char* key, std::string& out) {
+  JSValue v = JS_GetPropertyStr(ctx,obj,key);
+  if(JS_IsString(v))
+    out = utf8ToGame(js::str(ctx,v));
+  JS_FreeValue(ctx,v);
+  }
+
 float real(JSContext* ctx, JSValueConst obj, const char* key, float def) {
   JSValue v = JS_GetPropertyStr(ctx,obj,key);
   double  d = double(def);
@@ -64,7 +72,7 @@ std::string stateFunction(World& world, const Item& it) {
   return "";
   }
 
-/// hud.configure({barValues, barNames, focusBar, recovery, usedAmmo, largeItem, labels, labelScale, labelBehind, keepLock,
+/// hud.configure({barValues, barNames, focusBar, focusValues, hideBars, recovery, usedAmmo, largeItem, labels, labelScale, labelBehind, keepLock,
 /// wideDialog, logColors, quickSave, saveText, loadText, active}): switches the changes of this mod on. The first mod counts.
 JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto& h = js::mod(ctx).hud;
@@ -76,6 +84,8 @@ JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   js::getBool(ctx,o,"active",     h.active);
   js::getInt (ctx,o,"barValues",  h.barValues);
   js::getBool(ctx,o,"focusBar",   h.focusBar);
+  js::getInt (ctx,o,"focusValues",h.focusValues);
+  js::getBool(ctx,o,"hideBars",   h.hideBars);
   js::getBool(ctx,o,"recovery",   h.recovery);
   js::getBool(ctx,o,"usedAmmo",   h.usedAmmo);
   js::getBool(ctx,o,"largeItem",  h.largeItem);
@@ -86,10 +96,12 @@ JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   js::getBool(ctx,o,"logColors",  h.logColors);
   js::getInt (ctx,o,"quickSave",  h.quickSave);
   h.barValues  = std::clamp(h.barValues,0,3);
+  h.focusValues= std::clamp(h.focusValues,-1,3);
   h.quickSave  = std::clamp(h.quickSave,0,2);
   h.labelScale = std::clamp(real(ctx,o,"labelScale",h.labelScale),0.2f,4.f);
-  h.saveText   = utf8ToGame(text(ctx,o,"saveText"));
-  h.loadText   = utf8ToGame(text(ctx,o,"loadText"));
+  // what is not given stays as it was
+  given(ctx,o,"saveText",h.saveText);
+  given(ctx,o,"loadText",h.loadText);
   JSValue names = JS_GetPropertyStr(ctx,o,"barNames");
   if(JS_IsArray(names)) {
     for(uint32_t i=0; i<3; ++i) {
@@ -296,6 +308,7 @@ bool game::focusStyle(const Focus& focus, FocusStyle& out) {
       out.name = utf8ToGame(text(ctx,o,"name"));
       icons(ctx,o,"nameIcons",out.nameIcons);
       icons(ctx,o,"barIcons", out.barIcons);
+      out.barPart = std::clamp(real(ctx,o,"barPart",0.f),0.f,1.f);
       });
   return true;
   }
