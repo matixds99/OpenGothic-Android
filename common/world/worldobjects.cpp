@@ -22,6 +22,7 @@
 #include <Tempest/Painter>
 #include <Tempest/Application>
 #include <Tempest/Log>
+#include <optional>
 
 using namespace Tempest;
 
@@ -209,11 +210,14 @@ void WorldObjects::tick(uint64_t dt, uint64_t dtPlayer) {
   const auto plPos   = pl!=nullptr ? pl->position() : Tempest::Vec3();
   static uint32_t frame = 0;
   ++frame;
+  size_t farCount = 0;
   for(size_t i=0; i<npcArr.size(); ++i) {
     auto& npc = *npcArr[i];
     uint64_t d = (pl==&npc ? dtPlayer : dt);
     if(freeCam && pl==&npc)
       continue;
+    const bool isFar = pl!=nullptr && (npc.position()-plPos).quadLength()>4500.f*4500.f;
+    farCount += isFar ? 1 : 0;
     if(farSlow && pl!=&npc && !npc.isTalk() && npc.target()!=pl && pl->target()!=&npc &&
        (npc.position()-plPos).quadLength()>farRange*farRange) {
       npc.farTime += d;
@@ -222,8 +226,12 @@ void WorldObjects::tick(uint64_t dt, uint64_t dtPlayer) {
       d = npc.farTime;
       }
     npc.farTime = 0;
+    std::optional<FrameClock::Scope> farPart;   // for the log of the slow frames
+    if(isFar)
+      farPart.emplace(FrameClock::FarNpcs);
     npc.tick(d);
     }
+  FrameClock::characters(npcArr.size(),farCount);
   }
 
   for(auto& i:routines) {

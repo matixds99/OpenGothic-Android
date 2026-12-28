@@ -1782,7 +1782,7 @@ void FrameClock::frame(bool inGame) {
       const auto  top  = w[Mods]+w[World]+w[Animation]+w[Paint]+w[Render]+w[Submit];
       const int   rest = std::max(0,ms(c.longest)-ms(top));
       Tempest::Log::d("[frames] ",c.frames," in 5 s, ",ms(c.sum)/int(c.frames)," ms each, ",c.slow," slow, the longest ",ms(c.longest)," ms: ",
-                      "the mods ",ms(w[Mods]),", the world ",ms(w[World])," (the characters ",ms(w[Npcs]),", their perception ",ms(w[Perception]),
+                      "the mods ",ms(w[Mods]),", the world ",ms(w[World])," (the characters ",ms(w[Npcs]),", ",ms(w[FarNpcs])," of them for the ",c.farNpcs," of ",c.npcs," that are far, their perception ",ms(w[Perception]),
                       ", the scripts of the game ",ms(w[GameScripts]),", Ikarus ",ms(w[Ikarus]),", physics ",ms(w[Physics]),
                       ", the events of the mods ",ms(w[ModEvents]),", the scripts in the mods ",ms(w[Scripts]),"), ",
                       "the animation ",ms(w[Animation]),", the interface ",ms(w[Paint]),", the drawing ",ms(w[Render]),", the GPU ",ms(w[Submit]),

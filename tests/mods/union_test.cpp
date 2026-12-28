@@ -1252,11 +1252,11 @@ int main(int argc, char** argv) {
   MenuPage page;
   pageText("en",page);
   press(page,"Fast Forward");
-  CHECK(pageText("en",page)=="Fast Forward | Enabled=yes | Speed");
+  CHECK(pageText("en",page)=="Fast Forward | Enabled=yes | Speed | Far characters less often=yes");
   press(page,"Enabled",0);
   CHECK(pageText("en",page)=="Fast Forward | Enabled=no | This plugin has no settings" && evaluate("String(fast)")=="false");
   press(page,"Enabled",1);
-  CHECK(pageText("en",page)=="Fast Forward | Enabled=yes | Speed" && evaluate("String(fast)")=="true");
+  CHECK(pageText("en",page)=="Fast Forward | Enabled=yes | Speed | Far characters less often=yes" && evaluate("String(fast)")=="true");
   }
   exe = fakeExe();
 

@@ -42,6 +42,7 @@ const { followJournal, nameLists } = require("./lib/journal.js");
 const { createLego } = require("./lib/lego.js");
 const { createCamera } = require("./lib/camera.js");
 const { quickLoops } = require("./lib/looptime.js");
+const { createFarNpcs } = require("./lib/farnpcs.js");
 const { createHotkeys } = require("./lib/hotkeys.js");
 const { createLocks, lockScript } = require("./lib/locks.js");
 const { createRhythm, SHORTEST } = require("./lib/rhythm.js");
@@ -514,7 +515,11 @@ const hotkeyWanted = name => {
 /// a modification that does the scenes itself with LeGo (lib/lego.js): the rules that the mod makes around the plugins are not for it
 const lego = createLego({ find: name => scriptsOf().symbol(name), ready: () => typeof world !== "undefined" && world.name() !== "", log: t => console.log(t) });
 /// the camera and the pace of the characters with the plugins
-function pluginRules(on) { farTicks(on); cameraOn(on); }
+function pluginRules(on) { quicker(on); cameraOn(on); }
+/// the characters far from the hero (lib/farnpcs.js), also in a modification with LeGo and without a plugin that runs
+const farNpcs = createFarNpcs({ world: typeof world === "undefined" ? null : world, camera: typeof camera === "undefined" ? null : camera, hero, value: settingOf, log: t => console.log(t) });
+events.on("net:connect", () => farNpcs.player(1));
+events.on("net:disconnect", () => farNpcs.player(-1));
 
 const number = name => { const s = typeof world === "undefined" ? null : world.symbol(name); return s === null || s === undefined || s.value === undefined ? null : s.value; };
 const hotkeys = typeof touch === "undefined" || !touch.buttons ? null : createHotkeys({
@@ -581,9 +586,6 @@ function showButtons() {
 /// the scripts of the game; without a world there are none
 const scriptsOf = () => typeof scripts === "undefined" ? { symbol: () => null, text: () => null, instance: () => null, call: () => undefined } : scripts;
 
-/// The original engine takes the characters farther than 45..50 m out of the world (its spawn manager). New Balance puts hundreds of
-/// them into the world, and all of them in every frame took 33..62 ms of a frame: with the plugins those farther than 45 m go on
-/// every 250 ms (world.setFarTicks of the game, without it in an older APK every frame)
 /// the camera of scenes and dialogs with the plugins (lib/camera.js); without them the game keeps its own
 let pluginCamera = null;
 function cameraOn(on) {
@@ -591,8 +593,7 @@ function cameraOn(on) {
     pluginCamera = on && typeof camera !== "undefined" ? createCamera(camera, hero, text => console.log(text)) : null;
 }
 
-function farTicks(on) {
-    if (typeof world !== "undefined" && typeof world.setFarTicks === "function") world.setFarTicks(on ? 4500 : 0, on ? 250 : 0);
+function quicker(on) {
     // The original runs the loop of the state of a character in every frame, the game only every second or so: with the plugins the ones near
     // the hero think ten times in a second (lib/looptime.js)
     if (typeof world !== "undefined") quickLoops(world, on, text => console.warn(text));
@@ -981,6 +982,8 @@ events.on("tick", e => {
     if (runtime !== null && inWorld !== "") for (const m of Object.values(made)) m.tick(e && e.dt || 0);
     ran = false;
     const picture = frame(e && e.dt || 0), ofPlugins = picture.slice();
+    farNpcs.want(runtime !== null || lego.has());
+    farNpcs.tick(e && e.dt || 0);
     if (bar !== null) picture.push(...bar.tick(e && e.dt || 0));
     if (runtime !== null && inWorld !== "") picture.push(...statusBars.tick());
     if (wisp !== null) picture.push(...wisp.tick(e && e.dt || 0));
@@ -1095,7 +1098,8 @@ if (typeof menu !== "undefined") {
         isOff, setOff,
         value: settingOf,
         set: (section, key, value) => setSetting(`${section.toUpperCase()}.${key}`, value),
-        extra: name => name === SPEED ? [{ id: "", type: "text", label: language === "pl" ? "Prędkość" : "Speed", hint: language === "pl" ? "zmienisz ją w ustawieniach dotyku: Przyspieszenie. Na klawiaturze Z" : "it is in the settings of the touch interface: Fast forward. The key Z" }] : wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : tools !== null && name.toUpperCase() === TOOLS ? tools.rows() : [...addonRows(name), ...barRows(name), ...hotkeyRows(name), ...wispRows(name)],
+        extra: name => name === SPEED ? [{ id: "", type: "text", label: language === "pl" ? "Prędkość" : "Speed", hint: language === "pl" ? "zmienisz ją w ustawieniach dotyku: Przyspieszenie. Na klawiaturze Z" : "it is in the settings of the touch interface: Fast forward. The key Z" },
+            { id: "far characters", type: "switch", ...farNpcs.row(language), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }] : wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : tools !== null && name.toUpperCase() === TOOLS ? tools.rows() : [...addonRows(name), ...barRows(name), ...hotkeyRows(name), ...wispRows(name)],
         translate: (row, l) => {
             const small = ADDONS.reduce((r, d) => r === null || !d.translate ? r : d.translate(r, l), row), r = small === null ? null : translateInventory(small, l);
             return r === null ? null : translate(r, l);
@@ -1107,6 +1111,7 @@ if (typeof menu !== "undefined") {
             }
             else if (id.startsWith("status ")) setSetting(`UNION.${BAR_SETTINGS[id.slice(7)]}`, now ? 1 : 0);
             else if (id.startsWith("hotkey ")) setSetting(`UNION.${HOTKEY_SETTINGS[id.slice(7)]}`, now ? 1 : 0);
+            else if (id === "far characters") { setSetting(farNpcs.key, now ? 1 : 0); farNpcs.changed(); }
             else if (id === "wisp call") callFlame(!!now);
             else if (id === "summoned wisp") callAmulet(!!now);
             else if (id === "tools reminder") setSetting(`${TOOLS_SECTION.toUpperCase()}.SaveReminder`, tools.reminder(now));

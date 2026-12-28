@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.106** (28.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.107** (28.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -510,6 +510,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 28.12.2026 | 0.9.107 (zip; APK tylko dla logu) | Kroniki: postacie dalej niż 45 m od bohatera 4 razy na sekundę, z wyłącznikiem; log `[frames]` z podziałem na bliskie i dalekie | czeka na próbę w grze |
 | 28.12.2026 | 0.9.106 + APK | Kroniki: rozmowa, w której mówi tylko druga postać (Lea), kończy się i nie blokuje następnych | czeka na próbę w grze |
 | 28.12.2026 | 0.9.105 + APK | Kroniki 2.0: strzały i towarzysze, ciała nie do okradzenia, opisy przedmiotów, handel, ogłuszanie i efekty ze skryptów, `AI_Snd_Play3D` | w logu działają opisy przedmiotów i ekwipunek, reszta czeka na próbę |
 | 28.12.2026 | 0.9.104 | pełna lista haków w logu (`lib/hooklist.js`), narzędzie `tools/union/missing.py` i [lista braków](docs/union/BRAKI.md) dla New Balance i Kronik | nie zmienia gry |

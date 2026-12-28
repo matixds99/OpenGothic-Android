@@ -5,6 +5,18 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.107: Kroniki, mniej pracy z postaciami daleko od bohatera
+
+**Do przyspieszenia wystarczy zip.** Nowy APK dodaje tylko dokładniejszy pomiar w logu.
+
+- Skrypty Kronik wstawiają na główną mapę do 2274 postaci, a OpenGothic liczył wszystkie w każdej klatce (20–50 ms w logu z telefonu). Oryginalny silnik
+  wyjmuje ze świata te, które są dalej niż 45–50 m. Teraz postacie dalej niż 45 m od bohatera idą dalej 4 razy na sekundę, z całym czasem,
+  który minął. To samo działało już z wtyczkami New Balance (`world.setFarTicks`), Kroniki ich nie mają, więc nic tego nie włączało (`lib/farnpcs.js`).
+- Gdy kamera jest dalej niż 20 m od bohatera (scenka, wolna kamera) albo trwa gra z innym graczem, wszystkie postacie są znów liczone w każdej klatce.
+- Wyłącznik: Ustawienia, Pluginy, Przyspieszenie, „Dalekie postacie rzadziej”.
+- Log `[frames]` w nowym APK: ile postaci ma świat, ile z nich jest daleko i ile czasu zabierają.
+- Bez wtyczek i bez skryptów LeGo nic się nie zmienia.
+
 ### 0.9.106: Kroniki, po rozmowie z Leą nikt nie chciał rozmawiać
 
 **Potrzebny nowy APK**, w zipie zmienia się tylko numer wersji. Sprawdzone składnią C++ i testami, w grze jeszcze nie.
