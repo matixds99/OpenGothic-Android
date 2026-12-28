@@ -27,7 +27,8 @@ The module Union calls the hooks of these places (`mods/union/lib/scripthooks.js
 `oCAIArrow::ReportCollisionToAI` (the chance to hit in `[esp+24]`), `oCNpc::DoDie`, `oCNpc::OpenDeadNpc` (somebody else in `eax`: the body stays closed),
 `oCNpc::PutInInv` and `oCItem::GetDescription` (the function `magic` of the item writes its description), `oCInformationManager::OnTradeBegin`,
 `oCItem::GetStateEffectFunc` (the item in `ecx`), `oCGame::UpdatePlayerStatus` (`eax` is not 0: the health is shown all the same),
-`oCNpc::DoShootArrow` (the shooter in `ecx`), `0x724D41` in `oCMobLockable::Unlock` (the sides of the die in `ecx`). The program
+`oCNpc::DoShootArrow` (the shooter in `ecx`), `0x724D41` in `oCMobLockable::Unlock` (the sides of the die in `ecx`), `0x4344A3` and `0x43324C` in
+`HandleResultString` (the cheats). `ZCMOVER.MOVESPEED` can be written: the gate moves so fast. The program
 answers `oCNpc::DropUnconscious`, `AddEffect`, `RemoveEffect` (one effect of a kind on a character) and the member `oCNpc.trader` (not null while the
 player trades). `tests/js/compat_hooks.test.js` checks both.
 

@@ -47,6 +47,10 @@ StaticObj::StaticObj(Vob* parent, World& world, const zenkit::VirtualObject& vob
     }
   }
 
+bool StaticObj::setVisualAnim(std::string_view name, bool on) {
+  return visual.setScriptAnim(name,on,world.tickCount());
+  }
+
 void StaticObj::setVobVisual(bool show, bool collideDynamic) {
   shown = show;
   visual.setShown(shown && !filtered,collideDynamic ? 1 : 0,world,transform());
@@ -54,6 +58,7 @@ void StaticObj::setVobVisual(bool show, bool collideDynamic) {
 
 void StaticObj::setShown(bool show) {
   shown = show;
+  visual.setEffectShown(show);
   visual.setShown(shown && !filtered,-1,world,transform());
   }
 

@@ -175,6 +175,21 @@ JSValue textSize(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return r;
   }
 
+/// screen.menu([name]): opens a menu of MENU.DAT when none is open -> is a menu open
+JSValue menu(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto& open = Gothic::inst().openMenuFn;
+  return JS_NewBool(ctx,open && open(argc>0 && JS_IsString(argv[0]) ? js::str(ctx,argv[0]) : std::string()));
+  }
+
+/// screen.document(close) -> does the player read a page of a book or a letter (oCDocumentManager); true closes it
+JSValue document(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto&      gothic = Gothic::inst();
+  const bool open   = gothic.isDocumentOpenFn && gothic.isDocumentOpenFn();
+  if(open && argc>0 && JS_ToBool(ctx,argv[0])>0)
+    gothic.onCloseDocument();
+  return JS_NewBool(ctx,open);
+  }
+
 /// screen.size(): {width, height} in pixels and `gap`, the free place between the bars of the touch interface
 /// ({x, y, width, height}, 0..8192 is the whole screen) or null
 JSValue size(JSContext* ctx, JSValueConst, int, JSValueConst*) {
@@ -304,6 +319,8 @@ void game::installScreen(JSContext* ctx) {
   js::fn(ctx,screen,"size",size,0);
   js::fn(ctx,screen,"hasImage",hasImage,1);
   js::fn(ctx,screen,"preload",preload,1);
+  js::fn(ctx,screen,"menu",menu,1);
+  js::fn(ctx,screen,"document",document,1);
   JS_SetPropertyStr(ctx,screen,"models",JS_TRUE);
   JS_SetPropertyStr(ctx,global,"screen",screen);
   JS_FreeValue(ctx,global);

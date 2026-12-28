@@ -102,7 +102,7 @@ function lex(s) {
 }
 
 // ----------------------------------------------------------------------------------------------------------------- parser
-function parseFile(text, { nativeWhile = false, ns = [], file = 0 } = {}) {
+function parseFile(text, { nativeWhile = false, externals = false, ns = [], file = 0 } = {}) {
     const t = lex(text);
     let at = 0, loops = 0;
     const space = ns.slice();
@@ -159,7 +159,8 @@ function parseFile(text, { nativeWhile = false, ns = [], file = 0 } = {}) {
                 } while (takeOp(","));
             }
             expectOp(")");
-            body(d);
+            // a function without a body: one of the engine, a mod answers for it (scripts.define)
+            if (externals && takeOp(";")) d.external = true; else body(d);
             to.push(d);
             return;
         }
@@ -745,7 +746,7 @@ function createCompiler(script) {
         const full = declName(d.name, d.ns, d.line), { ret, params } = signature(d), old = sc.find(full);
         const w = { decl: d, symbol: -1, scope: new Map(), cls: -1 };
         if (old !== null) {
-            if (d.ext) return;
+            if (d.ext || d.external) return;
             if (old.type !== T.FUNC || !sc.isConst(old) || sc.isMember(old)) fail(d.line, `'${full}' is there already, not as a function`);
             if (sc.isExternal(old)) fail(d.line, `'${full}' is a function of the engine, it is not hooked here`);
             if (opt.merge === "error") fail(d.line, `'${full}' is there already (MergeMode is off)`);
@@ -767,12 +768,13 @@ function createCompiler(script) {
             tx.work.push(w);
             return;
         }
-        w.symbol = add({ name: full, type: T.FUNC, flags: F.CONST | (ret.dt !== T.VOID ? F.RETURN : 0), count: params.length, rtype: ret.dt });
+        w.symbol = add({ name: full, type: T.FUNC, flags: F.CONST | (ret.dt !== T.VOID ? F.RETURN : 0) | (d.external ? F.EXTERNAL : 0), count: params.length, rtype: ret.dt });
         d.params.forEach((p, i) => {
             const pi = add({ name: `${full}.${p.name}`, type: params[i].dt, count: 1, parent: params[i].dt === T.INSTANCE ? params[i].cls : -1 });
             w.scope.set(p.name, pi);
             if (params[i].dt === T.INSTANCE) tx.declared.set(pi, params[i].cls);
         });
+        if (d.external) return;
         tx.work.push(w);
     };
     const declareInstance = (d) => {
@@ -1063,7 +1065,7 @@ function createCompiler(script) {
     };
 
     /// files: [{name, text}] that go together (a .src, a patch of Ninja): all of them or nothing, each one with its META.
-    /// options: {merge: "error"|"hook"|"replace", nativeWhile}. Returns {ok, error, replaced, added, hooked}.
+    /// options: {merge: "error"|"hook"|"replace", nativeWhile, externals (a function may be without a body)}. Returns {ok, error, replaced, added, hooked}.
     const compile = (files, options = {}) => {
         const base = { merge: options.merge || "hook", nativeWhile: !!options.nativeWhile };
         metas = []; opts = []; names = []; cur = 0;
@@ -1081,7 +1083,7 @@ function createCompiler(script) {
                 if (meta.mergeMode >= 0 && fo.merge !== "replace") fo.merge = meta.mergeMode ? "hook" : "error";
                 if (meta.nativeWhile >= 0) fo.nativeWhile = meta.nativeWhile !== 0;
                 opts.push(fo);
-                decls.push(...parseFile(f.text, { nativeWhile: fo.nativeWhile, ns: meta.nameSpace ? [meta.nameSpace] : [], file: i }));
+                decls.push(...parseFile(f.text, { nativeWhile: fo.nativeWhile, externals: !!options.externals, ns: meta.nameSpace ? [meta.nameSpace] : [], file: i }));
             });
             const enter = (d) => { cur = d.file; opt = opts[cur]; };
             for (const d of decls) {

@@ -309,6 +309,22 @@ void WorldSound::tick(Npc& player) {
   tickSoundZone(player);
   }
 
+/// zCActiveSnd::RemoveSoundByVobSlot: the sounds that the animations of a character have started
+void WorldSound::stopSoundsOf(const void* source) {
+  std::lock_guard<std::mutex> guard(sync);
+  auto stop = [source](Effect& sound) {
+    if(sound.source!=source)
+      return;
+    sound.active = false;
+    sound.loop   = false;
+    sound.eff    = Tempest::SoundEffect();
+    };
+  for(auto& sound:effect)
+    stop(*sound);
+  for(auto& sound:freeSlot)
+    stop(*sound.second);
+  }
+
 void WorldSound::stopAllSounds() {
   std::lock_guard<std::mutex> guard(sync);
   auto stop = [](Effect& sound) {

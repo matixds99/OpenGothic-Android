@@ -232,6 +232,9 @@ void MainWindow::setupUi() {
   Gothic::inst().onIntroChapter.bind(&chapter, &ChapterScreen::show);
   Gothic::inst().onShowDocument.bind(this,&MainWindow::showDocument);
   Gothic::inst().onCloseSpriteMap.bind(&document,&DocumentMenu::closeSpriteMap);
+  Gothic::inst().onCloseDocument .bind(&document,&DocumentMenu::close);
+  Gothic::inst().isDocumentOpenFn = std::bind(&DocumentMenu::isActive, &document);
+  Gothic::inst().openMenuFn       = std::bind(&MenuRoot::showMenu, &rootMenu, std::placeholders::_1);
   }
 
 /// A letter or a recipe that the player reads from the inventory. The inventory is above the page in the order of the widgets, and it

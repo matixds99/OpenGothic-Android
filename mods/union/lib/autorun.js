@@ -260,7 +260,7 @@ function createAutorun({ union, log = () => { }, onScript = null, own = null }) 
         for (const text of own === null ? [] : [].concat(own(event, sc))) {
             if (text === "") continue;
             const r = typeof text === "string" ? compiler.compile([{ name: "UNION.D", text }], { merge: "error" })
-                : compiler.compile([{ name: "UNION.D", text: text.text }], { merge: text.merge, nativeWhile: text.nativeWhile === true });
+                : compiler.compile([{ name: "UNION.D", text: text.text }], { merge: text.merge, nativeWhile: text.nativeWhile === true, externals: text.externals === true });
             if (!r.ok) log(`the script of the module Union is not compiled: ${r.error}`);
         }
         if (onScript !== null) {

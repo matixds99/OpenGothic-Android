@@ -727,6 +727,13 @@ float Interactive::qDistTo(const Npc &npc, const Interactive::Pos &to) const {
   return npc.qDistTo(p);
   }
 
+bool Interactive::setVisualAnim(std::string_view name, bool on) {
+  if(!visual.setScriptAnim(name,on,world.tickCount()))
+    return false;
+  animChanged = true;
+  return true;
+  }
+
 void Interactive::setVobVisual(bool show, bool collideDynamic) {
   showVisual = show;
   visual.setShown(show,collideDynamic ? 1 : 0,world,transform());

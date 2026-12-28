@@ -3037,11 +3037,17 @@ void DirectMemory::buildMoverPool() {
 
 void DirectMemory::memoryCallback(zCMover& m, uint32_t index, std::memory_order ord) {
   // the state and the position of a mover are up to the engine, what a script writes is lost
-  if(index>=movers.list.size() || ord==std::memory_order::release)
+  if(index>=movers.list.size())
     return;
+  auto* mv = movers.list[index];
+  if(ord==std::memory_order::release) {
+    // the only thing that the scripts of CoM change: how fast a gate or a trap moves
+    mv->setMoveSpeed(m.MOVESPEED);
+    return;
+    }
 
   const int32_t ZCMOVER_VTBL_G2 = 8627324;
-  auto*         mv  = movers.list[index];
+  m.MOVESPEED  = mv->moveSpeed();
   m._VTBL      = ZCMOVER_VTBL_G2;
   m.MOVERSTATE = mv->moverState();
   if(m.OBJECTNAME.ptr==0)

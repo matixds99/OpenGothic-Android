@@ -29,6 +29,7 @@ class Sound final {
     void          setLooping(bool l);
     void          setAmbient(bool a);
     void          setActive(bool a);
+    void          setSource(const void* s);
     void          play();
 
     uint64_t      effectPrefferedTime() const;

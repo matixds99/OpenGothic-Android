@@ -36,6 +36,8 @@ class RainFx final {
     int   wetMode() const { return wetSetting; }
     /// 1: the rain is on, 0: the rain is off, -1: the weather of the day
     void  force(int mode) { forced = mode; }
+    /// a mod says how strong it rains (0..1), below 0: the weather of the day
+    void  order(float strength) { ordered = strength; }
 
   private:
     static constexpr size_t LayerCount  = 6;    // the layers of the falling drops: the near ones (thick, fast) and the far ones (a wide box)
@@ -70,6 +72,7 @@ class RainFx final {
     Sound                               noise;
 
     bool                                outdoor    = false;
+    float                               ordered    = -1.f;
     int                                 wetSetting = 2;
     int                                 level      = 0;      // the setting of the player: 0 off, 1 light, 2 normal, 3 heavy
     int                                 forced     = -1;     // Marvin: 1 on, 0 off, -1 the weather of the day

@@ -31,6 +31,10 @@ class ObjVisual {
 
     const Animation::Sequence* startAnimAndGet(std::string_view name, uint64_t tickCount, bool force = false);
     bool hasAnim(std::string_view name) const;
+    /// a script shows or hides a thing whose visual is a particle effect
+    void setEffectShown(bool show);
+    /// a script plays or stops an animation of the model or of the morph mesh by its name
+    bool setScriptAnim(std::string_view name, bool on, uint64_t tickCount);
 
     bool updateAnimation(Npc* npc, Interactive* mobsi, World& world, uint64_t dt, bool force);
     void processLayers(World& world);

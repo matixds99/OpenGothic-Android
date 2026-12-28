@@ -4,12 +4,15 @@
 #include <cstdint>
 #include <cctype>
 
+#include "scripting/engineplace.h"
 #include "utils/string_frm.h"
 #include "world/objects/npc.h"
 #include "world/objects/item.h"
 #include "world/triggers/abstracttrigger.h"
 #include "camera.h"
 #include "gothic.h"
+
+static Scripting::Place godModePlace("HandleResultString#god","");   // the word of the cheats that makes the hero immortal
 
 static bool startsWith(std::string_view str, std::string_view needle) {
   if(needle.size()>str.size())
@@ -277,6 +280,8 @@ bool Marvin::exec(std::string_view v) {
         Gothic::inst().onPrintScreen("Godmode off",2,4,1,fnt);
         } else {
         Gothic::inst().setGodMode(true);
+        if(auto* pl = Gothic::inst().player())
+          godModePlace(*pl,{},[] { return 0; });
         Gothic::inst().onPrintScreen("Godmode on",2,4,1,fnt);
         }
       return true;

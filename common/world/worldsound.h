@@ -35,6 +35,7 @@ class WorldSound final {
 
     void    aiOutput(const Tempest::Vec3& pos, std::string_view outputname);
     void    stopAllSounds();
+    void    stopSoundsOf(const void* source);
 
     void    tick(Npc& player);
     bool    execTriggerEvent(const TriggerEvent& e);
@@ -57,6 +58,7 @@ class WorldSound final {
       bool                 loop    = false;
       bool                 active  = true;
       bool                 ambient = false;
+      const void*          source  = nullptr;   // the character whose animation has started it
 
       void setOcclusion(float occ);
       void setVolume(float v);

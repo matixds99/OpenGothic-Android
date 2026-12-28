@@ -4,11 +4,14 @@
 #include <Tempest/Log>
 
 #include "ui/gamemenu.h"
+#include "scripting/engineplace.h"
 #include "scripting/gameapi.h"
 #include "world/world.h"
 #include "gothic.h"
 
 using namespace Tempest;
+
+static Scripting::Place cheatPlace("HandleResultString","");   // the word MARVIN has been typed
 
 MenuRoot::MenuRoot(KeyCodec& keyCodec)
   :keyCodec(keyCodec) {
@@ -68,6 +71,14 @@ void MenuRoot::setMenu(std::string_view menuEv, KeyCodec::Action key) {
     return;
   mainMenuOpen = (menuEv==Gothic::inst().menuMain());
   setMenu(new GameMenu(*this,keyCodec,*vm,menuEv,key));
+  }
+
+bool MenuRoot::showMenu(std::string_view name) {
+  if(current==nullptr && !name.empty() && vm->find_symbol_by_name(name)!=nullptr) {
+    setMenu(new GameMenu(*this,keyCodec,*vm,name,KeyCodec::Escape));
+    setFocus(true);
+    }
+  return current!=nullptr;
   }
 
 void MenuRoot::setMenu(GameMenu *w) {
@@ -261,6 +272,8 @@ void MenuRoot::keyDownEvent(KeyEvent &e) {
      cheatCode[4]==Event::K_I &&
      cheatCode[5]==Event::K_N) {
     Gothic::inst().setMarvinEnabled(true);
+    if(auto* pl = Gothic::inst().player())
+      cheatPlace(*pl,{},[] { return 0; });
     auto& fnt = Resources::font(scale);
     Gothic::inst().onPrintScreen("MARVIN-MODE",2,4, 1,fnt);
     }

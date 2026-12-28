@@ -539,6 +539,13 @@ void World::tick(uint64_t dt) {
     }
   }
 
+void World::orderRain(float strength) {
+  if(rain==nullptr && wview!=nullptr && strength>=0.f)
+    rain.reset(new RainFx(*this));
+  if(rain!=nullptr)
+    rain->order(strength);
+  }
+
 bool World::isRaining() const {
   return rain!=nullptr && rain->isRaining();
   }

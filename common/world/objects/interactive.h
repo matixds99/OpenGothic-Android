@@ -141,6 +141,7 @@ class Interactive : public Vob {
 
     void                moveEvent() override;
     void                setVobVisual(bool show, bool collideDynamic) override;
+    bool                setVisualAnim(std::string_view name, bool on) override;
     void                setShown(bool show) override;
     float               extendedSearchRadius() const override;
     virtual void        onStateChanged(){}

@@ -103,6 +103,11 @@ void VisualObjects::Item::setWind(zenkit::AnimationType m, float intensity) {
   owner->updateInstance(id);
   }
 
+void VisualObjects::Item::setMMAnim(std::string_view anim, bool on) {
+  if(owner!=nullptr)
+    owner->setMMAnim(id, anim, on);
+  }
+
 void VisualObjects::Item::startMMAnim(std::string_view anim, float intensity, uint64_t timeUntil) {
   if(owner!=nullptr)
     owner->startMMAnim(id, anim, intensity, timeUntil);
@@ -415,7 +420,7 @@ void VisualObjects::startMMAnim(size_t i, std::string_view animName, float inten
 
   // extend time of anim
   for(auto& i:obj.morphAnim) {
-    if(i.id!=id || i.timeUntil<scene.tickCount)
+    if(i.id!=id || i.hold || i.timeUntil<scene.tickCount)
       continue;
     i.timeUntil = timeUntil;
     i.intensity = intensity;
@@ -431,6 +436,7 @@ void VisualObjects::startMMAnim(size_t i, std::string_view animName, float inten
     i.id        = id;
     i.timeUntil = timeUntil;
     i.intensity = intensity;
+    i.hold      = false;
     return;
     }
 
@@ -446,6 +452,45 @@ void VisualObjects::startMMAnim(size_t i, std::string_view animName, float inten
   ani.timeStart = scene.tickCount;
   ani.timeUntil = timeUntil;
   ani.intensity = intensity;
+  ani.hold      = false;
+  }
+
+/// zCMorphMesh::StartAnimation and StopAnimation: a script starts an animation from its first frame, it repeats or stays at its last frame
+/// until another one of its layer comes or it is stopped
+void VisualObjects::setMMAnim(size_t i, std::string_view animName, bool on) {
+  auto& obj        = objects[i];
+  auto  staticMesh = obj.bucketId->staticMesh;
+  if(staticMesh==nullptr || staticMesh->morph.anim==nullptr)
+    return;
+
+  auto&  anim = *staticMesh->morph.anim;
+  size_t id   = 0;
+  while(id<anim.size() && !std::equal(anim[id].name.begin(),anim[id].name.end(),animName.begin(),animName.end(),
+                                      [](char a, char b) { return std::toupper(uint8_t(a))==std::toupper(uint8_t(b)); }))
+    ++id;
+  if(id==anim.size())
+    return;
+
+  objectsMorph.insert(i);
+  MorphAnim* slot = nullptr;
+  for(auto& a:obj.morphAnim) {
+    if(a.timeUntil<scene.tickCount || a.id>=anim.size())
+      continue;
+    if(on ? anim[a.id].layer==anim[id].layer : a.id==id)
+      slot = &a;
+    }
+  if(!on) {
+    if(slot!=nullptr)
+      *slot = MorphAnim();
+    return;
+    }
+  if(slot==nullptr)
+    slot = std::min_element(std::begin(obj.morphAnim),std::end(obj.morphAnim),[](const MorphAnim& a, const MorphAnim& b) { return a.timeStart<b.timeStart; });
+  slot->id        = id;
+  slot->timeStart = scene.tickCount;
+  slot->timeUntil = uint64_t(-1);
+  slot->intensity = 1;
+  slot->hold      = !anim[id].loop;
   }
 
 void VisualObjects::setAsGhost(size_t id, bool g) {
@@ -560,13 +605,16 @@ void VisualObjects::preFrameUpdateMorph() {
         continue;
         }
 
-      if(anim.numFrames>1)
+      const bool ended = ani.hold && time/anim.tickPerFrame+1>=anim.numFrames;
+      if(anim.numFrames>1 && !ended)
         reschedule = true;
 
       const uint32_t samplesPerFrame = uint32_t(anim.samplesPerFrame);
       data.morph[i].indexOffset = uint32_t(anim.index);
       data.morph[i].sample0     = uint32_t((time/anim.tickPerFrame+0)%anim.numFrames)*samplesPerFrame;
       data.morph[i].sample1     = uint32_t((time/anim.tickPerFrame+1)%anim.numFrames)*samplesPerFrame;
+      if(ended)
+        data.morph[i].sample0 = data.morph[i].sample1 = uint32_t(anim.numFrames-1)*samplesPerFrame;
       data.morph[i].alpha       = uint16_t(alpha*uint16_t(-1));
       data.morph[i].intensity   = uint16_t(intensity*uint16_t(-1));
       }

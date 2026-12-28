@@ -58,6 +58,8 @@ class MeshObjects final {
         void   setFatness  (float f);
         void   setWind     (zenkit::AnimationType m, float intensity);
         void   startMMAnim (std::string_view anim, float intensity, uint64_t timeUntil);
+        /// a script starts or stops an animation of a morph mesh, it stays until then
+        void   setMMAnim   (std::string_view anim, bool on);
 
         bool   isEmpty()    const { return subCount==0; }
         size_t nodesCount() const { return subCount;    }

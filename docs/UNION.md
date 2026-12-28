@@ -33,6 +33,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/humans.js` | the human guilds above 15 (`GIL_SEPERATOR_HUM` of the scripts, 21 in New Balance): the values of `GIL_HUMAN` in `Gil_Values`, `oCNpc::IsHuman` and `oCNpc::IsMonster` |
 | `mods/union/lib/falls.js` | the falls: the height of a fall from the speed that the game gives, the height without harm and the damage of a guild |
 | `mods/union/lib/bars.js` | the numbers of the bars, the health over the name, the icons, the preview of the healing and the middle of the screen of the one who aims (`hud:bars`, `hud:focus`, `focus.aiming`) |
+| `mods/union/lib/scriptworld.js` | The Chronicles of Myrtana: what its scripts do with the models, the sky and the menus of the old engine. Their last functions are compiled anew and call functions that this file answers (`scripts.define`): the tables of the dice, the cups and tic-tac-toe, the bridges and stones that fall, the rain (how long, how strong), the snow, the pages that take mana, the credits, the flute. It draws the health over the limit too |
 | `mods/union/lib/scriptjournal.js` | The Chronicles of Myrtana: the bestiary and the bounties as sections of the journal. The functions of its scripts that write into the menu of the old engine are compiled anew and write into variables, `journalTopics` gives them to the game |
 | `mods/union/lib/unread.js` | The Chronicles of Myrtana: the sign on the letters that the hero has not read |
 | `mods/union/lib/surehits.js` | a plugin has taken the dice out of `oCAIArrow::ReportCollisionToAI`: an arrow that has met somebody hurts him (`sureShots`) |
@@ -383,7 +384,7 @@ engine of OpenGothic and the files of the game are not changed for it:
 - `lib/compiler.js`: a compiler of Daedalus with the bytecode of the original compiler (the order of the operands, the references, the calls). It knows
   what zParserExtender adds: a hook with `MergeMode` (the object of the same name gets the new code, the old one is `NAME_OLD`, a second hook makes the
   first one `NAME_OLD@1`), `namespace A { }` and `META Namespace`/`Using` (`A:B:f`, `:f` is one higher), `while`/`break`/`continue` with `NativeWhile`,
-  `extern` (only when the name is not there). The files of one script (a `.src`, a patch of Ninja) go in all or not at all; an error names the file
+  `extern` (only when the name is not there). In the texts of this module a function may be without a body (`externals`): JavaScript answers it. The files of one script (a `.src`, a patch of Ninja) go in all or not at all; an error names the file
   and the line. A hooked function or instance keeps its symbol, every `BL` to its old code goes to the new one, `NAME_OLD` has copies of its
   parameters and locals. Ninja replaces without `NAME_OLD`.
 - `lib/autorun.js`: what is compiled. zParserExtender: the files of `System/Autorun` itself, the `.d` of its subfolders only for `After`
@@ -478,12 +479,13 @@ symbols it has to have.
 alone in the orders of a character (`AI_StartState` in `common/world/objects/npc.cpp`). `ZS_Guide_Player_Loop` orders the whole way to the next point then, and
 the guide fought only when it was there. `AI_StopLookAt` behind the state is enough for the state to begin at once.
 
-The scripts of such a modification hook functions of the engine themselves (HookEngine). Ten of them are called by `lib/scripthooks.js`: the row in
+The scripts of such a modification hook functions of the engine themselves (HookEngine). Twelve of them are called by `lib/scripthooks.js`: the row in
 `HOOKS` has the place of the game, the address, the registers that the function reads and what its answer changes. An arrow does not hurt the companions
 (`oCAIArrow::ReportCollisionToAI`), the one who may not be robbed keeps his weapon and his body stays closed (`oCNpc::DoDie`, `OpenDeadNpc`), an item writes
 its description (`oCNpc::PutInInv`, `oCItem::GetDescription`), the gold is counted in a trade (`OnTradeBegin`), a letter that is
 used is a read one (`oCItem::GetStateEffectFunc`), the health alone is there while the scripts hide the status (`oCGame::UpdatePlayerStatus`), a crossbow has
-several bolts in it (`oCNpc::DoShootArrow`), a pick breaks more easily (`oCMobLockable::PickLock`). `scripts.hook` of the program runs the functions.
+several bolts in it (`oCNpc::DoShootArrow`), a pick breaks more easily (`oCMobLockable::PickLock`), the scripts hear of the cheats
+(`HandleResultString`). `scripts.hook` of the program runs the functions.
 
 To make the next one work: its missing hooks are in the tab Union and in the command `union` of the console, with the names of the
 functions of the engine. A function that OpenGothic does too gets its place in `lib/hooks.js` (above): then it works for every plugin

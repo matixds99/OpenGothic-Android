@@ -22,6 +22,10 @@ class MoveTrigger : public AbstractTrigger {
 
     /// The state as the original engine tells it (zTMoverState of zCMover): 0 open, 1 opening, 2 closed, 3 closing
     int32_t moverState() const;
+    /// zCMover.moveSpeed, a script writes it before it moves a gate
+    float   moveSpeed() const { return speed; }
+    void    setMoveSpeed(float v);
+    bool    setVisualAnim(std::string_view name, bool on) override;
 
     /// The state of an original save (zTMoverState and the active keyframe); a moving mover goes on from its keyframe
     void    importMover(int32_t moverState, int32_t keyframe);
@@ -66,6 +70,7 @@ class MoveTrigger : public AbstractTrigger {
     std::vector<zenkit::AnimationSample> moverKeyFrames;
     zenkit::MoverBehavior                behavior;
     zenkit::MoverSpeedType               speedType;
+    float                                speed = 0;
     zenkit::MoverLerpType                lerpType;
     bool                                 autoRotate;
     std::string                          sfxOpenStart;

@@ -57,9 +57,21 @@ SCRIPTS = [
     ("jest", r"^OCITEMCONTAINER__DRAW_HOOK$|^OCITEM__RENDERITEM_HOOK$|^PLAYERSTATUSCONDITIONEND_HOOK$|^BREAKLOCKPICKCHANCE_HOOK$"    # lib/unread.js, lib/scripthooks.js
              r"|^OCMENU_LOG__|^MENUITEM_(HIDE|SHOW)_HOOK$|^ZCMENUITEMLIST__DRAWFRONT_HOOK$|^ZCMENUITEMTEXT__HANDLEEVENT_HOOK$"               # lib/scriptjournal.js
              # the program: who may save, an item that is taken under water; the description of an item is made when it is shown
-             r"|^CGAMEMANAGER__MENUENABLED_HOOK$|^OCNPC__EV_TAKEVOB_HOOK$|^OCITEM__INITBYSCRIPT_HOOK$"),
+             r"|^CGAMEMANAGER__MENUENABLED_HOOK$|^OCNPC__EV_TAKEVOB_HOOK$|^OCITEM__INITBYSCRIPT_HOOK$"
+             # an answer that is typed (gamescript.cpp), the window of the crafts begins again (directmemory_ui.cpp)
+             r"|^ZCVIEWDIALOGCHOICE__HANDLEEVENT_HOOK$|^CRAFTINGVIEW_RESET$"
+             # lib/scriptworld.js: the health over the limit, the tables of the games, what falls, the rain, the credits, the pages, the flute; the menu of the journal
+             r"|^STATUSBAROVERLAY_|^STARTMENUS$|^STOPALLSOUNDSBYNPCSLOT$|^MORPHMESH_(START|STOP)ANIMATION$|^STARTRAINNOW$|^ZCVOB_GETVISUAL$|^OCMOB_GETMODEL$"
+             r"|^OCDOCUMENTMANAGER__|^ZCMENUITEM(TEXT|LIST)?_"
+             # the command line that names KmLib.dll (the game does its work), a character that goes through things (directmemory_events.cpp)
+             r"|^ZCOPTION__PARM$|^ZCVOB_SETCOLL$"),
+    # nobody calls them in the scripts of CoM 2.0.1, or they repair the animations of the old engine
+    ("nic nie da", r"^OCSPELL__ENDTIMEDEFFECT$|^ZCRENDERER_DRAWTILE$|^ZRND_D3D_DRAWLINE$|^ZCVISUAL_LOADVISUAL$|^FIXAIMANIMS$|^OCNPC_GETWEAPONMODE$"
+                   r"|^OCANICTRL_HUMAN_ISINCOMBO$"),
+    # the version of a savegame in the header of the old engine: OpenGothic has files of its own
+    ("działa inaczej", r"^PATCHSAVEGAMEVERSION_HOOK$"),
     # the series of blows of an enemy: the old engine breaks it off, OpenGothic does not
-    ("działa inaczej", r"^CATINV_|^_HOOK_OCNPC_EV_ATTACKFORWARD_HITCOMBO_NPC$|^HIDEFOCUSFORPARTYMEMBERS_|^OCAIHUMAN__PC_DIVING_HOOK$|^OCNPCINVENTORY__UNPACK|^INVTRANSPARENCYHACK_"),
+    ("działa inaczej", r"^CATINV_|^OCITEM__RENDERITEM_HOOK$|^ZCMENUITEM__UPDATEFX|^_HOOK_OCNPC_EV_ATTACKFORWARD_HITCOMBO_NPC$|^HIDEFOCUSFORPARTYMEMBERS_|^OCAIHUMAN__PC_DIVING_HOOK$|^OCNPCINVENTORY__UNPACK|^INVTRANSPARENCYHACK_"),
     ("nic nie da", r"^OCNPCSTATES_CHANGEROUTINE_HOOK$|^TELEMETRY_"),       # only the text of an error of the old engine, the statistics
     ("odłożone", r"CLIPBOARD|^GLOBAL(LOCK|ALLOC)$"),            # the clipboard of Windows
 ]

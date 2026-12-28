@@ -375,6 +375,7 @@ ProtoMesh::Morph ProtoMesh::mkAnimation(const zenkit::MorphAnimation& a) {
   ret.numFrames       = a.frame_count;
   ret.samplesPerFrame = a.samples.size()/a.frame_count;
   ret.layer           = a.layer;
+  ret.loop            = (a.flags&0x2)!=0;
   ret.duration        = uint64_t(a.duration>0 ? a.duration : 0);
 
   if(a.flags&0x2 || a.duration<=0)

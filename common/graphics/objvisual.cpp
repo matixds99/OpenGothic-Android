@@ -323,6 +323,20 @@ void ObjVisual::setInteractive(Interactive* it) {
     }
   }
 
+void ObjVisual::setEffectShown(bool show) {
+  if(type==M_Pfx)
+    pfx.setActive(show);
+  }
+
+bool ObjVisual::setScriptAnim(std::string_view name, bool on, uint64_t tickCount) {
+  if(type==M_Mdl)
+    return on && mdl.view.startAnimAndGet(name,tickCount,true)!=nullptr;
+  if(type!=M_Mesh || mesh.view.isEmpty())
+    return false;
+  mesh.view.setMMAnim(name,on);
+  return true;
+  }
+
 const Animation::Sequence* ObjVisual::startAnimAndGet(std::string_view name, uint64_t tickCount, bool force) {
   if(type==M_Mdl) {
     return mdl.view.startAnimAndGet(name,tickCount,force);

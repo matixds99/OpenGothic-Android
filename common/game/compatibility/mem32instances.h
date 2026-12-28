@@ -338,7 +338,9 @@ struct zCMover {
   float   TRAFOOBJTOWORLD[16];      // 60
   uint8_t pad1[404-124];
   int32_t MOVERSTATE;               // 404, zTMoverState
-  uint8_t pad2[624-408];
+  uint8_t pad2[428-408];
+  float   MOVESPEED;                // 428, cm/ms
+  uint8_t pad3[624-432];
   };
 static_assert(sizeof(zCMover)==624, "layout of zCMover");
 

@@ -18,6 +18,8 @@ class MenuRoot : public Tempest::Widget {
     void setMainMenu();
     void setMenu(std::string_view menu, KeyCodec::Action key = KeyCodec::Escape);
     void setMenu(GameMenu* w);
+    /// opens a menu of MENU.DAT when none is open -> is a menu open
+    bool showMenu(std::string_view name);
     void pushMenu(GameMenu* w);
     void popMenu();
     void closeAll();

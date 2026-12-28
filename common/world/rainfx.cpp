@@ -200,6 +200,9 @@ float RainFx::scheduled() const {
   if(forced>=0)
     return forced>0 ? 1.f : 0.f;
 
+  if(ordered>=0.f)
+    return ordered;
+
   const gtime t    = owner.time();
   const Plan  plan = planOf(t.day());
   if(!plan.rain)
@@ -442,7 +445,7 @@ void RainFx::tick(uint64_t dt) {
     }
 
   // the weather comes and goes slowly
-  const float target = (level>0 && outdoor) ? scheduled() : 0.f;
+  const float target = (level>0 && (outdoor || ordered>0.f)) ? scheduled() : 0.f;
   const float step   = float(dt)/8000.f;
   weather += std::clamp(target-weather,-step,step);
 

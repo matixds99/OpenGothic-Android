@@ -163,7 +163,20 @@ JSValue vob(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     const bool  hasShown  = js::getBool(ctx,argv[1],"shown",shown), hasLocked = js::getBool(ctx,argv[1],"locked",locked),
                 hasEnable = js::getBool(ctx,argv[1],"enabled",enabled);
     const auto  key = word(ctx,argv[1],"key"), name = word(ctx,argv[1],"name");
+    const auto  play = word(ctx,argv[1],"play"), stop = word(ctx,argv[1],"stop");
+    JSValue     at   = JS_GetPropertyStr(ctx,argv[1],"at");
     for(auto* v:all) {
+      if(play.has_value())
+        v->setVisualAnim(*play,true);
+      if(stop.has_value())
+        v->setVisualAnim(*stop,false);
+      if(JS_IsObject(at)) {
+        auto m = v->transform();
+        m.set(3,0,number(ctx,at,"x"));
+        m.set(3,1,number(ctx,at,"y"));
+        m.set(3,2,number(ctx,at,"z"));
+        v->setGlobalTransform(m);
+        }
       if(hasShown)
         v->setShownTree(shown);
       if(auto* t = dynamic_cast<AbstractTrigger*>(v); t!=nullptr && hasEnable)
@@ -178,6 +191,7 @@ JSValue vob(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
       if(key.has_value())
         m->setKeyName(*key);
       }
+    JS_FreeValue(ctx,at);
     }
 
   auto*      v   = all.front();
@@ -203,6 +217,19 @@ JSValue vob(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     JS_SetPropertyStr(ctx,o,"locked",   JS_NewBool(ctx,m->isLocked()));
     }
   return o;
+  }
+
+/// world.rain(strength): how strong it rains (0..1), null: the weather of the day comes back -> is it raining
+JSValue rain(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto* world = Gothic::inst().world();
+  if(world==nullptr)
+    return JS_FALSE;
+  double strength = 0;
+  if(argc>0 && JS_IsNull(argv[0]))
+    world->orderRain(-1.f); else
+  if(argc>0 && JS_IsNumber(argv[0]) && JS_ToFloat64(ctx,&strength,argv[0])==0 && std::isfinite(strength))
+    world->orderRain(float(std::clamp(strength,0.0,1.0)));
+  return JS_NewBool(ctx,world->isRaining());
   }
 
 /// world.takeShots(): the arrows and bolts that were shot since the last call (the first call starts to watch):
@@ -386,6 +413,7 @@ void game::installWorld(JSContext* ctx) {
   js::fn(ctx,world,"visuals", visuals,2);
   js::fn(ctx,world,"ray",     ray,6);
   js::fn(ctx,world,"vob",     vob,1);
+  js::fn(ctx,world,"rain",    rain,1);
   js::fn(ctx,world,"setFarTicks",setFarTicks,2);
   js::fn(ctx,world,"setLoopTime",setLoopTime,1);
   JS_SetPropertyStr(ctx,global,"world",world);

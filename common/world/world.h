@@ -147,6 +147,8 @@ class World final {
     bool                 isRaining() const;
     /// Marvin (zstartrain, zstoprain): 1 the rain is on, 0 the rain is off, -1 the weather of the day
     void                 forceRain(int mode);
+    /// a mod says how strong it rains (0..1), below 0: the weather of the day
+    void                 orderRain(float strength);
     void                 setDayTime(int32_t h,int32_t min);
     gtime                time() const;
 

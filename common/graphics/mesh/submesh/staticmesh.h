@@ -37,6 +37,7 @@ class StaticMesh {
       int32_t                layer           = 0;
       uint64_t               tickPerFrame    = 50;
       uint64_t               duration        = 0;
+      bool                   loop            = false;
 
       size_t                 index           = 0;
       };

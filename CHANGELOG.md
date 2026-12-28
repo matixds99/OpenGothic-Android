@@ -5,6 +5,22 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.118: ostatnie haki Kronik
+
+**Potrzebny nowy APK i zip razem.** Zip działa też na starszym APK, ale bez tych nowości. Sprawdzone składnią C++ i testami, na telefonie jeszcze nie.
+
+- **Kroniki, minigry:** stoły do kości, kubków oraz kółka i krzyżyka pokazują ruchy. Obracają się też koła otwierające bramy.
+- **Kroniki, spadające rzeczy:** most, głazy, ściana i pnącza w pieczarach mają swoje animacje i zostają tam, gdzie spadły.
+- **Kroniki, pogoda:** deszcz ze skryptów pada tyle godzin, ile każe fabuła, a śnieg idzie za bohaterem. W południe wraca zwykła pogoda. Liczy się ustawienie deszczu gracza.
+- **Kroniki, bramy i pułapki:** skrypt może zmienić ich prędkość.
+- **Kroniki, pulpity z książkami:** zabierają manę tylko wtedy, gdy strona jest otwarta, i same ją zamykają. Rozmowa o liście czeka, aż gracz go zamknie.
+- **Kroniki, napisy końcowe:** obie strony pokazują się przed końcem gry. Dotąd gra kończyła się od razu.
+- **Kroniki, czar przeleczenia:** życie ponad limit widać na końcu paska.
+- **Kroniki, flet:** milknie, gdy skrypt tego chce.
+- **Kroniki, kody:** po wpisaniu MARVIN lub włączeniu nieśmiertelności skrypty to wiedzą, jak w oryginale.
+- Nowy moduł `lib/scriptworld.js`, liczy wszystko w JavaScript. Mostki: `world.rain`, `screen.menu`, `screen.document`, `npc.stopSounds`, opcje `play`, `stop` i `at` w `world.vob`, miejsca `HandleResultString` i `HandleResultString#god`, prędkość bramy w pamięci skryptów.
+- [Lista braków](docs/union/BRAKI.md): w Kronikach nie ma już nic ze stanem „brak”. Część rzeczy gra robi inaczej niż stary silnik, a schowek Windows jest odłożony.
+
 ### 0.9.117: bestiariusz i zlecenia w dzienniku Kronik, kusze na trzy bełty
 
 **Potrzebny nowy APK i zip razem.** Zip działa też na starszym APK, ale bez tych nowości. Sprawdzone składnią C++ i testami, na telefonie jeszcze nie.

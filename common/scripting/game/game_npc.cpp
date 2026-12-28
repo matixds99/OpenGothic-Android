@@ -508,6 +508,13 @@ JSValue removeOverlay(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* 
   return JS_UNDEFINED;
   }
 
+/// npc.stopSounds(): the sounds that its animations have started end
+JSValue stopSounds(JSContext* ctx, JSValueConst obj, int, JSValueConst*) {
+  if(auto* npc = game::resolveNpc(ctx,obj))
+    npc->world().sound()->stopSoundsOf(npc);
+  return JS_UNDEFINED;
+  }
+
 /// play(name): the character plays an animation once ("T_DONTKNOW"), false when it does not know it or is busy
 JSValue play(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   Npc* npc = self(ctx,obj);
@@ -959,6 +966,7 @@ void game::installNpc(JSContext* ctx) {
   js::fn(ctx,proto,"removeOverlay",removeOverlay,1);
   js::fn(ctx,proto,"play",      play,1);
   js::fn(ctx,proto,"stopAnimation",stopAnimation,1);
+  js::fn(ctx,proto,"stopSounds",stopSounds,0);
   js::fn(ctx,proto,"setMoveScale",setMoveScale,1);
   js::fn(ctx,proto,"setModelSpeed",setModelSpeed,1);
   js::fn(ctx,proto,"setTalent",    setTalent,2);

@@ -13,6 +13,7 @@ class StaticObj : public Vob {
     static bool ambientVobsHidden();
 
     void  setVobVisual(bool show, bool collideDynamic) override;
+    bool  setVisualAnim(std::string_view name, bool on) override;
 
   protected:
     void  setShown(bool show) override;

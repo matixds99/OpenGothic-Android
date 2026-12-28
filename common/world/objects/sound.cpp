@@ -123,6 +123,11 @@ void Sound::setActive(bool a) {
     val->active = a;
   }
 
+void Sound::setSource(const void* s) {
+  if(val!=nullptr)
+    val->source = s;
+  }
+
 void Sound::play() {
   if(val!=nullptr)
     val->eff.play();

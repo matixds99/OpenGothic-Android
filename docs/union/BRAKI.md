@@ -6,8 +6,8 @@ Plik robi `tools/union/missing.py`, nie zmieniaj go ręcznie. Są tu tylko nazwy
 
 | Kto | Co | Razem | Jest | Brak | Gra robi to inaczej, zbędne lub odłożone |
 |---|---|--:|--:|--:|--:|
-| Kroniki (skrypty) | wywoływane funkcje | 133 | 73 | 41 | 19 |
-| Kroniki (skrypty) | haki | 102 | 65 | 7 | 30 |
+| Kroniki (skrypty) | wywoływane funkcje | 133 | 102 | 0 | 31 |
+| Kroniki (skrypty) | haki | 102 | 71 | 0 | 31 |
 | UNION_ABI.DLL | wywoływane funkcje | 951 | 620 | 325 | 6 |
 | UNION_ABI.DLL | haki | 319 | 119 | 164 | 36 |
 
@@ -47,36 +47,6 @@ Funkcje, w które wpina się więcej niż jeden z nich.
 | `oCNpc::PutInInv` | Kroniki (skrypty) `0x749393`; UNION_ABI.DLL `0x749350` | Kroniki (skrypty): jest; UNION_ABI.DLL: jest |
 | `oCNpc::UnequipItem` | Kroniki (skrypty) `0x7326C0`; UNION_ABI.DLL `0x7326C0` | Kroniki (skrypty): jest; UNION_ABI.DLL: jest |
 | `oCSavegameManager::SetAndWriteSavegame` | Kroniki (skrypty) `0x439105`; UNION_ABI.DLL `0x4390E0` | Kroniki (skrypty): jest; UNION_ABI.DLL: jest |
-
-## Kroniki (skrypty): brakujące haki
-
-### Dialogi, dziennik i dokumenty (2)
-
-| Funkcja | Adres | Skrypt |
-|---|---|---|
-| `zCViewDialogChoice::HandleEvent` | `0x68EBA0` | ZCVIEWDIALOGCHOICE__HANDLEEVENT_HOOK |
-| `zCViewDialogChoice::StartSelection` | `0x68EF70` | CRAFTINGVIEW_RESET |
-
-### Zapis, wczytanie i przebieg gry (2)
-
-| Funkcja | Adres | Skrypt |
-|---|---|---|
-| `oCGame::SetShowPlayerStatus` | `0x6C2D90` | STATUSBAROVERLAY_SETSHOW |
-| `oCSavegameInfo::Archive` | `0x437E55` (+0x4E5) | PATCHSAVEGAMEVERSION_HOOK |
-
-### Print, okna i menu (1)
-
-| Funkcja | Adres | Skrypt |
-|---|---|---|
-| `zCViewStatusBar::SetValue` | `0x46F860` | STATUSBAROVERLAY_KEEPONTOP |
-
-### Wnętrze starego silnika (2)
-
-OpenGothic robi to po swojemu, rzadko warto.
-
-| Funkcja | Adres | Skrypt |
-|---|---|---|
-| `HandleResultString` | `0x43324C` (+0x38C), `0x4344A3` (+0x15E3) | HANDLERESULTSTRING_GODMODE_REPLACEHOOK, HANDLERESULTSTRING_MARVINMODE_REPLACEHOOK |
 
 ## UNION_ABI.DLL: brakujące haki
 
@@ -251,86 +221,6 @@ OpenGothic robi to po swojemu, rzadko warto.
 | `_ValidateExecute` | `0x82F208` (+0x52EF7), `0x8300D0` (+0x53DBF), `0x830120` (+0x53E0F), `0x830188` (+0x53E77) i 28 dalszych |  |
 | ``eh vector constructor iterator'` | `0x7D2F98` (+0x212E), `0x7D4340` (+0x34D6) |  |
 | `zSTRING::Init` | `0x6DF840` (+0x5CC0) |  |
-
-## Kroniki (skrypty): brakujące funkcje
-
-### Obrażenia i walka (3)
-
-| Funkcja | Adres | Skrypt |
-|---|---|---|
-| `oCAniCtrl_Human::IsInCombo` | `0x6B1430` | OCANICTRL_HUMAN_ISINCOMBO |
-| `oCAniCtrl_Human::SetFightAnis` | `0x6AAA40` | FIXAIMANIMS |
-| `oCNpc::GetWeaponMode` | `0x738C40` | OCNPC_GETWEAPONMODE |
-
-### Czary i efekty (1)
-
-| Funkcja | Adres | Skrypt |
-|---|---|---|
-| `oCSpell::EndTimedEffect` | `0x486E10` | OCSPELL__ENDTIMEDEFFECT |
-
-### Ekwipunek, przedmioty i handel (1)
-
-| Funkcja | Adres | Skrypt |
-|---|---|---|
-| `zCActiveSnd::RemoveSoundByVobSlot` | `0x4F7440` | STOPALLSOUNDSBYNPCSLOT |
-
-### Dialogi, dziennik i dokumenty (2)
-
-| Funkcja | Adres | Skrypt |
-|---|---|---|
-| `oCDocumentManager::GetNextAvailableID` | `0x65F3B0` | OCDOCUMENTMANAGER__GETNEXTAVAILABLEID |
-| `oCDocumentManager::HandleEvent` | `0x65F450` | OCDOCUMENTMANAGER__HANDLEEVENT |
-
-### Zapis, wczytanie i przebieg gry (2)
-
-| Funkcja | Adres | Skrypt |
-|---|---|---|
-| `oCGame::Pause` | `0x6C8AD0` | STARTMENUS |
-| `oCGame::Unpause` | `0x6C8D50` | STARTMENUS |
-
-### Print, okna i menu (23)
-
-| Funkcja | Adres | Skrypt |
-|---|---|---|
-| `zCMenu::Create` | `0x4DABE0` | STARTMENUS |
-| `zCMenu::Release` | `0x4DAB80` | STARTMENUS |
-| `zCMenu::Run` | `0x4DB9A0` | STARTMENUS |
-| `zCMenuItem::GetIsDisabled` | `0x4E1DF0` | ZCMENUITEM__UPDATEFX_REPLACEFUNC |
-| `zCMenuItem::Hide` | `0x4E03A0` | ZCMENUITEM__HIDE |
-| `zCMenuItem::Show` | `0x4E0360` | ZCMENUITEM__SHOW |
-| `zCMenuItem::UpdateSize` | `0x4E1200` | ZCMENUITEM__UPDATEFX_REPLACEFUNC |
-| `zCMenuItemList::DeleteContent` | `0x4E5EC0` | ZCMENUITEMLIST__DELETECONTENT |
-| `zCMenuItemList::DrawFront` | `0x4E6550` | ZCMENUITEMLIST__DRAWFRONT |
-| `zCMenuItemList::Hide` | `0x4E5E80` | ZCMENUITEMLIST__HIDE |
-| `zCMenuItemList::InsertEnd` | `0x4E5F10` | ZCMENUITEMLIST__INSERTEND |
-| `zCMenuItemList::JumpToNextEntry` | `0x4E6C60` | ZCMENUITEMLIST__JUMPTONEXTENTRY |
-| `zCMenuItemList::JumpToPrevEntry` | `0x4E6C80` | ZCMENUITEMLIST__JUMPTOPREVENTRY |
-| `zCMenuItemList::ShowContent` | `0x4E6AB0` | ZCMENUITEMLIST__SHOWCONTENT |
-| `zCMenuItemText::DrawFront` | `0x4E2810` | ZCMENUITEMTEXT__DRAWFRONT |
-| `zCMenuItemText::SetText` | `0x4E34F0` | ZCMENUITEMTEXT_SETTEXT |
-| `zCOption::Parm` | `0x465270` | ZCOPTION__PARM |
-| `zCView::Blit` | `0x7A63C0` | CATINV_DRAWCATEGORY |
-| `zCView::InsertItem` | `0x7ABAD0` | CATINV_DRAWCATEGORY |
-| `zCView::RemoveItem` | `0x7ABD10` | CATINV_DRAWCATEGORY |
-| `zCView::SetAlphaBlendFunc` | `0x7A6070` | CATINV_DRAWCATEGORY |
-| `zCView::SetFont` | `0x7A98F0` | ZCMENUITEM__UPDATEFX_REPLACEFUNC |
-| `zCView::SetTransparency` | `0x7A6060` | CATINV_DRAWCATEGORY |
-
-### Wnętrze starego silnika (9)
-
-OpenGothic robi to po swojemu, rzadko warto.
-
-| Funkcja | Adres | Skrypt |
-|---|---|---|
-| `oCMOB::GetModel` | `0x71BEE0` | OCMOB_GETMODEL |
-| `zCMorphMesh::StartAnimation` | `0x5A2E10` | MORPHMESH_STARTANIMATION |
-| `zCMorphMesh::StopAnimation` | `0x5A2ED0` | MORPHMESH_STOPANIMATION |
-| `zCRenderer::DrawTile` | `0x5D3CF0` | ZCRENDERER_DRAWTILE |
-| `zCRnd_D3D::DrawLine` | `0x64D8E0` | ZRND_D3D_DRAWLINE |
-| `zCSkyControler_Outdoor::SetRainFXWeight` | `0x5EB230` | STARTRAINNOW |
-| `zCVisual::LoadVisual` | `0x606AD0` | ZCVISUAL_LOADVISUAL |
-| `zCVob::GetVisual` | `0x616B20` | ZCVOB_GETVISUAL |
-| `zCVob::SetCollDet` | `0x6D0000` | ZCVOB_SETCOLL |
 
 ## UNION_ABI.DLL: brakujące funkcje
 

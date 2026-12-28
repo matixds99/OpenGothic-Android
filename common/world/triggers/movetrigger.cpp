@@ -42,7 +42,7 @@ MoveTrigger::MoveTrigger(Vob* parent, World& world, const zenkit::VMover& mover,
       physic = PhysicMesh(*mesh,*world.physic(),true);
     }
 
-  const float speed = mover.speed;
+  speed = mover.speed;
   keyframes.resize(moverKeyFrames.size());
 
   // the way (cm) and the turn (degrees) from the keyframe to the next one
@@ -174,6 +174,21 @@ void MoveTrigger::setShown(bool show) {
     } else {
     invalidateView();
     }
+  }
+
+void MoveTrigger::setMoveSpeed(float v) {
+  if(!(v>0) || !(speed>0) || v==speed)
+    return;
+  for(auto& k:keyframes)
+    k.ticks = std::max<uint64_t>(1,uint64_t(double(k.ticks)*double(speed)/double(v)));
+  speed = v;
+  }
+
+bool MoveTrigger::setVisualAnim(std::string_view name, bool on) {
+  if(view.isEmpty())
+    return false;
+  view.setMMAnim(name,on);
+  return true;
   }
 
 void MoveTrigger::setVobVisual(bool show, bool collideDynamic) {

@@ -61,7 +61,10 @@ const HOOKS = [
         return r === null || r.eax === 0 ? undefined : HEALTH_ONLY;
     } },
     // the trade is open: the scripts count the gold until it is over
-    { place: "oCInformationManager::OnTradeBegin", at: 0x662E60, run: (hook, self, args, original) => { const r = original(); hook({}); return r; } }
+    { place: "oCInformationManager::OnTradeBegin", at: 0x662E60, run: (hook, self, args, original) => { const r = original(); hook({}); return r; } },
+    // the cheats of the game have been typed: MARVIN, and the word that makes the hero immortal. The scripts write it down and the hero says something
+    { place: "HandleResultString", at: 0x4344A3, run: hook => { hook({}); return undefined; } },
+    { place: "HandleResultString#god", at: 0x43324C, run: hook => { hook({}); return undefined; } }
 ];
 
 /// `scripts`: the object of the game or null, `around`: a place under everything else (lib/places.js), `lego()`: the scripts have LeGo,

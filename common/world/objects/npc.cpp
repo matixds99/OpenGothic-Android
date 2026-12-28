@@ -4865,6 +4865,7 @@ void Npc::setAiOutputBarrier(uint64_t dt, bool overlay) {
 
 void Npc::emitSoundEffect(std::string_view sound, float range, bool freeSlot) {
   auto sfx = ::Sound(owner,::Sound::T_Regular,sound,centerPosition(),range,freeSlot);
+  sfx.setSource(this);
   sfx.play();
   }
 
