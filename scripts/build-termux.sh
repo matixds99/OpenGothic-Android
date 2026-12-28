@@ -9,9 +9,9 @@
 #         bash scripts/build-termux.sh og       - only OpenGothic (then pack the APK)
 #         bash scripts/build-termux.sh clean    - everything, OpenGothic from the beginning (long)
 #
-# The APK is Download/Gothic-Onion.apk. The one of the last build becomes Gothic-Onion-poprzedni.apk before anything is built, so
-# what is there under the first name after an error is never an old one. At the end the APK is compared with the sources: when the
-# engine in it is not the one of this commit, OpenGothic is built from the beginning, once.
+# The APK is Download/OpenGothic.apk. It takes the place of the one of the last build only when everything is done: after an error the
+# old one is still there. At the end the APK is compared with the sources: when the engine in it is not the one of this commit,
+# OpenGothic is built from the beginning, once.
 #
 # Every APK is signed with one key, so a new one installs over the old one: ~/.opengothic/gothic.keystore. The first run takes the
 # key that has signed the APKs until now (~/.android/debug.keystore) or makes a new one. Keep a copy of this file: without it
@@ -19,7 +19,7 @@
 # Another key: GOTHIC_KEYSTORE, GOTHIC_KEY_ALIAS, GOTHIC_STORE_PASSWORD, GOTHIC_KEY_PASSWORD (default: the same as the store).
 set -e
 OUT="${GOTHIC_OUT:-/storage/emulated/0/Download}"
-NAME=Gothic-Onion
+NAME=OpenGothic
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 WHAT="${1:-all}"
 case "$WHAT" in all|og|g3|clean) ;; *) echo "Nie znam: $WHAT (all, og, g3, clean)" >&2; exit 1 ;; esac
@@ -32,7 +32,8 @@ finish() {
   [ "$code" = 0 ] && return
   echo >&2
   echo "!!!! BUILD NIEUDANY (krok: $STEP). Nowego APK nie ma." >&2
-  echo "!!!! W Download zostal najwyzej $NAME-poprzedni.apk, czyli STARA wersja. Przyczyna jest wyzej." >&2
+  [ ! -f "$OUT/$NAME.apk" ] || echo "!!!! $OUT/$NAME.apk to STARA wersja z wczesniejszego buildu." >&2
+  echo "!!!! Przyczyna jest wyzej." >&2
 }
 trap finish EXIT
 cache_get() { grep "^$2:" "$1" | head -1 | cut -d= -f2-; }
@@ -62,7 +63,6 @@ echo "== $SRC"
 echo "== Galaz $BRANCH, $VERSION"
 [ "$BRANCH" = touch-ui ] || echo "!! To nie jest galaz touch-ui"
 mkdir -p "$OUT"
-[ ! -f "$OUT/$NAME.apk" ] || mv -f "$OUT/$NAME.apk" "$OUT/$NAME-poprzedni.apk"
 
 step "Klucz podpisu"
 KEY="${GOTHIC_KEYSTORE:-$HOME/.opengothic/gothic.keystore}"

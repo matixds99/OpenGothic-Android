@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.115: zaatakowany przewodnik walczy od razu (Jorn w Kronikach)
+
+**Wystarczy zip.** C++ bez zmian. Sprawdzone testami i na skryptach Kronik 2.0.1 poza grą, na telefonie jeszcze nie.
+
+- Jorn szedł dalej, gdy gryzł go potwór. Gra przed nowym stanem wykonuje jeszcze raz pętlę rutyny, a pętla przewodnika zleca całą drogę do następnego punktu, więc walka czekała na koniec marszu.
+- Nowy moduł `lib/attackstart.js` dokłada za `ZS_Attack` obojętny rozkaz i walka zaczyna się od razu. Działa w każdej grze, której `B_Attack` ma cztery argumenty.
+- Budowanie w Termux: gotowy plik to `Download/OpenGothic.apk`. Kopia „poprzedni” już nie powstaje.
+
 ### 0.9.114: porównanie broni, wyszukiwarka i historia w ekwipunku są w JavaScript
 
 **Potrzebny nowy APK i zip razem.** Zip działa też na starszym APK, a nowy APK ze starym zipem nie pokaże porównania, wyszukiwarki i historii. Sprawdzone składnią C++ i testami, na telefonie jeszcze nie.

@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.114** (28.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.115** (28.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -146,7 +146,7 @@ i `started Union`.
 bash update.sh
 ```
 
-Skrypt pobiera gałąź `touch-ui` i buduje APK. Odrzuca przy tym lokalne zmiany w plikach repozytorium. Gotowy plik to `Download/Gothic-Onion.apk`.
+Skrypt pobiera gałąź `touch-ui` i buduje APK. Odrzuca przy tym lokalne zmiany w plikach repozytorium. Gotowy plik to `Download/OpenGothic.apk`.
 Każdy APK z tego samego telefonu ma ten sam podpis, więc nowy instaluje się na starym.
 
 ### Zip czy nowy APK?
@@ -514,6 +514,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 28.12.2026 | 0.9.115 (zip) | zaatakowany przewodnik walczy od razu, a nie po dojściu do punktu: Jorn w Kronikach (`lib/attackstart.js`); APK z Termux nazywa się `OpenGothic.apk` | testy i próba na skryptach 2.0.1 poza grą, czeka na telefon |
 | 28.12.2026 | 0.9.114 (APK) | ekwipunek: porównanie broni, wyszukiwarka, historia, nazwa przy kratce i oznaczanie amunicji przeniesione z C++ do JavaScript (`lib/itemtext.js`, `lib/inventory.js`, `lib/tools.js`) | składnia C++ i testy, czeka na telefon |
 | 28.12.2026 | 0.9.113 (APK) | liczby na paskach, pasek nad imieniem, ikony, podgląd leczenia i celownik przeniesione z C++ do JavaScript (`lib/bars.js`, zdarzenie `hud:bars`) | składnia C++ i testy, czeka na telefon |
 | 28.12.2026 | 0.9.112 (APK) | zUtilities: kolory w dzienniku, nazwy i miejsca szybkich zapisów, sprawdzanie kradzieży przeniesione z C++ do JavaScript (`lib/quicksaves.js`, `lib/theft.js`) | składnia C++ i testy, czeka na telefon |

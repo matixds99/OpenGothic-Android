@@ -2,6 +2,8 @@
 # Pobiera najnowsza galaz touch-ui (Union, dawniej Onion) razem z submodulami i buduje APK w Termux:
 #   bash update.sh
 #
+#   Gotowy plik: Download/OpenGothic.apk
+#
 #   g3 -> dev, reszta submodulow -> zapisane commity
 #
 # Skrypt pracuje na repo, w ktorym lezy, i buduje tylko galaz touch-ui. Lokalne zmiany w plikach repo sa odrzucane.

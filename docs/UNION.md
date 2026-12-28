@@ -33,6 +33,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/humans.js` | the human guilds above 15 (`GIL_SEPERATOR_HUM` of the scripts, 21 in New Balance): the values of `GIL_HUMAN` in `Gil_Values`, `oCNpc::IsHuman` and `oCNpc::IsMonster` |
 | `mods/union/lib/falls.js` | the falls: the height of a fall from the speed that the game gives, the height without harm and the damage of a guild |
 | `mods/union/lib/bars.js` | the numbers of the bars, the health over the name, the icons, the preview of the healing and the middle of the screen of the one who aims (`hud:bars`, `hud:focus`, `focus.aiming`) |
+| `mods/union/lib/attackstart.js` | who is attacked fights at once: an order behind `ZS_Attack` in `B_Attack`, compiled into the scripts of every game |
 | `mods/union/lib/itemtext.js` | the comparison of the weapons, the columns of the history and the name at the slot of Union_Adv_Inventory (`inventory:item`, `inventory:paint`); the search is in `inventory.js` (`inventory:key`, `inventory:find`) |
 | `mods/union/lib/quicksaves.js` | the numbers and the slots of the quick saves of zUtilities (`save:quick`, `load:quick`) |
 | `mods/union/lib/theft.js` | whether somebody who minds a theft sees the hero, for the color of the things of zUtilities |
@@ -467,6 +468,10 @@ quests), the hero is `SELF` in the frame functions when nobody is, `B_FuckItemFl
 memory of the engine, `ZS_Talk_Loop` ends after a dialog that it has not seen (only the other one has spoken), and the bar of the mana has views. They are there without plugins too, and with the row Scripts off. A program that calls
 `KM_PerFrame` itself (0.9.108, 0.9.109) is noticed, and the call is left to it. For another modification with such needs: a text in `PARTS` with the
 symbols it has to have.
+
+`lib/attackstart.js` goes around `B_Attack` in the same way, in every game. The game runs the loop of a daily routine once more before a new state that is
+alone in the orders of a character (`AI_StartState` in `common/world/objects/npc.cpp`). `ZS_Guide_Player_Loop` orders the whole way to the next point then, and
+the guide fought only when it was there. `AI_StopLookAt` behind the state is enough for the state to begin at once.
 
 The scripts of such a modification hook functions of the engine themselves (HookEngine). Six of them are called by `lib/scripthooks.js`: the row in
 `HOOKS` has the place of the game, the address, the registers that the function reads and what its answer changes. An arrow does not hurt the companions
