@@ -64,6 +64,7 @@ They are only read, and they are never a part of this repository.
 | `common/union/streams.cpp` | the streams of the C++ library (`std::stringstream`) |
 | `mods/union/lib/runtime.js` | the answers for the functions of the engine, the places that OpenGothic runs |
 | `mods/union/lib/hooks.js` | the functions of the engine that the game asks when it does the same (a function of the scripts, an event), whichever plugin has hooked them |
+| `mods/union/lib/hooklist.js` | all the hooks of a plugin in the log (`+` reached, `-` not), some seconds after the world is there; `tools/union/missing.py` makes [union/BRAKI.md](union/BRAKI.md) of it |
 | `mods/union/lib/sites.js` | their addresses for both games, made by `tools/union/hook_sites.py` from gothic-api, and the tables of the files of the engine |
 | `mods/union/lib/files.js` | the files of the engine (`zFILE_VDFS`, `zFILE_FILE`): a plugin asks whether a file is in the volumes and what its name is |
 

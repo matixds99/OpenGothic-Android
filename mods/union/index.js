@@ -30,6 +30,7 @@ const { createSideSteps } = require("./lib/sidesteps.js");
 const { createItemSigns } = require("./lib/itemsigns.js");
 const { createPlaces, PLAIN } = require("./lib/places.js");
 const { createWorn } = require("./lib/worn.js");
+const { hookLines } = require("./lib/hooklist.js");
 const { createWorldVobs } = require("./lib/worldvobs.js");
 const { createSummonedWisp } = require("./lib/summonedwisp.js");
 const { createSummons, summonScript } = require("./lib/summons.js");
@@ -152,10 +153,17 @@ function judge(p) {
     p.state = p.patches.length === 0 ? "idle" : missing.length === 0 ? "works" : works > 0 || asked > 0 ? "part" : "loaded";
     p.detail = `${works}/${p.patches.length} hooks` + functions + (missing.length > 0 ? ", missing: " + missing.slice(0, 8).map(x => placeName(x[0])).join(", ") : "") +
         off + (p.error ? `\n${p.error}` : "");
-    // the state shows the first ones, the log all of them once (the next places of lib/hooks.js are chosen by it)
-    if (missing.length > 8 && p.listed !== p.patches.length) {
+}
+
+/// All the hooks of the plugins in the log, once and in the world: before it not every place of the game is known. The state shows only the
+/// first ones. tools/union/missing.py makes the list of what is missing of it
+function listHooks() {
+    for (const p of plugins) {
+        if (!p.loaded || p.patches.length === 0 || p.listed === p.patches.length) continue;
         p.listed = p.patches.length;
-        console.info(`${p.name}: the ${missing.length} hooks that the game does not reach: ${missing.map(x => placeName(x[0])).join(", ")}`);
+        const missing = p.patches.filter(x => !runtime.isServed(x)).length;
+        console.info(`${p.name}: the game reaches ${p.patches.length - missing} of the ${p.patches.length} hooks`);
+        for (const line of hookLines(p.name, p.patches, x => runtime.isServed(x))) console.info(line);
     }
 }
 
@@ -954,6 +962,7 @@ function frame(dt) {
     const acts = runtime.acts();
     runtime.collect();
     if (runtime.acts() > acts) for (const p of plugins) if (p.loaded && !p.acts && !p.silent.has(GAME_LOOP)) { p.acts = true; judge(p); }
+    if (frames % 300 === 0 && inWorld !== "") listHooks();
     if (frames % 300 === 0) for (const p of plugins) if (p.loaded && runtime.externals.used(p.name) !== p.asked) { p.asked = runtime.externals.used(p.name); judge(p); }
     if (frames + 1 === ASKED && gameSettings !== null) { const all = gameSettings.keys().filter(([s, k]) => !runtime.options.asked(s, k)); if (all.length > 0) console.log(`settings of the page that nobody has asked for yet: ${all.map(([, k]) => k).join(", ")}`); }
     if (++frames === SOON || frames === LONG) for (const p of plugins) if (doesNothing(p, frames === LONG)) setUseless(p.name, p.detail);

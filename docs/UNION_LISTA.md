@@ -5,6 +5,7 @@ Lista mówi, w jakiej kolejności rozbudowywać Uniona w OpenGothic: im więcej 
 
 - [union/UNION_API.md](union/UNION_API.md) – najważniejsze tabele: każda wtyczka, pola, funkcje, hooki, osobno Gothic 2 i Gothic 1,
 - [union/union_api.csv](union/union_api.csv) – wszystko (ok. 4000 pozycji), do filtrowania w arkuszu,
+- [union/BRAKI.md](union/BRAKI.md) – czego dziś brakuje New Balance i Kronikom, robi to `tools/union/missing.py`,
 - `tools/union/api_list.py` – narzędzie, które tę listę robi; po dodaniu wtyczek wystarczy uruchomić je jeszcze raz.
 
 ## Liczby (Gothic 2)

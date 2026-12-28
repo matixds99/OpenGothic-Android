@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.104: lista braków dla wtyczek i Kronik
+
+**Wystarczy zip.** Sprawdzone testami i na prawdziwej wtyczce New Balance na komputerze. W samej grze nic się nie zmienia.
+
+- **Log pokazuje wszystkie haki wtyczki** (`lib/hooklist.js`): `+` gra obsługuje, `-` brakuje. Dotąd linia była ucinana po ośmiu nazwach i powstawała
+  za wcześnie, więc pisała, że brakuje prawie wszystkich. Naprawdę gra obsługuje 116 z 319 haków New Balance.
+- **Nowe narzędzie `tools/union/missing.py`**: z logu, pliku DLL albo audytu skryptów robi listę braków z podziałem na tematy, pokazuje miejsca
+  wspólne dla New Balance i Kronik i wypisuje szkielet nowego haka (`--skeleton`).
+- Lista: [docs/union/BRAKI.md](docs/union/BRAKI.md).
+
 ### Launcher bez kafelka New Balance, gałąź nazywa się teraz `touch-ui`
 
 **Potrzebny nowy APK, zip bez zmian (0.9.103).** Na telefonie jeszcze niesprawdzone.

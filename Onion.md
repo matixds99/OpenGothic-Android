@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.103** (28.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.104** (28.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -100,6 +100,18 @@ teraz w JS; kamera scenek i rozmowy od 0.9.37 też, przez ogólne `camera` dla J
 wiedza o tym, co robi New Balance.
 
 ### Haki: co jest i co da się zbudować
+
+**Aktualna lista braków: [docs/union/BRAKI.md](docs/union/BRAKI.md).** Robi ją narzędzie z logu gry (Union 0.9.104 lub nowszy pisze w nim wszystkie haki,
+kilka sekund po wczytaniu świata), z pliku DLL albo z audytu skryptów. Kroniki nie mają własnych haków w DLL: podpinają się pod te same adresy
+skryptami (Ikarus i LeGo, `common/game/compatibility`).
+
+```bash
+python3 -I tools/union/missing.py <gothic-api> <folder na wynik> log.txt UNION_ABI.DLL docs/archolos-audit/2026-10-24/addresses.csv
+python3 -I tools/union/missing.py <gothic-api> <folder na wynik> --skeleton oCNpc::EV_Strafe
+```
+
+Drugie polecenie wypisuje początek nowego haka: miejsce w C++, wpis do `hook_sites.py`, wiersz `CALLS` i co sprawdzić w teście. Tabela niżej to
+ręczny przegląd z wersji 0.9.98.
 
 `UNION_ABI` (New Balance) zmienia silnik w 308 miejscach. 241 z nich to całe funkcje z nazwą, reszta to adresy w środku funkcji. Hak działa,
 gdy gra ma w tym miejscu `Scripting::Place` (most w C++) albo zdarzenie, a `lib/hooks.js` ma go w `CALLS`, z adresem w `lib/sites.js`.
@@ -497,6 +509,7 @@ wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log inn
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 28.12.2026 | 0.9.104 | pełna lista haków w logu (`lib/hooklist.js`), narzędzie `tools/union/missing.py` i [lista braków](docs/union/BRAKI.md) dla New Balance i Kronik | nie zmienia gry |
 | 28.12.2026 | 0.9.103 + APK | funkcje `RX_...` New Balance, które zmieniają świat i rozmowy (`lib/worldvobs.js`, `lib/dialogs.js`): ruda, skrzynie, drzwi, wyzwalacze, ukryte obiekty, dialogi innych postaci; mostki `world.vob`, `scripts.info`, `npc.waiting`, `npc.casting` | czeka na test |
 | 28.12.2026 | 0.9.102 | gra z LeGo (Kroniki) ma swoją kamerę, tempo postaci, zbroję i wskaźniki (`lib/lego.js`); trzy wtyczki Kronik niepotrzebne | czeka na test |
 | 28.12.2026 | 0.9.101 + APK | „Ustawienia gry” bez atrap: funkcje zmiany ustawień (`zCOption::InsertChangeHandler`), postać w celu i paski (`lib/focusinfo.js`), puste ciała (`oCGame::GetSpawnManager`), `turnFree`; 9 martwych pozycji ukrytych; opcje nowej gry sprawdzone | czeka na test |
@@ -687,6 +700,7 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/inventorysize.js` | strona *Rozmiar ekwipunku*: kolumny, wiersze, kratki, opis i napisy (`[Union] iInventory…`) |
 | `mods/union/lib/worldsearch.js` | `oCWorld::SearchVobByName` dla wtyczek: punkty świata OpenGothic jako voby |
 | `mods/union/lib/worldvobs.js` | funkcje wtyczki, które zmieniają obiekty świata po nazwie: skrzynie, drzwi, wyzwalacze, ukrywanie, zapas żył rudy, dialog innej postaci |
+| `mods/union/lib/hooklist.js` | pełna lista haków wtyczki w logu, dla `tools/union/missing.py` |
 | `mods/union/lib/dialogs.js` | `oCInfoManager::GetInformation` i `oCInfo::AddChoice`: opcje rozmowy, które dokłada wtyczka |
 
 ### Jak dodać brakującą funkcję silnika
