@@ -33,6 +33,8 @@ static Scripting::Place assessPlayerPlace("oCNpc::AssessPlayer_S","npc");
 static Scripting::Place assessBodyPlace  ("oCNpc::AssessBody_S",  "npc");
 // a blow lands only on a target in front of the character: whether it is there
 static Scripting::Place isInFightFocusPlace("oCNpc::IsInFightFocus","npc");
+// the moment when a blow lands, with the target of it or none
+static Scripting::Place createHitPlace("oCAniCtrl_Human::CreateHit","npc");
 // a blow meets a parade or a jump back: whether it is stopped, and what is seen and heard then
 static Scripting::Place canParadePlace         ("oCAniCtrl_Human::CanParade",         "npc");
 static Scripting::Place startParadeEffectsPlace("oCAniCtrl_Human::StartParadeEffects","npc");
@@ -46,7 +48,7 @@ static Scripting::Place freeLineOfSightPlace("oCNpc::FreeLineOfSight","npc");
 static Scripting::Place isMonsterPlace      ("oCNpc::IsMonster",      "");
 static Scripting::Place canDrawWeaponPlace  ("oCNpc::CanDrawWeapon",  "");
 // a character dies (the killer, or none), a character picks up an item from the ground
-static Scripting::Place doDiePlace          ("oCNpc::DoDie",          "npc");
+static Scripting::Place doDiePlace          ("oCNpc::DoDie",          "npc,int");   // who has killed him, 1: the weapon stays in his hand
 static Scripting::Place doTakeVobPlace      ("oCNpc::DoTakeVob",      "item");
 // the messages of the AI of the original (oCNpc::EV_*), done by the game: {the subtype of the message, the target, the text, two numbers}.
 // The result: 1 when it is done; a hook that does not call the original and gives 0 lets the game do it again in the next frame
@@ -92,6 +94,7 @@ static Scripting::Place robustTracePlace    ("oCNpc::EV_RobustTrace",         ""
 static Scripting::Place gotoFollowPlace     ("oCNpc::RbtGotoFollowPosition",  "");
 // the hero takes an item from another character (a dead body): the item, that character
 static Scripting::Place putInInvPlace       ("oCNpc::PutInInv",         "item,npc");
+static Scripting::Place inventoryInsertPlace("oCNpcInventory::Insert",  "item");   // the hero has got an item, from wherever
 // small places of 0.9.38: the character drops an item, takes off an overlay, is it a human, teleports, takes its best weapon
 static Scripting::Place doDropVobPlace       ("oCNpc::DoDropVob",       "item");
 static Scripting::Place removeOverlayPlace   ("oCNpc::RemoveOverlay",   "text");
@@ -923,7 +926,10 @@ void Npc::onNoHealth(bool death, HitSound sndMask) {
     return;
     }
   // oCNpc::DoDie(killer) of the original: a hook that does not call it keeps the character from dying
-  doDiePlace(*this,{lastHit},[&] { implNoHealth(true,sndMask); return 0; });
+  doDiePlace(*this,{lastHit,int32_t(0)},[&](const std::vector<Scripting::Place::Arg>& a) {
+    implNoHealth(true,sndMask,Scripting::Place::intOf(a,1,0)!=0);
+    return 0;
+    });
   }
 
 void Npc::dropUnconscious(Npc* by) {
@@ -934,14 +940,14 @@ void Npc::dropUnconscious(Npc* by) {
   onNoHealth(false,HS_Dead);
   }
 
-void Npc::implNoHealth(bool death, HitSound sndMask) {
+void Npc::implNoHealth(bool death, HitSound sndMask, bool keepWeapon) {
   invent.switchActiveWeapon(*this,Item::NSLOT);
   // The runes of a monster are its body parts: the heart of an ice golem is the rune of Ice Cube. The rune that the monster had
   // cast with stays equipped, and the equipped items are not shown in the list of the dead body: the heart could not be taken
   // (Xardas asks for the hearts of the golems).
   if(death && isMonster())
     invent.unequipRunes(*this);  // CoM: in some scenes the hero keeps the weapon when he falls unconscious
-  if(!(death ? owner.script().dmaDie(*this) : owner.script().dmaDropUnconscious(*this)))   // the same for those that may not be robbed, when they die
+  if(!keepWeapon && (death || !owner.script().dmaDropUnconscious(*this)))
     visual.dropWeapon(*this);
   visual.dropShield(*this);
   dropTorch();
@@ -2812,47 +2818,26 @@ bool Npc::setGoToLadder() {
   return false;
   }
 
-/// The other enemies in reach of the blow (a mod, see GameRules): in front of the hero, standing, seen by him and at his height. The nearest
-/// first. Without a target in the focus the first one takes the whole blow.
-void Npc::commitSplash() {
-  const auto rules = Scripting::ModHost::inst().gameRules();   // a copy: a mod may stop while the hits are told to it
-  const auto ws    = weaponState();
-  if(rules.splashTargets==0 || !isPlayer() || (ws!=WeaponState::W1H && ws!=WeaponState::W2H))
-    return;
-  Npc* const main = currentTarget;
-  std::vector<Npc*> all;
-  owner.detectNpcNear([&](Npc& n) {
-    if(&n==this || &n==main || n.isDown())
-      return;
-    if(!fghAlgo.isInAttackRange(*this,n,owner.script()) || !fghAlgo.isInFocusAngle(*this,n))
-      return;
-    if(std::abs(n.position().y-position().y)>200.f || !canSeeNpc(n,true))
-      return;
-    // the companions and the ones who mean no harm are not in the way: the blow is for the enemies
-    if(!isEnemy(n) && !n.isEnemy(*this))
-      return;
-    all.push_back(&n);
-    });
-  std::sort(all.begin(),all.end(),[&](Npc* a, Npc* b) { return qDistTo(*a)<qDistTo(*b); });
+bool Npc::reaches(const Npc& other) const {
+  return fghAlgo.isInAttackRange(*this,other,owner.script()) && fghAlgo.isInFocusAngle(*this,other);
+  }
 
-  int  left  = rules.splashTargets<0 ? int(all.size()) : rules.splashTargets;
-  bool whole = main==nullptr;
-  for(auto* n:all) {
-    if(left--<=0)
-      break;
-    hitScale = whole ? 1.f : rules.splashDamage;
-    whole    = false;
-    n->takeDamage(*this,nullptr);
-    }
+void Npc::strike(Npc& other, float scale) {
+  hitScale = scale;
+  other.takeDamage(*this,nullptr);
   hitScale = 1.f;
   }
 
 void Npc::commitDamage() {
+  // oCAniCtrl_Human::CreateHit of the original
+  createHitPlace(*this,{currentTarget},[&] { implCommitDamage(); return 0; });
+  }
+
+void Npc::implCommitDamage() {
   const bool heroInvolved = isPlayer() || (currentTarget!=nullptr && currentTarget->isPlayer());
   if(currentTarget==nullptr) {
     if(isPlayer())
       Log::d("[fight] the blow of the hero has no target: nothing is in the focus");
-    commitSplash();
     return;
     }
   const bool inRange = fghAlgo.isInAttackRange(*this,*currentTarget,owner.script());
@@ -2877,7 +2862,6 @@ void Npc::commitDamage() {
     }
   if(inRange && inAngle)
     currentTarget->takeDamage(*this,nullptr);
-  commitSplash();
   }
 
 void Npc::takeDamage(Npc &other, const Bullet* b) {
@@ -4695,10 +4679,6 @@ void Npc::tickRoutine() {
           talkEndTrace = 1;  // its end function too
         }
       else {
-        // The dialog is closed and the talk goes on: ZS_TALK_LOOP of CoM waits for a character in oCInformationManager.npc (callTalkLoop). Without it
-        // the hero cannot talk with anybody any more, also after a load. It sees this one, and ends by itself.
-        if(sc.hasDma() && !isPlayer() && currentOther!=nullptr && currentOther->isPlayer() && !owner.isInDialog() && isTalk())
-          sc.dmaShowTalkPartner(*this);
         loop = doAiStatePlace(*this,{0,int32_t(owner.tickCount()),int32_t(aiState.funcLoop.ptr)},
                               [&] { return sc.invokeState(this,currentOther,currentVictim,aiState.funcLoop); });
         }
@@ -5241,8 +5221,10 @@ Item* Npc::addItem(std::unique_ptr<Item>&& i) {
 
 /// Ikarus and LeGo mods hook oCNpcInventory::Insert, the quests of such mods wait for the items that the player takes
 void Npc::notifyItemTaken(Item* it) {
-  if(it!=nullptr && isPlayer())
-    owner.script().dmaItemTaken(*this,*it);
+  if(it==nullptr || !isPlayer())
+    return;
+  inventoryInsertPlace(*this,{it},[] { return 0; });
+  owner.script().dmaItemTaken(*this,*it);
   }
 
 bool Npc::takeItem(Item& item, bool animate, bool fetched) {
@@ -6257,16 +6239,6 @@ bool Npc::isDown() const {
 
 bool Npc::isAttack() const {
   return owner.script().isAttack(*this);
-  }
-
-/// The original calls the loop of ZS_Talk between AI_ProcessInfos and the first info. Here an important info starts at once: when only the
-/// character speaks in it, its queue is empty for the first time after the dialog, and ZS_TALK_LOOP of CoM has never seen the dialog.
-void Npc::callTalkLoop() {
-  auto& sc = owner.script();
-  if(!sc.hasDma() || isPlayer() || !isTalk() || !aiState.started || !aiState.funcLoop.isValid() || currentOther==nullptr)
-    return;
-  sc.dmaShowTalkPartner(*this);
-  sc.invokeState(this,currentOther,currentVictim,aiState.funcLoop);
   }
 
 bool Npc::isTalk() const {

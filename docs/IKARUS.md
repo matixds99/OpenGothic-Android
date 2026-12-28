@@ -23,14 +23,15 @@ OpenGothic runs the scripts of the libraries in its own virtual machine and give
 ### Archolos 2.0 (28 December 2026, new APK)
 
 Its scripts hook more places than the version of the audit ([the list](archolos-audit/2026-12-28/addresses.csv), [what is missing](union/BRAKI.md)).
-The game calls the hooks of these places since then: `oCAIArrow::ReportCollisionToAI` (the chance to hit in `[esp+24]`), `oCNpc::DoDie`,
-`oCNpc::OpenDeadNpc` (somebody else in `eax`: the body stays closed), `oCNpc::PutInInv` and `oCItem::GetDescription` (the function `magic` of the item
-writes its description), `oCInformationManager::OnTradeBegin`. It answers `oCNpc::DropUnconscious`, `AddEffect`, `RemoveEffect` (one effect of a kind
-on a character) and the member `oCNpc.trader` (not null while the player trades). `tests/js/compat_hooks.test.js` checks that every place of the list
-`isHookAnswered` is called.
+The module Union calls the hooks of these places (`mods/union/lib/scripthooks.js`, with `scripts.hook` of the program; up to Union 0.9.110 the program did):
+`oCAIArrow::ReportCollisionToAI` (the chance to hit in `[esp+24]`), `oCNpc::DoDie`, `oCNpc::OpenDeadNpc` (somebody else in `eax`: the body stays closed),
+`oCNpc::PutInInv` and `oCItem::GetDescription` (the function `magic` of the item writes its description), `oCInformationManager::OnTradeBegin`. The program
+answers `oCNpc::DropUnconscious`, `AddEffect`, `RemoveEffect` (one effect of a kind on a character) and the member `oCNpc.trader` (not null while the
+player trades). `tests/js/compat_hooks.test.js` checks both.
 
 `ZS_TALK_LOOP` of Archolos returns `LOOP_CONTINUE` for ever when it has never seen a character in `oCInformationManager.npc`. The original calls it
-between `AI_ProcessInfos` and the first info, so `Npc::callTalkLoop` calls it once when the dialog begins.
+between `AI_ProcessInfos` and the first info; `mods/union/lib/archolos.js` ends the talk instead. Without the module Union a talk where only the other one
+speaks does not end.
 
 ### The addresses
 

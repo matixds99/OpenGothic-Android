@@ -4,6 +4,7 @@
 #include <exception>
 #include <mutex>
 #include <set>
+#include <utility>
 
 #include "scripting/engineplace.h"
 #include "scripting/modjs.h"
@@ -40,6 +41,9 @@ struct Frame {
   };
 
 /// the frames of the calls that run now: a mod that keeps `original` and calls it later gets nothing
+/// the innermost one: whose arguments scripts.hook gives to the scripts ({arg: 0})
+Frame* innermost = nullptr;
+
 std::set<const Frame*>& running() {
   static std::set<const Frame*> s;
   return s;
@@ -169,6 +173,10 @@ JSValue list(JSContext* ctx, JSValueConst, int, JSValueConst*) {
 
 }
 
+const Place::Arg* Place::current(uint32_t i) {
+  return innermost!=nullptr && innermost->args!=nullptr && i<innermost->args->size() ? &(*innermost->args)[i] : nullptr;
+  }
+
 Place::Place(std::string_view name, std::string_view args)
   :title(name), args(args), flag(watchFlag(lowerCase(std::string(name)))) {
   std::lock_guard<std::mutex> guard(listSync());
@@ -211,7 +219,9 @@ int32_t Place::ask(Npc* self, std::vector<Arg> args, std::function<int32_t(const
     JSValue r    = JS_UNDEFINED;
     {
       FrameClock::Scope part(FrameClock::Scripts);
+      Frame* outer = std::exchange(innermost,&f);
       r = host.invoke(*mod,fn,JS_UNDEFINED,3,a,title);
+      innermost = outer;
     }
     running().erase(&f);
     if(mod->ctx!=ctx) {

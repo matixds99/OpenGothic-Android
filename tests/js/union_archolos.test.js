@@ -15,7 +15,7 @@ const { createAutorun } = lib("autorun.js");
 const { archolosScripts, isArcholos } = lib("archolos.js");
 const { machine } = require("./daedalus_machine.js");
 
-const EXTERNALS = [["HLP_ISVALIDNPC", [T.INSTANCE]], ["NPC_GETINVITEMBYSLOT", [T.INSTANCE, T.INT, T.INT]], ["OLD_LOOP", [T.INT]], ["SEEN", [T.INSTANCE]], ["TAKE", [T.INT]]];
+const EXTERNALS = [["HLP_ISVALIDNPC", [T.INSTANCE]], ["NPC_GETINVITEMBYSLOT", [T.INSTANCE, T.INT, T.INT]], ["OLD_LOOP", [T.INT]], ["SEEN", [T.INSTANCE]], ["TAKE", [T.INT]], ["INFOMANAGER_HASFINISHED", []]];
 const KM = `func void KM_PerFrame() { events += 1; Seen(self); };`;
 const REST = `
 const int ITEM_KAT_ARMOR = 16;
@@ -35,6 +35,13 @@ func int MEM_Alloc(var int size) { Take(size); return 4096 + size; };
 func oCViewStatusBar MEM_PtrToInst(var int p) { return theBar; };
 func void Init_FadeScreen_Always() { fades += 1; };
 func void Program() { KM_PerFrame(); };
+class oCInformationManager { var int npc; };
+var oCInformationManager MEM_InformationMan; var int zsTalkBugFix2;
+func int ZS_Talk_Loop() {
+    if (MEM_InformationMan.npc) { zsTalkBugFix2 = 1; };
+    if (InfoManager_HasFinished() && zsTalkBugFix2) { zsTalkBugFix2 = 0; return 1; };
+    return 0;
+};
 `;
 
 function dat(text) {
@@ -54,13 +61,14 @@ function dat(text) {
 function game(state) {
     const sc = dat(KM + REST), c = createCompiler(sc);
     const parts = archolosScripts(sc);
-    assert.equal(parts.length, 3);
+    assert.equal(parts.length, 4);
     for (const p of parts) { const r = c.compile([{ name: "UNION.D", text: p.text }], p); assert.ok(r.ok, r.error); }
     const vm = machine(sc, {
         HLP_ISVALIDNPC: n => n ? 1 : 0,
         SEEN: n => { state.seen.push(n); },
         OLD_LOOP: v => { state.loops.push(v); },
         TAKE: n => { state.taken.push(n); },
+        INFOMANAGER_HASFINISHED: () => state.open ? 0 : 1,
         NPC_GETINVITEMBYSLOT: (who, category, slot) => {
             const list = state.items.filter(i => i.category === category), found = list[slot - 1] || null;
             vm.setInstance("ITEM", found);
@@ -125,9 +133,25 @@ test("the bar of the mana gets its views once", () => {
     assert.equal(g.value("FADES"), 2);
 });
 
+test("a talk ends when its dialog was not seen by the loop", () => {
+    const st = empty(), g = game(st), manager = { "OCINFORMATIONMANAGER.NPC": [0] };
+    g.vm.setInstance("MEM_INFORMATIONMAN", manager);
+    assert.equal(g.vm.call("ZS_TALK_LOOP"), 1, "only the other one has spoken: the loop runs after it");
+    st.open = true;
+    assert.equal(g.vm.call("ZS_TALK_LOOP"), 0, "the dialog begins");
+    manager["OCINFORMATIONMANAGER.NPC"][0] = 7;
+    assert.equal(g.vm.call("ZS_TALK_LOOP"), 0, "the hero chooses");
+    st.open = false;
+    assert.equal(g.vm.call("ZS_TALK_LOOP"), 1);
+    // the scripts alone wait for ever
+    const sc = dat(KM + REST), vm = machine(sc, { INFOMANAGER_HASFINISHED: () => 1 });
+    vm.setInstance("MEM_INFORMATIONMAN", { "OCINFORMATIONMANAGER.NPC": [0] });
+    for (let i = 0; i < 20; ++i) assert.equal(vm.call("ZS_TALK_LOOP"), 0);
+});
+
 test("another modification gets nothing, and a part without its functions is left out", () => {
     assert.deepEqual(archolosScripts(dat(REST.replace(/func void Program.*/, ""))), []);
-    assert.equal(archolosScripts(dat(KM + REST.replace("B_FuckItemFlags", "B_Other"))).length, 2);
+    assert.equal(archolosScripts(dat(KM + REST.replace("B_FuckItemFlags", "B_Other"))).length, 3);
     const event = { name: "GAME", mod: "GOTHICGAME", vdfs: [] };
     assert.equal(isArcholos(event), false);
     assert.equal(isArcholos({ ...event, vdfs: ["KM_Scripts.mod"] }), true);

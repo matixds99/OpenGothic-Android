@@ -349,6 +349,10 @@ def main():
     hook_cpp = (args.repo / 'common/game/compatibility/directmemory_hooks.cpp').read_text(encoding='utf-8')
     answered_body = hook_cpp.split('bool DirectMemory::isHookAnswered', 1)[-1].split('return answered', 1)[0]
     declared_hooks = {addr for addr, name in hook_names.items() if 'HookAdr::' + name in answered_body}
+    # the ones that the module Union calls (scripts.hook)
+    module_hooks = args.repo / 'mods/union/lib/scripthooks.js'
+    if module_hooks.exists():
+        declared_hooks |= {int(x, 16) for x in re.findall(r'\bat:\s*(0x[\dA-Fa-f]+)', module_hooks.read_text(encoding='utf-8'))}
     dat, byte_calls, unresolved = dat_ir(args.dat) if args.dat else (None, [], [])
     # DAT constants rescue addresses that the approximate decompiler emitted as
     # uninitialised local variables. Qualified locals must not leak into globals.

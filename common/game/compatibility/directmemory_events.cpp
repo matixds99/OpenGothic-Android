@@ -25,12 +25,6 @@ using namespace Compatibility;
 
 /// A character took an item: oCNpcInventory::Insert. The hook reads ecx (the inventory, its owner) and esi (the item).
 void DirectMemory::eventItemTaken(Npc& owner, Item& item) {
-  // oCNpc::PutInInv: CoM lets the function of the item write its description
-  if(hasHook(HookAdr::PutInInv)) {
-    HookRegs r;
-    r.esi = ptrOf(item);
-    fireHook(HookAdr::PutInInv,r);
-    }
   if(!hasHook(HookAdr::InventoryInsert))
     return;
   auto* sym = vm.find_symbol_by_name("OCNPCINVENTORY.OWNER");
@@ -47,23 +41,6 @@ void DirectMemory::eventItemTaken(Npc& owner, Item& item) {
   r.esi = ptrOf(item);
   fireHook(HookAdr::InventoryInsert,r);
   mem32.free(inventory);
-  }
-
-/// An arrow or a bolt has met a character (oCAIArrow::ReportCollisionToAI, before the dice): the hook reads the shooter (the owner of the arrow) and the
-/// target and may set the chance to hit to 0. ARROWCOLLISION_HOOK of CoM: the shots of the player do not hurt the companions. False: it does not hit.
-bool DirectMemory::eventArrowHit(Npc& shooter, Npc& target) {
-  if(!hasHook(HookAdr::ArrowCollision))
-    return true;
-  const ptr32_t arrow = mem32.alloc(256,"oCAIArrow");
-  if(arrow==0)
-    return true;
-  mem32.writeInt(arrow+92,int32_t(ptrOf(shooter)));
-  HookRegs r;
-  r.ebp  = arrow;
-  r.args = {0,0,0,0,0,100,int32_t(ptrOf(target))};        // [esp+24] and [esp+28]
-  fireHook(HookAdr::ArrowCollision,r);
-  mem32.free(arrow);
-  return r.args[5]>0;
   }
 
 /// oCNpc::ChangeAttribute(attribute, change): the hook may change the change
@@ -649,16 +626,9 @@ bool DirectMemory::takeInventoryClose() {
   }
 
 void DirectMemory::eventItemInfo(const Item& item) {
-  if(!hasHook(HookAdr::ItemInfoDraw) && !hasHook(HookAdr::ItemDescription))
-    return;
-  const auto pointer = handles.pointerTo(item.handlePtr());
-  if(pointer!=0) {
-    HookRegs r;
-    r.ecx = pointer;
-    fireHook(HookAdr::ItemDescription,r);
-    }
   if(!hasHook(HookAdr::ItemInfoDraw))
     return;
+  const auto pointer = handles.pointerTo(item.handlePtr());
   if(pointer==0)
     return;
 
@@ -979,41 +949,35 @@ bool DirectMemory::eventDropUnconscious(Npc& npc) {
   return keep;
   }
 
-/// A character dies (oCNpc::DoDie). OCNPC__DODIE_HOOK of CoM does the same as the one above for those that may not be robbed. True: the weapon stays.
-bool DirectMemory::eventDie(Npc& npc) {
-  if(!hasHook(HookAdr::DoDie))
-    return false;
-  HookRegs r;
-  r.esi = ptrOf(npc);
+/// The function of the scripts at a place, for the mods (scripts.hook): the bridge knows nothing of what it is about. `hands`: the function has taken the
+/// weapons out of the hands of a character (oCNpc::RemoveFromSlot).
+bool DirectMemory::callHook(uint32_t address, HookRegs& regs, bool& hands) {
+  const bool bakIn = inDropUnconscious, bakKeep = keepHandWeapons;
   inDropUnconscious = true;
   keepHandWeapons   = false;
-  fireHook(HookAdr::DoDie,r);
-  inDropUnconscious = false;
-  const bool keep = keepHandWeapons;
-  keepHandWeapons = false;
-  return keep;
+  const bool fired  = fireHook(address,regs);
+  hands             = keepHandWeapons;
+  inDropUnconscious = bakIn;
+  keepHandWeapons   = bakKeep;
+  return fired;
   }
 
-/// The player opens a dead or an unconscious one (oCNpc::OpenDeadNpc): the hook puts somebody else in eax when it may not be robbed
-bool DirectMemory::eventOpenDeadNpc(Npc& dead) {
-  if(!hasHook(HookAdr::OpenDeadNpc))
-    return true;
-  const ptr32_t ptr = ptrOf(dead);
-  HookRegs r;
-  r.eax = ptr;
-  fireHook(HookAdr::OpenDeadNpc,r);
-  return r.eax==ptr;
+uint32_t DirectMemory::hookBlock(uint32_t size, const std::vector<std::pair<uint32_t,int32_t>>& values) {
+  const ptr32_t p = mem32.alloc(size,"object of a hook");
+  if(p!=0)
+    for(auto& [at,v]:values)
+      if(size>=4 && at<=size-4)
+        mem32.writeInt(p+at,v);
+  return p;
   }
 
-/// The trade begins, or ends (trader is null). oCNpc.trader of the player says for the scripts that it goes on: TRADECOUNTALLGOLD of CoM
-/// counts the gold when it is over.
-void DirectMemory::eventTrade(Npc& player, Npc* trader) {
+void DirectMemory::freeHookBlock(uint32_t p) {
+  mem32.free(p);
+  }
+
+/// oCNpc.trader in the memory of the engine: with whom the player trades now (null: nobody)
+void DirectMemory::setTrader(Npc& player, Npc* trader) {
   player.handle().compat_trader = trader==nullptr ? 0 : int32_t(ptrOf(*trader));
-  if(trader==nullptr || !hasHook(HookAdr::TradeBegin))
-    return;
-  HookRegs r;
-  r.ecx = infoManager_Ptr;
-  fireHook(HookAdr::TradeBegin,r);
   }
 
 /// CoM replaces auto-equip with _FIXEQUIPBESTWEAPONS, which reads the NPC from ESI.

@@ -32,6 +32,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/heroname.js` | a hero without a name in the scripts (New Balance) is `player` |
 | `mods/union/lib/humans.js` | the human guilds above 15 (`GIL_SEPERATOR_HUM` of the scripts, 21 in New Balance): the values of `GIL_HUMAN` in `Gil_Values`, `oCNpc::IsHuman` and `oCNpc::IsMonster` |
 | `mods/union/lib/falls.js` | the falls: the height of a fall from the speed that the game gives, the height without harm and the damage of a guild |
+| `mods/union/lib/scripthooks.js` | the hooks that the scripts of a modification with LeGo have in the engine (The Chronicles of Myrtana): which place of the game calls them |
 | `mods/union/lib/places.js` | one function for a place of the game (`places.wrap`): the hooks of the plugins and what the mod itself does there |
 | `mods/union/lib/hotkeys.js` | buttons on the screen that press the keys of the plugins: the sprint, the summoned creatures, the arrows; the combo |
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
@@ -436,7 +437,7 @@ Khorinis does not fit the modification" of 0.9.7.
 | `zUtilities` | works in Gothic 1 and 2, made by the mod itself (`lib/tools.js`) with the pictures and the menu of the plugin: the colors of the names, of the chests, of the things and of the bookstands, the numbers and the icons of the damage, the numbers of the bars, the bar over the name, the protections, the labels of the inventory, the preview of the healing, the journal, the time, the arrows, the reminder to save, locks, dialogs, meatbugs, quick saves (the button of the phone; `F12` loads, `F10` stays the window of the mods), the speed of the time (the button of the speed). `QuickLoadAfterGameStart`, `SelectedDialogueColor`, the places of the bars and the console commands are not there |
 | `Union_Adv_Inventory` | works in Gothic 1 and 2, made by the mod itself (`lib/inventory.js`) in the inventory of OpenGothic, with the pictures and the menu of the plugin: 20 categories, favourites, the latest items, marks of the new ones, a category chosen by the player, the search, the comparison of weapons, the history of what came and went, the looks of the slots. The mouse, the size and the place of the lists, the turning of the item and the items that must not be sold are not there |
 | `Union_XP_Bar` | works in Gothic 1 and 2, drawn by the mod itself (`lib/xpbar.js`) with the pictures and the settings of the plugin: the bar of the experience, the level and the points for learning. On a phone it is between the bars of the life and of the mana. `Shift+H` hides it, when `enableHideMode` allows it |
-| `SplashDamage` (`Union_AoEWeaponDamage`) | made by the mod (`lib/addons/rules.js`): a blow with a weapon hits the other enemies in reach too, for a part of the damage. Everyone may parry. Only enemies: the companions and the neutral ones are left alone, in the plugin they are hit |
+| `SplashDamage` (`Union_AoEWeaponDamage`) | made by the mod (`lib/addons/rules.js`): a blow with a weapon hits the other enemies in reach too, for a part of the damage; the place `oCAniCtrl_Human::CreateHit` says when, `strike` of the character does it. Everyone may parry. Only enemies: the companions and the neutral ones are left alone, in the plugin they are hit |
 | `FreeAim` | made by the mod: the bow, the crossbow and the spells that fly go where the camera looks, with the crosshair of the plugin. While a target is locked it is as always |
 | `SoundDialogFocus` | made by the mod: the sounds around are quiet in a talk |
 | `UnionPlugin_AcrobaticSwitch` | made by the mod: the other jump, with the animations of the plugin. A button on the phone, Shift+J on a keyboard (the plugin: Caps Lock) |
@@ -456,12 +457,17 @@ Khorinis does not fit the modification" of 0.9.7.
 A modification with LeGo in its scripts (`LeGo_Version`, `lib/lego.js`) keeps the camera, the loops of the characters, the armor rule, the lists of
 the journal and the pointers of Ikarus as they are without Union: OpenGothic answers LeGo itself. The hooks of the plugins work there as everywhere.
 
-The Chronicles of Myrtana 2.0 get four things from `lib/archolos.js`, small functions of Daedalus that are compiled around the ones of its scripts when
+The Chronicles of Myrtana 2.0 get five things from `lib/archolos.js`, small functions of Daedalus that are compiled around the ones of its scripts when
 they are loaded (as a hook of zParserExtender, `NAME_Old` is the old function): `KM_PerFrame` runs in every frame after `_FF_Hook` (the events of the
 quests), the hero is `SELF` in the frame functions when nobody is, `B_FuckItemFlags` and `B_UnfuckItemFlags` work without the list of the items in the
-memory of the engine, and the bar of the mana has views. They are there without plugins too, and with the row Scripts off. A program that calls
+memory of the engine, `ZS_Talk_Loop` ends after a dialog that it has not seen (only the other one has spoken), and the bar of the mana has views. They are there without plugins too, and with the row Scripts off. A program that calls
 `KM_PerFrame` itself (0.9.108, 0.9.109) is noticed, and the call is left to it. For another modification with such needs: a text in `PARTS` with the
 symbols it has to have.
+
+The scripts of such a modification hook functions of the engine themselves (HookEngine). Six of them are called by `lib/scripthooks.js`: the row in
+`HOOKS` has the place of the game, the address, the registers that the function reads and what its answer changes. An arrow does not hurt the companions
+(`oCAIArrow::ReportCollisionToAI`), the one who may not be robbed keeps his weapon and his body stays closed (`oCNpc::DoDie`, `OpenDeadNpc`), an item writes
+its description (`oCNpc::PutInInv`, `oCItem::GetDescription`), the gold is counted in a trade (`OnTradeBegin`). `scripts.hook` of the program runs the functions.
 
 To make the next one work: its missing hooks are in the tab Union and in the command `union` of the console, with the names of the
 functions of the engine. A function that OpenGothic does too gets its place in `lib/hooks.js` (above): then it works for every plugin

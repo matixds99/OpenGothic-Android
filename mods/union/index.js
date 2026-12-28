@@ -44,6 +44,7 @@ const { createLego } = require("./lib/lego.js");
 const { createCamera } = require("./lib/camera.js");
 const { quickLoops } = require("./lib/looptime.js");
 const { createFarNpcs } = require("./lib/farnpcs.js");
+const { createScriptHooks } = require("./lib/scripthooks.js");
 const { createHotkeys } = require("./lib/hotkeys.js");
 const { createLocks, lockScript } = require("./lib/locks.js");
 const { createRhythm, SHORTEST } = require("./lib/rhythm.js");
@@ -476,7 +477,7 @@ function startAddons() {
         if (!has[def.needs] || !has.rules) { p.state = "old"; continue; }
         try {
             const settings = createSettings({ defaults: def.defaults, value: settingOf, seen });
-            const game = { rules, focus, tts, effects, inventory: bagsFor(def.file), items, savegame, screen, world, player, input, touch };
+            const game = { rules, around: atPlace.around, npcs: typeof npcs === "undefined" ? null : npcs, focus, tts, effects, inventory: bagsFor(def.file), items, savegame, screen, world, player, input, touch };
             const run = def.create({ game, gothic: GothicJS.game, settings, language: () => language, say: t => screen.print(t) });
             addons.push({ file: def.file, def, settings, run });
             p.state = "works";
@@ -525,6 +526,15 @@ const lego = createLego({ find: name => scriptsOf().symbol(name), ready: () => t
 function pluginRules(on) { quicker(on); cameraOn(on); }
 /// the characters far from the hero (lib/farnpcs.js), also in a modification with LeGo and without a plugin that runs
 const farNpcs = createFarNpcs({ world: typeof world === "undefined" ? null : world, camera: typeof camera === "undefined" ? null : camera, hero, value: settingOf, log: t => console.log(t) });
+/// the hooks that the scripts of such a modification have in the program of the game (lib/scripthooks.js)
+const scriptHooks = createScriptHooks({
+    scripts: typeof scripts === "undefined" ? null : scripts, around: atPlace.around, lego: () => lego.has(), log: t => console.log(t),
+    nothing: who => {
+        if (scripts.symbol("PLAYER_PLUNDER_IS_EMPTY") === null) return;
+        scripts.instance("self", who);
+        try { scripts.call("PLAYER_PLUNDER_IS_EMPTY"); } finally { scripts.instance("self", null); }
+    }
+});
 events.on("net:connect", () => farNpcs.player(1));
 events.on("net:disconnect", () => farNpcs.player(-1));
 
@@ -989,6 +999,7 @@ events.on("tick", e => {
     if (runtime !== null && inWorld !== "") for (const m of Object.values(made)) m.tick(e && e.dt || 0);
     ran = false;
     const picture = frame(e && e.dt || 0), ofPlugins = picture.slice();
+    scriptHooks.tick();
     farNpcs.want(runtime !== null || lego.has());
     farNpcs.tick(e && e.dt || 0);
     if (bar !== null) picture.push(...bar.tick(e && e.dt || 0));

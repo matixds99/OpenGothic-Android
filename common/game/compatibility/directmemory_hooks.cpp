@@ -68,12 +68,6 @@ bool DirectMemory::isHookAnswered(uint32_t address) {
     HookAdr::EquipBestWeapons,
     HookAdr::UnequipItem,
     HookAdr::DropUnconscious,
-    HookAdr::ArrowCollision,
-    HookAdr::DoDie,
-    HookAdr::OpenDeadNpc,
-    HookAdr::PutInInv,
-    HookAdr::ItemDescription,
-    HookAdr::TradeBegin,
     };
   return answered.find(address)!=answered.end();
   }

@@ -357,8 +357,6 @@ class Npc final {
     /// the dialog with the hero is closed: the log tells what the state of the character does next (the loop and the end of
     /// ZS_Talk, what they read and set), once or twice
     void      traceAfterTalk() { talkEndTrace = 2; }
-    /// the loop of the state of the talk runs once while the dialog begins, only for the mods of Ikarus and LeGo
-    void      callTalkLoop();
     bool      startState(ScriptFn id, std::string_view wp);
     bool      startState(ScriptFn id, std::string_view wp, gtime endTime, bool noFinalize);
     void      clearState(bool noFinalize);
@@ -578,6 +576,10 @@ class Npc final {
     bool      doAttack(Anim anim, BodyState bs);
     void      commitSpell();
     void      takeDamage(Npc& other, const Bullet* b);
+    /// the other one is in the range of the blow and in front of this one
+    bool      reaches(const Npc& other) const;
+    /// a blow of this one hits the other, `scale`: a part of its damage before the armor
+    void      strike(Npc& other, float scale);
     void      takeDamage(Npc& other, const Bullet* b, const VisualFx* vfx, int32_t splId, int32_t level = 1);
     bool      isTargetableBySpell(TargetType t) const;
 
@@ -611,7 +613,7 @@ class Npc final {
     bool       implIsMonster() const;
     bool       implCanSeeNpc(const Npc& oth, bool freeLos) const;
     SensesBit  implCanSenseNpc(const Npc& oth, bool freeLos, float extRange) const;
-    void       implNoHealth(bool death, HitSound sndMask);
+    void       implNoHealth(bool death, HitSound sndMask, bool keepWeapon = false);
     bool       implTakeItem(Item& i, bool animate, bool fetched);
     void       implChangeAttribute(Attribute a, int32_t val, bool allowUnconscious, const Npc* attacker);
     struct Routine final {
@@ -707,6 +709,7 @@ class Npc final {
     void      tickAggroLeash();
     void      nextAiAction(AiQueue& queue, uint64_t dt);
     void      commitDamage();
+    void      implCommitDamage();
     Npc*      updateNearestEnemy();
     Npc*      updateNearestBody();
     bool      isScriptedSparringHit(const Npc& attacker) const;
@@ -724,7 +727,6 @@ class Npc final {
     void      takeDrownDamage();
 
     void      dropTorch(bool burnout = false);
-    void      commitSplash();
 
     void      saveAiState(Serialize& fout) const;
     void      loadAiState(Serialize& fin);
@@ -798,7 +800,7 @@ class Npc final {
     Inventory                      invent;
     uint32_t                       quickItems[8] = {}; // item symbol + 1; zero is unbound
     bool                           invTorch = false;
-    float                          hitScale = 1.f;       // of the blow that is dealt now, see commitSplash
+    float                          hitScale = 1.f;       // of the blow that is dealt now, see strike
     std::optional<Tempest::Vec3>   aimAt;
 
     // last hit

@@ -51,13 +51,6 @@ namespace HookAdr {
   constexpr uint32_t EquipItem              = 0x7323C0; // oCNpc::EquipItem: ecx = oCNpc*, [esp+4] = the item (the quivers of CoM)
   constexpr uint32_t UnequipItem            = 0x7326C0; // oCNpc::UnequipItem
   constexpr uint32_t DropUnconscious        = 0x735FAB; // oCNpc::DropUnconscious: esi = oCNpc*, CoM keeps the weapons of the hero in some scenes
-  // CoM 2.0
-  constexpr uint32_t ArrowCollision         = 0x6A1A0A; // oCAIArrow::ReportCollisionToAI: ebp = oCAIArrow*, [esp+24] = the chance to hit, [esp+28] = the target
-  constexpr uint32_t DoDie                  = 0x736898; // oCNpc::DoDie: esi = oCNpc*, the weapons of the ones that may not be robbed
-  constexpr uint32_t OpenDeadNpc            = 0x762996; // oCNpc::OpenDeadNpc: eax = the dead one, another one in eax: it stays closed
-  constexpr uint32_t PutInInv               = 0x749393; // oCNpc::PutInInv: esi = oCItem*, the function of the item writes its description
-  constexpr uint32_t ItemDescription        = 0x7120E0; // oCItem::GetDescription: ecx = oCItem*, the same before the item is shown
-  constexpr uint32_t TradeBegin             = 0x662E60; // oCInformationManager::OnTradeBegin: ecx = oCInformationManager*
   constexpr uint32_t InfoManagerUpdate      = 0x660BB0; // oCInformationManager::Update, every frame: ecx = oCInformationManager*
   constexpr uint32_t StatusScreenShow       = 0x47ED60;
   constexpr uint32_t StatusScreenClose      = 0x47EB50;

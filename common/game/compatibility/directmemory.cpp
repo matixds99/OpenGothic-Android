@@ -3295,7 +3295,7 @@ void DirectMemory::setupInstanceAliases() {
   // the character uses. They have their own place, VOICEPITCH and SPAWNDELAY of the scripts are left alone.
   reg("OCNPC.FOCUS_VOB",       &N::compat_focus_vob);
   reg("OCNPC.INTERACTMOB",     &N::compat_interact_mob);
-  reg("OCNPC.TRADER",          &N::compat_trader);        // DirectMemory::eventTrade
+  reg("OCNPC.TRADER",          &N::compat_trader);        // DirectMemory::setTrader
   reg("OCNPC.MAG_BOOK",        &N::compat_magic_book);
   reg("OCNPC.MASS",            &N::body_mass);
   // the breath under water (DirectMemory::syncDiveBreath)

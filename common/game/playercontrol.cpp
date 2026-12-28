@@ -404,7 +404,7 @@ bool PlayerControl::interact(Npc &other) {
     if(state!=BS_STAND && state!=BS_SNEAK && state!=BS_SWIM && state!=BS_DIVE)
       return false;
     bool got = true;
-    openDeadNpcPlace(*pl,{&other},[&] { got = w->script().dmaOpenDeadNpc(other) && inv.ransack(*pl,other); return 0; });
+    openDeadNpcPlace(*pl,{&other},[&] { got = inv.ransack(*pl,other); return 0; });
     if(!got)
       w->script().printNothingToGet();
     } else {

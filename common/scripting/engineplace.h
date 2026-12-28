@@ -104,6 +104,8 @@ class Place final {
     const std::string& name() const { return title; }
     const std::string& arguments() const { return args; }
     static const std::vector<const Place*>& all();
+    /// the argument `i` of the place that a mod is asked about now, nullptr: there is none (scripts.hook)
+    static const Arg* current(uint32_t i);
 
   private:
     int32_t ask(Npc* self, std::vector<Arg> args, std::function<int32_t(const std::vector<Arg>&)> original);   // in game_places.cpp

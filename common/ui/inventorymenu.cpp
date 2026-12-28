@@ -23,6 +23,7 @@ static Scripting::Place containerOpenPlace("oCMobContainer::Open",Interactive::M
 
 using namespace Tempest;
 
+static Scripting::Place descriptionPlace("oCItem::GetDescription","item");
 static Scripting::Place equipPlace("oCNpc::Equip","item");   // the player puts an item on or takes it off in the inventory
 
 // CoM's TXT_INV_CAT/INV_CAT_GROUPS order differs from the UI enum at magic/artifacts.
@@ -1906,7 +1907,8 @@ void InventoryMenu::syncScriptCategory(bool reset) {
 void InventoryMenu::updateItemInfo(const Item& item) {
   if(player==nullptr || infoItem.lock()==item.handlePtr())
     return;
-  player->world().script().dmaItemInfo(item);
+  // what is known of the item is shown: a mod may write its text before
+  descriptionPlace(*player,{const_cast<Item*>(&item)},[&] { player->world().script().dmaItemInfo(item); return 0; });
   infoItem = item.handlePtr();
   }
 

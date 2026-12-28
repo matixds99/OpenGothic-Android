@@ -335,26 +335,9 @@ bool GameScript::dmaDropUnconscious(Npc& npc) {
   return dma!=nullptr && dma->eventDropUnconscious(npc);
   }
 
-bool GameScript::dmaDie(Npc& npc) {
-  return dma!=nullptr && dma->eventDie(npc);
-  }
-
-bool GameScript::dmaArrowHit(Npc& shooter, Npc& target) {
-  return dma==nullptr || dma->eventArrowHit(shooter,target);
-  }
-
-bool GameScript::dmaOpenDeadNpc(Npc& dead) {
-  return dma==nullptr || dma->eventOpenDeadNpc(dead);
-  }
-
 void GameScript::dmaTrade(Npc& player, Npc* trader) {
   if(dma!=nullptr)
-    dma->eventTrade(player,trader);
-  }
-
-void GameScript::dmaShowTalkPartner(Npc& npc) {
-  if(dma!=nullptr)
-    dma->showTalkPartner(npc);
+    dma->setTrader(player,trader);
   }
 
 void GameScript::dmaEquipItem(Npc& npc, Item& item, bool equip) {

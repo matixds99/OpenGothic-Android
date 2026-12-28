@@ -350,6 +350,30 @@ JSValue hurtBy(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   return JS_UNDEFINED;
   }
 
+/// strike(other, scale): a blow of this character with what is in its hand hits the other one, with its parade, its armor and the scripts;
+/// scale: a part of the damage before the armor
+JSValue strike(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc*   npc   = self(ctx,obj);
+  Npc*   other = argc<1 ? nullptr : self(ctx,argv[0]);
+  double scale = 1;
+  if(argc>1 && JS_ToFloat64(ctx,&scale,argv[1])<0)
+    return JS_EXCEPTION;
+  if(npc==nullptr || other==nullptr || npc==other || !std::isfinite(scale) || scale<0)
+    return JS_FALSE;
+  npc->strike(*other,float(std::min(scale,10.0)));
+  return JS_TRUE;
+  }
+
+/// reaches(other): the other one is in the range of a blow and in front of this one. sees(other): no wall is between them.
+/// isHostile(other): this one is an enemy of the other. The questions of the game, with the hooks of the plugins
+JSValue asks(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv, int what) {
+  Npc* npc   = self(ctx,obj);
+  Npc* other = argc<1 ? nullptr : self(ctx,argv[0]);
+  if(npc==nullptr || other==nullptr)
+    return JS_FALSE;
+  return JS_NewBool(ctx,what==0 ? npc->reaches(*other) : what==1 ? npc->canSeeNpc(*other,true) : npc->isEnemy(*other));
+  }
+
 /// attitude(other): what the character thinks of the other one: 0 hostile, 1 angry, 2 neutral, 3 friendly
 JSValue attitude(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   Npc* npc   = self(ctx,obj);
@@ -947,6 +971,10 @@ void game::installNpc(JSContext* ctx) {
   js::fn(ctx,proto,"aiVars",    aiVars,0);
   js::fn(ctx,proto,"setAiVar",  setAiVar,2);
   js::fn(ctx,proto,"attitude",  attitude,1);
+  js::fn(ctx,proto,"strike",    strike,2);
+  const char* questions[] = {"reaches","sees","isHostile"};
+  for(int i=0; i<3; ++i)
+    JS_SetPropertyStr(ctx,proto,questions[i],JS_NewCFunctionMagic(ctx,asks,questions[i],1,JS_CFUNC_generic_magic,i));
   js::fn(ctx,proto,"permAttitude", permAttitude,1);
   js::fn(ctx,proto,"guildAttitude",guildAttitude,1);
   js::fn(ctx,proto,"canPickpocket",canPickpocket,1);

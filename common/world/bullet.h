@@ -100,7 +100,7 @@ class Bullet final : public DynamicWorld::BulletCallback {
     void updateMatrix();
     Npc* target() const;
     void hitLand(zenkit::MaterialGroup matId);
-    void hitNpc (Npc& npc);
-    void report (Npc* npc, const std::function<void()>& hit);
+    void hitNpc (Npc& npc, bool hurts);
+    void report (Npc* npc, const std::function<void(bool)>& hit);
   };
 

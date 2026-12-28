@@ -15,7 +15,7 @@ using namespace Tempest;
 // The places of the original engine (scripting/engineplace.h): whether an arrow hits this character or flies on (the name of the arrow,
 // the one in its way, whom it was shot at), and the hit itself (the arrow, its place, the one that is hit or nobody, whom it was shot at): 0 ends its way
 static Scripting::Place arrowCollidePlace("oCAIArrow::CanThisCollideWith", "text,npc,npc");
-static Scripting::Place arrowReportPlace ("oCAIArrow::ReportCollisionToAI","text,float,float,float,npc,npc");
+static Scripting::Place arrowReportPlace ("oCAIArrow::ReportCollisionToAI","text,float,float,float,npc,npc,int");   // the last one: it hurts whom it has met
 
 Bullet::Bullet(World& owner, const Item& itm, const Vec3& pos)
   :wrld(&owner), itmCls(itm.clsId()) {
@@ -154,14 +154,14 @@ void Bullet::onMove() {
   updateMatrix();
   }
 
-void Bullet::report(Npc* npc, const std::function<void()>& hit) {
+void Bullet::report(Npc* npc, const std::function<void(bool)>& hit) {
   if(ow==nullptr || isSpell() || !arrowReportPlace.isWrapped()) {
-    hit();
+    hit(true);
     return;
     }
   const auto at = obj->position();
-  const int32_t flies = arrowReportPlace(*ow,{Scripting::game::instanceName(*wrld,itmCls),at.x,at.y,at.z,npc,target()},[&] {
-    hit();
+  const int32_t flies = arrowReportPlace(*ow,{Scripting::game::instanceName(*wrld,itmCls),at.x,at.y,at.z,npc,target(),int32_t(1)},[&](const std::vector<Scripting::Place::Arg>& a) {
+    hit(Scripting::Place::intOf(a,6,1)!=0);
     return 1;
     });
   if(flies==0)
@@ -171,7 +171,7 @@ void Bullet::report(Npc* npc, const std::function<void()>& hit) {
 void Bullet::onCollide(zenkit::MaterialGroup matId) {
   if(isFinished())
     return;
-  report(nullptr,[&] { hitLand(matId); });
+  report(nullptr,[&](bool) { hitLand(matId); });
   }
 
 void Bullet::hitLand(zenkit::MaterialGroup matId) {
@@ -197,15 +197,15 @@ bool Bullet::onCollide(Npc& npc) {
     }
   if(ow!=nullptr && isSpell() && !Effect::canCollide(*ow,npc,vfx.handle(),spellId()))
     return false;
-  report(&npc,[&] { hitNpc(npc); });
+  report(&npc,[&](bool hurts) { hitNpc(npc,hurts); });
   return true;
   }
 
-void Bullet::hitNpc(Npc& npc) {
+void Bullet::hitNpc(Npc& npc, bool hurts) {
   if(ow!=nullptr) {
     // no damage between ally npc's, only emit pfx effect
     const bool friendlyFire = wrld->script().isFriendlyFire(*ow, npc);
-    if(!friendlyFire && (isSpell() || wrld->script().dmaArrowHit(*ow,npc))) {
+    if(!friendlyFire && hurts) {
       if(isSpell())
         npc.takeDamage(*ow,this,vfx.handle(),spellId(),level); else
         npc.takeDamage(*ow,this);

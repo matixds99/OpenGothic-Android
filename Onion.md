@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.110** (28.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.111** (28.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -506,10 +506,19 @@ Od 0.9.102 Union nie zmienia nic w grze, która ma LeGo w skryptach (`lib/lego.j
 Union bierze wtyczki z plików tej modyfikacji, którą uruchamiasz, więc nie trzeba go ustawiać osobno dla każdej. To, ile z nich działa, zależy od samych
 wtyczek. Na telefonie sprawdzaliśmy dotąd tylko New Balance i Kroniki. Log innej modyfikacji pokaże, czego jej brakuje.
 
+### Co z logiki zostało w C++ (przegląd z 28.12.2026)
+
+W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko miejsca zaczepienia i przełączniki dla JS. Okna i paski mają w C++ jeszcze:
+
+- paski: liczby na paskach, pasek nad imieniem, podgląd leczenia z zaznaczonej rzeczy, celownik (`mainwindow.cpp`),
+- ekwipunek: porównanie broni z noszoną, wyszukiwarka, kolumny tekstu, dymek z nazwą, oznaczenie używanej amunicji (`inventorymenu.cpp`),
+- drobne: kolory nowych tematów w dzienniku (`gamemenu.cpp`), nazwy szybkich zapisów (`gothic.cpp`), czy ktoś widzi kradzież (`game_hud.cpp`).
+
 ### Dziennik
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 28.12.2026 | 0.9.111 (APK) | Poprawki Kronik z 0.9.105 i 0.9.106 (strzały, okradanie, opisy, handel, koniec rozmowy) i reguła SplashDamage przeniesione z C++ do JavaScript, w C++ są mostki (`scripts.hook`, `CreateHit`, `strike`) | składnia C++, testy i próba na skryptach 2.0.1 poza grą, czeka na telefon |
 | 28.12.2026 | 0.9.110 | Kroniki: poprawki fabuły z 0.9.108 i 0.9.109 przeniesione z C++ do JavaScript (`lib/archolos.js`), w C++ ich już nie ma | testy i próba na skryptach 2.0.1 poza grą, czeka na telefon |
 | 28.12.2026 | 0.9.109 (APK) | Kroniki: bez błędu „List_ForFS: No valid pointer” przy śmierci i ogłuszeniu, wpisy w dzienniku po scenkach, widoki paska many (log z telefonu: koniec statku i plaża) | składnia C++ i testy, czeka na próbę w grze |
 | 28.12.2026 | 0.9.108 (APK) | Kroniki 2.0: zdarzenia zadań i świata (`KM_PerFrame`) działają co klatkę, scenki fabuły znów się zaczynają (log z telefonu: statek, rozmowa z Jornem) | działa: scenka z kapitanem, bójka na statku i plaża (log z telefonu) |

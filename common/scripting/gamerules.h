@@ -11,9 +11,6 @@ namespace Scripting {
 /// and again when the mod stops.
 struct GameRules {
   bool        active         = false;
-  // a blow of the hero with a weapon
-  int         splashTargets  = 0;       // how many more enemies in reach are hit, -1: all
-  float       splashDamage   = 0.1f;    // a part of the damage before the armor, for all but the first one
   // the bow and the spells
   bool        freeAim        = false;   // the shot goes where the camera looks, nothing turns the hero to the target
   std::string aimImage;                 // the texture in the middle of the screen while the hero aims

@@ -5,6 +5,19 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.111: Kroniki i SplashDamage, reguły są w JavaScript, w C++ zostały mostki
+
+**Potrzebny nowy APK i ten zip razem.** Zip działa też na starszym APK (wtedy te rzeczy robi po staremu program). Sprawdzone składnią C++, testami
+i na skryptach Kronik 2.0.1 poza grą, na telefonie jeszcze nie.
+
+- Kroniki: do modułu Union przeszły poprawki z 0.9.105 i 0.9.106. Strzały nie ranią towarzyszy, postać, której nie wolno okradać, nie gubi broni i nie da
+  się jej przeszukać, przedmioty mają opisy, w handlu liczy się złoto (`lib/scripthooks.js`), a rozmowa kończy się także wtedy, gdy mówi tylko druga
+  strona (`lib/archolos.js`).
+- SplashDamage: wybór wrogów, których trafia jeden cios, jest w `lib/addons/rules.js`. Zasady i ustawienia bez zmian.
+- W C++ te reguły są usunięte. Nowe mostki: `scripts.hook`, miejsca `CreateHit`, `oCNpcInventory::Insert`, `oCItem::GetDescription`, w postaci `strike`,
+  `reaches`, `sees`, `isHostile`. Z `rules.configure` znikły `splashTargets` i `splashDamage`.
+- **Bez modułu Union tych poprawek w Kronikach nie ma**, tak jak zdarzeń zadań od 0.9.110. Podstawka bez zmian.
+
 ### 0.9.110: Kroniki, poprawki fabuły są teraz w JavaScript
 
 **Wystarczy zip**, działa na APK 0.9.108 i 0.9.109 i na nowszych. Sprawdzone testami i na skryptach Kronik 2.0.1 poza grą, na telefonie jeszcze nie.

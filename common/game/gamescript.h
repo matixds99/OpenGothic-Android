@@ -95,6 +95,7 @@ class GameScript final {
     /// Ikarus and LeGo (see game/compatibility): the events of the game that the libraries hook in the original engine.
     /// All of them do nothing when the mod does not use the libraries.
     bool         hasDma() const { return dma!=nullptr; }
+    auto         directMemory() -> DirectMemory* { return dma.get(); }
     void         dmaChangeLevel(bool begin);
     void         dmaSave(Serialize& fout);
     void         dmaBeforeSave();
@@ -119,11 +120,7 @@ class GameScript final {
     bool         dmaEquipBestWeapons(Npc& npc);
     bool         dmaEnemyCandidate(Npc& npc, Npc& candidate);
     bool         dmaDropUnconscious(Npc& npc);
-    bool         dmaDie(Npc& npc);
-    bool         dmaArrowHit(Npc& shooter, Npc& target);
-    bool         dmaOpenDeadNpc(Npc& dead);
     void         dmaTrade(Npc& player, Npc* trader);
-    void         dmaShowTalkPartner(Npc& npc);
     bool         dmaDialogCameraOff() const;
     bool         dmaTrialogFinishPending() const;
     bool         dmaUnderwaterPickup() const;

@@ -1,5 +1,5 @@
 // The Chronicles of Myrtana: Archolos 2.0, what its scripts expect of the original program and nobody does in OpenGothic. Small functions of Daedalus
-// go around four functions of its scripts while they are loaded (lib/autorun.js, NAME_Old is the function as it was); the files of the game stay as they are.
+// go around some functions of its scripts while they are loaded (lib/autorun.js, NAME_Old is the function as it was); the files of the game stay as they are.
 //  - KM_PerFrame runs the events of the quests and of the world (QuestsEventsManager, RandomEventsManager: the scenes, the places that are reached, the
 //    counters). No script calls it, on the PC something outside of them does in every frame. Here the frame function of LeGo (_FF_Hook) does. The
 //    programs of 0.9.108 and 0.9.109 call it themselves: when it was called between two frames, it is left to them.
@@ -7,6 +7,9 @@
 //    entry of the journal to SELF and wrote nothing after the scenes. The hero is put there while they run.
 //  - B_FuckItemFlags and B_UnfuckItemFlags (who may not be robbed dies or falls, and wakes up) go through the list of the items in the memory of the
 //    engine: "List_ForFS: No valid pointer" without it. Then the items are taken one by one with the function of the engine.
+//  - ZS_Talk_Loop waits until it has seen a character in oCInformationManager.npc, so that it does not end before the dialog begins. Here the loop runs when
+//    the orders of the character are done, and a dialog where only the other one speaks is over then: the talk did not end, and the hero could not
+//    talk with anybody any more. A loop without a dialog is one after it.
 //  - Init_FadeScreen_Always writes to the views of the three bars, the one of the mana has none.
 "use strict";
 
@@ -55,6 +58,11 @@ func void B_FuckItemFlags(var C_NPC npc) {
 func void B_UnfuckItemFlags(var C_NPC npc) {
     var oCNpc onpc; onpc = npc;
     if (onpc.inventory2_oCItemContainer_contents) { B_UnfuckItemFlags_Old(npc); } else { UNION_ITEM_FLAGS(npc, 0); };
+};`],
+    [["ZS_TALK_LOOP", "ZSTALKBUGFIX2", "MEM_INFORMATIONMAN", "OCINFORMATIONMANAGER.NPC", "INFOMANAGER_HASFINISHED"], `
+func int ZS_Talk_Loop() {
+    if (!MEM_InformationMan.npc) { if (InfoManager_HasFinished()) { zsTalkBugFix2 = 1; }; };
+    return ZS_Talk_Loop_Old();
 };`],
     [["INIT_FADESCREEN_ALWAYS", "MEM_INITGLOBALINST", "MEM_GAME", "OCGAME.MANABAR", "OCVIEWSTATUSBAR.RANGE_BAR", "OCVIEWSTATUSBAR.VALUE_BAR", "MEM_PTRTOINST", "MEM_ALLOC"], `
 func void Init_FadeScreen_Always() {

@@ -81,6 +81,7 @@ class Engine:
         text = read("directmemory_hooks.cpp")
         text = text[text.index("::isHookAnswered"):]
         self.hooks = {value[n] for n in re.findall(r"HookAdr::(\w+)", text[:text.index("};")])}
+        self.hooks |= set(node(f'require("{lib}/scripthooks.js").HOOKS.map(h=>h.at)'))      # and the ones that the module calls (scripts.hook)
         self.registered = set()
         for f in sorted(os.listdir(COMPAT)):
             text = read(f)

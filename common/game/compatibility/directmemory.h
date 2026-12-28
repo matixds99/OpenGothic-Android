@@ -67,6 +67,12 @@ class DirectMemory {
     bool        fireHook(uint32_t address, HookRegs& regs);
     /// the same without the functions in `skip` (the names of the scripts), which OpenGothic answers in another way
     bool        fireHook(uint32_t address, HookRegs& regs, std::initializer_list<std::string_view> skip);
+    /// for the mods (scripts.hook): the same, the pointers of the characters and the items, an object of the engine made for one call
+    bool        callHook(uint32_t address, HookRegs& regs, bool& hands);
+    auto        pointerOf(Npc& npc) -> uint32_t   { return ptrOf(npc); }
+    auto        pointerOf(Item& item) -> uint32_t { return ptrOf(item); }
+    auto        hookBlock(uint32_t size, const std::vector<std::pair<uint32_t,int32_t>>& values) -> uint32_t;
+    void        freeHookBlock(uint32_t p);
 
     /// What the scripts have put on the screen (the views and the texts of LeGo), for the drawing, see directmemory_ui.cpp
     void        collectOverlay(std::vector<GameScript::DmaOverlayItem>& out, int width, int height);
@@ -99,13 +105,7 @@ class DirectMemory {
     bool        eventDropVob(Npc& npc, Item& item);
     void        eventInventoryOpen(Npc& npc);
     void        eventItemInfo(const Item& item);
-    /// what the scripts do at the places of oCAIArrow::ReportCollisionToAI, oCNpc::DoDie, OpenDeadNpc and the trade (CoM 2.0)
-    bool        eventArrowHit(Npc& shooter, Npc& target);
-    bool        eventDie(Npc& npc);
-    bool        eventOpenDeadNpc(Npc& dead);
-    void        eventTrade(Npc& player, Npc* trader);
-    /// the scripts see the dialog with this character until the next frame: oCInformationManager.npc
-    void        showTalkPartner(Npc& npc) { infoManager.npc = ptrOf(npc); }
+    void        setTrader(Npc& player, Npc* trader);
     void        eventDialogChoice(const GameScript::DlgChoice* choice, bool subChoice, int selection);
     bool        eventSellItem(Npc& npc, Item& item);
     void        eventEquipItem(Npc& npc, Item& item, bool equip);
