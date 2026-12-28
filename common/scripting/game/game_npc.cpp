@@ -365,13 +365,23 @@ JSValue strike(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   }
 
 /// reaches(other): the other one is in the range of a blow and in front of this one. sees(other): no wall is between them.
-/// isHostile(other): this one is an enemy of the other. The questions of the game, with the hooks of the plugins
+/// isHostile(other): this one is an enemy of the other. notices(other): it is in the field of view and no wall is between them. The questions of the game, with the hooks of the plugins
 JSValue asks(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv, int what) {
   Npc* npc   = self(ctx,obj);
   Npc* other = argc<1 ? nullptr : self(ctx,argv[0]);
   if(npc==nullptr || other==nullptr)
     return JS_FALSE;
-  return JS_NewBool(ctx,what==0 ? npc->reaches(*other) : what==1 ? npc->canSeeNpc(*other,true) : npc->isEnemy(*other));
+  return JS_NewBool(ctx,what==0 ? npc->reaches(*other) : what==1 ? npc->canSeeNpc(*other,true) : what==2 ? npc->isEnemy(*other) : npc->canSeeNpc(*other,false));
+  }
+
+/// perceives(kind): how far (cm) the character notices this (PERC_* of the scripts), 0 when it does not mind it now
+JSValue perceives(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc*    npc   = self(ctx,obj);
+  auto*   world = Gothic::inst().world();
+  int32_t kind  = 0;
+  if(npc==nullptr || world==nullptr || argc<1 || JS_ToInt32(ctx,&kind,argv[0])!=0 || kind<=0 || kind>=int32_t(PERC_Count) || !npc->hasPerc(PercType(kind)))
+    return JS_NewInt32(ctx,0);
+  return JS_NewInt32(ctx,std::max(0,world->script().percRanges().at(PercType(kind),npc->handle().senses_range)));
   }
 
 /// attitude(other): what the character thinks of the other one: 0 hostile, 1 angry, 2 neutral, 3 friendly
@@ -972,9 +982,11 @@ void game::installNpc(JSContext* ctx) {
   js::fn(ctx,proto,"setAiVar",  setAiVar,2);
   js::fn(ctx,proto,"attitude",  attitude,1);
   js::fn(ctx,proto,"strike",    strike,2);
-  const char* questions[] = {"reaches","sees","isHostile"};
-  for(int i=0; i<3; ++i)
-    JS_SetPropertyStr(ctx,proto,questions[i],JS_NewCFunctionMagic(ctx,asks,questions[i],1,JS_CFUNC_generic_magic,i));
+  js::fnMagic(ctx,proto,"reaches",  asks,1,0);
+  js::fnMagic(ctx,proto,"sees",     asks,1,1);
+  js::fnMagic(ctx,proto,"isHostile",asks,1,2);
+  js::fnMagic(ctx,proto,"notices",  asks,1,3);
+  js::fn(ctx,proto,"perceives", perceives,1);
   js::fn(ctx,proto,"permAttitude", permAttitude,1);
   js::fn(ctx,proto,"guildAttitude",guildAttitude,1);
   js::fn(ctx,proto,"canPickpocket",canPickpocket,1);

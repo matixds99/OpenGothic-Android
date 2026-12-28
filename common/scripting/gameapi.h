@@ -154,6 +154,12 @@ struct FocusStyle {
   };
 /// hud:focus: how the thing in the focus looks, false when no mod asks for it
 bool focusStyle(const Focus& focus, FocusStyle& out);
+/// save:quick, before a quick save: a mod may give another slot (1..SaveStore::QuickSlots), another name and a text for the player (in the code
+/// page of the game). false when no mod asks for it
+bool quickSaving(size_t& slot, std::string& name, std::string& text);
+/// load:quick, before a quick save is loaded: the text for the player after it, "" without one
+std::string quickLoading(size_t slot, const std::string& name);
+
 /// hud:label: the label of an item in the inventory, nullptr without one. Asked once for an instance
 const HudIcon* itemLabel(const Item& item);
 void clearLabels();

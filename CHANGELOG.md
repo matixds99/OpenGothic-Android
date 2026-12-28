@@ -5,6 +5,15 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.112: dziennik, szybkie zapisy i kradzież z zUtilities są w JavaScript
+
+**Potrzebny nowy APK i zip razem.** Zip działa też na starszym APK. Sprawdzone składnią C++ i testami, na telefonie jeszcze nie.
+
+- Kolory nowych i zmienionych tematów w dzienniku podaje moduł (`logNew`, `logChanged` w `hud.configure`).
+- Nazwy „QuickSave N”, wybór miejsca zapisu i tekst po zapisie i wczytaniu są w `lib/quicksaves.js`. Gra tylko pyta (`save:quick`, `load:quick`).
+- To, czy ktoś widzi kradzież (żółta nazwa rzeczy), liczy `lib/theft.js`. Nowe mostki w postaci: `perceives` i `notices`.
+- Wygląd i zasady bez zmian. Podstawka bez zmian.
+
 ### 0.9.111: Kroniki i SplashDamage, reguły są w JavaScript, w C++ zostały mostki
 
 **Potrzebny nowy APK i ten zip razem.** Zip działa też na starszym APK (wtedy te rzeczy robi po staremu program). Sprawdzone składnią C++, testami

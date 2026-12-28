@@ -2611,9 +2611,8 @@ void MainWindow::onMobileAction(int id) {
     auto* w  = Gothic::inst().world();
     if(mobileContext()==Mobile::Mode::Game && pl!=nullptr && w!=nullptr && !pl->isDown() &&
        !dialogs.isActive() && w->currentCs()==nullptr && !w->script().dmaSaveDisabled()) {
-      const int   n    = Gothic::inst().quickSave();
-      const auto& hud  = Scripting::ModHost::inst().hudOptions();
-      if(!hud.active || hud.quickSave==0 || hud.saveText.empty())   // else the mod has its own text
+      const int n = Gothic::inst().quickSave();
+      if(n!=0)
         Gothic::inst().onPrint("Quick save "+std::to_string(n));
       }
     return;

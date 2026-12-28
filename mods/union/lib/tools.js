@@ -3,6 +3,9 @@
 // file has the rules. The pictures (LABEL_*, DMGICON_*, ICON_*) are taken from the volume of the plugin.
 "use strict";
 
+const { createQuickSaves } = require("./quicksaves.js");
+const { createTheft } = require("./theft.js");
+
 const FILE = "ZUTILITIES.DLL", SECTION = "zUtilities";
 const FONT = "FONT_OLD_10_WHITE.TGA";
 
@@ -26,6 +29,7 @@ const TEXT = {
     pl: { saved: "Gra zapisana.", loaded: "Gra wczytana.", immune: "ODP", minutes: m => `${m} min`, off: "wył.", reminder: "Przypomnienie o zapisie", reminderHint: "czas od ostatniego zapisu na czerwono" },
     en: { saved: "Game saved.", loaded: "Game loaded.", immune: "IMM", minutes: m => `${m} min`, off: "off", reminder: "Save reminder", reminderHint: "the time since the last save in red" }
 };
+const LOG_NEW = 0x00FF00, LOG_CHANGED = 0xFFA000;            // the topics of the journal that were not read, the ones with a new entry
 const REMINDERS = [-1, 5, 10, 15, 30, 60];
 
 // the menu of the plugin is English only: [name, what it does]
@@ -158,6 +162,8 @@ function createTools({ game, gothic, value, seen, language }) {
         game.hud.configure({
             active: true, barValues: setting("StatusBarValueMode"), focusBar: on("ShowEnemyBarAboveHim"), recovery: on("RecoveryVisualization"), usedAmmo: on("ActivateUsedMunition"),
             largeItem: on("CenterInvItems"), labels: on("LabelItems"), keepLock: on("RememberLockCombination"), wideDialog: on("AlternativeDialogueBoxes"), logColors: on("LogBookColoring"),
+            logNew: LOG_NEW, logChanged: LOG_CHANGED,
+            // a program before 0.9.112 names the quick saves itself
             quickSave: quick, saveText: print ? t().saved : "", loadText: print ? t().loaded : ""
         });
         preload();
@@ -212,8 +218,9 @@ function createTools({ game, gothic, value, seen, language }) {
         return who.guildAttitude(hero) === FRIENDLY ? PALE_GREEN : WHITE;
     }
 
+    const watched = createTheft({ isGothic2, around: r => game.npcs.nearby(r), constant });
     function itemColor(i) {
-        if (i.dropped || i.mine || !i.watched) return WHITE;
+        if (i.dropped || i.mine || !watched(game.player, i, clock)) return WHITE;
         return isGothic2 && !i.foreignRoom ? WHITE : YELLOW;        // Gothic 1: only a thing of somebody is watched
     }
 
@@ -366,8 +373,11 @@ function createTools({ game, gothic, value, seen, language }) {
         if (name === "F12" && on("QuickSaveMode")) game.savegame.quickLoad();
     }
 
+    const quick = createQuickSaves({ mode: () => setting("QuickSaveMode"), text: () => on("PrintQuickSaveLoadInfo") ? t() : null });
+
     apply();
     return {
+        quickSave: quick.save, quickLoad: quick.load,
         apply, focus, label, damage, tick, key, used,
         newGame: () => { symbols.clear(); functions.clear(); pictures.clear(); popups = []; step = null; game.hud.refreshLabels(); preload(); },
         /// the row of this mod in the page of the plugin, see pages.js

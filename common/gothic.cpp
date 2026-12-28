@@ -674,20 +674,16 @@ void Gothic::updateAnimation(uint64_t dt) {
   }
 
 int Gothic::quickSave() {
-  std::string file;
-  const auto& hud = Scripting::ModHost::inst().hudOptions();
-  if(hud.active && hud.quickSave>0) {
-    int          number = 0;
-    const size_t slot   = SaveStore::nextQuick(file,hud.quickSave==2,number);
-    const auto   name   = "QuickSave "+std::to_string(number);
-    save(file,name);
-    if(!hud.saveText.empty())
-      onPrint(hud.saveText+" '"+name+"' #"+std::to_string(slot));
-    return int(slot);
-    }
-  const size_t n = SaveStore::nextQuick(file);
-  save(file,"Quick save "+std::to_string(n));
-  return int(n);
+  std::string file, name, text;
+  size_t      n = SaveStore::nextQuick(file);
+  name = "Quick save "+std::to_string(n);
+  if(Scripting::game::quickSaving(n,name,text))
+    file = SaveStore::quickFile(n);
+  save(file,name);
+  if(text.empty())
+    return int(n);
+  onPrint(text);
+  return 0;
   }
 
 void Gothic::quickLoad() {
@@ -696,8 +692,7 @@ void Gothic::quickLoad() {
     onPrint("No quick save");
     return;
     }
-  const auto& hud = Scripting::ModHost::inst().hudOptions();
-  loadedText = hud.active && !hud.loadText.empty() ? hud.loadText+" '"+e.hdr.name+"' #"+std::to_string(e.quick) : std::string();
+  loadedText = Scripting::game::quickLoading(size_t(e.quick),e.hdr.name);
   load(e.file);
   }
 

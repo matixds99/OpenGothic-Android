@@ -24,9 +24,9 @@ struct HudOptions {
   bool        labelBehind  = false;
   bool        keepLock     = false;     // the part of the code of a lock that was found stays after a mistake
   bool        wideDialog   = false;     // the box of a dialog is as wide as the screen, the text is in the middle of it
-  bool        logColors    = false;     // new and changed topics of the journal have a color
-  int         quickSave    = 0;         // 1: quick saves have the numbers of the mod, 2: and older ones stay longer
-  std::string saveText, loadText;       // printed with the name of the quick save, in the code page of the game
+  bool        logColors    = false;     // new and changed topics of the journal have a color:
+  uint32_t    logNew       = 0xFFFFFF;
+  uint32_t    logChanged   = 0xFFFFFF;
   };
 
 }

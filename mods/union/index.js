@@ -419,6 +419,8 @@ function startTools() {
     events.on("hud:label", tools.label);
     events.on("combat:damage", tools.damage);
     events.on("player:use", e => tools.used(e.function));
+    events.on("save:quick", tools.quickSave);
+    events.on("load:quick", tools.quickLoad);
     events.on("world:change", tools.newGame);
 }
 

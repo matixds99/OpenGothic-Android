@@ -170,7 +170,7 @@ class Gothic final {
     void         tick(uint64_t dt);
 
     void         updateAnimation(uint64_t dt);
-    /// writes the next of the quick saves in turn, returns its number (1..5)
+    /// writes the next of the quick saves in turn, returns its number (1..5), 0 when a mod has told the player about it (save:quick)
     int          quickSave();
     void         quickLoad();
     void         save(std::string_view slot, std::string_view usrName);

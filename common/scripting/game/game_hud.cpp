@@ -8,6 +8,7 @@
 #include "game/constants.h"
 #include "game/inventory.h"
 #include "game/modsave.h"
+#include "game/savestore.h"
 #include "gothic.h"
 #include "scripting/modjs.h"
 #include "scripting/modutil.h"
@@ -38,14 +39,6 @@ std::string text(JSContext* ctx, JSValueConst obj, const char* key) {
   return s;
   }
 
-/// a text in the code page of the game, only when it is there
-void given(JSContext* ctx, JSValueConst obj, const char* key, std::string& out) {
-  JSValue v = JS_GetPropertyStr(ctx,obj,key);
-  if(JS_IsString(v))
-    out = utf8ToGame(js::str(ctx,v));
-  JS_FreeValue(ctx,v);
-  }
-
 float real(JSContext* ctx, JSValueConst obj, const char* key, float def) {
   JSValue v = JS_GetPropertyStr(ctx,obj,key);
   double  d = double(def);
@@ -73,7 +66,7 @@ std::string stateFunction(World& world, const Item& it) {
   }
 
 /// hud.configure({barValues, barNames, focusBar, focusValues, hideBars, recovery, usedAmmo, largeItem, labels, labelScale, labelBehind, keepLock,
-/// wideDialog, logColors, quickSave, saveText, loadText, active}): switches the changes of this mod on. The first mod counts.
+/// wideDialog, logColors, logNew, logChanged, active}): switches the changes of this mod on. The first mod counts.
 JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto& h = js::mod(ctx).hud;
   h.active = true;
@@ -94,14 +87,11 @@ JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   js::getBool(ctx,o,"keepLock",   h.keepLock);
   js::getBool(ctx,o,"wideDialog", h.wideDialog);
   js::getBool(ctx,o,"logColors",  h.logColors);
-  js::getInt (ctx,o,"quickSave",  h.quickSave);
+  js::getColor(ctx,o,"logNew",    h.logNew);
+  js::getColor(ctx,o,"logChanged",h.logChanged);
   h.barValues  = std::clamp(h.barValues,0,3);
   h.focusValues= std::clamp(h.focusValues,-1,3);
-  h.quickSave  = std::clamp(h.quickSave,0,2);
   h.labelScale = std::clamp(real(ctx,o,"labelScale",h.labelScale),0.2f,4.f);
-  // what is not given stays as it was
-  given(ctx,o,"saveText",h.saveText);
-  given(ctx,o,"loadText",h.loadText);
   JSValue names = JS_GetPropertyStr(ctx,o,"barNames");
   if(JS_IsArray(names)) {
     for(uint32_t i=0; i<3; ++i) {
@@ -168,37 +158,6 @@ JSValue quickLoad(JSContext*, JSValueConst, int, JSValueConst*) {
   }
 
 // --- the focus
-/// somebody who minds a theft sees the player now (or watches him in his room), as in the scripts of the perception
-bool isWatched(World& world, Npc& pl, const Item& item) {
-  auto&       sc      = world.script();
-  const bool  g2      = Gothic::inst().version().game==2;
-  const auto* dist    = sc.findSymbol("PERC_DIST_ACTIVE_MAX");
-  const auto* height  = sc.findSymbol("PERC_DIST_INDOOR_HEIGHT");
-  const float range   = dist!=nullptr && dist->type()==zenkit::DaedalusDataType::INT ? float(dist->get_int()) : 2000.f;
-  const float maxH    = height!=nullptr && height->type()==zenkit::DaedalusDataType::INT ? float(height->get_int()) : 250.f;
-  const bool  indoor  = world.isOwnedRoom(pl.position());
-  const auto* friendT = sc.findSymbol("NPCTYPE_FRIEND");
-  const int   friendly = friendT!=nullptr && friendT->type()==zenkit::DaedalusDataType::INT ? friendT->get_int() : -1;
-  const bool  owned   = item.handle().owner!=0 || item.handle().owner_guild!=0;
-  if(!g2 && !owned)
-    return false;
-
-  bool seen = false;
-  world.detectNpc(pl.position(),range,[&](Npc& n) {
-    if(seen || &n==&pl || n.isDown() || !n.hasPerc(PERC_ASSESSTHEFT))
-      return;
-    const float d = (n.position()-pl.position()).length();
-    if(d>float(sc.percRanges().at(PERC_ASSESSTHEFT,n.handle().senses_range)))
-      return;
-    if(g2 && indoor && std::abs(n.position().y-pl.position().y)>maxH)
-      return;
-    if(sc.guildAttitude(n,pl)==ATT_FRIENDLY || sc.personAttitude(n,pl)==ATT_FRIENDLY || int(n.handle().type)==friendly)
-      return;
-    seen = n.canSeeNpc(pl,false);
-    });
-  return seen;
-  }
-
 void describeLock(JSContext* ctx, JSValueConst o, World& world, Npc& pl, Interactive& i) {
   JSValue l = JS_NewObject(ctx);
   const auto key = std::string(i.keyName());
@@ -213,24 +172,18 @@ void describeLock(JSContext* ctx, JSValueConst o, World& world, Npc& pl, Interac
   }
 
 void describeItem(JSContext* ctx, JSValueConst o, World& world, Npc& pl, Item& it) {
-  // the characters around are not asked in every frame
-  static const Item* last = nullptr;
-  static uint64_t    when = 0;
-  static bool        watched = false;
-  const uint64_t     now = steadyMs();
   auto& h = it.handle();
   const int32_t room = world.roomGuild(it.position());
   const bool    foreign = room>int32_t(GIL_NONE) && world.script().guildAttitude(room,pl)!=ATT_FRIENDLY;
-  if(last!=&it || now-when>250) {
-    last    = &it;
-    when    = now;
-    watched = isWatched(world,pl,it);
-    }
   JSValue v = JS_NewObject(ctx);
   put(ctx,v,"dropped",(uint32_t(it.itemFlag())&uint32_t(ItemDropped))!=0);
   put(ctx,v,"mine",   (h.owner!=0 && size_t(h.owner)==pl.instanceSymbol()) || (h.owner_guild!=0 && uint32_t(h.owner_guild)==pl.guild()));
   put(ctx,v,"foreignRoom",foreign);
-  put(ctx,v,"watched",watched);
+  put(ctx,v,"owned",  h.owner!=0 || h.owner_guild!=0);
+  put(ctx,v,"ownedRoom",world.isOwnedRoom(pl.position()));   // of the player: he is in a room of somebody
+  put(ctx,v,"x",      double(it.position().x));
+  put(ctx,v,"y",      double(it.position().y));
+  put(ctx,v,"z",      double(it.position().z));
   put(ctx,v,"name",       gameToUtf8(it.displayName()));
   put(ctx,v,"description",gameToUtf8(it.description()));
   put(ctx,v,"count",      double(it.count()));
@@ -311,6 +264,54 @@ bool game::focusStyle(const Focus& focus, FocusStyle& out) {
       out.barPart = std::clamp(real(ctx,o,"barPart",0.f),0.f,1.f);
       });
   return true;
+  }
+
+bool game::quickSaving(size_t& slot, std::string& name, std::string& out) {
+  auto& host = ModHost::inst();
+  if(!host.hasHandlers("save:quick"))
+    return false;
+  host.filter("save:quick",[&](JSContext* ctx) {
+    JSValue  o = JS_NewObject(ctx), saves = JS_NewArray(ctx);
+    uint32_t n = 0;
+    for(auto& e:SaveStore::list())
+      if(e.quick>0) {
+        JSValue s = JS_NewObject(ctx);
+        put(ctx,s,"slot",double(e.quick));
+        put(ctx,s,"name",gameToUtf8(e.hdr.name));
+        JS_SetPropertyUint32(ctx,saves,n++,s);
+        }
+    put(ctx,o,"slot", double(slot));
+    put(ctx,o,"slots",double(SaveStore::QuickSlots));
+    put(ctx,o,"name", gameToUtf8(name));
+    put(ctx,o,"text", gameToUtf8(out));
+    JS_SetPropertyStr(ctx,o,"saves",saves);
+    return o;
+    },
+    [&](JSContext* ctx, JSValueConst o) {
+      const float s = real(ctx,o,"slot",float(slot));
+      if(s>=1.f && s<=float(SaveStore::QuickSlots))
+        slot = size_t(s);
+      if(const auto t = text(ctx,o,"name"); !t.empty())
+        name = utf8ToGame(t);
+      out = utf8ToGame(text(ctx,o,"text"));
+      });
+  return true;
+  }
+
+std::string game::quickLoading(size_t slot, const std::string& name) {
+  std::string ret;
+  auto&       host = ModHost::inst();
+  if(!host.hasHandlers("load:quick"))
+    return ret;
+  host.filter("load:quick",[&](JSContext* ctx) {
+    JSValue o = JS_NewObject(ctx);
+    put(ctx,o,"slot",double(slot));
+    put(ctx,o,"name",gameToUtf8(name));
+    put(ctx,o,"text",gameToUtf8(ret));
+    return o;
+    },
+    [&](JSContext* ctx, JSValueConst o) { ret = utf8ToGame(text(ctx,o,"text")); });
+  return ret;
   }
 
 const game::HudIcon* game::itemLabel(const Item& it) {
