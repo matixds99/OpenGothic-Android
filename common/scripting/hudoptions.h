@@ -9,7 +9,6 @@ namespace Scripting {
 struct HudOptions {
   bool        active       = false;
   bool        hideBars     = false;     // the bars of the hero are not there
-  bool        usedAmmo     = false;     // the ammunition of the weapon is marked in the inventory
   bool        largeItem    = false;     // the model of the selected item is large
   bool        labels       = false;     // labels of the items in the inventory (hud:label)
   float       labelScale   = 1.25f;

@@ -194,14 +194,37 @@ const HudIcon* itemLabel(const Item& item);
 void clearLabels();
 
 // --- the inventory, see inventory.configure
-/// The item is in the category of the mod (its index), or its name has the text of the search (see searchKey)
-bool inventoryMatches(const Item& item, int category, std::string_view search);
+/// The item is in the category of the mod (its index). `find`: it is one that the mod looks for (inventory:find, asked once for an instance)
+bool inventoryMatches(const Item& item, int category, bool find);
+/// The mod marks it as the things that are worn (inventory.used)
+bool inventoryUsed(const Item& item);
+/// inventory:key: a key while the mod wants the keys (inventory.typing): Escape, Return, Back, or a letter in UTF-8
+void inventoryKey(std::string_view key, const std::string& text);
+/// inventory:item: what a mod adds to the description of an item of the player's bag (`own`) or of the other list
+struct ItemLook {
+  struct Mark {
+    std::string text;             // behind the number of the row
+    uint32_t    color = 0xFFFFFF;
+    };
+  std::string note;               // a line under the title
+  Mark        marks[6];           // of the rows
+  };
+ItemLook inventoryItem(const Item& item, Npc& player, bool own);
+/// inventory:paint: a mod draws something in the inventory of the touch screen
+struct InventoryPicture {
+  Tempest::Painter& painter;
+  bool              front    = false;   // over the things, else under them
+  float             scale    = 1.f;     // of the font of the inventory
+  Tempest::Rect     info;               // the place of the description, over the buttons; empty: there is none
+  Tempest::Rect     slot;               // of the selected item, empty when it is not on the screen
+  const Item*       selected = nullptr;
+  };
+/// true: the description of the item is not drawn, the mod has something else there
+bool inventoryPaint(InventoryPicture& pic);
 /// The pictures of a mod in the slot of the item, under it or over it (inventory.icons)
 void inventoryIcons(const Item& item, bool own, bool behind, const std::function<void(const InventoryOptions::Icon&)>& f);
 /// The item has the mark of a new one
 bool inventoryMarked(const Item& item);
-/// A text of the player without the accents and in lower case
-std::string searchKey(std::string_view gameText);
 /// inventory:tab: false when the mod has taken the tap for itself
 bool inventoryTab(int category, const Item* selected);
 /// inventory:button, inventory:select

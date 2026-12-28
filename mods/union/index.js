@@ -419,7 +419,7 @@ function startTools() {
     if (typeof hud === "undefined") { p.state = "old"; return; }
     p.state = "works";
     p.detail = "made by this mod with the settings and the pictures of the plugin";
-    tools = createTools({ game: { hud: barHud, savegame, screen, world, player, npcs, effects, touch }, gothic: GothicJS.game, value: settingOf, seen, language: () => language });
+    tools = createTools({ game: { hud: barHud, savegame, screen, world, player, npcs, effects, touch, inventory: typeof inventory === "undefined" ? undefined : inventory }, gothic: GothicJS.game, value: settingOf, seen, language: () => language });
     events.on("hud:focus", tools.focus);
     events.on("hud:label", tools.label);
     events.on("combat:damage", tools.damage);
@@ -470,6 +470,11 @@ function startInventory() {
     events.on("inventory:button", bags.button);
     events.on("inventory:tab", bags.tab);
     events.on("inventory:change", bags.changed);
+    events.on("inventory:close", bags.closed);
+    events.on("inventory:key", bags.key);
+    events.on("inventory:find", bags.find);
+    events.on("inventory:item", bags.item);
+    events.on("inventory:paint", bags.paint);
     events.on("world:change", bags.newGame);
 }
 

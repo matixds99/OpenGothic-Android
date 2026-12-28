@@ -5,6 +5,15 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 28.12.2026
 
+### 0.9.114: porównanie broni, wyszukiwarka i historia w ekwipunku są w JavaScript
+
+**Potrzebny nowy APK i zip razem.** Zip działa też na starszym APK, a nowy APK ze starym zipem nie pokaże porównania, wyszukiwarki i historii. Sprawdzone składnią C++ i testami, na telefonie jeszcze nie.
+
+- Nowy moduł `lib/itemtext.js`: porównanie z noszoną bronią, kolumny historii, nazwa przy kratce. Wyszukiwarka jest w `lib/inventory.js`.
+- Oznaczanie używanych strzał i bełtów liczy `lib/tools.js`.
+- Mostki: `inventory:key`, `inventory:find`, `inventory:item`, `inventory:paint`, `inventory.typing`, `inventory.find`, `inventory.used`. Z C++ zniknęły `inventory.panel` i `inventory.search`.
+- To była ostatnia grupa okien z logiką w C++.
+
 ### 0.9.113: paski, pasek nad postacią i celownik są w JavaScript
 
 **Potrzebny nowy APK i zip razem.** Zip działa też na starszym APK, a nowy APK ze starym zipem nie pokaże liczb na paskach, ikon ani celownika. Sprawdzone składnią C++ i testami, na telefonie jeszcze nie.

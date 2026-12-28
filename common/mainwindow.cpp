@@ -2636,7 +2636,7 @@ void MainWindow::updateMobileOverlay() {
       hud.inventoryTabs.push_back({Resources::loadTexture(int(i)==sel ? c.selected : c.image), int(i)!=sel && !inventory.tabHasItems(int(i))});
       }
     for(auto& b:o.buttons)
-      hud.inventoryExtras.push_back({Resources::loadTexture(b.on || (b.id=="search" && inventory.hasSearch()) ? b.selected : b.image),false});
+      hud.inventoryExtras.push_back({Resources::loadTexture(b.on ? b.selected : b.image),false});
     }
   hud.inventoryTransfer = inventory.isOpen()!=InventoryMenu::State::Equip;
   hud.targetLocked = player.hasLock();

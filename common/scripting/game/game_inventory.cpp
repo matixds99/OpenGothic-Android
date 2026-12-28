@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <type_traits>
 #include <unordered_map>
 
 #include "game/constants.h"
@@ -69,7 +70,6 @@ std::unordered_set<std::string> names(JSContext* ctx, JSValueConst arr) {
 /// what is known of an instance: it is asked once
 struct Known {
   std::string instance;           // in upper case
-  std::string search;             // the name without the accents, in lower case
   int         category = -1;
   };
 
@@ -78,31 +78,10 @@ std::unordered_map<size_t,Known>& known() {
   return k;
   }
 
-/// The letters that a keyboard of a phone has: "Żółta" is found by "zolta"
-std::string plain(std::string_view utf8) {
-  static const std::unordered_map<uint32_t,char> plainOf = {
-    {0x105,'a'},{0x104,'a'},{0x107,'c'},{0x106,'c'},{0x119,'e'},{0x118,'e'},{0x142,'l'},{0x141,'l'},{0x144,'n'},{0x143,'n'},{0xF3,'o'},{0xD3,'o'},
-    {0x15B,'s'},{0x15A,'s'},{0x17A,'z'},{0x179,'z'},{0x17C,'z'},{0x17B,'z'},{0xE4,'a'},{0xC4,'a'},{0xF6,'o'},{0xD6,'o'},{0xFC,'u'},{0xDC,'u'},{0xDF,'s'},
-    {0xE1,'a'},{0xE9,'e'},{0xED,'i'},{0xFA,'u'},{0xFD,'y'},{0x10D,'c'},{0x10F,'d'},{0x11B,'e'},{0x148,'n'},{0x159,'r'},{0x161,'s'},{0x165,'t'},{0x16F,'u'},{0x17E,'z'}
-    };
-  std::string r;
-  for(size_t i=0; i<utf8.size(); ) {
-    const auto b = uint8_t(utf8[i]);
-    if(b<0x80) {
-      r += char(std::tolower(b));
-      ++i;
-      continue;
-      }
-    const size_t n = b>=0xF0 ? 4 : b>=0xE0 ? 3 : 2;
-    uint32_t     c = b&(0xFFu>>(n+1));
-    for(size_t k=1; k<n && i+k<utf8.size(); ++k)
-      c = (c<<6)|(uint8_t(utf8[i+k])&0x3Fu);
-    if(auto p = plainOf.find(c); p!=plainOf.end())
-      r += p->second; else
-      r.append(utf8.substr(i,n));
-    i += n;
-    }
-  return r;
+/// whether the mod looks for an instance now
+std::unordered_map<size_t,bool>& found() {
+  static std::unordered_map<size_t,bool> f;
+  return f;
   }
 
 int indexOf(const InventoryOptions& o, std::string_view id) {
@@ -133,7 +112,6 @@ const Known* ask(const Item& it) {
   auto& host = ModHost::inst();
   Known n;
   n.instance = upper(game::instanceName(*world,it.clsId()));
-  n.search   = plain(gameToUtf8(it.displayName()));
   host.filter("inventory:category",[&](JSContext* ctx) {
     JSValue o = JS_NewObject(ctx);
     describe(ctx,o,*world,it,n.instance);
@@ -156,15 +134,17 @@ std::unordered_map<size_t,std::string>& iconCache() {
   return c;
   }
 
-/// inventory.configure({categories: [{id, name, image, selected, all}], buttons: [{id, image, selected}], tabs, side, sync, cycle, compare,
-/// tips, tipsColor, slot, slotSelected, slotEquipped, slotEquippedSelected, newText, compareText, searchText}). The first mod counts.
+/// inventory.configure({categories: [{id, name, image, selected, all}], buttons: [{id, image, selected}], tabs, side, sync, cycle,
+/// slot, slotSelected, slotEquipped, slotEquippedSelected, newText}). The first mod counts.
 JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto& o = options(ctx);
   game::clearInventory();
   if(argc<1 || !JS_IsObject(argv[0])) {
     auto keep = std::move(o.icons);
+    auto used = std::move(o.used);
     o = InventoryOptions();
     o.icons = std::move(keep);
+    o.used  = std::move(used);
     return JS_UNDEFINED;
     }
   JSValueConst v = argv[0];
@@ -173,7 +153,10 @@ JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   n.lists  = std::move(o.lists);
   n.marks  = std::move(o.marks);
   n.icons  = std::move(o.icons);
-  n.panel  = std::move(o.panel);
+  n.used   = std::move(o.used);
+  n.typing      = o.typing;
+  n.finding     = o.finding;
+  n.findVersion = o.findVersion;
   eachOf(ctx,v,"categories",int64_t(InventoryOptions::MaxCategories),[&](JSValueConst e) {
     InventoryOptions::Category c;
     c.id       = text(ctx,e,"id");
@@ -194,16 +177,11 @@ JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   js::getBool (ctx,v,"side",     n.side);
   js::getBool (ctx,v,"sync",     n.sync);
   js::getBool (ctx,v,"cycle",    n.cycle);
-  js::getBool (ctx,v,"compare",  n.compare);
-  js::getBool (ctx,v,"tips",     n.tips);
-  js::getColor(ctx,v,"tipsColor",n.tipsColor);
   n.slot                 = text(ctx,v,"slot");
   n.slotSelected         = text(ctx,v,"slotSelected");
   n.slotEquipped         = text(ctx,v,"slotEquipped");
   n.slotEquippedSelected = text(ctx,v,"slotEquippedSelected");
   n.newText              = utf8ToGame(text(ctx,v,"newText"));
-  n.compareText          = utf8ToGame(text(ctx,v,"compareText"));
-  n.searchText           = utf8ToGame(text(ctx,v,"searchText"));
   n.active               = !n.categories.empty();
   o = std::move(n);
   return JS_UNDEFINED;
@@ -311,28 +289,24 @@ JSValue message(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return JS_UNDEFINED;
   }
 
-/// inventory.panel([[{text, color}, ...], ...]): columns of text under the item, null: nothing
-JSValue panel(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
-  auto& p = options(ctx).panel;
-  p.clear();
-  if(argc>0)
-    each(ctx,argv[0],4,[&](JSValueConst column) {
-      std::vector<InventoryOptions::Line> lines;
-      each(ctx,column,64,[&](JSValueConst e) {
-        InventoryOptions::Line l;
-        l.text = utf8ToGame(text(ctx,e,"text"));
-        js::getColor(ctx,e,"color",l.color);
-        lines.push_back(std::move(l));
-        });
-      p.push_back(std::move(lines));
-      });
+/// inventory.used([instances]): they are marked in the bag of the player as the things that he wears
+JSValue used(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  options(ctx).used = argc>0 ? names(ctx,argv[0]) : std::unordered_set<std::string>();
   return JS_UNDEFINED;
   }
 
-/// inventory.search(): the player types a part of a name; with a text already there: all items again
-JSValue search(JSContext* ctx, JSValueConst, int, JSValueConst*) {
-  (void)ctx;
-  ModHost::inst().searchAsked = true;
+/// inventory.typing(on): the keys are for the mod while the inventory is open (inventory:key), a phone shows its keyboard
+JSValue typing(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  options(ctx).typing = argc>0 && JS_ToBool(ctx,argv[0])!=0;
+  return JS_UNDEFINED;
+  }
+
+/// inventory.find(on): the lists show the things of all categories that inventory:find says, it is asked again after every call
+JSValue find(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto& o = options(ctx);
+  o.finding = argc>0 && JS_ToBool(ctx,argv[0])!=0;
+  ++o.findVersion;
+  found().clear();
   return JS_UNDEFINED;
   }
 
@@ -348,18 +322,148 @@ JSValue refresh(JSContext* ctx, JSValueConst, int, JSValueConst*) {
 void game::clearInventory() {
   iconCache().clear();
   known().clear();
+  found().clear();
   }
 
-bool game::inventoryMatches(const Item& it, int category, std::string_view search) {
+/// the instance of an item in upper case, it is asked for every slot in every frame
+static const std::string& nameOf(World& world, const Item& it) {
+  auto& name = iconCache()[it.clsId()];
+  if(name.empty())
+    name = upper(game::instanceName(world,it.clsId()));
+  return name;
+  }
+
+/// a thing for the mods with the rows of its description
+static JSValue rowsOf(JSContext* ctx, World& world, const Item& it) {
+  JSValue o = JS_NewObject(ctx), rows = JS_NewArray(ctx), asks = JS_NewArray(ctx);
+  describe(ctx,o,world,it,nameOf(world,it));
+  for(uint32_t i=0; i<Item::MAX_UI_ROWS; ++i) {
+    JSValue r = JS_NewObject(ctx);
+    put(ctx,r,"text", gameToUtf8(it.uiText(i)));
+    put(ctx,r,"value",double(it.uiValue(i)));
+    JS_SetPropertyUint32(ctx,rows,i,r);
+    }
+  uint32_t n = 0;
+  for(auto c:it.handle().cond_value)
+    JS_SetPropertyUint32(ctx,asks,n++,JS_NewInt32(ctx,c));
+  put(ctx,o,"damage",double(it.handle().damage_total));
+  JS_SetPropertyStr(ctx,o,"rows",rows);
+  JS_SetPropertyStr(ctx,o,"conditions",asks);
+  return o;
+  }
+
+bool game::inventoryUsed(const Item& it) {
+  const auto& o     = ModHost::inst().inventoryOptions();
+  auto*       world = Gothic::inst().world();
+  return !o.used.empty() && world!=nullptr && o.used.find(nameOf(*world,it))!=o.used.end();
+  }
+
+void game::inventoryKey(std::string_view key, const std::string& utf8) {
+  ModHost::inst().emit("inventory:key",[&](JSContext* ctx) {
+    JSValue o = JS_NewObject(ctx);
+    put(ctx,o,"key", std::string(key));
+    put(ctx,o,"text",utf8);
+    return o;
+    });
+  }
+
+game::ItemLook game::inventoryItem(const Item& it, Npc& pl, bool own) {
+  static_assert(Item::MAX_UI_ROWS==std::extent_v<decltype(ItemLook::marks)>);
+  ItemLook look;
+  auto&    host = ModHost::inst();
+  if(!host.hasHandlers("inventory:item"))
+    return look;
+  auto& world = pl.world();
+  host.filter("inventory:item",[&](JSContext* ctx) {
+    const Item* melee = pl.currentMeleeWeapon();
+    const Item* bow   = pl.currentRangedWeapon();
+    JSValue     o     = rowsOf(ctx,world,it);
+    put(ctx,o,"own",own);
+    JS_SetPropertyStr(ctx,o,"melee", melee==nullptr ? JS_NULL : rowsOf(ctx,world,*melee));
+    JS_SetPropertyStr(ctx,o,"ranged",bow  ==nullptr ? JS_NULL : rowsOf(ctx,world,*bow));
+    return o;
+    },
+    [&](JSContext* ctx, JSValueConst o) {
+      if(const auto note = text(ctx,o,"note"); !note.empty())
+        look.note = utf8ToGame(note);
+      JSValue rows = JS_GetPropertyStr(ctx,o,"rows");
+      for(uint32_t i=0; i<Item::MAX_UI_ROWS && JS_IsArray(rows); ++i) {
+        JSValue r = JS_GetPropertyUint32(ctx,rows,i);
+        if(JS_IsObject(r))
+          if(const auto mark = text(ctx,r,"mark"); !mark.empty()) {
+            look.marks[i].text = utf8ToGame(mark);
+            js::getColor(ctx,r,"color",look.marks[i].color);
+            }
+        JS_FreeValue(ctx,r);
+        }
+      JS_FreeValue(ctx,rows);
+      });
+  return look;
+  }
+
+bool game::inventoryPaint(InventoryPicture& pic) {
+  auto& host    = ModHost::inst();
+  auto& overlay = ModOverlay::inst();
+  if(!host.hasHandlers("inventory:paint"))
+    return false;
+  std::vector<ModOverlay::Item> items;
+  bool                          instead = false;
+  const double                  sx = 8192.0/std::max(1,overlay.width()), sy = 8192.0/std::max(1,overlay.height());
+  host.filter("inventory:paint",[&](JSContext* ctx) {
+    auto rect = [&](const Tempest::Rect& r) {
+      if(r.w<=0 || r.h<=0)
+        return JS_NULL;
+      JSValue o = JS_NewObject(ctx);
+      put(ctx,o,"x",     r.x*sx);
+      put(ctx,o,"y",     r.y*sy);
+      put(ctx,o,"width", r.w*sx);
+      put(ctx,o,"height",r.h*sy);
+      return o;
+      };
+    JSValue o = JS_NewObject(ctx);
+    put(ctx,o,"front",    pic.front);
+    put(ctx,o,"textScale",double(pic.scale)/overlay.fontScale());
+    put(ctx,o,"name",     pic.selected==nullptr ? std::string() : gameToUtf8(pic.selected->displayName()));
+    put(ctx,o,"instead",  instead);
+    JS_SetPropertyStr(ctx,o,"info", rect(pic.info));
+    JS_SetPropertyStr(ctx,o,"slot", rect(pic.slot));
+    JS_SetPropertyStr(ctx,o,"items",JS_NewArray(ctx));
+    return o;
+    },
+    [&](JSContext* ctx, JSValueConst o) {
+      js::getBool(ctx,o,"instead",instead);
+      JSValue list = JS_GetPropertyStr(ctx,o,"items");
+      for(auto& i:overlayItems(ctx,list))
+        items.push_back(std::move(i));
+      JS_FreeValue(ctx,list);
+      });
+  overlay.paint(pic.painter,items);
+  return instead;
+  }
+
+bool game::inventoryMatches(const Item& it, int category, bool find) {
   const auto& o = ModHost::inst().inventoryOptions();
   const bool  valid = category>=0 && category<int(o.categories.size());
-  if(search.empty() && (!valid || o.categories[size_t(category)].all))
+  if(!find && (!valid || o.categories[size_t(category)].all))
     return true;
   const auto* k = ask(it);
   if(k==nullptr)
     return true;
-  if(!search.empty())
-    return k->search.find(search)!=std::string::npos;
+  if(find) {
+    if(auto f = found().find(it.clsId()); f!=found().end())
+      return f->second;
+    bool is = true;
+    ModHost::inst().filter("inventory:find",[&](JSContext* ctx) {
+      JSValue e = JS_NewObject(ctx);
+      put(ctx,e,"instance",k->instance);
+      put(ctx,e,"name",    gameToUtf8(it.displayName()));
+      put(ctx,e,"found",   is);
+      return e;
+      },
+      [&](JSContext* ctx, JSValueConst e) { js::getBool(ctx,e,"found",is); });
+    found()[it.clsId()] = is;
+    return is;
+    }
   if(auto l = o.lists.find(o.categories[size_t(category)].id); l!=o.lists.end())
     return l->second.find(k->instance)!=l->second.end();
   return k->category==category;
@@ -380,19 +484,10 @@ void game::inventoryIcons(const Item& it, bool own, bool behind, const std::func
   auto* world = Gothic::inst().world();
   if(world==nullptr)
     return;
-  auto& name = iconCache()[it.clsId()];
-  if(name.empty()) {
-    name = instanceName(*world,it.clsId());
-    for(auto& c:name)
-      c = char(std::toupper(static_cast<unsigned char>(c)));
-    }
+  const auto& name = nameOf(*world,it);
   for(auto& i:o.icons)
     if(i.behind==behind && (own || !i.own) && i.instances.find(name)!=i.instances.end())
       f(i);
-  }
-
-std::string game::searchKey(std::string_view gameText) {
-  return plain(gameToUtf8(gameText));
   }
 
 bool game::inventoryTab(int category, const Item* selected) {
@@ -531,8 +626,9 @@ void game::installInventory(JSContext* ctx) {
   js::fn(ctx,o,"icons",    iconsOf,  1);
   js::fn(ctx,o,"button",   button,   2);
   js::fn(ctx,o,"message",  message,  1);
-  js::fn(ctx,o,"panel",    panel,    1);
-  js::fn(ctx,o,"search",   search,   0);
+  js::fn(ctx,o,"used",     used,     1);
+  js::fn(ctx,o,"typing",   typing,   1);
+  js::fn(ctx,o,"find",     find,     1);
   js::fn(ctx,o,"refresh",  refresh,  0);
   JS_SetPropertyStr(ctx,global,"inventory",o);
   JS_FreeValue(ctx,global);

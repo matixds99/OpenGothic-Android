@@ -3,6 +3,9 @@
 // OpenGothic does it (inventory.configure) and this file has the rules. The pictures (INV_*) are taken from the volume of the plugin.
 "use strict";
 
+const { createWriter } = require("./bars.js");
+const { compare, plain, drawColumns, drawTip } = require("./itemtext.js");
+
 const FILE = "UNION_ADV_INVENTORY.DLL", SECTION = "adv_inventory";
 
 // the settings of the plugin with what it takes without one
@@ -91,6 +94,11 @@ function createInventory({ game, gothic, value, seen, keep, language, phone = fa
     const saved = key => game.savegame.get(`inventory ${key}`, []);
     const save = (key, v) => game.savegame.set(`inventory ${key}`, v);
 
+    // a program from 0.9.114 on asks for the keys, the things that are looked for and what is drawn (inventory:key, :find, :item, :paint)
+    const asks = typeof game.inventory.typing === "function";
+    let typing = false, wanted = "", columns = null, question = "", said = "";
+    const writer = asks && game.screen ? createWriter(game.screen) : null;
+
     const has = id => order.includes(id);
     const color = text => { const c = String(text).split(",").map(Number); return c.length === 3 && c.every(v => v >= 0 && v <= 255) ? c[0] << 16 | c[1] << 8 | c[2] : 0xE68A00; };
 
@@ -116,8 +124,12 @@ function createInventory({ game, gothic, value, seen, keep, language, phone = fa
             categories, buttons, tabs: on("bNeedShowIconsCategories"), side: on("bVerticalLayoutCategories"), sync: on("bNeedSyncPlayerAndTradeCategories"), cycle: on("bAllowCyclingCategories"),
             compare: on("bNeedShowComparePage"), tips: on("needShowActiveItemTips"), tipsColor: color(setting("activeItemTipsColor")),
             slot: slot(0), slotSelected: slot(1), slotEquipped: slot(2), slotEquippedSelected: slot(3),
-            newText: on("bNeedShowNewItems") ? t().isNew : "", compareText: t().worn, searchText: t().search
+            newText: on("bNeedShowNewItems") ? t().isNew : "",
+            // a program before 0.9.114 compares and searches itself, see `asks`
+            compareText: t().worn, searchText: t().search
         });
+        said = "";                                          // the game has forgotten the message
+        title();
         lists();
         if (game.screen && game.screen.preload) game.screen.preload([...categories, ...buttons].flatMap(c => [c.image, c.selected]).concat(slots === null ? [] : slots.map(s => `${s}.TGA`)));
     }
@@ -150,20 +162,65 @@ function createInventory({ game, gothic, value, seen, keep, language, phone = fa
     function assign(instance, name) {
         assigning = instance;
         game.inventory.button("category", instance !== null);
-        game.inventory.message(instance === null ? "" : t().choose(name));
+        question = instance === null ? "" : t().choose(name);
+        title();
     }
+
+    // --- the search
+    /// what stands in place of the name of the category: the letters of the player, or for which thing he chooses one
+    function title() {
+        const now = typing || wanted !== "" ? (wanted === "" ? t().search : wanted + (typing ? "_" : "")) : question;
+        if (now !== said) { said = now; game.inventory.message(now); }
+    }
+
+    function search(text, types) {
+        const other = text !== wanted, was = typing;
+        if (!other && types === was) return;
+        wanted = text;
+        typing = types;
+        if (types !== was) game.inventory.typing(types);
+        if (other) game.inventory.find(wanted !== "");
+        game.inventory.button("search", typing || wanted !== "");
+        title();
+    }
+
+    /// a key while the player types: Escape is the end of it, after Return the things that were found stay
+    function key(e) {
+        if (!typing) return;
+        if (e.key === "Escape") search("", false);
+        else if (e.key === "Return") search(wanted, false);
+        else if (e.key === "Back") search([...wanted].slice(0, -1).join(""), true);
+        else if (e.text && [...wanted].length < 32) search(wanted + e.text, true);
+    }
+
+    function find(e) { if (wanted !== "") e.found = plain(e.name).includes(plain(wanted)); }
+
+    // --- what is drawn
+    function item(e) {
+        if (!on("bNeedShowComparePage")) return;
+        const worn = compare(e);
+        if (worn !== null) e.note = t().worn + worn.name;
+    }
+
+    function paint(e) {
+        if (writer === null) return;
+        if (!e.front && columns !== null && e.info !== null) { drawColumns(writer, e, columns); e.instead = true; }
+        if (e.front && on("needShowActiveItemTips") && e.slot !== null && e.name !== "") drawTip(writer, e, color(setting("activeItemTipsColor")));
+    }
+
+    const panel = c => { columns = c; if (!asks) game.inventory.panel(c); };
 
     function history(show) {
         showsHistory = show;
         game.inventory.button("history", show);
-        if (!show) { game.inventory.panel(null); return; }
+        if (!show) { panel(null); return; }
         const line = l => ({ text: l.count > 1 ? `${l.name} x${l.count}` : l.name, color: 0xDCD6C8 });
         const column = (title, key, c) => [{ text: title, color: c }, ...(saved(key).length > 0 ? saved(key).map(line) : [{ text: t().nothing, color: 0x949088 }])];
-        game.inventory.panel([column(t().added, "in", 0x7CD67C), column(t().removed, "out", 0xE8945A)]);
+        panel([column(t().added, "in", 0x7CD67C), column(t().removed, "out", 0xE8945A)]);
     }
 
     function button(e) {
-        if (e.button === "search") { if (assigning !== null) assign(null); game.inventory.search(); }
+        if (e.button === "search") { if (assigning !== null) assign(null); if (!asks) game.inventory.search(); else search("", !typing && wanted === ""); }
         else if (e.button === "history") history(!showsHistory);
         else if (e.instance === "") return;
         else if (e.button === "category") assign(assigning === null ? e.instance : null, e.name);
@@ -177,7 +234,7 @@ function createInventory({ game, gothic, value, seen, keep, language, phone = fa
 
     /// a tap on a tab, while the player chooses a category for an item: it goes there. ALL puts it back where it was
     function tab(e) {
-        if (assigning === null) return;
+        if (assigning === null) { if (asks) search("", false); return; }        // another category is the end of the search
         const instance = assigning, chosen = { ...kept("chosen") };
         e.allowed = false;
         assign(null);
@@ -207,8 +264,9 @@ function createInventory({ game, gothic, value, seen, keep, language, phone = fa
 
     apply();
     return {
-        apply, category, select, button, tab, changed,
-        newGame: () => { selected = ""; assign(null); history(false); apply(); },
+        apply, category, select, button, tab, changed, key, find, item, paint,
+        closed: () => { if (asks) search("", false); },
+        newGame: () => { selected = ""; if (asks) search("", false); assign(null); history(false); apply(); },
         /// the settings that the menu of the plugin does not have, for the tab Union
         options: () => ["categoriesOrder", "CustomName1", "CustomName2", "newCatItemsNumber", "numberMarkedNewItems", "historyInputSize"].map(key => (
             { id: `${SECTION.toUpperCase()}.${key}`, section: SECTION, key, kind: typeof DEFAULTS[key] === "number" ? "int" : "text", normal: DEFAULTS[key], value: setting(key) }))

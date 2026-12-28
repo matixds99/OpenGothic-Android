@@ -65,7 +65,7 @@ std::string stateFunction(World& world, const Item& it) {
   return "";
   }
 
-/// hud.configure({hideBars, usedAmmo, largeItem, labels, labelScale, labelBehind, keepLock,
+/// hud.configure({hideBars, largeItem, labels, labelScale, labelBehind, keepLock,
 /// wideDialog, logColors, logNew, logChanged, active}): switches the changes of this mod on. The first mod counts.
 JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto& h = js::mod(ctx).hud;
@@ -76,7 +76,6 @@ JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   JSValueConst o = argv[0];
   js::getBool(ctx,o,"active",     h.active);
   js::getBool(ctx,o,"hideBars",   h.hideBars);
-  js::getBool(ctx,o,"usedAmmo",   h.usedAmmo);
   js::getBool(ctx,o,"largeItem",  h.largeItem);
   js::getBool(ctx,o,"labels",     h.labels);
   js::getBool(ctx,o,"labelBehind",h.labelBehind);

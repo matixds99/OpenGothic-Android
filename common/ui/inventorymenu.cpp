@@ -16,7 +16,6 @@
 #include "resources.h"
 #include "scripting/engineplace.h"
 #include "scripting/gameapi.h"
-#include "scripting/modutil.h"
 
 // a container opens for the player (oCMobContainer::Open of the original): the hooks of the plugins are told, the game opens it
 static Scripting::Place containerOpenPlace("oCMobContainer::Open",Interactive::MOB_ARGS);
@@ -26,44 +25,16 @@ using namespace Tempest;
 static Scripting::Place descriptionPlace("oCItem::GetDescription","item");
 static Scripting::Place equipPlace("oCNpc::Equip","item");   // the player puts an item on or takes it off in the inventory
 
+static Color colorOf(uint32_t c) {
+  return Color(float((c>>16)&0xFF)/255.f,float((c>>8)&0xFF)/255.f,float(c&0xFF)/255.f,1.f);
+  }
+
 // CoM's TXT_INV_CAT/INV_CAT_GROUPS order differs from the UI enum at magic/artifacts.
 static const InventoryMenu::Category CategoryOrder[InventoryMenu::CatCount] = {
   InventoryMenu::CatAll,     InventoryMenu::CatWeapons, InventoryMenu::CatArmor,     InventoryMenu::CatMagic,
   InventoryMenu::CatJewelry, InventoryMenu::CatFood,    InventoryMenu::CatPotion,    InventoryMenu::CatDocuments,
   InventoryMenu::CatMisc
   };
-
-namespace {
-/// the difference of a row, `worse`: a larger number is not better (what the weapon asks for)
-struct Delta { int32_t value = 0; bool worse = false; };
-
-Delta compareRow(const Item& it, const Item* worn, size_t row) {
-  Delta d;
-  if(worn==nullptr || row+1==Item::MAX_UI_ROWS)          // the last row is the price
-    return d;
-  const auto label = it.uiText(row);
-  if(label.empty())
-    return d;
-  for(size_t i=0; i+1<Item::MAX_UI_ROWS; ++i) {
-    if(worn->uiText(i)!=label)
-      continue;
-    d.value = it.uiValue(row)-worn->uiValue(i);
-    for(auto c:it.handle().cond_value)
-      if(c>0 && c==it.uiValue(row) && c!=it.handle().damage_total)
-        d.worse = true;
-    break;
-    }
-  return d;
-  }
-
-Color deltaColor(const Delta& d) {
-  return (d.value>0)!=d.worse ? Color(0.45f,1.f,0.45f,1.f) : Color(1.f,0.45f,0.35f,1.f);
-  }
-
-std::string deltaText(const Delta& d) {
-  return std::string(d.value>0 ? " (+" : " (")+std::to_string(d.value)+")";
-  }
-}
 
 struct InventoryMenu::Page {
   Page()=default;
@@ -72,14 +43,14 @@ struct InventoryMenu::Page {
 
   Category category = CatAll;
   uint32_t scriptMask = 0;
-  // a mod has categories of its own: the place of the tab, and the text of the search
-  bool             mod  = false;
-  int              tab  = 0;
-  std::string_view text;
+  // a mod has categories of its own: the place of the tab. find: the mod looks for things in all of them
+  bool     mod  = false;
+  int      tab  = 0;
+  bool     find = false;
 
   bool matches(const Item& item) const {
     if(mod)
-      return Scripting::game::inventoryMatches(item,tab,text);
+      return Scripting::game::inventoryMatches(item,tab,find);
     if(category==CatAll)
       return true;
 
@@ -209,9 +180,6 @@ void InventoryMenu::close() {
   renderer.reset(true);
   takeTimer.stop();
   state  = State::Closed;
-  typing = false;
-  search.clear();
-  searchKey.clear();
   Scripting::game::inventoryClosed();
   }
 
@@ -331,15 +299,13 @@ void InventoryMenu::tick(uint64_t /*dt*/) {
     // a mod was started, stopped or set up in another way while the inventory is open
     if(pagePl!=nullptr && (pagePl->mod!=modActive() || (pagePl->mod && pagePl->tab>=tabsCount())))
       applyModCategory(false);
-    auto& host = Scripting::ModHost::inst();
-    if(host.searchAsked) {
-      host.searchAsked = false;
-      if(hasSearch()) {
-        typing = false;
-        setSearch("");
-        } else {
-        typing = modActive();
-        }
+    if(const auto v = Scripting::ModHost::inst().inventoryOptions().findVersion; v!=findSeen) {
+      findSeen     = v;
+      pageLocal[0] = PageLocal();
+      pageLocal[1] = PageLocal();
+      applyModCategory(false);
+      adjustScroll();
+      update();
       }
     if(modActive())
       Scripting::game::inventorySelect(selectedItem());
@@ -448,7 +414,7 @@ void InventoryMenu::keyDownEvent(KeyEvent &e) {
   // A tap of the touch screen is a press that is released at once: it moves one stack of items once. Only a key that is
   // really held (a keyboard, a gamepad) repeats the transfer.
   keyFromTouch = e.code>=0x110000u;
-  if(typing && typeKey(e)) {
+  if(wantsText() && typeKey(e)) {
     update();
     return;
     }
@@ -509,7 +475,7 @@ void InventoryMenu::keyDownEvent(KeyEvent &e) {
 void InventoryMenu::keyRepeatEvent(KeyEvent& e) {
   if(state==State::LockPicking || state==State::Closed)
     return;
-  if(typing) {
+  if(wantsText()) {
     typeKey(e);
     update();
     return;
@@ -1009,12 +975,9 @@ void InventoryMenu::drawLabel(Painter& p, const Item& it, int x, int y, bool sel
   p.setBrush(Color(1.0));
   }
 
-/// the arrows or the bolts of the bow that the player carries
+/// a mod marks it as a thing that is used, as the ones that are worn (inventory.used)
 bool InventoryMenu::isUsedAmmo(const Item& it, const Page& page) const {
-  if(!Scripting::ModHost::inst().hudOptions().usedAmmo || player==nullptr || state==State::Trade || !page.is(&player->inventory()))
-    return false;
-  const auto* bow = player->currentRangedWeapon();
-  return bow!=nullptr && bow->handle().munition>0 && size_t(bow->handle().munition)==it.clsId();
+  return player!=nullptr && state!=State::Trade && page.is(&player->inventory()) && Scripting::game::inventoryUsed(it);
   }
 
 void InventoryMenu::drawGold(Painter &p, Npc &player, int x, int y) {
@@ -1088,6 +1051,7 @@ void InventoryMenu::drawInfo(Painter &p) {
                0,0,tex->w(),tex->h());
     }
 
+  const auto look = lookOf(r,pg);
   auto& fnt = Resources::font(scale);
   auto  desc = r.description();
   int   tw   = fnt.textSize(desc).w;
@@ -1111,10 +1075,8 @@ void InventoryMenu::drawInfo(Painter &p) {
     fnt.drawText(p, x+20,  y+int(i+2)*fnt.pixelSize(), txt);
     if(val!=0)
       fnt.drawText(p,x+dw-tw-20,y+int(i+2)*fnt.pixelSize(),vint);
-    if(const auto d = compareRow(r,wornLike(r),i); d.value!=0) {
-      const auto text = deltaText(d);
-      fnt.tinted(deltaColor(d)).drawText(p,x+dw-tw-20-fnt.textSize(text).w-4,y+int(i+2)*fnt.pixelSize(),text);
-      }
+    if(const auto& m = look.marks[i]; !m.text.empty())
+      fnt.tinted(colorOf(m.color)).drawText(p,x+dw-tw-20-fnt.textSize(m.text).w-4,y+int(i+2)*fnt.pixelSize(),m.text);
     }
 
   const int sz = dh;
@@ -1138,70 +1100,33 @@ void InventoryMenu::drawModSlot(Painter& p, const std::string& image, int x, int
   p.setBrush(Color(1.0));
   }
 
-/// the name of the item under its slot
-void InventoryMenu::drawTip(Painter& p, const Item& it, int x, int y) {
-  const auto& o = Scripting::ModHost::inst().inventoryOptions();
-#ifdef OPENGOTHIC_TOUCH_UI
-  auto fnt = Resources::font(touchTextScale());
-#else
-  auto fnt = Resources::font(Gothic::interfaceScale(this));
-#endif
-  const auto name = it.displayName();
-  fnt.fit(name,slotSize().w*3,slotSize().h);
-  const auto sz   = fnt.textSize(name);
-  const int  pad  = std::max(2,sz.h/4);
-  const int  bw   = sz.w+2*pad, bh = sz.h+2*pad;
-  int        bx   = std::clamp(x+(slotSize().w-bw)/2,0,std::max(0,w()-bw));
-  int        by   = y+slotSize().h;
-  if(by+bh>h())
-    by = y-bh;
-  p.setBrush(Brush(Color(0.f,0.f,0.f,0.72f)));
-  p.drawRect(bx,by,bw,bh);
-  const auto c = o.tipsColor;
-  fnt.tinted(Color(float((c>>16)&0xFF)/255.f,float((c>>8)&0xFF)/255.f,float(c&0xFF)/255.f,1.f)).drawText(p,bx+pad,by+pad+sz.h,name);
+/// what a mod adds to the description of the item (inventory:item)
+Scripting::game::ItemLook InventoryMenu::lookOf(const Item& it, const Page& page) const {
+  if(!modActive() || player==nullptr)
+    return {};
+  return Scripting::game::inventoryItem(it,*player,page.is(&player->inventory()));
   }
 
-/// the columns of text of a mod
-void InventoryMenu::drawPanel(Painter& p, int x, int y, int dw, int dh) {
-  const auto& panel = Scripting::ModHost::inst().inventoryOptions().panel;
-  size_t      rows  = 0;
-  for(auto& c:panel)
-    rows = std::max(rows,c.size());
-  if(rows==0 || dw<=0 || dh<=0)
-    return;
-  p.setBrush(Brush(Color(0.01f,0.015f,0.02f,0.62f)));
-  p.drawRect(x,y,dw,dh);
+bool InventoryMenu::paintByMod(Painter& p, bool front) {
+  if(!modActive())
+    return false;
+  Scripting::game::InventoryPicture pic{p};
+  pic.front = front;
 #ifdef OPENGOTHIC_TOUCH_UI
-  auto base = Resources::font(touchTextScale());
-#else
-  auto base = Resources::font(Gothic::interfaceScale(this));
+  const auto lay = touchLayout();
+  pic.scale    = touchTextScale();
+  pic.info     = Rect(int(lay.info.x),int(lay.info.y),int(lay.info.w),int(lay.use.y-lay.info.y-0.01f*float(h())));
+  pic.selected = selectedItem();
+  if(pic.selected!=nullptr) {
+    const size_t index = pageOth!=nullptr && page==0 ? 0 : 1;
+    const auto&  local = pageLocal[index];
+    const int    row   = int(local.sel/columns()), col = int(local.sel%columns());
+    const float  y0    = lay.list[index].y+float(row)*lay.side-local.scrollPx;
+    if(y0>=lay.list[index].y-lay.side*0.5f && y0<lay.list[index].y+lay.list[index].h-lay.side*0.5f)
+      pic.slot = Rect(int(lay.list[index].x+float(col)*lay.side),int(y0),slotSize().w,slotSize().h);
+    }
 #endif
-  const int pad  = std::max(4,dh/24);
-  const int colW = (dw-pad)/int(panel.size());
-  // as many rows as fit with letters that can still be read
-  const int least = std::max(8,base.pixelSize()*2/3);
-  const int show  = std::min(int(rows),std::max(1,(dh-2*pad)/(least*5/4)));
-  const int rowH  = std::min((dh-2*pad)/show,base.pixelSize()*5/4);
-  for(size_t c=0; c<panel.size(); ++c)
-    for(int i=0; i<show && i<int(panel[c].size()); ++i) {
-      auto&      l   = panel[c][size_t(i)];
-      auto       fnt = base.tinted(Color(float((l.color>>16)&0xFF)/255.f,float((l.color>>8)&0xFF)/255.f,float(l.color&0xFF)/255.f,1.f));
-      if(l.text.empty())
-        continue;
-      fnt.fit(l.text,colW-pad,rowH*4/5);
-      fnt.drawText(p,x+pad+int(c)*colW,y+pad+(i+1)*rowH-rowH/5,l.text);
-      }
-  }
-
-/// The numbers of a weapon are compared with the ones of the weapon that is worn, of the same kind
-const Item* InventoryMenu::wornLike(const Item& it) {
-  if(!modActive() || !Scripting::ModHost::inst().inventoryOptions().compare || player==nullptr)
-    return nullptr;
-  const auto  flag = it.mainFlag();
-  const Item* worn = (flag&ITM_CAT_NF)!=0 ? player->currentMeleeWeapon() : (flag&ITM_CAT_FF)!=0 ? player->currentRangedWeapon() : nullptr;
-  if(worn==nullptr || worn->clsId()==it.clsId())
-    return nullptr;
-  return worn;
+  return Scripting::game::inventoryPaint(pic);
   }
 
 void InventoryMenu::draw(Tempest::Encoder<CommandBuffer>& cmd) {
@@ -1345,21 +1270,12 @@ void InventoryMenu::drawAllTouch(Painter& p, Npc& player, DrawPass pass) {
   if(pass==DrawPass::Back) {
     if(const auto title = tabTitle(); !title.empty() && lay.title.w>0)
       drawTouchHeader(p,title,lay.title);
-    // the columns of a mod take the place of the description, the buttons under it stay
-    if(modActive() && !Scripting::ModHost::inst().inventoryOptions().panel.empty())
-      drawPanel(p,int(lay.info.x),int(lay.info.y),int(lay.info.w),int(lay.use.y-lay.info.y-0.01f*float(h()))); else
+    // a mod may show something in the place of the description, the buttons under it stay
+    if(!paintByMod(p,false))
       drawInfo(p);
     }
-  if(pass==DrawPass::Front && modActive()) {
-    if(Scripting::ModHost::inst().inventoryOptions().tips && hasSelectedItem()) {
-      const size_t index = pageOth!=nullptr && page==0 ? 0 : 1;
-      const auto&  local = pageLocal[index];
-      const int    row   = int(local.sel/columns()), col = int(local.sel%columns());
-      const float  y0    = lay.list[index].y+float(row)*lay.side-local.scrollPx;
-      if(y0>=lay.list[index].y-lay.side*0.5f && y0<lay.list[index].y+lay.list[index].h-lay.side*0.5f)
-        drawTip(p,*activePage().get(local.sel),int(lay.list[index].x+float(col)*lay.side),int(y0));
-      }
-    }
+  if(pass==DrawPass::Front)
+    paintByMod(p,true);
   }
 
 void InventoryMenu::drawTouchHeader(Painter& p, std::string_view title, const Mobile::Rect& r) {
@@ -1423,8 +1339,8 @@ void InventoryMenu::drawInfoTouch(Painter& p) {
   // The panel is as wide as the space between the two lists: on a screen of another proportion (a tablet, a phone with
   // a big font) the text of the item did not fit and ran over the lists. The scale goes down in steps (the fonts are
   // cached by the scale, so there are only a few of them) until the widest line fits.
-  const Item* worn      = wornLike(item);
-  float       textScale = touchTextScale();
+  const auto look      = lookOf(item,pg);
+  float      textScale = touchTextScale();
   {
     const int avail = std::max(1,dw-2*in);
     for(int n=0; n<12; ++n) {
@@ -1443,8 +1359,7 @@ void InventoryMenu::drawInfoTouch(Painter& p) {
           string_frm vint(val);
           need += f.textSize(vint).w+in;
           }
-        if(const auto d = compareRow(item,worn,i); d.value!=0)
-          need += f.textSize(deltaText(d)).w;
+        need += f.textSize(look.marks[i].text).w;
         fits = need<=avail;
         }
       if(mobileTabs().size.active && fits) {
@@ -1453,7 +1368,7 @@ void InventoryMenu::drawInfoTouch(Painter& p) {
         for(size_t i=0; i<Item::MAX_UI_ROWS; ++i)
           lines += item.uiText(i).empty() ? 0 : 1;
         const int pix = f.pixelSize();
-        fits = int(H*0.05f)+t.pixelSize()*(worn!=nullptr ? 2 : 1)+lines*(pix+pix/3)<=int(lay.use.y-H*0.038f)-y;
+        fits = int(H*0.05f)+t.pixelSize()*(look.note.empty() ? 1 : 2)+lines*(pix+pix/3)<=int(lay.use.y-H*0.038f)-y;
         }
       if(fits)
         break;
@@ -1468,10 +1383,9 @@ void InventoryMenu::drawInfoTouch(Painter& p) {
   auto& title = Resources::font(textScale*1.05f);
   title.drawText(p,x+(dw-title.textSize(desc).w)/2,y+int(H*0.05f)+title.pixelSize()/2,desc);
 
-  if(worn!=nullptr) {
-    // what the numbers in the brackets are compared with
-    const auto text = Scripting::ModHost::inst().inventoryOptions().compareText+std::string(worn->displayName());
-    auto       f    = Resources::font(textScale*0.9f).tinted(Color(0.72f,0.70f,0.64f,1.f));
+  if(!look.note.empty()) {
+    const auto& text = look.note;
+    auto        f    = Resources::font(textScale*0.9f).tinted(Color(0.72f,0.70f,0.64f,1.f));
     f.fit(text,dw-2*in,f.pixelSize());
     f.drawText(p,x+(dw-f.textSize(text).w)/2,y+int(H*0.05f)+title.pixelSize()/2+f.pixelSize()*5/4,text);
     }
@@ -1499,10 +1413,9 @@ void InventoryMenu::drawInfoTouch(Painter& p) {
 
     fnt.drawText(p,x+in,ry,txt);
     int right = x+dw-in;
-    if(const auto d = compareRow(item,worn,i); d.value!=0) {
-      const auto text = deltaText(d);
-      right -= fnt.textSize(text).w;
-      fnt.tinted(deltaColor(d)).drawText(p,right,ry,text);
+    if(const auto& m = look.marks[i]; !m.text.empty()) {
+      right -= fnt.textSize(m.text).w;
+      fnt.tinted(colorOf(m.color)).drawText(p,right,ry,m.text);
       }
     if(val!=0) {
       string_frm vint(val);
@@ -1512,7 +1425,7 @@ void InventoryMenu::drawInfoTouch(Painter& p) {
     }
 
   // The model fills the space between the title and the properties
-  const int top = y+title.pixelSize()*(worn!=nullptr ? 3 : 2);
+  const int top = y+title.pixelSize()*(look.note.empty() ? 2 : 3);
   const bool large = Scripting::ModHost::inst().hudOptions().largeItem;
   const int sz  = large ? std::min(propsTop-top,dw) : std::min({propsTop-top,int(float(lay.info.h)*0.55f),dw/2});
   if(sz>int(H*0.05f))
@@ -1676,23 +1589,16 @@ int InventoryMenu::tabsCount() const {
 int InventoryMenu::tabIndex() const {
   if(!modActive())
     return category();
-  if(!search.empty())
-    return -1;                                             // the search looks through all of them
+  if(Scripting::ModHost::inst().inventoryOptions().finding)
+    return -1;                                             // the mod looks through all of them
   return modCategory[pageOth!=nullptr && page==0 ? 0 : 1];
   }
 
-/// The name of the category, the text of the search, or what a mod wants to say
+/// The name of the category, or what a mod wants to say
 std::string_view InventoryMenu::tabTitle() const {
   if(!modActive() || state==State::Closed || state==State::LockPicking)
     return "";
   const auto& o = Scripting::ModHost::inst().inventoryOptions();
-  static std::string text;
-  if(typing || !search.empty()) {
-    text = search.empty() ? o.searchText : search;
-    if(typing && !search.empty())
-      text += "_";
-    return text;
-    }
   if(!o.message.empty())
     return o.message;
   const int t = tabIndex();
@@ -1720,7 +1626,7 @@ void InventoryMenu::applyModCategory(bool reset) {
     if(pages[i]!=nullptr) {
       pages[i]->mod  = on;
       pages[i]->tab  = modCategory[i];
-      pages[i]->text = searchKey;
+      pages[i]->find = o.finding;
       }
   filled.clear();
   }
@@ -1740,9 +1646,6 @@ void InventoryMenu::selectTab(int index) {
     }
   takeTimer.stop();
   takeCount = 0;
-  typing    = false;
-  search.clear();
-  searchKey.clear();
   const int now = pageOth!=nullptr && page==0 ? 0 : 1;
   for(int i=0; i<2; ++i)
     if(i==now || pageOth==nullptr || Scripting::ModHost::inst().inventoryOptions().sync) {
@@ -1778,7 +1681,7 @@ bool InventoryMenu::tabHasItems(int index) {
     size_t      missing = filled.size();
     for(auto it = pg.iterator(); it.isValid() && missing>0; ++it)
       for(size_t i=0; i<filled.size(); ++i)
-        if(!filled[i] && Scripting::game::inventoryMatches(*it,int(i),"")) {
+        if(!filled[i] && Scripting::game::inventoryMatches(*it,int(i),false)) {
           filled[i] = true;
           --missing;
           }
@@ -1795,37 +1698,19 @@ void InventoryMenu::pressExtra(int index) {
   update();
   }
 
-void InventoryMenu::setSearch(std::string text) {
-  search       = std::move(text);
-  searchKey    = Scripting::game::searchKey(search);
-  pageLocal[0] = PageLocal();
-  pageLocal[1] = PageLocal();
-  applyModCategory(false);
-  adjustScroll();
-  update();
+/// A mod asks for the keys (inventory.typing)
+bool InventoryMenu::wantsText() const {
+  return modActive() && Scripting::ModHost::inst().inventoryOptions().typing && state!=State::Closed && state!=State::LockPicking;
   }
 
-/// A key while the player types a name; false: the key is for the inventory
-bool InventoryMenu::typeKey(KeyEvent& e) {
-  if(e.key==KeyEvent::K_ESCAPE) {
-    typing = false;
-    setSearch("");
-    return true;
-    }
-  if(e.key==KeyEvent::K_Return) {
-    typing = false;                                        // the items that were found stay
-    return true;
-    }
-  if(e.key==KeyEvent::K_Back) {
-    if(!search.empty())
-      setSearch(search.substr(0,search.size()-1));
-    return true;
-    }
-  if(e.code<' ' || e.code>=0x110000u)
-    return e.code<0x110000u;                               // the arrows of the touch screen still move
-  if(search.size()<32) {
-    std::string ch;                                        // UTF-8 of one letter
-    const uint32_t c = e.code;
+/// A key while the mod wants the keys; false: the key is for the inventory
+bool InventoryMenu::typeKey(const KeyEvent& e) {
+  const char* name = e.key==KeyEvent::K_ESCAPE ? "Escape" : e.key==KeyEvent::K_Return ? "Return" : e.key==KeyEvent::K_Back ? "Back" : "";
+  const uint32_t c = e.code;
+  std::string    ch;                                       // UTF-8 of one letter
+  if(name[0]=='\0') {
+    if(c<' ' || c>=0x110000u)
+      return c<0x110000u;                                  // the arrows of the touch screen still move
     if(c<0x80)
       ch = char(c);
     else if(c<0x800) {
@@ -1834,8 +1719,8 @@ bool InventoryMenu::typeKey(KeyEvent& e) {
       }
     else
       return true;
-    setSearch(search+Scripting::utf8ToGame(ch));
     }
+  Scripting::game::inventoryKey(name,ch);
   return true;
   }
 

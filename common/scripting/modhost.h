@@ -299,7 +299,6 @@ class ModHost final {
     float  speedNow     = 1.f;
     bool   speedToggled = false;
     bool   quickLoadAsked = false;   // savegame.quickLoad(), after the frame of the mods
-    bool   searchAsked    = false;   // inventory.search()
     /// Gives `visualSink` the words of the visuals that the running mods want hidden (world.setHiddenVisuals). Nothing
     /// is hidden without such a mod.
     void   refreshVisualFilter();

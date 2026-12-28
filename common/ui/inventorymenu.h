@@ -7,6 +7,7 @@
 
 #include "graphics/inventoryrenderer.h"
 #include "game/inventory.h"
+#include "scripting/gameapi.h"
 #ifdef OPENGOTHIC_TOUCH_UI
 #include "ui/mobilecontrolsmodel.h"
 #endif
@@ -86,7 +87,7 @@ class InventoryMenu : public Tempest::Widget {
     bool  tabHasItems(int index);
     void  pressExtra(int index);
     /// The player types a part of a name
-    bool  wantsText() const { return typing; }
+    bool  wantsText() const;
     bool  hasSelectedItem();
     const Item* selectedItem();
     bool  canAssignHotbar();
@@ -119,7 +120,6 @@ class InventoryMenu : public Tempest::Widget {
     void  tick(uint64_t dt);
     void  draw(Tempest::Encoder<Tempest::CommandBuffer>& cmd);
     void  paintNumOverlay(Tempest::PaintEvent& e);
-    bool  hasSearch() const { return !search.empty() || typing; }
 
     void  keyDownEvent  (Tempest::KeyEvent&   e) override;
     void  keyRepeatEvent(Tempest::KeyEvent&   e) override;
@@ -159,8 +159,7 @@ class InventoryMenu : public Tempest::Widget {
     std::unique_ptr<Page>     pageOth, pagePl;
     std::weak_ptr<zenkit::IItem> infoItem;
     int                       modCategory[2] = {-1,-1};   // of the other list and of the player's one, by the place of the tab
-    std::string               search, searchKey;          // what the player has typed (the code page of the game), and as it is compared
-    bool                      typing = false;
+    uint32_t                  findSeen = 0;               // InventoryOptions::findVersion that the lists show
     std::vector<bool>         filled;                     // tabHasItems
     uint64_t                  filledAt = 0;
     PageLocal                 pageLocal[2];
@@ -225,14 +224,12 @@ class InventoryMenu : public Tempest::Widget {
     void          adjustScroll();
     void          syncScriptCategory(bool reset);
     void          applyModCategory(bool reset);
-    void          setSearch(std::string text);
-    bool          typeKey(Tempest::KeyEvent& e);
+    bool          typeKey(const Tempest::KeyEvent& e);
     std::string_view tabTitle() const;
-    /// the weapon that is worn, for the comparison with this one; nullptr: nothing to compare
-    const Item*   wornLike(const Item& it);
     void          drawModSlot(Tempest::Painter& p, const std::string& image, int x, int y);
-    void          drawTip(Tempest::Painter& p, const Item& it, int x, int y);
-    void          drawPanel(Tempest::Painter& p, int x, int y, int w, int h);
+    /// what a mod draws in the inventory (inventory:paint); true: the description of the item is not drawn
+    bool          paintByMod(Tempest::Painter& p, bool front);
+    Scripting::game::ItemLook lookOf(const Item& it, const Page& page) const;
     void          updateItemInfo(const Item& item);
     void          drawAll   (Tempest::Painter& p, Npc& player, DrawPass pass);
     void          drawItems (Tempest::Painter& p, DrawPass pass, const Page &inv, const PageLocal &sel, int x, int y, int wcount, int hcount);

@@ -10,28 +10,22 @@ const BARS = { health: [0, "BAR_HEALTH.TGA", "HP"], mana: [1, "BAR_MANA.TGA", "M
 const FOOD = 32, POTION = 128;                              // ITEM_KAT_*
 const TOUCH_TEXT = 1.3;                                     // the numbers of the touch interface are bigger than the names
 
-/// `symbol(name)` of the scripts: {value, text} or null. `aiming()`: the hero aims with the camera now
-function createBars({ screen, symbol = () => null, aiming = () => false }) {
-    const options = { active: false, barValues: OFF, barNames: ["", "", ""], focusBar: false, focusValues: -1, recovery: false };
-    const aim = { freeAim: false, aimImage: "", aimSize: 1 };
-    const texts = new Map();
-    let width = 1, height = 1;
-
-    const take = (to, from) => { for (const k of Object.keys(to)) if (from[k] !== undefined) to[k] = from[k]; };
-    const look = () => { const s = screen.size(); width = Math.max(1, s.width); height = Math.max(1, s.height); };
-
-    // --- the game gives and takes 0..8192 of the screen, here everything is in pixels
-    const pixels = r => ({ x: Math.round(r.x * width / ALL), y: Math.round(r.y * height / ALL), w: Math.round(r.width * width / ALL), h: Math.round(r.height * height / ALL) });
+/// The game gives and takes 0..8192 of the screen, the drawing is counted in pixels
+function createWriter(screen) {
+    const view = { width: 1, height: 1 };
+    const look = () => { const s = screen.size(); view.width = Math.max(1, s.width); view.height = Math.max(1, s.height); };
+    const pixels = r => ({ x: Math.round(r.x * view.width / ALL), y: Math.round(r.y * view.height / ALL), w: Math.round(r.width * view.width / ALL), h: Math.round(r.height * view.height / ALL) });
     // a bit more: the game cuts the fraction off
-    const place = (x, y) => ({ x: (x + 0.01) * ALL / width, y: (y + 0.01) * ALL / height });
-    const area = (x, y, w, h) => ({ ...place(x, y), width: (w + 0.01) * ALL / width, height: (h + 0.01) * ALL / height });
-    const sizeOf = (text, scale) => { const s = screen.textSize(text, FONT, scale); return { w: Math.round(s.width * width / ALL), h: Math.round(s.height * height / ALL) }; };
+    const place = (x, y) => ({ x: (x + 0.01) * ALL / view.width, y: (y + 0.01) * ALL / view.height });
+    const area = (x, y, w, h) => ({ ...place(x, y), width: (w + 0.01) * ALL / view.width, height: (h + 0.01) * ALL / view.height });
+    const sizeOf = (text, scale) => { const s = screen.textSize(text, FONT, scale); return { w: Math.round(s.width * view.width / ALL), h: Math.round(s.height * view.height / ALL) }; };
     const clamp = (v, from, to) => Math.max(from, Math.min(to, v));
 
-    /// the text with its shadow, `y` is the line under the letters
-    function write(out, text, x, y, scale) {
+    /// the text with its shadow (null: without one), `y` is the line under the letters
+    function write(out, text, x, y, scale, color = WHITE, shadow = SHADOW) {
         const top = y - sizeOf(text, scale).h;
-        out.push({ text, font: FONT, scale, color: SHADOW, ...place(x + 1, top + 1) }, { text, font: FONT, scale, color: WHITE, ...place(x, top) });
+        if (shadow !== null) out.push({ text, font: FONT, scale, color: shadow, ...place(x + 1, top + 1) });
+        out.push({ text, font: FONT, scale, color, ...place(x, top) });
     }
 
     /// the scale of a text that has to fit
@@ -39,6 +33,16 @@ function createBars({ screen, symbol = () => null, aiming = () => false }) {
         const s = sizeOf(text, scale);
         return scale * Math.min(1, w / Math.max(1, s.w), h / Math.max(1, s.h));
     }
+    return { look, pixels, area, sizeOf, write, fit, clamp, view };
+}
+
+/// `symbol(name)` of the scripts: {value, text} or null. `aiming()`: the hero aims with the camera now
+function createBars({ screen, symbol = () => null, aiming = () => false }) {
+    const options = { active: false, barValues: OFF, barNames: ["", "", ""], focusBar: false, focusValues: -1, recovery: false };
+    const aim = { freeAim: false, aimImage: "", aimSize: 1 };
+    const texts = new Map();
+    const { look, pixels, area, sizeOf, write, fit, clamp, view } = screen === null ? {} : createWriter(screen);
+    const take = (to, from) => { for (const k of Object.keys(to)) if (from[k] !== undefined) to[k] = from[k]; };
 
     const valueOf = b => { const name = options.barNames[BARS[b.id][0]]; return `${name ? `${name}: ` : ""}${b.value}/${b.max}`; };
 
@@ -47,10 +51,10 @@ function createBars({ screen, symbol = () => null, aiming = () => false }) {
         const scale = mode === INSIDE ? fit(text, Math.floor(r.w * 9 / 10), Math.max(1, Math.floor(r.h * 3 / 4)), normal) : normal;
         const s = sizeOf(text, scale);
         let x = r.x + Math.floor((r.w - s.w) / 2), y = r.y + Math.floor((r.h + s.h) / 2);
-        if (mode === BESIDE && r.x + r.w < width * 3 / 8) x = r.x + r.w + Math.floor(s.h / 2);
-        else if (mode === BESIDE && r.x > width * 5 / 8) x = r.x - s.w - Math.floor(s.h / 2);
-        else if (mode !== INSIDE) y = r.y + r.h / 2 > height / 2 ? r.y - Math.floor(s.h / 4) : r.y + r.h + Math.floor(s.h * 5 / 4);
-        write(out, text, clamp(x, 0, Math.max(0, width - s.w)), y, scale);
+        if (mode === BESIDE && r.x + r.w < view.width * 3 / 8) x = r.x + r.w + Math.floor(s.h / 2);
+        else if (mode === BESIDE && r.x > view.width * 5 / 8) x = r.x - s.w - Math.floor(s.h / 2);
+        else if (mode !== INSIDE) y = r.y + r.h / 2 > view.height / 2 ? r.y - Math.floor(s.h / 4) : r.y + r.h + Math.floor(s.h * 5 / 4);
+        write(out, text, clamp(x, 0, Math.max(0, view.width - s.w)), y, scale);
     }
 
     // --- the bars of the hero
@@ -79,7 +83,7 @@ function createBars({ screen, symbol = () => null, aiming = () => false }) {
     function overHotbar(e, rects) {
         const [left, right] = rects, said = e.bars.map(valueOf);
         let scale = e.textScale * TOUCH_TEXT;
-        said.forEach((t, i) => { scale = fit(t, rects[i].w, height, scale); });
+        said.forEach((t, i) => { scale = fit(t, rects[i].w, view.height, scale); });
         const sizes = said.map(t => sizeOf(t, scale)), room = Math.floor((right.x - left.x - left.w) / 2) - 4;
         if (options.barValues === BESIDE && e.freeGap && sizes.every(s => s.w <= room)) {
             const y = left.y + left.h - Math.floor((left.h - sizes[0].h) / 2);
@@ -93,7 +97,7 @@ function createBars({ screen, symbol = () => null, aiming = () => false }) {
     function inBag(e, rects) {
         const said = e.bars.map(valueOf), row = rects[1].y - rects[0].y;
         let scale = e.textScale * TOUCH_TEXT;
-        for (const t of said) scale = fit(t, width - rects[0].w - 18, row, scale);
+        for (const t of said) scale = fit(t, view.width - rects[0].w - 18, row, scale);
         const h = sizeOf(said[0], scale).h;
         said.forEach((t, i) => write(e.items, t, rects[i].x + rects[i].w + 8, rects[i].y + Math.floor((rects[i].h + h) / 2), scale));
     }
@@ -143,11 +147,11 @@ function createBars({ screen, symbol = () => null, aiming = () => false }) {
         const icons = e.barIcons || [], gap = Math.floor(line / 3);
         const wide = i => (i.image ? line : 0) + (i.text ? Math.floor(line / 8) + sizeOf(i.text, scale).w : 0);
         if (icons.length === 1) {
-            const w = wide(icons[0]), x = r.x + r.w + gap + w <= width ? r.x + r.w + gap : r.x - gap - w;
+            const w = wide(icons[0]), x = r.x + r.w + gap + w <= view.width ? r.x + r.w + gap : r.x - gap - w;
             icon(out, icons[0], x, r.y + Math.floor((r.h - line) / 2), line, scale);
         } else if (icons.length > 1) {
             const total = icons.reduce((sum, i) => sum + wide(i) + gap, -gap);
-            let x = clamp(r.x + Math.floor((r.w - total) / 2), 0, Math.max(0, width - total));
+            let x = clamp(r.x + Math.floor((r.w - total) / 2), 0, Math.max(0, view.width - total));
             for (const i of icons) x += Math.max(icon(out, i, x, overName ? edge - line : edge, line, scale), 1) + gap;
         }
     }
@@ -162,18 +166,18 @@ function createBars({ screen, symbol = () => null, aiming = () => false }) {
             // the bar stands over the name, there has to be a place for it and for what is over it
             const r = pixels(e.bar), row = Math.floor(h * 5 / 4), icons = (e.barIcons || []).length;
             const over = r.h + Math.floor(h / 3) + h + (icons > 1 ? row : 0) + (values !== OFF ? row : 0);
-            at.y = clamp(at.y, over, Math.max(over, height));
-            r.x = clamp(at.x - Math.floor(r.w / 2), 0, Math.max(0, width - r.w));
+            at.y = clamp(at.y, over, Math.max(over, view.height));
+            r.x = clamp(at.x - Math.floor(r.w / 2), 0, Math.max(0, view.width - r.w));
             r.y = at.y - h - Math.floor(h / 3) - r.h;
-            e.at.y = at.y * ALL / height;
-            e.bar.x = r.x * ALL / width;
-            e.bar.y = r.y * ALL / height;
+            e.at.y = at.y * ALL / view.height;
+            e.bar.x = r.x * ALL / view.width;
+            e.bar.y = r.y * ALL / view.height;
             atBar(e, r, true);
         } else if (e.bar !== null) atBar(e, pixels(e.bar), false);
 
         if (!e.nameIcons || e.nameIcons.length === 0) return;
         const name = e.name || (e.npc ? e.npc.name : ""), size = Math.floor(h * 3 / 4), w = sizeOf(name, e.textScale).w;
-        const y = Math.min(height, Math.max(h, at.y)) - Math.floor(h / 2) - Math.floor(size / 2);
+        const y = Math.min(view.height, Math.max(h, at.y)) - Math.floor(h / 2) - Math.floor(size / 2);
         let x = at.x - Math.floor(w / 2) + w;
         for (const i of e.nameIcons) { x += Math.floor(h / 6); x += icon(e.items, i, x, y, size, e.textScale); }
     }
@@ -182,9 +186,9 @@ function createBars({ screen, symbol = () => null, aiming = () => false }) {
     function cross() {
         if (!aim.freeAim || !aiming()) return [];
         look();
-        const size = Math.max(8, Math.floor(Math.min(width, height) / 20 * (aim.aimImage === "" ? 1 : aim.aimSize)));
-        if (aim.aimImage !== "") return [{ image: aim.aimImage, ...area(Math.floor((width - size) / 2), Math.floor((height - size) / 2), size, size) }];
-        const thin = Math.max(2, Math.floor(size / 10)), long = Math.floor(size * 2 / 3), x = Math.floor(width / 2), y = Math.floor(height / 2);
+        const size = Math.max(8, Math.floor(Math.min(view.width, view.height) / 20 * (aim.aimImage === "" ? 1 : aim.aimSize)));
+        if (aim.aimImage !== "") return [{ image: aim.aimImage, ...area(Math.floor((view.width - size) / 2), Math.floor((view.height - size) / 2), size, size) }];
+        const thin = Math.max(2, Math.floor(size / 10)), long = Math.floor(size * 2 / 3), x = Math.floor(view.width / 2), y = Math.floor(view.height / 2);
         const from = Math.floor(size / 3), half = Math.floor(thin / 2);
         return [{ fill: true, color: 0xCCFFFFFF, ...area(x - from, y - half, long, thin) }, { fill: true, color: 0xCCFFFFFF, ...area(x - half, y - from, thin, long) }];
     }
@@ -199,3 +203,4 @@ function createBars({ screen, symbol = () => null, aiming = () => false }) {
 }
 
 exports.createBars = createBars;
+exports.createWriter = createWriter;

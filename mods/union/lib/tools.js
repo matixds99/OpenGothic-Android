@@ -126,7 +126,7 @@ function speedText(speed) {
 }
 
 /// `value(section, key)` is a setting or null, `seen(id, normal)` keeps what is taken without one.
-/// `game` are the objects of the game: {hud, savegame, screen, world, player, npcs, effects, touch}
+/// `game` are the objects of the game: {hud, savegame, screen, world, player, npcs, effects, touch, inventory}
 function createTools({ game, gothic, value, seen, language }) {
     const isGothic2 = gothic === "G2";
     for (const [k, v] of Object.entries(DEFAULTS)) seen(`${SECTION.toUpperCase()}.${k}`, v);
@@ -358,10 +358,20 @@ function createTools({ game, gothic, value, seen, language }) {
         }
     }
 
+    // --- the ammunition of the weapon that the hero wears is marked in his bag
+    let marked = "", ammoAt = 0;
+    function markAmmo(hero) {
+        if (!game.inventory || typeof game.inventory.used !== "function" || clock < ammoAt) return;
+        ammoAt = clock + 100;
+        const ammo = on("ActivateUsedMunition") && hero.valid ? hero.ammo : null, now = ammo ? ammo.instance : "";
+        if (now !== marked) { marked = now; game.inventory.used(now === "" ? [] : [now]); }
+    }
+
     /// a frame of the game: what is to draw on the screen
     function tick(dt) {
         const hero = game.player;
         clock += dt;
+        markAmmo(hero);
         if (!hero.valid) { popups = []; step = null; return []; }
         const size = game.screen.size(), paused = game.world.isPaused();
         if (!paused && !hero.dead) trample(hero, dt);

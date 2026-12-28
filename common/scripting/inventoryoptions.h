@@ -32,11 +32,6 @@ struct InventoryOptions {
     std::string id, image, selected;      // the textures of the button, `selected` while it is on
     bool        on = false;
     };
-  struct Line {
-    std::string text;                     // in the code page of the game
-    uint32_t    color = 0xFFFFFF;
-    };
-
   /// a picture in the slot of an item (inventory.icons), also without categories of the mod
   struct Icon {
     std::string                     image;
@@ -55,17 +50,17 @@ struct InventoryOptions {
   bool                     side    = false;   // the tabs are at the side of the list, else under it
   bool                     sync    = true;    // both lists of a trade show the same category
   bool                     cycle   = true;    // after the last category comes the first one
-  bool                     compare = false;   // the numbers of a weapon next to the ones of the weapon that is worn
-  bool                     tips    = false;   // the name of the selected item at its slot
-  uint32_t                 tipsColor = 0xE68A00;
   std::string              slot, slotSelected, slotEquipped, slotEquippedSelected;   // textures of the slots
-  std::string              newText, compareText, searchText;                         // in the code page of the game
+  std::string              newText;                                                  // in the code page of the game
 
   /// categories with a list of their own: the instances (upper case) by the id of the category
   std::unordered_map<std::string,std::unordered_set<std::string>> lists;
   std::unordered_set<std::string>                                 marks;      // the items with newText
   std::string                                                     message;    // instead of the name of the category
-  std::vector<std::vector<Line>>                                  panel;      // columns of text under the item
+  std::unordered_set<std::string>                                 used;       // marked as the things that are worn (upper case), also without categories
+  bool                                                            typing  = false;   // the keys are for the mod (inventory:key)
+  bool                                                            finding = false;   // all the lists show what the mod finds (inventory:find)
+  uint32_t                                                        findVersion = 0;   // another one: it looks for something else
 
   static constexpr size_t  MaxCategories = 24;
   static constexpr size_t  MaxButtons    = 4;

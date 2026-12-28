@@ -682,7 +682,7 @@ const HudOptions& ModHost::hudOptions() const {
 const InventoryOptions& ModHost::inventoryOptions() const {
   static const InventoryOptions vanilla;
   for(const auto& m:list) {
-    if(m->isRunning() && (m->inventory.active || !m->inventory.icons.empty()))
+    if(m->isRunning() && (m->inventory.active || !m->inventory.icons.empty() || !m->inventory.used.empty()))
       return m->inventory;
     }
   return vanilla;
