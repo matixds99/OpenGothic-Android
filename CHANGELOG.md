@@ -5,6 +5,13 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.135: przycisk SnC otwiera okno
+
+**Wystarczy zip.** Sprawdzone testami i z prawdziwym `UNION_ABI.DLL`, na telefonie jeszcze nie.
+
+- **Przycisk SnC pokazywał „Nie znam się na otwieraniu zamków!” zamiast okna.** Klawisz przycisku trafiał też do skryptu, który otwiera zamki, a ten go zużywał. Teraz dostaje go tylko okno SnC.
+- Log mówi, czy okno się otworzyło, a jeśli nie, które klawisze w `Gothic.ini` mają ten sam skrót.
+
 ### 0.9.134: wybory z menu nowej gry i menu pomocy
 
 **Wystarczy zip.** Sprawdzone testami i z prawdziwym `UNION_ABI.DLL`, na telefonie jeszcze nie.

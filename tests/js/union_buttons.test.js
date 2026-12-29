@@ -231,6 +231,18 @@ test("the combo: one press is a short step to the left (25 ms) and the blow afte
     }
 });
 
+test("the window of SnC: the scripts do not get its key, the one that opens locks took it away", () => {
+    const g = game(), quiet = [], bound = [["KEY_SHOW_SNC", "LSHIFT + Z"], ["KEY_BREAKCHEST_DEX", "LSHIFT + Z"], ["KEY_BREAKCHEST_STR", "Y"], ["KEY_X", ""]];
+    const h = createHotkeys({ ...g.options, quiet: keys => { quiet.push(keys); }, bound: () => bound });
+    h.press("snc");
+    assert.deepEqual([quiet, g.pressed], [[combinationOf("LSHIFT + Z")], []]);
+    h.tick(400, true); h.tick(400, true);
+    assert.ok(g.log.some(t => t.endsWith("has not opened; the same key: KEY_BREAKCHEST_DEX")), g.log.join("\n"));
+    h.press("snc"); h.tick(16, false); h.tick(400, true); h.tick(400, true);
+    assert.equal(g.log.filter(t => t.includes("has not opened")).length, 1);
+    assert.ok(g.log.some(t => t.endsWith("the window of SnC is open")));
+});
+
 test("the button of SnC: only in the way of the game where the hero grows from the damage, it presses the key of the plugin", () => {
     const g = game();
     for (const mode of [undefined, 0]) {

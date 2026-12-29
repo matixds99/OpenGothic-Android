@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.134** (29.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.135** (29.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,6 +514,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 29.12.2026 | 0.9.135 (zip) | Przycisk SnC (`KEY_SHOW_SNC`) nie idzie już przez `HandleEvent` skryptów (`quiet` w `lib/hotkeys.js`): `RX_KeyPressed` skryptu zamków zużywał klawisz, zanim zobaczyła go pętla wtyczki | na telefonie: okno SnC; dlaczego oba klawisze się zeszły, powie log (`[button]`) |
 | 29.12.2026 | 0.9.134 (zip) | `Game_Init` wtyczki idzie u nas po menu nowej gry i zapisywał domyślne na wybory gracza: `starting()` w `lib/options.js` zostawia wtedy to, co jest już w pliku (tylko nowa gra, przy wczytaniu jak dotąd); okno pomocy (`KEY_SHOW_HELP`) palcem: `lib/helpwindow.js`, napis w rogu i pozycja w ustawieniach moda | na telefonie: nowa gra z SnC (przycisk SnC po rozmowie z Xardasem), okno pomocy |
 | 29.12.2026 | 0.9.133 (zip) | SnC sprawdzone w trzech odmianach (okno, stare, pełne): `takeChances` w `lib/objects.js` oddaje grze `oCNpc::hitChance`, które wtyczka zmienia wprost w pamięci (`UNION_HIT_CHANCE` w `lib/scriptcalls.js`); w oknie SnC palec przytrzymany na plusie to `LSHIFT`/`LCTRL` + klik (`amounts` w `lib/pointer.js`) | na telefonie: umiejętności broni w statystykach po ciosach i po wczytaniu, +10 i +50 |
 | 29.12.2026 | 0.9.132 (zip) | hak `BowMode` wtyczki liczy po strzale gry (`ownWork` w `lib/hooks.js`): koszt strzału, naciąg cięciwy, kolor celownika; `GetBodyState` zna stany gry; `GetEquippedMeleeWeapon` i `GetEquippedRangedWeapon` oddają broń na plecach (waga); klatka wtyczek najdalej co 50 ms | testy i prawdziwa `UNION_ABI.DLL`, na telefonie jeszcze nie |

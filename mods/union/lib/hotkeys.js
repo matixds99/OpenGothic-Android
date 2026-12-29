@@ -50,10 +50,12 @@ const SUMMONS = [["attack", "KEY_ATTACK_SUMMONS"], ["mode", "KEY_SUMMON_CHANGEMO
 
 /// `setting(key)`: the text of a key that the player has set in [KEYS] of Gothic.ini, undefined without it. `press([keys])`: the plugins get them pressed, true:
 /// one of them has asked for it at once. `call(name, ...)`, `has(name)`: a function of the scripts; `variable(name)`: a number of them or null.
-/// `hold(control, on)`: holds a control of the game down (input.hold), null: an older app cannot. `attack(creature, target)`: the creature begins to fight. `wanted(name)`: the player has not turned the button off
-function createHotkeys({ setting, press, call, has, variable, hero, around, focus, attack, screen, language, say, hold = null, phone = false, wanted = () => true, log = () => { } }) {
+/// `hold(control, on)`: holds a control of the game down (input.hold), null: an older app cannot. `attack(creature, target)`: the creature begins to fight. `wanted(name)`: the player has not turned the button off.
+/// `quiet([keys])`: as `press`, but the scripts do not get the key (HandleEvent): a script that asks for a key takes it away from the loop of the plugin.
+/// `bound()`: [name, text] of the keys that the plugins have asked for
+function createHotkeys({ setting, press, quiet = press, bound = () => [], call, has, variable, hero, around, focus, attack, screen, language, say, hold = null, phone = false, wanted = () => true, log = () => { } }) {
     const t = key => (TEXTS[language()] || TEXTS.en)[key];
-    let list = [], since = Infinity, panel = null, shape = null, told = 0, clock = 0, callAt = 0, later = [], combo = null;
+    let list = [], since = Infinity, panel = null, shape = null, told = 0, clock = 0, callAt = 0, later = [], combo = null, window = false;
 
     const textOf = name => { const own = setting(name); return own === undefined || own === null ? NORMAL[name] : own; };
     const keysOf = name => combinationOf(textOf(name), phone);
@@ -145,6 +147,21 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
     /// The commands work on the list of creatures that the plugin keeps itself, and not every creature of this engine gets into it (a savegame):
     /// what has not happened after a moment is done here
     const check = fn => later.push({ at: clock + PATIENCE, fn });
+    /// The window of SnC: the loop of the plugin looks for its key, the scripts have nothing to do with it. They got it too, and the one that opens
+    /// locks took it: "Nie znam się na otwieraniu zamków!" and no window
+    function grow() {
+        const name = "KEY_SHOW_SNC", keys = keysOf(name);
+        if (keys === null) return;
+        quiet(keys);
+        window = true;
+        note(`${name} (${textOf(name)}): for the loop of the plugin`);
+        check(() => {
+            if (!window) return;
+            window = false;
+            const same = bound().filter(([other, text]) => other !== name && String(combinationOf(text, phone)) === String(keys)).map(([other]) => other);
+            note(`the window of SnC has not opened; the same key: ${same.join(", ") || "none"}`);
+        });
+    }
     const COMMANDS = {
         attack(key) {
             const target = focus();
@@ -236,7 +253,7 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
     return {
         /// `free`: a world is there and no window of a plugin has the screen
         tick(dt, free) {
-            if (!free) { endCombo(); list = []; panel = null; since = Infinity; return []; }
+            if (!free) { if (window) { window = false; note("the window of SnC is open"); } endCombo(); list = []; panel = null; since = Infinity; return []; }
             clock += dt;
             runCombo(dt);
             const due = later.filter(x => x.at <= clock);
@@ -258,14 +275,14 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
         },
         press(id) {
             if (id === "sprint") sprint();
-            else if (id === "snc") send("KEY_SHOW_SNC");
+            else if (id === "snc") grow();
             else if (id === "combo") { if (combo !== null) combo.again = true; else if (hold !== null && armed(hero())) startCombo(); }
             else if (id === "ammo" || id === "summons") { panel = panel !== null && panel.id === id ? null : { id, down: -1 }; shape = null; }
             since = Infinity;
         },
         isOpen: () => panel !== null,
         /// another world, another game
-        newGame() { endCombo(); list = []; panel = null; later = []; callAt = 0; since = Infinity; },
+        newGame() { endCombo(); list = []; panel = null; later = []; callAt = 0; since = Infinity; window = false; },
         close() { const was = panel !== null; panel = null; since = Infinity; return was; },
         /// a finger while the list is open: a row is chosen when it goes up on the row where it came down; beside the list closes it
         touch({ x, y, phase }) {

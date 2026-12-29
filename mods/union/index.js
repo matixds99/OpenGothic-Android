@@ -604,7 +604,8 @@ const companions = createCompanions({ scripts: typeof scripts === "undefined" ? 
 const scriptJournal = createScriptJournal({ scripts: typeof scripts === "undefined" ? null : scripts, rules: typeof rules === "undefined" ? null : rules, number: name => number(name) || 0, log: t => console.log(t) });
 const hotkeys = typeof touch === "undefined" || !touch.buttons ? null : createHotkeys({
     setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key),
-    press: keys => runtime.pointer.press(keys, key => runtime.hooks.key(key)),
+    press: keys => runtime.pointer.press(keys, key => runtime.hooks.key(key)), quiet: keys => runtime.pointer.press(keys, () => { }),
+    bound: () => runtime === null ? [] : runtime.options.list().filter(o => o.section.toUpperCase() === HOTKEYS).map(o => [o.key, runtime.options.find(HOTKEYS, o.key) ?? o.normal]),
     call: (name, ...args) => { try { return scriptsOf().call(name, ...args); } catch (e) { console.warn(`${name}: ${e.message}`); return undefined; } },
     has: name => scriptsOf().symbol(name) !== null,
     variable: number, hero, around: radius => typeof npcs === "undefined" ? [] : npcs.nearby(radius),
