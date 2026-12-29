@@ -242,7 +242,7 @@ const FALLS = new Set(["oCNpc::ChangeAttribute", "oCNpc::DropUnconscious", "oCNp
 const REACH = "oCNpc::GetFightRange", FIGHT_RANGE = "oCNpc::SetFightRange";
 const SAVES = new Set(["CGameManager::Write_Savegame", "oCSavegameManager::SetAndWriteSavegame"]);
 
-function createHooks({ made = {}, symbols = null, shots = null, union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, first = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null, falls = null, slots = {} }) {
+function createHooks({ made = {}, symbols = null, shots = null, union, gothic, objects, views, makeText, setText = makeText, textOf = () => "", answers, trace = { list: null }, nameOf: engineName = a => `0x${a.toString(16)}`, watch, wrap = () => false, first = () => false, guarded, log, say = () => {}, withKey = (key, fn) => fn(), withActions = (actions, left, fn) => fn(), strictSaves = () => false, originalReach = () => true, beasts = null, falls = null, slots = {} }) {
     const { functions, fields, calls = {}, objects: layouts = {} } = SITES[gothic] || { functions: {}, fields: {} };
     // a __fastcall (the object in ECX, the first argument in EDX) needs union.callFast
     const canFast = union.version >= 6 && typeof union.callFast === "function";
@@ -616,7 +616,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
             if (s.place !== undefined && !wrap(s.place, hooked ? (self, args, original) => s.made !== undefined ? madePlace(s, self, args, original) : fromPlace(s, self, args, original) : null)) continue;
             if (s.first !== undefined && !first(s.first, hooked ? (self, args) => { blowLands(s, self, args); return undefined; } : null)) continue;
             s.on = hooked;
-            if (s.made !== undefined) made[s.made].hooked?.(hooked);
+            if (s.made !== undefined) made[s.made].hooked?.(hooked, hooked ? work => ownWork(s, work) : null);
             if (hooked) log(`the hook of ${s.name} runs ${s.tick ? "for the characters near the hero" : `when ${s.own ? s.own : `the game ${s.external ? `calls ${s.external}` : s.place || s.first ? "does the same" : s.made ? "draws the bags" : s.event === "key:down" ? "gets a key" : s.event === "menu:open" ? "opens a menu" : "opens the loading screen"}`}`}`);
         }
     }
@@ -637,6 +637,24 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
         if (!s.on || !isCharacter(self)) return undefined;
         ++s.used;
         return guarded(s.name, undefined, () => made[s.made].place(self, args, original));
+    }
+
+    /// The hook of a made place counts something for itself too (New Balance: what a shot costs, how far the string is drawn). It runs for that after
+    /// the work of the game, with the actions of the game that the player holds (`held`), the button of the shot (`left`) and what the character played
+    /// (`ani`). What it would begin or draw is left out. Gives back the color of its picture on the screen, null: none
+    function ownWork(s, { self, held, left, ani }) {
+        if (!s.on || running.has(s) || !isCharacter(self)) return null;
+        return guarded(`${s.name} (its numbers)`, null, () => {
+            const ptr = objects.paint(self, true), human = objects.humanOf(ptr);
+            if (human === 0) return null;
+            running.add(s);
+            const waits = pending;
+            pending = null;
+            let color = null;
+            try { color = views.colorOf(() => objects.byGame(ani, () => withActions(held, left, () => timed(s, () => callOf(s, human, [0]))))); } finally { pending = waits; running.delete(s); }
+            objects.collectOf(ptr);
+            return color;
+        });
     }
 
     /// The messages that a hook has posted for a character in its place, as the steps of the game (FightAlgo::Action, 4 bits for each, the

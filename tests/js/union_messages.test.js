@@ -32,6 +32,21 @@ for (const gothic of ["G2", "G1"]) test(`Printwin is a message of the game, ${go
     assert.deepEqual(said, ["Brak strzał!"]);
 });
 
+for (const gothic of ["G2", "G1"]) test(`a window that is asked only for its color does not come to the screen, ${gothic}`, () => {
+    const view = engines[gothic].view, words = new Map(), answers = new Map(), u32 = (a, v) => v === undefined ? words.get(a) || 0 : void words.set(a, v >>> 0);
+    let next = 0x5000;
+    const union = { version: 5, u32, i32: a => u32(a) | 0, f32() { }, alloc: n => { const a = next; next += n; return a; }, free() { }, define: (a, how, fn) => answers.set(a, fn), call: () => 0, allow() { } };
+    const views = createViews({ union, view, text: () => "", makeText() { }, display: { size: () => ({ width: 1280, height: 720 }), textSize: () => ({}), print() { } }, textures: null });
+    views.define();
+    const screen = 0x5000, child = 0x9000, add = () => answers.get(view.functions.insertItem)(screen, child);
+    u32(child + view.tint, 0xFF00FF00);
+    assert.equal(views.colorOf(() => { }), null);
+    assert.equal(views.colorOf(add), 0xFF00FF00);
+    assert.equal(u32(child + view.owner), 0);
+    add();
+    assert.equal(u32(child + view.owner), screen, "and without it as always");
+});
+
 test("what the plugins draw is seen in a conversation too, the rest of the mod is not", () => {
     const index = fs.readFileSync(path.join(ROOT, "mods/union/index.js"), "utf8");
     assert.match(index, /for \(const i of lastPicture\) i\.talk = true;/);

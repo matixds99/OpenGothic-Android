@@ -48,6 +48,25 @@ test("he stops aiming while he walks, a weapon without the animations shoots as 
     assert.equal(asked, 2);
 });
 
+test("the plugin counts the shots and the string: the game shoots first, and the string that he lets go is told once", () => {
+    const c = archer(), seen = [], tints = [], ammo = n => n === 0 ? undefined : { instance: "ITRW_ARROW", count: n }, log = [];
+    c.plays = ["S_BOWAIM"]; c.ammo = ammo(2);
+    const w = createAimWalk({ hero: () => c, tint: v => tints.push(v), log: t => log.push(t) });
+    w.hooked(true, o => { seen.push([o.held, o.left, o.ani]); return o.left ? 0xFF00FF00 : null; });
+    const frame = (shoots, left) => { w.place(c, ["", shoots], () => { c.ammo = ammo(left); return 1; }); w.tick(); };
+    frame(0, 2);
+    assert.deepEqual([seen.at(-1), tints.at(-1)], [[[5, 25], false, "S_BOWAIM"], 0xFFFFFFFF]);
+    frame(1, 2); assert.equal(seen.at(-1)[1], false, "the game has not shot: no arrow is gone");
+    frame(1, 1); assert.deepEqual([seen.at(-1), tints.at(-1)], [[[5, 25], true, "S_BOWAIM"], 0xFF00FF00]);
+    c.plays = []; frame(0, 1); assert.equal(seen.at(-1)[2], null);
+    c.plays = ["S_BOWAIM"]; frame(1, 0); assert.equal(seen.at(-1)[1], true, "the last arrow");
+    const n = seen.length; w.tick(); w.tick();
+    assert.deepEqual([seen.length, seen.at(-1), tints.at(-1)], [n + 1, [[], false, "S_BOWAIM"], 0xFFFFFFFF]);
+    assert.equal(log.length, 1);
+    frame(0, 0); w.enter(); const m = seen.length; w.tick();
+    assert.equal(seen.length, m, "another world: nothing to let go");
+});
+
 test("the free aim is the one of the plugin: its setting, its picture and its size", () => {
     const given = [], set = { AutoAIM: 0, aimLastTextureId: 2, aimLastTextureSize: 10 };
     const w = createAimWalk({ hero: () => null, rules: { configure: o => given.push(o) }, setting: (s, k) => set[k], exists: n => n === "RETICLEDOT.TGA" });
@@ -145,4 +164,25 @@ for (const gothic of ["G1", "G2"]) test(`the hooks that are made here, and the o
     hooks.stop();
     assert.deepEqual(told.slice(2), ["aim false", "signs false"]);
     assert.equal(CALLS.filter(c => c.made !== undefined).length, 3);
+});
+
+for (const gothic of ["G1", "G2"]) test(`the own numbers of the hook of the aim (${gothic})`, () => {
+    const S = SITES[gothic], SITE = "oCAIHuman::BowMode", order = [], places = new Map();
+    let run = null, fails = false, inside = () => { };
+    const union = { version: 6, isPatched: a => a === S.functions[SITE][0], alloc: () => 0x9000, free() { }, u32: () => 0, f32: () => 0, u16: () => 0, i32: () => 0, str: () => "", ints: () => [], define() { },
+        call(a, ptr, ...rest) { order.push(["plugin", ptr, rest[0]]); inside(); if (fails) throw new Error("no"); return 0; } };
+    const paint = c => 0x1000 + c.id, objects = { npcObject: paint, paint, repaint() { }, collectOf: p => order.push(["collect", p]), collectAll() { }, inFrame: () => [], character: () => undefined, hasHero: () => true, player: () => null,
+        humanOf: p => p + 0x100, byGame(ani, fn) { order.push(["by game", ani]); return fn(); } };
+    const made = { aim: { hooked: (v, r) => { run = r; }, place: () => 1 } };
+    const hooks = createHooks({ made, union, engine: { view: {}, npc: {} }, sites: S, gothic, objects, symbols: { instead: (i, r, f) => f() }, tables: TABLES[gothic], makeText() { }, answers: new Map(), views: { colorOf(fn) { fn(); return 7; } },
+        withActions: (a, l, fn) => { order.push(["holds", a, l]); return fn(); }, guarded: (n, x, f) => { try { return f(); } catch { return x; } }, log() { }, watch: () => { }, wrap: (n, f) => { places.set(n, f); return true; } });
+    hooks.define(); hooks.refresh();
+    const hero = { id: 1, isPlayer: true, valid: true, x: 0, y: 0, z: 0 }, ask = { self: hero, held: [5, 25], left: true, ani: "S_BOWAIM" };
+    inside = () => assert.equal(run(ask), null, "not in itself");
+    assert.equal(run(ask), 7);
+    assert.deepEqual(order, [["by game", "S_BOWAIM"], ["holds", [5, 25], true], ["plugin", 0x1101, 0], ["collect", 0x1001]]);
+    inside = () => { }; fails = true; assert.equal(run(ask), null); fails = false;
+    assert.equal(run(ask), 7, "it runs again after a fault");
+    hooks.stop();
+    assert.equal(run, null);
 });

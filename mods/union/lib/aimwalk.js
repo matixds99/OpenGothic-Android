@@ -1,6 +1,8 @@
 // The hero aims with a bow or a crossbow (oCAIHuman::BowMode). A plugin that has its own aiming there gives him the aim with the camera, and he
 // walks with the string drawn: the legs are animations of a layer of their own over the aim. The game tells in every frame where the held controls
 // go and whether he shoots (Scripting::Place oCAIHuman::BowMode), what he plays is chosen here.
+// The hook of the plugin runs after that for its own numbers (ownWork of lib/hooks.js): New Balance takes the stamina for the shot there, and it
+// counts how far the string is drawn, which makes the shot stronger and gives the picture in the middle of the screen its color.
 "use strict";
 
 const BOW = 4, CROSSBOW = 5;                               // weaponState
@@ -15,9 +17,13 @@ const OLD_WAY = ["AST", "AutoAIM"], PICTURE = ["AST", "aimLastTextureId"], SIDE 
 const PICTURES = ["AIM", "RETICLECROSSFOUR", "RETICLEDOT", "RETICLECIRCLECROSS", "RETICLESQUIGGLE", "RETICLETRIOUTDOT", "RETICLETRIINDOT"];
 const SIDES = [80, 88, 92, 96, 100, 104, 108, 112, 116, 120, 128, 136, 144, 152, 160], NORMAL_SIDE = 1080 / 20;
 
-/// `setting(section, key)`: a number, 0 when it is not set. `rules` are the ones of the game, `exists(picture)`
-function createAimWalk({ hero, rules = null, setting = () => 0, exists = () => false, log = () => { }, clock = () => Date.now() }) {
+const ACTION = 5, AIM = 25;                                // GAME_ACTION and the action of the right button (GAME_ACTIONRIGHT): he aims
+const WHITE = 0xFFFFFFFF;
+
+/// `tint(color)`: of the picture in the middle of the screen. `setting(section, key)`: a number, 0 when it is not set. `rules` are the ones of the game, `exists(picture)`
+function createAimWalk({ hero, rules = null, setting = () => 0, exists = () => false, tint = () => { }, log = () => { }, clock = () => Date.now() }) {
     let on = false, asked = false, legs = "", missing = new Map(), told = false, given = "";
+    let work = null, drawn = "", toldShot = false;           // the hook of the plugin; the aim that it has counted with, "": none
 
     /// the legs stand again, the aim goes on; without the weapon they must not go on
     function stand(c) {
@@ -41,9 +47,16 @@ function createAimWalk({ hero, rules = null, setting = () => 0, exists = () => f
         log(`the hero aims ${free ? "with the camera" : "at the one in his focus"}`);
     }
 
+    function count(self, aims, shot, ani) {
+        if (work === null) return;
+        const color = work({ self, held: aims ? [ACTION, AIM] : [], left: shot, ani: shot ? ani || `S_${nameOf(self.weaponState)}AIM` : ani });
+        if (aims) { drawn = `S_${nameOf(self.weaponState)}AIM`; tint(color === null ? WHITE : color); }
+        if (shot && !toldShot) { toldShot = true; log("[aim] the plugin counts the shots of the hero"); }
+    }
+
     return {
         /// a plugin hooks the aiming now, or no more
-        hooked(is) { on = is; apply(); },
+        hooked(is, run = null) { on = is; work = run; apply(); },
         apply,
         /// the place of the game: [way, 1: he shoots], the original shoots
         place(self, args, original) {
@@ -59,15 +72,21 @@ function createAimWalk({ hero, rules = null, setting = () => 0, exists = () => f
                 } else missing.set(wanted, clock() + TRY_AGAIN);
             }
             // an arrow from the walk needs the string drawn, else it would go without its animation
-            if (!shoots || (legs !== "" && !aims)) return 0;
-            return original(args);
+            const before = self.ammo, r = !shoots || (legs !== "" && !aims) ? 0 : original(args), after = shoots ? self.ammo : before;
+            // the game has shot when an arrow is gone
+            count(self, true, !!before && (after ? after.count : 0) < before.count, aims ? `S_${weapon}AIM` : null);
+            return r;
         },
         /// a frame: the hero does not aim any more
         tick() {
             if (!asked && legs !== "") stand(hero());
+            const c = asked || drawn === "" ? null : hero();
+            // he lets the string go: the plugin begins with it again
+            if (c !== null && nameOf(c.weaponState) !== "") count(c, false, false, drawn);
+            if (!asked && drawn !== "") { drawn = ""; tint(WHITE); }
             asked = false;
         },
-        enter() { legs = ""; missing = new Map(); }
+        enter() { legs = ""; drawn = ""; tint(WHITE); missing = new Map(); }
     };
 }
 

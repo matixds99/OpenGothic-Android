@@ -103,8 +103,12 @@ test("the middle of the screen of the one who aims", () => {
     assert.deepEqual([b.cross(), given.length], [[], 1]);
     aims = true;
     assert.deepEqual(b.cross().map(i => [i.image, ...Object.values(px(i))]), [["DOT.TGA", 604, 324, 72, 72]]);
+    assert.ok(!("color" in b.cross()[0]));
+    b.tint(0xFFFF0000); assert.equal(b.cross()[0].color, 0xFFFF0000);           // how far the string is drawn
     rules.configure({ aimImage: "" });
     assert.deepEqual(b.cross().map(i => [i.fill, ...Object.values(px(i))]), [[true, 628, 359, 24, 3], [true, 639, 348, 3, 24]]);
+    assert.deepEqual(b.cross().map(i => i.color), [0xCCFF0000, 0xCCFF0000]);
+    b.tint(0xFFFFFFFF); assert.equal(b.cross()[0].color, 0xCCFFFFFF);
     rules.configure({ freeAim: false });
     assert.deepEqual([b.cross(), b.rules(null)], [[], null]);
 });

@@ -41,5 +41,5 @@ test("a picture that fades or moves has the whole pace, a bar that grows has not
 
 test("a slow phone keeps a third of its time for the plugins", () => {
     assert.equal(run(calm(), { quick: true, cost: 16 }), 21);
-    assert.ok(run(calm(), { cost: 100 }) >= 12, "never more than 66 ms apart, and the next frame");
+    assert.ok(run(calm(), { cost: 100 }) >= 12, "never more than 50 ms apart, and the next frame");
 });

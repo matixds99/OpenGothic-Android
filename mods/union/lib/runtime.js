@@ -140,7 +140,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const pointer = createPointer({ union, display, views, busy: () => objects.heroUsesMob(), opened, state: keyState });
     const beasts = createBeasts({ symbol, log });
     const hooks = createHooks({ made, symbols, beasts, shots, union, gothic, falls, slots: { "oCNpc::OnDamage": engine.npc.vtable + engine.npc.onDamageSlot }, objects, views, makeText, setText, textOf: zstring, answers, trace, nameOf: address => nameOf(address) || `0x${address.toString(16).toUpperCase()}`, watch, wrap, first, guarded: (place, value, fn) => guarded(place, value, fn), log,
-        withKey: (key, fn) => pointer.withKey(key, fn), strictSaves: () => options.own("Union", "bPluginMayStopSaving", 0) !== 0,
+        withKey: (key, fn) => pointer.withKey(key, fn), withActions: (actions, left, fn) => pointer.withActions(actions, left, fn), strictSaves: () => options.own("Union", "bPluginMayStopSaving", 0) !== 0,
         originalReach: () => options.own("Union", "bOriginalReach", 1) !== 0,
         say: text => { if (typeof screen !== "undefined" && typeof screen.print === "function") screen.print(text); } });
     const files = createFiles({ union, gothic, makeText, setText, textOf: zstring, exists, own: new Set((tables[gothic] || {}).own || []), log });
@@ -174,8 +174,8 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         });
         union.define(npc.getWeaponMode, {}, self => isAttacker(self) ? attacker.weaponMode : characters.has(self) ? weaponMode(characters.get(self)) : 0);
         union.define(npc.getWeapon, {}, self => isAttacker(self) ? (attacker.weapon ? weaponPtr : 0) : objects.weaponOf(self));
-        for (const address of [npc.getEquippedMelee, npc.getEquippedRanged])
-            union.define(address, {}, self => isAttacker(self) && attacker.weapon ? weaponPtr : 0);
+        for (const [address, worn] of [[npc.getEquippedMelee, objects.wornMelee], [npc.getEquippedRanged, objects.wornRanged]])
+            union.define(address, {}, self => isAttacker(self) ? (attacker.weapon ? weaponPtr : 0) : worn(self));
         union.define(npc.getAttitude, { args: 1 }, (self, other) => {
             const a = characters.get(self), b = characters.get(other);
             const attitude = a && b ? a.attitude(b) : undefined;

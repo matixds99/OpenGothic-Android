@@ -36,6 +36,7 @@ const dikOf = name => { const c = DIK.get(name); return c === undefined ? 0 : c[
 /// everyone until it is pressed again. Without it (a program that nobody knows) nothing is used up
 function createPointer({ union, display, views, busy = () => false, opened = () => false, state = null }) {
     let down = new Set(), waiting = [];                 // keys of this frame, and the ones of the next frames
+    let holds = null;                                   // the actions of the game that count now (withActions), null: the keys
     let from = null, wheelAt = 0, moved = false, closing = 0, on = false, wasBusy = false;
     let moveX = 0, moveY = 0, last = null;             // how far the finger has moved since the plugins asked (zCInput::GetMousePos)
     let fresh = new Set(), toggled = new Set();         // the keys of the keyboard pressed since the last frame of the plugins, in it
@@ -96,9 +97,15 @@ function createPointer({ union, display, views, busy = () => false, opened = () 
         /// zCInput::KeyPressed: a key of a window of a plugin, or a key of the keyboard that is down
         isDown,
         /// zCInput::GetState: the number of an action of the game, the numbers after them are keys
-        isActive: action => action <= LAST_ACTION ? (ACTIONS.get(action) || []).some(isDown) : isDown(action),
+        isActive: action => holds !== null ? holds.has(action) : action <= LAST_ACTION ? (ACTIONS.get(action) || []).some(isDown) : isDown(action),
         /// `fn` runs as if the key were down
         withKey(key, fn) { const before = down; down = new Set([...before, key]); try { return fn(); } finally { down = before; } },
+        /// `fn` runs as if the player held these actions of the game (GAME_*) and no other ones, and the left button of the mouse or not
+        withActions(actions, left, fn) {
+            const before = holds, keys = down;
+            holds = new Set(actions); down = new Set(left ? [...keys, LEFT] : [...keys].filter(k => k !== LEFT));
+            try { return fn(); } finally { holds = before; down = keys; }
+        },
         /// zCInput::KeyToggled: pressed in this frame of the plugins
         isToggled: key => (down.has(key) || toggled.has(key)) && !(told.has(key) && state !== null && state(key) === 0),
         /// a button on the screen presses keys (["LSHIFT", "G"] as DIK_*, the last one is the key itself): they are down until the frame of the

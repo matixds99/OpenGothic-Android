@@ -226,6 +226,8 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
     const asFloat = v => { const b = new DataView(new ArrayBuffer(4)); b.setUint32(0, v); return b.getFloat32(0); };
     const timed = (time, color) => ({ until: Date.now() + asFloat(time), color: color === 0 ? null : union.u32(color) });
 
+    /// a plugin draws a part of the picture that the game has already: only the color of its window is taken
+    let still = null;
     function define() {
         const fn = (name, args, answer) => union.define(f[name], { args }, (...a) => { const r = answer(...a); return r === undefined ? 0 : r; });
 
@@ -268,6 +270,7 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
         fn("drawItems", 0, self => { drawChildren(self); });
         fn("insertItem", 2, (self, child) => {
             if (child === 0 || child === self) return;
+            if (still !== null && self === screenPtr) { still.color = get(child, "tint") >>> 0; return; }
             detach(child);
             state(child).owner = self;
             set(child, "owner", self);
@@ -324,6 +327,8 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
 
     return {
         define,
+        /// the color of the last window that `fn` wants to put on the screen, null: none. It is not put there
+        colorOf(fn) { const outer = still, mine = still = { color: null }; try { fn(); } finally { still = outer; } return mine.color; },
         /// how large the windows of ENLARGED are: `fn` gives {letters, fill}, or null for the ones of the plugin
         enlarge(fn) { sizes = fn; },
         /// a window of the whole screen with a picture, as the engine makes one (oCGame::OpenLoadscreen): it is not drawn

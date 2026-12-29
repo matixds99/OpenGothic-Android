@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.131** (29.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.132** (29.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -269,7 +269,7 @@ oryginał, który hak woła na końcu, oddaje to, co policzyła gra.
 | `oCNpc::OnDamage` | cały cios, z częściami poniżej w środku: hak przed oryginałem mówi, kto kogo może zranić, a po nim widzi, co z tego wyszło |
 | `oCNpc::OnDamage_Script`, `OnDamage_Hit`, `OnDamage_Anim`, `OnDamage_Events` | części ciosu: percepcja, same obrażenia, zachwianie, to, co widzą inni. Obrażenia, które hak wpisze przed oryginałem, idą do gry |
 | `oCNpc::OnDamage_Sound` | krzyk postaci, którą trafiła sama wtyczka. Hak może go uciszyć (strumień ognia trafia wiele razy na sekundę) |
-| `oCAIHuman::BowMode` | bohater celuje z łuku lub kuszy przy wolnym celowaniu: gra mówi, w którą stronę trzymane jest sterowanie i czy strzela, nogi wybiera `lib/aimwalk.js` |
+| `oCAIHuman::BowMode` | bohater celuje z łuku lub kuszy przy wolnym celowaniu: gra mówi, w którą stronę trzymane jest sterowanie i czy strzela, nogi wybiera `lib/aimwalk.js`; potem hak wtyczki liczy swoje (koszt strzału, naciąg, kolor celownika), a tego, co chciałby odegrać lub narysować, nie robi |
 | `zCRigidBody::SetVelocity` | krok w bok akrobaty (miejsce `oCAIHuman::PC_Strafe`): jedno naciśnięcie to jeden przewrót (`lib/sidesteps.js`) |
 | `oCNpc::FocusCheck` | czy postać może być celem bohatera |
 | `oCVisualFX::ProcessCollision` | czar trafia w postać: hak może powiedzieć, że nic jej nie robi |
@@ -514,7 +514,8 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
-| 29.12.2026 | 0.9.131 (APK) | mapy skryptów w całości na ekranie i w proporcjach terenu (`lib/maps.js`); most `document:open` | testy; na telefonie jeszcze nie |
+| 29.12.2026 | 0.9.132 (zip) | hak `BowMode` wtyczki liczy po strzale gry (`ownWork` w `lib/hooks.js`): koszt strzału, naciąg cięciwy, kolor celownika; `GetBodyState` zna stany gry; `GetEquippedMeleeWeapon` i `GetEquippedRangedWeapon` oddają broń na plecach (waga); klatka wtyczek najdalej co 50 ms | testy i prawdziwa `UNION_ABI.DLL`, na telefonie jeszcze nie |
+| 29.12.2026 | 0.9.131 (APK) | mapy skryptów w całości na ekranie i w proporcjach terenu (`lib/maps.js`); most `document:open` | działa na telefonie |
 | 29.12.2026 | 0.9.130 (zip) | pasek doświadczenia i jego trzy podpisy (punkty, LVL, LP) w oknie „Ustawienie pasków” (`lib/xpbar.js`: `own`, `parts`; `lib/barplace.js`: `xp`, `forget`) | działa na telefonie |
 | 29.12.2026 | 0.9.129 (zip, pasek: nowy APK) | dokumenty, mapy, mikstury: numer funkcji w obiekcie przedmiotu dla haka `oCItem::GetStateEffectFunc`; brzeg ramki paska wczytywania z JS (`game:loading`: `barLeft`, `barTop`); „+2 Siła” (`lib/gains.js`) | dokumenty, mapy i pasek działają na telefonie; mikstury i „+2 Siła” jeszcze niesprawdzone |
 | 29.12.2026 | 0.9.128 (zip) | ustawienie pasków: osobne przyciski na położenie i rozmiar paska i podpisu, COFNIJ, nazwy na paskach także przy zUtilities | działa na telefonie |

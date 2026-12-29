@@ -414,7 +414,7 @@ const barPlaces = createBarPlaces({
     off: () => !!askedOption("AST", "bHideStatusBars"), able: () => movesBars(), close: typeof menu !== "undefined" && typeof menu.close === "function" ? () => menu.close() : null
 });
 const barHud = typeof hud === "undefined" ? null : bars.hud(barPlaces.hud(hud)), aimRules = typeof rules === "undefined" ? null : bars.rules(rules);
-const made = { aim: createAimWalk({ hero, rules: aimRules, setting: optionOf, exists: picturesOfGame, log: t => console.warn(t) }),
+const made = { aim: createAimWalk({ hero, rules: aimRules, setting: optionOf, exists: picturesOfGame, tint: bars.tint, log: t => console.warn(t) }),
     steps: createSideSteps({ hero, log: t => console.warn(t) }),
     hits: createSureHits({ rules: aimRules, word: at => union.u32(at), game: GothicJS.game, log: t => console.log(t) }) };
 if (typeof hud !== "undefined" && typeof inventory !== "undefined" && typeof focus !== "undefined")

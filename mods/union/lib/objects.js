@@ -15,7 +15,7 @@ const VOB = { npc: 130, item: 129, mob: 133, inter: 134, door: 137, container: 1
 const MOB_CLASS = m => m.container ? "oCMobContainer" : m.door ? "oCMobDoor" : "oCMobInter";
 const DEXTERITY = 5, BOW_DRAWN = 4, CROSSBOW_DRAWN = 5;             // npc.weaponState
 const WEAPONS = ["", "FIST", "1H", "1H", "2H", "BOW", "CBOW", "MAG", "", ""];   // the kinds of oCNpc::fmode in the names of the animations
-const BODY = { stand: 0, unconscious: 24, dead: 23 };        // BS_* without the flags
+const BODY = { mask: 0x1F, unconscious: 22, dead: 23 };      // BS_* without the flags
 const NEAR = 3000, SOME = 4, EVERY = 500;                    // cm around the hero; characters in a frame; ms between two looks around
 
 /// oCGame::TriggerChangeLevel, not in the tables (no plugin calls it by its address)
@@ -47,6 +47,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     let blowOf = () => -1;                                   // the number of the animation of a blow
     let held = null;                                         // a hook of a thing in the hands runs: what it has done to the bags and the hands (holding())
     let gift = null;                                         // the last item that a plugin has put into a bag: {self, item, n}
+    let wornMelee = () => 0, wornRanged = () => 0;           // the weapon that a character has on the back, 0: none, or in the hand
+    let onlyCounts = false, plays = null;                    // a hook runs for its numbers alone (byGame); the only animation that the hero has for it, null: his own ones
     let inMessage = false;                                   // a hook of a message of the AI runs (message(), lib/hooks.js)
     let animated = (ptrs, fn) => fn(), playing = () => [], listAround = () => [];
     let posted = 0;                                          // the animations that the plugins have asked for with a message
@@ -895,6 +897,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         });
         answer("zCModel::IsAniActive", "", (self, ani) => {
             const c = character(owners.get(self)), name = aniNames.get(ani);
+            if (plays !== null && isHero(owners.get(self))) return bool(plays === name);
             return bool(name !== undefined && c && c.animation && (c.animation() || []).some(a => String(a[0]).toUpperCase() === name));
         });
         // oCAniCtrl_Human::IsWalking: goes, runs or sneaks forward. The code of the original looks through the animations of the model
@@ -1087,7 +1090,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         const isModel = (c, mds) => { const b = bodyOf(npcObject(c), c); return b !== null && b.visual === mds.toUpperCase().replace(/\.MDS$/, ""); };
         const has = (c, mds) => c !== undefined && isModel(c, mds) || c !== undefined && (c.overlays || []).some(o => o.toUpperCase().replace(/\.MDS$/, "") === mds.toUpperCase().replace(/\.MDS$/, ""));
         answer("zCModel::HasAppliedModelProtoOverlay", "", (self, name) => bool(has(character(owners.get(self)), textOf(name))));
-        answer("zCModel::IsAnimationActive", "", (self, name) => { const c = character(owners.get(self)); return bool(c && c.animation && (c.animation() || []).some(a => String(a[0]).toUpperCase() === textOf(name).toUpperCase())); });
+        answer("zCModel::IsAnimationActive", "", (self, name) => { const c = character(owners.get(self)); if (plays !== null && isHero(owners.get(self))) return bool(plays === textOf(name).toUpperCase()); return bool(c && c.animation && (c.animation() || []).some(a => String(a[0]).toUpperCase() === textOf(name).toUpperCase())); });
         const mds = name => /\.MDS$/i.test(name) ? name : `${name}.MDS`;
         answer("oCNpc::ApplyOverlay", "", (self, name) => bool(++acts && character(self) && character(self).addOverlay && character(self).addOverlay(mds(textOf(name)))));
         // a plugin takes all the styles of fighting off before it puts one on: only what he has is taken off, the game reads the file of a name
@@ -1120,7 +1123,12 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCNpc::IsMonster", "", self => bool(character(self) && character(self).guild > lastHuman()));
         answer("oCNpc::IsDead", "", self => bool(character(self) && character(self).dead));
         answer("oCNpc::IsUnconscious", "", self => bool(character(self) && character(self).unconscious));
-        answer("oCNpc::GetBodyState", "", self => { const c = character(self); return c && c.dead ? BODY.dead : c && c.unconscious ? BODY.unconscious : BODY.stand; });
+        answer("oCNpc::GetBodyState", "", self => { 
+            const c = character(self);
+            if (!c || c.dead || c.unconscious) return c ? c.dead ? BODY.dead : BODY.unconscious : 0;
+            // what he does now: he swims, jumps, sprints, aims. As in the game the highest one of the layers
+            return (c.animation ? c.animation() || [] : []).reduce((most, a) => Math.max(most, (a[3] | 0) & BODY.mask), 0);
+        });
         answer("oCNpc::HasTorch", "", self => bool(character(self) && character(self).torch));
         answer("oCNpc::IsSelfPlayer", "", self => bool(isHero(self)));
         answer("oCNpc::GetInstanceName", "", (self, at) => give(at, character(self) ? character(self).instance : ""));
@@ -1146,6 +1154,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCNpc::IsInInv", "(int,", (self, index, n) => enough(find(self, byIndex(index)), n));
         answer("oCNpc::IsInInv", "zSTRING", (self, name, n) => { const t = textOf(name); return enough(find(self, i => sameName(i, t)), n); });
         const take = (self, i, n) => {
+            if (onlyCounts) return 0;
             const c = character(self);
             if (c === undefined || i === undefined || !c.removeItem) return 0;
             c.removeItem(i.instance, Math.max(1, n | 0));
@@ -1231,10 +1240,13 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCNpc::RemoveFromSlot", "zSTRING", (self, slot) => { inSlot(self, textOf(slot).toUpperCase(), ""); return 0; });
         // the worn things of the hero and of the one in the focus (the window of New Balance draws the weapons of the hero). They ran
         // in the program of the game on the objects of the plugins: what they gave was no item
-        const ITM_CAT_NF = 1 << 1, ITM_CAT_FF = 1 << 2;
-        const worn = category => self => { const i = bagOf(self).find(i => i.equipped && ((i.category | 0) & category) !== 0); return i === undefined ? 0 : i.ptr; };
-        answer("oCNpc::GetEquippedMeleeWeapon", "", worn(ITM_CAT_NF));
-        answer("oCNpc::GetEquippedRangedWeapon", "", worn(ITM_CAT_FF));
+        const ITM_CAT_NF = 1 << 1, ITM_CAT_FF = 1 << 2, ITEM_SHIELD = 1 << 18;
+        const worn = category => self => { const i = bagOf(self).find(i => i.equipped && ((i.category | 0) & category) !== 0 && ((i.flags | 0) & ITEM_SHIELD) === 0); return i === undefined ? 0 : i.ptr; };
+        // the weapon in the hand is not in its slot any more (GetWeapon has it), and a shield has a slot of its own
+        const slung = (category, ...drawn) => self => { const c = character(self); return c !== undefined && drawn.includes(c.weaponState) ? 0 : worn(category)(self); };
+        wornMelee = slung(ITM_CAT_NF, 2, 3); wornRanged = slung(ITM_CAT_FF, 4, 5);
+        answer("oCNpc::GetEquippedMeleeWeapon", "", wornMelee);
+        answer("oCNpc::GetEquippedRangedWeapon", "", wornRanged);
         answer("oCNpc::GetEquippedArmor", "", worn(ITM_CAT_ARMOR));
         // the picture of a thing in a window. What it looks like is told by its instance in the scripts (C_ITEM.VISUAL...)
         answer("oCItem::RenderItem", "", (self, world, view) => {
@@ -1436,7 +1448,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         // by its name, by its number (the ones of oCAniCtrl_Human, GetAniIDFromAniName) or as the object of the animation
         const startAni = (self, name, how) => {
             const c = character(owners.get(self)), n = String(name || "").toUpperCase();
-            if (!c || !c.play || n === "") return 0;
+            if (!c || !c.play || n === "" || onlyCounts) return 0;
             // an animation that runs is not begun again, unless the plugin wants it (zMDL_STARTANI_FORCE)
             if ((how | 0) !== 2 && c.animation && (c.animation() || []).some(a => String(a[0]).toUpperCase() === n)) return 0;
             ++acts;
@@ -1582,7 +1594,15 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
                 bagAt = -1;
             }
         },
-         inMessage: fn => { const outer = inMessage; inMessage = true; try { return fn(); } finally { inMessage = outer; } }, trafo: N.trafoObjToWorld,
+        wornMelee: self => wornMelee(self), wornRanged: self => wornRanged(self),
+        /// a hook runs for its numbers alone, after the game has done the work: what it begins is left out. `ani`: what the hero played when the
+        /// work began, null: what he plays now
+        byGame(ani, fn) {
+            const before = [onlyCounts, plays, inMessage, begun];
+            onlyCounts = inMessage = true; plays = ani;
+            try { return fn(); } finally { [onlyCounts, plays, inMessage, begun] = before; }
+        },
+        inMessage: fn => { const outer = inMessage; inMessage = true; try { return fn(); } finally { inMessage = outer; } }, trafo: N.trafoObjToWorld,
         /// the item as it was made, for another thing of the same kind: the fields that the class of a plugin adds after the ones of the
         /// engine (New Balance: this arrow has exploded already)
         freshItem(item) {

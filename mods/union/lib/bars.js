@@ -39,7 +39,7 @@ function createWriter(screen) {
 /// `symbol(name)` of the scripts: {value, text} or null. `aiming()`: the hero aims with the camera now
 function createBars({ screen, symbol = () => null, aiming = () => false }) {
     const options = { active: false, barValues: OFF, barNames: ["", "", ""], focusBar: false, focusValues: -1, recovery: false };
-    const aim = { freeAim: false, aimImage: "", aimSize: 1 };
+    const aim = { freeAim: false, aimImage: "", aimSize: 1, aimColor: WHITE };
     const texts = new Map();
     const { look, pixels, area, sizeOf, write, fit, clamp, view } = screen === null ? {} : createWriter(screen);
     const take = (to, from) => { for (const k of Object.keys(to)) if (from[k] !== undefined) to[k] = from[k]; };
@@ -187,15 +187,16 @@ function createBars({ screen, symbol = () => null, aiming = () => false }) {
         for (const i of e.nameIcons) { x += Math.floor(h / 6); x += icon(e.items, i, x, y, size, e.textScale); }
     }
 
-    /// The middle of the screen while the hero aims with the camera: the picture of the plugin, or a cross
+    /// The middle of the screen while the hero aims with the camera: the picture of the plugin, or a cross, in the color of the plugin (lib/aimwalk.js)
     function cross() {
         if (!aim.freeAim || !aiming()) return [];
         look();
         const size = Math.max(8, Math.floor(Math.min(view.width, view.height) / 20 * (aim.aimImage === "" ? 1 : aim.aimSize)));
-        if (aim.aimImage !== "") return [{ image: aim.aimImage, ...area(Math.floor((view.width - size) / 2), Math.floor((view.height - size) / 2), size, size) }];
+        if (aim.aimImage !== "") return [{ image: aim.aimImage, ...(aim.aimColor === WHITE ? {} : { color: aim.aimColor }), ...area(Math.floor((view.width - size) / 2), Math.floor((view.height - size) / 2), size, size) }];
         const thin = Math.max(2, Math.floor(size / 10)), long = Math.floor(size * 2 / 3), x = Math.floor(view.width / 2), y = Math.floor(view.height / 2);
         const from = Math.floor(size / 3), half = Math.floor(thin / 2);
-        return [{ fill: true, color: 0xCCFFFFFF, ...area(x - from, y - half, long, thin) }, { fill: true, color: 0xCCFFFFFF, ...area(x - half, y - from, thin, long) }];
+        const color = ((aim.aimColor & 0xFFFFFF) | 0xCC000000) >>> 0;
+        return [{ fill: true, color, ...area(x - from, y - half, long, thin) }, { fill: true, color, ...area(x - half, y - from, thin, long) }];
     }
 
     return {
@@ -203,6 +204,8 @@ function createBars({ screen, symbol = () => null, aiming = () => false }) {
         newGame: () => texts.clear(),
         /// the same object of the game, but what is made here is kept here too. An older program needs all the options
         hud: hud => ({ ...hud, configure(o) { options.active = true; take(options, o); hud.configure(o); } }),
+        /// the color of that picture: how far the string is drawn
+        tint(color) { aim.aimColor = color; },
         rules: rules => rules === null ? null : { ...rules, configure(o) { take(aim, o); rules.configure(o); } }
     };
 }

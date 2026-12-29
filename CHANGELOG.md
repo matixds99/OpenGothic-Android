@@ -5,9 +5,22 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.132: wytrzymałość łuku i kuszy, siła naciągu, waga broni
+
+**Wystarczy zip.** Sprawdzone testami i z prawdziwym `UNION_ABI.DLL`, na telefonie jeszcze nie.
+
+- **Strzał kosztuje wytrzymałość.** Do tej pory łuk i kusza były za darmo w obu trybach. Dynamiczna: około 18–20 punktów na strzał plus waga. Statyczna: 2 za łuk (8 z celnym strzałem), 7 za kuszę, plus waga broni.
+- **Naciąg cięciwy działa.** Im dłużej bohater celuje, tym mocniejszy strzał: pełny naciąg (około 3 s, szybciej z umiejętnością) to 2 razy więcej obrażeń z łuku i 1,5 raza z kuszy. Wcześniej każdy strzał liczył się jak bez naciągu.
+- **Celownik zmienia kolor** razem z naciągiem, tak jak ustawia go wtyczka.
+- **Regeneracja mniej zwalnia na wolnym telefonie:** wtyczka liczy co 50 ms, a przy obciążeniu dostawała klatkę rzadziej. Poniżej 20 klatek na sekundę dalej będzie trochę wolniejsza.
+- Tryb statyczny: wtyczka pobiera wytrzymałość za strzały, a za zwykłe ciosy, paradę, sprint i skok nie. Tak jest w jej kodzie.
+- **Wtyczki znają prawdziwy stan ciała** (`oCNpc::GetBodyState`): pływanie, nurkowanie, skok, sprint, celowanie. Wcześniej słyszały zawsze „stoi”, więc wytrzymałość wracała też pod wodą.
+- **Waga broni na plecach i przy pasie się liczy.** Wtyczka pytała o założoną broń i dostawała „nic nie ma”, więc sprint, pływanie i skradanie kosztowały tyle, co bez niej. Teraz bohater z ciężką bronią męczy się szybciej, jak na PC.
+- Sprawdzone, bez zmian: koszt ciosów, parady, sprintu, skoku, pływania i skradania, waga pancerza i tarczy, choroby, głód, krwawienie.
+
 ### 0.9.131: mapy w całości i we właściwych proporcjach
 
-**Potrzebny nowy APK** (i zip). Sprawdzone testami, na telefonie jeszcze nie.
+**Potrzebny nowy APK** (i zip). Działa na telefonie.
 
 - **Mapa mieści się na ekranie.** Duży obrazek mapy z New Balance był zwężany tylko na szerokość, więc góra i dół wychodziły poza ekran, a drzewa i jeziora były wysokie i chude.
 - **Właściwe proporcje terenu:** liczone z rogów świata, które podaje skrypt mapy (`Doc_SetLevelCoords`), a gdy ich nie ma, 4:3 jak na ekranie oryginału. Strzałka bohatera ma wielkość z oryginału i liczy się z tego samego miejsca.

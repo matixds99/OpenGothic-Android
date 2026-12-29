@@ -26,6 +26,10 @@ test("the keys of the keyboard are the keys of DirectInput of the plugins", () =
         assert.ok(p.withKey(0x01, () => p.isActive(14)));
         assert.ok(!p.isActive(14), "only for the call");
         assert.ok(p.isActive(0x2A), "the numbers after the actions are keys");
+        // a hook that runs as if the player held some actions, and no other ones
+        const LEFT = 0x20C, asIf = left => p.withActions([5, 25], left, () => [p.isActive(5), p.isActive(25), p.isActive(14), p.isDown(LEFT), p.isDown(0x10)]);
+        assert.deepStrictEqual([asIf(true), asIf(false)], [[true, true, false, true, true], [true, true, false, false, true]]);
+        assert.ok(!p.isActive(5) && !p.isActive(25) && !p.isDown(LEFT));
         // a key pressed: toggled in the next frame of the plugins only, and not a key of a window
         assert.strictEqual(p.key("E"), false);
         assert.ok(!p.isToggled(0x12));

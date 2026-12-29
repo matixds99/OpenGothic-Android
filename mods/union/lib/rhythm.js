@@ -4,7 +4,8 @@
 // takes one number less in every frame for that)
 "use strict";
 
-const SHORTEST = 12, CALM = 28, LONGEST = 66;    // ms between two frames of the plugins: the whole pace, the calm one, the most on a slow phone
+const SHORTEST = 12, CALM = 28, LONGEST = 50;    // ms between two frames of the plugins: the whole pace, the calm one, the most on a slow phone (the
+                                                 // clocks of 50 ms of a plugin lose time over that: the stamina of New Balance)
 const START = 600, AFTER = 1000;                 // frames in a new world with the whole pace; ms with it after something has moved
 
 function createRhythm() {
