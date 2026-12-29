@@ -55,6 +55,7 @@ const { createSureHits } = require("./lib/surehits.js");
 const { createUnread } = require("./lib/unread.js");
 const { createHotkeys } = require("./lib/hotkeys.js");
 const { createWheel, wheelScript } = require("./lib/wheel.js");
+const { createBarPlaces } = require("./lib/barplace.js");
 const { createLocks, lockScript } = require("./lib/locks.js");
 const { createRhythm, SHORTEST } = require("./lib/rhythm.js");
 const { createInventorySize } = require("./lib/inventorysize.js");
@@ -396,7 +397,19 @@ const picturesOfGame = name => typeof screen !== "undefined" && typeof screen.ha
 /// the numbers of the bars, the health over the name and the middle of the screen of the one who aims, for all plugins that ask for them
 const bars = createBars({ screen: typeof screen === "undefined" ? null : screen, symbol: name => typeof world === "undefined" ? null : world.symbol(name),
     aiming: () => typeof focus !== "undefined" && typeof focus.aiming === "function" && focus.aiming() });
-const barHud = typeof hud === "undefined" ? null : bars.hud(hud), aimRules = typeof rules === "undefined" ? null : bars.rules(rules);
+/// the bars of the hero at the places that the player gives them (lib/barplace.js), the text over a bar as in the plugin
+const STAMINA_NAME = { pl: "Wytrzymałość", en: "Stamina" };
+function staminaText({ value, max }) {
+    if (!isOn(BAR_SETTINGS.digits) || askedOption("AST", "bHideBarsTextValues")) return "";
+    return `${askedOption("AST", "bHideBarsText") ? "" : `${STAMINA_NAME[language] || STAMINA_NAME.en}: `}${value}/${max}`;
+}
+const barPlaces = createBarPlaces({
+    screen: typeof screen === "undefined" ? { size: () => display.size(), textSize: (t, f) => display.textSize(t, f), hasImage: () => false } : screen, hero: () => hero(), language: () => language, log: t => console.log(t),
+    keep: { get: () => storage.get("bars", {}), set: all => { storage.set("bars", all); storage.save(); } }, stamina: { first: () => runtime === null ? null : statusBars.first(), place: () => statusBars.place() },
+    caption: b => b.id === "stamina" ? staminaText(b) : bars.caption(b), more: e => { if (scriptWorld.able) scriptWorld.bars(e); }, scale: bars.scale,
+    off: () => !!askedOption("AST", "bHideStatusBars"), able: () => movesBars(), close: typeof menu !== "undefined" && typeof menu.close === "function" ? () => menu.close() : null
+});
+const barHud = typeof hud === "undefined" ? null : bars.hud(barPlaces.hud(hud)), aimRules = typeof rules === "undefined" ? null : bars.rules(rules);
 const made = { aim: createAimWalk({ hero, rules: aimRules, setting: optionOf, exists: picturesOfGame, log: t => console.warn(t) }),
     steps: createSideSteps({ hero, log: t => console.warn(t) }),
     hits: createSureHits({ rules: aimRules, word: at => union.u32(at), game: GothicJS.game, log: t => console.log(t) }) };
@@ -525,14 +538,17 @@ function startAddons() {
 /// the bars that the scripts show with the functions of a plugin (the stamina), see lib/statusbars.js
 const BAR_SETTINGS = { bar: "bStaminaBar", digits: "bStaminaDigits" };
 const isOn = key => { const v = settingOf("Union", key); return v === null || v === undefined || Number(v) !== 0; };
-const statusBars = createStatusBars({ display, player: () => hero(), under: () => bar !== null, wanted: () => isOn(BAR_SETTINGS.bar) && !askedOption("AST", "bHideStatusBars"), digits: () => isOn(BAR_SETTINGS.digits) });
+const statusBars = createStatusBars({ display, player: () => hero(), under: () => bar !== null, wanted: () => isOn(BAR_SETTINGS.bar) && !askedOption("AST", "bHideStatusBars"), own: barPlaces.stamina.own, write: barPlaces.stamina.write });
 const BAR_LABELS = {
-    pl: { bar: ["Pasek wytrzymałości", "pasek, który pokazują skrypty moda"], digits: ["Liczby na pasku wytrzymałości", "ile zostało i ile jest najwięcej"] },
-    en: { bar: ["Bar of the stamina", "the bar that the scripts of the mod show"], digits: ["Numbers on the bar of the stamina", "what is left and the most of it"] }
+    pl: { bar: ["Pasek wytrzymałości", "pasek, który pokazują skrypty moda"], digits: ["Podpis paska wytrzymałości", "ile zostało i ile jest najwięcej"] },
+    en: { bar: ["Bar of the stamina", "the bar that the scripts of the mod show"], digits: ["Text of the bar of the stamina", "what is left and the most of it"] }
 };
 const barRows = name => name.toUpperCase() !== "UNION_ABI.DLL" ? [] : Object.entries(BAR_LABELS[language] || BAR_LABELS.en).map(([id, [label, hint]]) => (
     { id: `status ${id}`, type: "switch", label, hint, value: isOn(BAR_SETTINGS[id]), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }));
-events.on("world:change", () => statusBars.newGame());
+events.on("world:change", () => { statusBars.newGame(); barPlaces.newGame(); });
+/// the window of the bars needs a finger. The plugin with "Ustawienia gry" has the row for it, and its key
+const movesBars = () => gameSettings !== null && typeof touch !== "undefined" && typeof touch.pointer === "function";
+const gameGoes = () => typeof world !== "undefined" && world.name() !== "" && !(world.isPaused && world.isPaused());
 // the objects of the world and the dialogs that the functions of a plugin change (lib/worldvobs.js)
 const worldVobs = createWorldVobs({
     world: typeof world === "undefined" ? null : world, scripts: typeof scripts === "undefined" ? null : scripts,
@@ -1082,14 +1098,18 @@ events.on("tick", e => {
     farNpcs.tick(e && e.dt || 0);
     if (bar !== null) picture.push(...bar.tick(e && e.dt || 0));
     if (runtime !== null && inWorld !== "") picture.push(...statusBars.tick());
+    const ofPlugin = runtime !== null && inWorld !== "" && runtime.pointer.isOn();
+    const ofBars = barPlaces.tick(e && e.dt || 0, gameGoes() && !ofPlugin && !windows.isOpen() && !(wheel !== null && wheel.isOpen()) && !(hotkeys !== null && hotkeys.isOpen()));
+    if (!barPlaces.isOpen()) picture.push(...ofBars);
     picture.push(...bars.cross());
     if (wisp !== null) picture.push(...wisp.tick(e && e.dt || 0));
     if (tools !== null) picture.push(...tools.tick(e && e.dt || 0));
     for (const { run } of addons) if (run.tick) picture.push(...run.tick(e && e.dt || 0));
-    const ofPlugin = runtime !== null && inWorld !== "" && runtime.pointer.isOn();
-    if (hotkeys !== null) picture.push(...hotkeys.tick(e && e.dt || 0, runtime !== null && inWorld !== "" && !ofPlugin && !(world.isPaused && world.isPaused())));
-    if (wheel !== null) picture.push(...wheel.tick(e && e.dt || 0, wheelWanted() && typeof world !== "undefined" && world.name() !== "" && !ofPlugin && !windows.isOpen() && !(world.isPaused && world.isPaused())));
-    if (typeof touch !== "undefined" && touch.pointer) { const on = ofPlugin || (hotkeys !== null && hotkeys.isOpen()) || (wheel !== null && wheel.isOpen()); if (on !== pointing) { pointing = on; touch.pointer(on); console.log(on ? "a window of a plugin wants the mouse: a finger moves it, a tap is a click" : "the window of a plugin has no mouse any more"); } }
+    // the place of the bars is chosen: nothing else is on the screen, and nothing else takes the finger
+    const free = !ofPlugin && !barPlaces.isOpen();
+    if (hotkeys !== null) picture.push(...hotkeys.tick(e && e.dt || 0, runtime !== null && inWorld !== "" && free && !(world.isPaused && world.isPaused())));
+    if (wheel !== null) picture.push(...wheel.tick(e && e.dt || 0, wheelWanted() && typeof world !== "undefined" && world.name() !== "" && free && !windows.isOpen() && !(world.isPaused && world.isPaused())));
+    if (typeof touch !== "undefined" && touch.pointer) { const on = ofPlugin || (hotkeys !== null && hotkeys.isOpen()) || (wheel !== null && wheel.isOpen()) || barPlaces.isOpen(); if (on !== pointing) { pointing = on; touch.pointer(on); console.log(on ? "a window of a plugin wants the mouse: a finger moves it, a tap is a click" : "the window of a plugin has no mouse any more"); } }
     buttonsAt += e && e.dt || 0;
     if (buttonsAt >= 50) { buttonsAt = 0; showButtons(); }
     // a window of a plugin is open: nothing else is drawn over it
@@ -1103,12 +1123,12 @@ events.on("tick", e => {
         if (busy !== busyHero || list !== drawnPictures) { busyHero = busy; drawnPictures = list; if (busy) console.log(`the hero uses a mob; the big pictures of the plugins: ${list || "none"}; the cursor of a plugin: ${runtime.views.hasCursor() ? "yes" : "no"} (${runtime.views.cursors ? runtime.views.cursors() : ""})`); }
     }
     if (ran && runtime !== null && runtime.pointer.state) { const st = runtime.pointer.state(); if (st.big !== bigWindow) { bigWindow = st.big; console.log(st.big ? `a big window of a plugin is open: ${st.text()}` : "the big window of a plugin is closed"); } }
-    if (typeof screen !== "undefined" && (picture.length > 0 || drawn)) screen.draw(ofPlugin ? ofPlugins : picture);
-    drawn = picture.length > 0;
+    if (typeof screen !== "undefined" && (picture.length > 0 || drawn || barPlaces.isOpen())) screen.draw(barPlaces.isOpen() ? ofBars : ofPlugin ? ofPlugins : picture);
+    drawn = picture.length > 0 || barPlaces.isOpen();
 });
 
 // a window of a plugin with a mouse: a finger is the mouse, the button "back" is Escape
-events.on("touch:pointer", e => { if (wheel !== null && wheel.isOpen()) wheel.touch(e); else if (hotkeys !== null && hotkeys.isOpen()) hotkeys.touch(e); else if (windows.isOpen()) windows.touch(e); else if (runtime !== null) runtime.pointer.touch(e); });
+events.on("touch:pointer", e => { if (barPlaces.isOpen()) barPlaces.touch(e); else if (wheel !== null && wheel.isOpen()) wheel.touch(e); else if (hotkeys !== null && hotkeys.isOpen()) hotkeys.touch(e); else if (windows.isOpen()) windows.touch(e); else if (runtime !== null) runtime.pointer.touch(e); });
 
 // A menu of the game opens. A plugin has a window of its own for it, or its hooks want to know the name (the difficulty of a new game). The game
 // shows the settings of the plugins then, so they are in its file before
@@ -1124,6 +1144,8 @@ events.on("menu:open", e => {
 });
 
 events.on("key:down", ({ key }) => {
+    if (key === "Escape" && barPlaces.close()) return;
+    if (key === "V" && input.isDown("Shift") && movesBars()) { barPlaces.toggle(gameGoes()); return; }
     if (key === "Escape" && wheel !== null && wheel.close()) return;
     if (key === "Escape" && hotkeys !== null && hotkeys.close()) return;
     const flame = wisp !== null && key === "F5" && input.isDown("Shift");
@@ -1246,6 +1268,7 @@ if (typeof menu !== "undefined") {
         restart: () => GothicJS.restart(), own: ownPages,
         switches: [...(hasCombo ? [{ in: "2", id: "combo button", label: l => (HOTKEY_LABELS[l] || HOTKEY_LABELS.en).combo, value: () => hotkeyWanted("combo"), set: on => setSetting(`UNION.${HOTKEY_SETTINGS.combo}`, on ? 1 : 0) }] : []),
             ...(wheel !== null ? [{ in: "2", id: "wheel button", label: l => WHEEL_TITLE[l] || WHEEL_TITLE.en, value: wheelWanted, set: turnWheel }] : [])],
+        buttons: typeof touch !== "undefined" && typeof touch.pointer === "function" ? [{ in: "0", id: "bars", label: barPlaces.row, press: barPlaces.ask }] : [],
         keep: { get: () => storage.get("game settings texts", {}), set: texts => { storage.set("game settings texts", texts); storage.save(); } }
     })).find(s => s !== null);
     if (drawer !== undefined) {

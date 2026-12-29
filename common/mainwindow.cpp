@@ -1469,6 +1469,13 @@ uint64_t MainWindow::tick() {
     if(Gothic::inst().checkLoading()==Gothic::LoadState::Idle && Gothic::inst().world()!=nullptr && !dialogs.isActive())
       Gothic::inst().quickLoad();
     }
+  if(Scripting::ModHost::inst().menuCloseAsked) {
+    Scripting::ModHost::inst().menuCloseAsked = false;
+    if(rootMenu.isActive() && Gothic::inst().isInGame() && Gothic::inst().checkLoading()==Gothic::LoadState::Idle) {
+      rootMenu.closeAll();
+      setFocus(true);
+      }
+    }
   if(auto* w = Gothic::inst().world()) {
     // a script (CoM, fistfight) closes the inventory of the player
     if(w->script().dmaTakeInventoryClose() && inventory.isActive())

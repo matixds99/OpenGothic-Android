@@ -5,7 +5,7 @@
 "use strict";
 
 const SECTION = "AST", BELIAR = "BELIARS_RAGE";
-const INSIDE = 3;                                          // hud.configure: the numbers are in the bar
+const ABOVE = 1, INSIDE = 3;                               // hud.configure: the numbers are over the bar as in the plugin, or in it
 const COLORS = [0xAC1207, 0xDF7900, 0xF5F7E1, 0x34C804];   // hostile, angry, neutral, friendly
 const PICKPOCKET = 6, HAS_PICKED = 6;                      // NPC_TALENT_PICKPOCKET, AIV_PLAYERHASPICKEDMYPOCKET
 // the own values of a character in the plugin (RX_GetNpcVar): the stagger, 1000 is all of it, and whether the rage of Beliar has changed him
@@ -29,7 +29,7 @@ function createFocusInfo({ game, setting, npcVar = () => 0, drawn = () => false,
             if (known("bHealthAboveTarget")) next.focusBar = on("bHealthAboveTarget");
             if (known("bShowEnemyHealth")) next.focusValues = on("bShowEnemyHealth") ? INSIDE : 0;
             if (known("bHideBarsTextValues")) {
-                next.barValues = on("bHideBarsTextValues") ? 0 : INSIDE;
+                next.barValues = on("bHideBarsTextValues") ? 0 : ABOVE;
                 next.barNames = on("bHideBarsText") ? ["", "", ""] : language() === "pl" ? ["Zdrowie", "Mana", "Powietrze"] : ["Health", "Mana", "Air"];
             }
         }

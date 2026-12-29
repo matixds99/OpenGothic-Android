@@ -46,6 +46,10 @@ function createBars({ screen, symbol = () => null, aiming = () => false }) {
 
     const valueOf = b => { const name = options.barNames[BARS[b.id][0]]; return `${name ? `${name}: ` : ""}${b.value}/${b.max}`; };
 
+    let lately = null;                                      // the size of the letters that the game had with its own bars
+    /// for the bars that are drawn at a place of the player (lib/barplace.js): the text, "" when the numbers are off
+    const caption = b => options.active && options.barValues !== OFF ? valueOf(b) : "";
+
     /// the number at a bar, as the mode says
     function number(out, text, r, mode, normal) {
         const scale = mode === INSIDE ? fit(text, Math.floor(r.w * 9 / 10), Math.max(1, Math.floor(r.h * 3 / 4)), normal) : normal;
@@ -104,6 +108,7 @@ function createBars({ screen, symbol = () => null, aiming = () => false }) {
 
     /// hud:bars
     function bars(e) {
+        lately = e.textScale;
         if (!options.active || !e.bars.every(b => b.id in BARS)) return;
         look();
         if (options.recovery && e.selected) for (const b of e.bars) recovery(e.items, b, e.selected);
@@ -194,7 +199,7 @@ function createBars({ screen, symbol = () => null, aiming = () => false }) {
     }
 
     return {
-        bars, focus, cross,
+        bars, focus, cross, caption, scale: () => lately,
         newGame: () => texts.clear(),
         /// the same object of the game, but what is made here is kept here too. An older program needs all the options
         hud: hud => ({ ...hud, configure(o) { options.active = true; take(options, o); hud.configure(o); } }),

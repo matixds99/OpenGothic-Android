@@ -5,6 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.127: ustawienie pasków i podpisy jak na PC
+
+**Zip wystarczy, nowy APK jest wygodniejszy.** Sprawdzone testami, na telefonie jeszcze nie.
+
+- **Ustawienie pasków:** nowa pierwsza pozycja w **Ustawienia gry → Interfejs** (New Balance). Interfejs znika i palcem przesuwa się paski życia, many i wytrzymałości oraz osobno ich podpisy. Złoty róg albo przyciski − i + zmieniają rozmiar wybranego paska lub podpisu. DOMYŚLNE przywraca wszystko, GOTOWE zamyka. Układ zostaje zapamiętany.
+- Pasek przesuwany blisko innego wyrównuje się do niego. Pod wodą miejsce many zajmuje pasek powietrza.
+- Na klawiaturze okno otwiera L-Shift + V, tak jak we wtyczce na PC.
+- **Podpisy jak na PC:** „Zdrowie: 500/500” stoi nad paskiem, a nie w nim, tak samo mana i wytrzymałość. Ukrywają je te same pozycje w „Interfejs” co dotąd (nazwy i wartości pasków).
+- **Nowy APK:** `menu.close()` zamyka menu od razu po stuknięciu. W starym APK trzeba samemu wrócić do gry, a ustawianie otworzy się samo.
+- Dopóki nic nie zostanie przesunięte, paski rysuje gra, jak dotąd. Ikon efektów (na PC też są w tym oknie) jeszcze nie da się przesunąć.
+
 ### 0.9.126: koło szybkiego wyboru
 
 **Wystarczy zip.** Sprawdzone testami, na telefonie jeszcze nie.

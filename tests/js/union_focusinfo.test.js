@@ -86,7 +86,7 @@ test("the bar of the stagger, and the plugin is not asked in every frame", () =>
 test("the bars: hidden, over the name, with numbers; the same is not given twice", () => {
     const s = make({ bHideStatusBars: 0, bHealthAboveTarget: 1, bShowEnemyHealth: 1, bHideBarsText: 0, bHideBarsTextValues: 0 });
     s.info.apply(); s.info.apply();
-    assert.deepEqual(s.hud, [{ hideBars: false, focusBar: true, focusValues: 3, barValues: 3, barNames: ["Zdrowie", "Mana", "Powietrze"] }]);
+    assert.deepEqual(s.hud, [{ hideBars: false, focusBar: true, focusValues: 3, barValues: 1, barNames: ["Zdrowie", "Mana", "Powietrze"] }]);
     Object.assign(s.set, { bHideStatusBars: 1, bHealthAboveTarget: 0, bShowEnemyHealth: 0, bHideBarsText: 1, bHideBarsTextValues: 1 });
     s.info.apply();
     assert.deepEqual(s.hud[1], { hideBars: true, focusBar: false, focusValues: 0, barValues: 0, barNames: ["", "", ""] });

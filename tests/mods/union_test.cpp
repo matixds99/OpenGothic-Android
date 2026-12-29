@@ -947,6 +947,10 @@ int main(int argc, char** argv) {
     JS_FreeValue(ctx,JS_Eval(ctx,fake,std::strlen(fake),"scripts",JS_EVAL_TYPE_GLOBAL));
     };
   restart({{"SITE.DLL",fakeDll(CallSite)}});
+  CHECK(!ModHost::inst().menuCloseAsked);
+  evaluate("menu.close()");                                                 // the window closes the menu after the frame of the mods
+  CHECK(ModHost::inst().menuCloseAsked);
+  ModHost::inst().menuCloseAsked = false;
   CHECK(evaluate("Object.keys(watched).join()")=="");                       // nothing is hooked: the game is not asked
   restart({{"ATTITUDE.DLL",fakeDll(Attitude)}});
   CHECK(logged("ATTITUDE.DLL: works") && logged("the hook of oCNpc::GetAttitude runs when the game calls Npc_GetAttitude"));

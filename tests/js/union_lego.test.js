@@ -185,3 +185,39 @@ test("the quick wheel: off at first, turned on in the list of the plugins, it wo
     assert.strictEqual(buttons.filter(b => b).length, 0);
     assert.deepStrictEqual([...seen.errors], []);
 });
+
+test("the place of the bars: a row in the settings of New Balance, the menu goes away, the whole screen is for it, and the game keeps its bars out", () => {
+    const nothing = own => new Proxy(function () { }, { get: (o, k) => k in own ? own[k] : typeof k === "string" ? nothing({}) : undefined, apply: () => undefined });
+    let page = null, pointer = false, paused = true;
+    const drawn = [], given = [], gap = { x: 3400, y: 6900, width: 1300, height: 280 };
+    const seen = run(["UNION_ABI.DLL"], ["camera"], s => ({
+        union: { open: () => { ++s.open; return true; }, setting: () => null },
+        menu: { page: (id, title, p) => { if (id === "game settings") page = p; }, close: () => { paused = false; } },
+        world: { name: () => "NEWWORLD.ZEN", isPaused: () => paused },
+        hud: { configure: o => given.push(o) }, input: { isDown: k => k === "Shift" },
+        player: { valid: true, dead: false, talking: false, health: 40, maxHealth: 80, mana: 5, maxMana: 10, compatibilityState: { mob: "" } },
+        touch: { buttons() { }, places: 7, pointer: on => { pointer = on; } },
+        screen: { size: () => ({ width: 2400, height: 1080, gap }), textSize: t => ({ width: t.length * 60, height: 200 }), draw: l => { drawn.push(l); } }
+    }), { "camera.js": { createCamera: () => nothing({}) }, "runtime.js": { createRuntime: () => nothing({ matches: () => true, options: nothing({ current: () => 0, list: () => [], turned: () => false }), externals: nothing({ list: () => [] }), views: nothing({ end: () => [], drawn: () => [] }), pointer: nothing({ state: () => ({ big: false }), isOn: () => false }) }) } });
+    const tick = (n = 5) => { for (let i = 0; i < n; ++i) for (const f of seen.handlers.tick) f({ dt: 16 }); }, send = (name, e) => { for (const f of seen.handlers[name] || []) f(e); };
+    const hides = () => given.filter(o => o.hideBars !== undefined).at(-1);
+    assert.ok(page !== null, seen.errors.slice(0, 3).join("; "));
+    page.change("open 0");
+    assert.strictEqual(page.view("pl").rows[0].label, "Ustawienie pasków");
+    page.change("press bars"); tick();
+    assert.deepStrictEqual([pointer, hides() && hides().hideBars], [true, true]);
+    const life = () => { const i = drawn.at(-1).findIndex(p => p.image === "BAR_HEALTH.TGA"); return drawn.at(-1)[i - 1]; };
+    assert.ok(drawn.at(-1).some(p => p.text === "GOTOWE"));
+    const p = life();
+    send("touch:pointer", { x: p.x + 9, y: p.y + 9, phase: "down" }); send("touch:pointer", { x: 1009, y: 1009, phase: "move" }); send("touch:pointer", { x: 1009, y: 1009, phase: "up" });
+    send("key:down", { key: "Escape" }); tick();
+    assert.deepStrictEqual([pointer, hides().hideBars, life().x, life().y], [false, true, 1000, 1000]);
+    assert.ok(!drawn.at(-1).some(x => x.text === "GOTOWE"));
+    send("key:down", { key: "V" }); tick();
+    assert.strictEqual(pointer, true, "Shift+V of the plugin");
+    const done = drawn.at(-1).find(x => x.text === "DOMYŚLNE");
+    for (const phase of ["down", "up"]) send("touch:pointer", { x: done.x + 5, y: done.y + 5, phase });
+    send("key:down", { key: "V" }); tick();
+    assert.deepStrictEqual([pointer, hides().hideBars], [false, false], "the game draws its bars again");
+    assert.deepStrictEqual(seen.errors.filter(e => !/the loops of the characters/.test(e)), []);
+});

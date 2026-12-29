@@ -66,6 +66,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/locks.js` | the action at a locked chest (the place `oCMobLockable::Interact`) presses the key of the plugin for what the hero holds: `KEY_BREAKCHEST_STR` with a weapon or the rune, `KEY_BREAKCHEST_DEX` with empty hands; `focus.locks` puts the chest into the focus of a fight |
 | `mods/union/lib/rhythm.js` | how often the plugins have their frame: about 60 times in a second while something happens (a fight, a window or a key of a plugin, things that fly, a picture that changes, the start of a world), about 30 without it. `[Union] bSavePower=0`: always the full pace |
 | `mods/union/lib/buttons.js` | the places of the buttons of the plugins on the screen of a phone: the first that wants a place has it, the fifth one is only for the loot, the sixth for SnC, the seventh for the quick wheel |
+| `mods/union/lib/barplace.js` | the bars of the life, the mana (the air) and the stamina with their texts where the player wants them, and the window in which a finger moves them |
 | `mods/union/lib/wheel.js` | the quick wheel: nine things of the bag that the player has chosen, with a button of its own |
 | `mods/union/lib/statwindow.js` | the page *Okno statystyk* among the categories of `lib/gamesettings.js`: the window of the statistics (`ASTMENU.TGA`) as high as the screen, larger letters (`[Union] bStatsFullHeight`, `iStatsLetters`). `lib/views.js` enlarges it while it draws (`enlarge`), the plugin does not know of it |
 | `mods/union/lib/inventorysize.js` | the page *Rozmiar ekwipunku* (size of the inventory on a touch screen) among the categories of `lib/gamesettings.js`, or a page of its own in a game without them: columns, rows, slots, description, texts (`[Union] iInventoryColumns`, `iInventoryRows`, `iInventorySlot`, `iInventoryInfoWidth`, `iInventoryInfoHeight`, `iInventoryText`) |
@@ -304,6 +305,12 @@ first, because it decides whether the press was in time, and the hook pays when 
 
 The bars that the scripts show with `Bar_SetShow`, `Bar_GetShow`, `Bar_SetBarTex`, `Bar_SetValue` and `Bar_SetMaxRange` are drawn by
 `lib/statusbars.js` in place of the plugin, which would draw the life and the mana a second time.
+
+The plugin of New Balance moves its bars with Shift+V (`KEY_BARS_SETTINGS`): the keys 1 to 8 choose the life, the stamina, the mana, the icons, the size of the bars or one of the three texts, the arrows
+move it, and `[AST] healthBarPositionX`, `healthStringPositionX`, `barSizeX`... keep it. `lib/barplace.js` does the same with a finger: the row *Ustawienie pasków* of the category of the interface, or
+Shift+V. The places are in the storage of the mod (`bars`, 0..8192 of the screen), not in these settings: they are pixels of the screen of a computer. While nothing is moved the game draws the life and
+the mana itself; then `hud.configure({ hideBars: true })` leaves them out and `barplace.js` draws them. A text stands over the middle of its bar, as in the plugin, until it gets a place of its own.
+The icons of the effects cannot be moved yet.
 
 The scripts for the death of a boss (`AI_OnDead_<instance>`, `AI_OnDead_Common`) are called by the plugin: `ZS_DEAD` calls its function
 `RX_CallOnDead(other, self)`. The first call of each function of the scripts by a plugin is in the log: `[script] a plugin calls ...`.

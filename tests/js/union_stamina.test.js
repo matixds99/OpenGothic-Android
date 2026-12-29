@@ -116,7 +116,7 @@ for (const gothic of ["G2", "G1"]) {
 const size = { width: 1280, height: 720, gap: { x: 3000, y: 7700, width: 2200, height: 200 } };
 function bars(o = {}) {
     const hero = { talking: false }, state = { gap: true, under: true, digits: true, ...o };
-    const b = createStatusBars({ display: { size: () => ({ ...size, gap: state.gap ? size.gap : null }), textSize: t => ({ width: t.length * 80, height: 160 }) }, player: () => state.hero === null ? null : hero, under: () => state.under, digits: () => state.digits, wanted: () => state.wanted !== false });
+    const b = createStatusBars({ display: { size: () => ({ ...size, gap: state.gap ? size.gap : null }), textSize: t => ({ width: t.length * 80, height: 160 }) }, player: () => state.hero === null ? null : hero, under: () => state.under, write: (b, p) => state.digits ? [{ text: `${b.value}/${b.max}`, over: p.y }] : [], own: () => state.own || null, wanted: () => state.wanted !== false });
     return { ...b, hero, state };
 }
 
@@ -126,8 +126,12 @@ test("the bar of the stamina: the scripts show it, over the bar of the experienc
     assert.equal(e.BAR_GETSHOW(1), 0);
     e.BAR_SETSHOW(1, 1); e.BAR_SETBARTEX(1, "BAR_Stamina.tga"); e.BAR_SETVALUE(1, 245); e.BAR_SETMAXRANGE(1, 500);
     assert.equal(e.BAR_GETSHOW(1), 1);
-    const [back, bar, shadow, text] = b.tick();
-    assert.deepEqual([back.image, bar.image, text.text, shadow.text], ["BAR_BACK.TGA", "BAR_STAMINA.TGA", "245/500", "245/500"]);
+    const [back, bar, text] = b.tick();
+    assert.deepEqual([back.image, bar.image, text.text, text.over], ["BAR_BACK.TGA", "BAR_STAMINA.TGA", "245/500", back.y]);
+    assert.deepEqual(b.first(), { value: 245, max: 500, image: "BAR_STAMINA.TGA" });
+    b.state.own = { x: 10, y: 20, width: 1000, height: 100 };
+    assert.deepEqual([b.tick()[0].x, b.tick()[0].y, b.place().x], [10, 20, back.x], "where the player has put it");
+    b.state.own = null;
     assert.ok(back.y + back.height < size.gap.y - 160 * 1.5, "not over the text of the experience");
     assert.ok(back.x > size.gap.x && back.x + back.width < size.gap.x + size.gap.width);
     assert.ok(Math.abs(bar.width / (back.width * 0.9) - 0.49) < 0.01);

@@ -97,6 +97,12 @@ JSValue removePage(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return JS_UNDEFINED;
   }
 
+/// menu.close(): the menu is closed and the game goes on, after this call; without a game nothing happens
+JSValue close(JSContext*, JSValueConst, int, JSValueConst*) {
+  ModHost::inst().menuCloseAsked = true;
+  return JS_UNDEFINED;
+  }
+
 /// menu.refresh(): what the page shows has changed without the player
 JSValue refresh(JSContext*, JSValueConst, int, JSValueConst*) {
   ModHost::inst().refreshMenu();
@@ -111,6 +117,7 @@ void api::installMenu(JSContext* ctx) {
   js::fn(ctx,o,"page",      page,      3);
   js::fn(ctx,o,"removePage",removePage,1);
   js::fn(ctx,o,"refresh",   refresh,   0);
+  js::fn(ctx,o,"close",     close,     0);
   JS_SetPropertyStr(ctx,global,"menu",o);
   JS_FreeValue(ctx,global);
   }

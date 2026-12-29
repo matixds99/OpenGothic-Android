@@ -4,11 +4,11 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { createGameSettings } = require("../../mods/union/lib/gamesettings.js");
 
-function make(scripts, kept = {}, own, switches) {
+function make(scripts, kept = {}, own, switches, buttons) {
     const values = new Map(), state = { kept, restarted: 0, values };
     state.page = createGameSettings({
         plugin: "UNION_ABI.DLL", text: name => scripts[name] || null, value: (s, k) => values.has(`${s}.${k}`) ? values.get(`${s}.${k}`) : null,
-        set: (s, k, v) => values.set(`${s}.${k}`, v), restart: () => ++state.restarted, own, switches, keep: { get: () => state.kept, set: t => { state.kept = t; } }
+        set: (s, k, v) => values.set(`${s}.${k}`, v), restart: () => ++state.restarted, own, switches, buttons, keep: { get: () => state.kept, set: t => { state.kept = t; } }
     });
     return state;
 }
@@ -89,4 +89,16 @@ test("game settings: a switch of the mod is the first row of its category and is
     assert.deepEqual([s.page.view("en").rows[0].id, s.page.view("en").rows[0].value, s.page.view("en").rows[0].label], ["own combo button", false, "Button"], "no restart is asked for");
     s.page.change("own something", true);
     assert.equal(s.values.size, 0);
+});
+
+test("a button of the mod is the first row of its category and does something at once", () => {
+    let pressed = 0;
+    const s = make(SCRIPTS, {}, [], [], [{ in: "0", id: "bars", label: l => l === "pl" ? ["Paski", "opis"] : ["Bars", "text"], press: () => ++pressed }]);
+    s.page.change("open 0");
+    assert.deepEqual(s.page.view("pl").rows[0], { id: "press bars", type: "button", label: "Paski", hint: "opis" });
+    s.page.change("press bars"); s.page.change("press nothing");
+    assert.equal(pressed, 1);
+    assert.ok(!s.page.view("pl").rows.some(r => r.id === "restart"), "the plugins do not start again for it");
+    s.page.change("back"); s.page.change("open 4");
+    assert.ok(!s.page.view("pl").rows.some(r => r.id === "press bars"));
 });
