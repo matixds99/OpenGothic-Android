@@ -94,6 +94,10 @@ test("the bars: hidden, over the name, with numbers; the same is not given twice
     const t = make({ bHideStatusBars: 1, bHealthAboveTarget: 1, bSetColorNames: 1 }, { drawn: () => true });
     t.info.apply();
     assert.deepEqual([t.hud, t.show(man(0)).color], [[{ hideBars: true }], undefined]);
+    // its numbers have no names: the ones of the plugin are there too
+    const u = make({ bHideBarsTextValues: 0, bHideBarsText: 0 }, { drawn: () => true });
+    u.info.apply();
+    assert.deepEqual(u.hud, [{ barNames: ["Zdrowie", "Mana", "Powietrze"] }]);
 });
 
 test("the turn to the one in the focus: a bit for every kind of weapon", () => {

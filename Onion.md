@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.127** (29.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.128** (29.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,7 +514,8 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
-| 29.12.2026 | 0.9.127 (zip, APK wygodniejszy) | ustawienie pasków palcem w „Interfejs” New Balance i podpisy nad paskami jak na PC (`lib/barplace.js`), L-Shift + V jak we wtyczce; mały most `menu.close()` | testy; na telefonie jeszcze nie |
+| 29.12.2026 | 0.9.128 (zip) | ustawienie pasków: osobne przyciski na położenie i rozmiar paska i podpisu, COFNIJ, nazwy na paskach także przy zUtilities | testy; na telefonie jeszcze nie |
+| 29.12.2026 | 0.9.127 (zip, APK wygodniejszy) | ustawienie pasków palcem w „Interfejs” New Balance i podpisy nad paskami jak na PC (`lib/barplace.js`), L-Shift + V jak we wtyczce; mały most `menu.close()` | działa na telefonie, przyciski poprawione w 0.9.128 |
 | 29.12.2026 | 0.9.126 (zip) | koło szybkiego wyboru na 9 rzeczy z ekwipunku (`lib/wheel.js`), przycisk KOŁO włączany w ustawieniach, zastępuje listę MIKSTURY; wygląd rzeczy i czar do ręki przez `UNION_ITEM_LOOK` i `UNION_READY_SPELL` w skryptach gry | testy; na telefonie jeszcze nie |
 | 29.12.2026 | 0.9.125 (zip) | Union włączony ponownie w trakcie gry: granica ludzkich gildii brana z wczytanych już skryptów (`enter` w `lib/humans.js`), bohater z gildii 19 nie jest potworem i ma ekwipunek; wraca też śledzenie `Npc_SetAttitude` | testy, w grze jeszcze nie |
 | 29.12.2026 | 0.9.124 (zip) | przedmioty w dłoniach: haki `EV_Insert/Exchange/DestroyInteractItem`, które robią wszystko same, nie wstrzymują już gry (`hands` w `lib/hooks.js`, `holding` w `lib/objects.js`), strzała od wtyczki nie zostaje na modelu i znika ze starych zapisów (`lib/worn.js`) | testy; na telefonie jeszcze nie |

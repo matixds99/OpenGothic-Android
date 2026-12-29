@@ -208,6 +208,8 @@ test("the place of the bars: a row in the settings of New Balance, the menu goes
     assert.deepStrictEqual([pointer, hides() && hides().hideBars], [true, true]);
     const life = () => { const i = drawn.at(-1).findIndex(p => p.image === "BAR_HEALTH.TGA"); return drawn.at(-1)[i - 1]; };
     assert.ok(drawn.at(-1).some(p => p.text === "GOTOWE"));
+    const press = t => { const b = drawn.at(-1).filter(x => x.text === t).at(-1); for (const phase of ["down", "up"]) send("touch:pointer", { x: b.x + 5, y: b.y + 5, phase }); tick(); };
+    press("POŁOŻENIE PASKA");
     const p = life();
     send("touch:pointer", { x: p.x + 9, y: p.y + 9, phase: "down" }); send("touch:pointer", { x: 1009, y: 1009, phase: "move" }); send("touch:pointer", { x: 1009, y: 1009, phase: "up" });
     send("key:down", { key: "Escape" }); tick();
@@ -215,8 +217,7 @@ test("the place of the bars: a row in the settings of New Balance, the menu goes
     assert.ok(!drawn.at(-1).some(x => x.text === "GOTOWE"));
     send("key:down", { key: "V" }); tick();
     assert.strictEqual(pointer, true, "Shift+V of the plugin");
-    const done = drawn.at(-1).find(x => x.text === "DOMYŚLNE");
-    for (const phase of ["down", "up"]) send("touch:pointer", { x: done.x + 5, y: done.y + 5, phase });
+    press("WSZYSTKO DOMYŚLNE");
     send("key:down", { key: "V" }); tick();
     assert.deepStrictEqual([pointer, hides().hideBars], [false, false], "the game draws its bars again");
     assert.deepStrictEqual(seen.errors.filter(e => !/the loops of the characters/.test(e)), []);

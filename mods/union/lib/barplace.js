@@ -1,6 +1,7 @@
 // The bars of the hero where the player wants them: the life, the mana (the air under water) and the stamina, each with its text. The plugin of New
-// Balance has a window for it (Shift+V: the numbers choose what is moved, the arrows move it); here a finger does it. While nothing has been moved the
-// game draws its bars itself, as before. After that it leaves them out (hud.configure: hideBars) and they are drawn here.
+// Balance has a window for it (Shift+V: the numbers choose what is moved, the arrows move it); here a finger does it, and as there the player says
+// first what he changes: the place or the size, of the bars or of the texts. Nothing else can be changed by mistake then. While nothing has been moved
+// the game draws its bars itself, as before. After that it leaves them out (hud.configure: hideBars) and they are drawn here.
 "use strict";
 
 const ALL = 8192, FONT = "FONT_OLD_10_WHITE.TGA", BIG = "FONT_OLD_20_WHITE.TGA", PLATE = "DLG_CONVERSATION.TGA", BACK = "BAR_BACK.TGA";
@@ -10,31 +11,46 @@ const EDGE = 0.05, INNER = 0.75;        // of a bar: the frame at its ends, how 
 const WIDTH = 3.2 / 3.6;                // the game: a bar is this much of the free place between the two
 const LETTERS = 1.3;                    // the game writes the numbers of the touch interface so much bigger
 const SMALLEST = { width: 500, height: 60, letters: 90 }, LARGEST = { width: 6000, height: 900, letters: 700 };
-const STEP = 1.1, SLIP = 50, NEAR = 45; // a button of the size; a finger that only taps; how near another edge catches
+const STEP = 1.05, SLIP = 50, NEAR = 45; // a step of the size; a finger that only taps; how near another edge catches
+const HOLD = 400, AGAIN = 90;           // ms: a button of the size that is held goes on by itself
 const LONG = 1.4;                       // the text of the stamina may be longer than its bar, there is nothing beside it
 const DIVE = 100;                       // ms: is the hero under water
 // of the shorter side of the screen, which is 8192
-const FINGER = 330, CORNER = 420, BUTTON = 700, LINE = 26;
+const FINGER = 330, BUTTON = 640, LINE = 26, WIDE = 11400;
 
 const TEXTS = {
     pl: { label: "Ustawienie pasków", hint: "przesuń palcem życie, manę, wytrzymałość i ich podpisy; na klawiaturze L-Shift + V", asked: "wróć do gry: ustawianie otworzy się samo",
-        title: "USTAWIENIE PASKÓW", help: "Przesuń palcem pasek albo podpis. Złoty róg zmienia rozmiar.", done: "GOTOWE", normal: "DOMYŚLNE" },
+        title: "USTAWIENIE PASKÓW", done: "GOTOWE", undo: "COFNIJ", normal: "DOMYŚLNE", all: "WSZYSTKO DOMYŚLNE", wide: "SZEROKOŚĆ", high: "WYSOKOŚĆ", letters: "LITERY",
+        modes: { "bar place": "POŁOŻENIE PASKA", "text place": "POŁOŻENIE PODPISU", "bar size": "ROZMIAR PASKA", "text size": "ROZMIAR PODPISU" },
+        help: { "": "Najpierw wybierz, co chcesz zmienić.", "bar place": "Przesuń pasek palcem. Rozmiar i podpisy się nie zmienią.", "text place": "Przesuń podpis palcem. Paski się nie zmienią.",
+            "bar size": "Przyciski zmieniają wszystkie paski. Stuknij pasek, żeby zmieniać tylko ten.", "text size": "Przyciski zmieniają wszystkie podpisy. Stuknij podpis, żeby zmieniać tylko ten." } },
     en: { label: "Place of the bars", hint: "move the life, the mana, the stamina and their texts with a finger; on a keyboard L-Shift + V", asked: "go back to the game: it opens there",
-        title: "THE BARS", help: "Move a bar or its text with a finger. The golden corner changes the size.", done: "DONE", normal: "DEFAULT" }
+        title: "THE BARS", done: "DONE", undo: "UNDO", normal: "DEFAULT", all: "ALL DEFAULT", wide: "WIDTH", high: "HEIGHT", letters: "LETTERS",
+        modes: { "bar place": "PLACE OF A BAR", "text place": "PLACE OF A TEXT", "bar size": "SIZE OF THE BARS", "text size": "SIZE OF THE TEXTS" },
+        help: { "": "Choose first what you want to change.", "bar place": "Move a bar with a finger. The sizes and the texts stay.", "text place": "Move a text with a finger. The bars stay.",
+            "bar size": "The buttons change all bars. Tap a bar to change only this one.", "text size": "The buttons change all texts. Tap a text to change only this one." } }
 };
 
 const clamp = (v, from, to) => Math.max(from, Math.min(Math.max(from, to), v));
-const isPlace = p => p !== null && typeof p === "object" && [p.x, p.y, p.height].every(Number.isFinite);
+const MODES = ["bar place", "text place", "bar size", "text size"], has = (p, ...keys) => keys.every(k => Number.isFinite(p[k]));
+const isText = id => id.endsWith(" text");
+/// what of a thing the player has set: its place, its size or both; null: nothing
+function setOf(p, text) {
+    if (p === null || typeof p !== "object") return null;
+    const place = has(p, "x", "y") ? { x: p.x, y: p.y } : {}, size = text ? has(p, "height") ? { height: p.height } : {} : has(p, "width", "height") ? { width: p.width, height: p.height } : {};
+    const all = { ...place, ...size };
+    return Object.keys(all).length > 0 ? all : null;
+}
 
-/// `keep`: {get(): {health: {x, y, width, height}, "health text": {x, y, height}, ..., scale}, set(all)}, 0..8192 is the whole screen. `caption({id, value, max})`: the
+/// `keep`: {get(): {health: {x, y, width, height}, "health text": {x: its middle, y, height}, ..., scale}, x and y or the size may be missing, set(all)}, 0..8192 is the whole screen. `caption({id, value, max})`: the
 /// text at a bar, "" without one. `more(e)`: what else lies on the bars, as hud:bars has it. `scale()`: of the letters of the game, null: not known yet.
 /// `able()`: the plugin with this window runs, else the bars are the ones of the game. `stamina`: lib/statusbars.js. `off()`: the player wants no bars. `close()`: the menu of the game goes away, null: this app cannot do it
 function createBarPlaces({ screen, hero, keep, stamina, caption = () => "", more = () => { }, scale = () => null, off = () => false, able = () => true, close = null, language = () => "pl", log = () => { } }) {
     const t = key => (TEXTS[language()] || TEXTS.en)[key];
-    let all = null, forward = null, asked = false, given = false, open = false, chosen = "", drag = null, asks = false, shape = [], since = Infinity, dives = null;
+    let all = null, forward = null, asked = false, given = false, open = false, mode = "", chosen = "", drag = null, steps = [], asks = false, shape = [], since = Infinity, dives = null;
 
     const places = () => { if (all === null) { const kept = keep.get(); all = kept !== null && typeof kept === "object" ? { ...kept } : {}; } return all; };
-    const own = id => able() && isPlace(places()[id]) ? places()[id] : null;
+    const own = id => able() ? setOf(places()[id], isText(id)) : null;
     /// the bars that the game would draw itself: one of the two has gone from its place
     const mine = () => ["health", "mana", "health text", "mana text"].some(id => own(id) !== null);
     function tell() {
@@ -50,7 +66,13 @@ function createBarPlaces({ screen, hero, keep, stamina, caption = () => "", more
         const width = gap.width * WIDTH;
         return { x: id === "health" ? gap.x - width : gap.x + gap.width, y: gap.y, width, height: gap.height };
     }
-    const placeOf = id => own(id) || normal(id);
+    /// a bar with a size of its own and without a place stays around the middle of the old one
+    function placeOf(id) {
+        const n = normal(id), kept = own(id);
+        if (kept === null) return n;
+        const width = kept.width || n.width, height = kept.height || n.height;
+        return { x: kept.x === undefined ? clamp(n.x + (n.width - width) / 2, 0, ALL - width) : kept.x, y: kept.y === undefined ? clamp(n.y + (n.height - height) / 2, 0, ALL - height) : kept.y, width, height };
+    }
 
     const size = (text, high) => { const s = screen.textSize(text, FONT), k = high / Math.max(1, s.height); return { width: s.width * k, height: high, scale: k }; };
     /// the letters of the game, in 0..8192
@@ -58,18 +80,23 @@ function createBarPlaces({ screen, hero, keep, stamina, caption = () => "", more
         const { width, height } = screen.size(), k = scale() || places().scale || Math.min(width / 1280, height / 720);
         return screen.textSize("0", FONT).height * k * LETTERS;
     }
-    /// the place of a text: its own one, else over the middle of its bar as the plugin has it (under a bar at the top of the screen)
+    /// The place of a text: its own one, else over the middle of its bar as the plugin has it (under a bar at the top of the screen). The size of the bar does
+    /// not change the letters: they fit into the bar of the game
     function textPlace(id, text, bar, now = {}) {
-        const kept = own(`${id} text`);
-        if (kept !== null) { const s = size(text, kept.height); return { x: kept.x - s.width / 2, y: kept.y, ...s }; }
-        let s = size(text, letters());
-        const shrink = (width, room) => { if (width > room) s = size(text, s.height * room / width); };
-        shrink(s.width, bar.width * (id === "stamina" ? LONG : 1));
-        // the life and the mana have the same letters while their bars are alike, as the game has it
-        const other = id === "health" ? "mana" : id === "mana" ? "health" : "", next = now[other] === undefined || own(`${other} text`) !== null ? null : placeOf(other);
-        if (next !== null && Math.abs(next.width - bar.width) < 2) shrink(size(caption(now[other]), s.height).width, next.width);
-        const x = clamp(bar.x + (bar.width - s.width) / 2, 0, ALL - s.width), above = bar.y - s.height * 1.05;
-        return { x, y: above >= 0 ? above : bar.y + bar.height * 1.05, ...s };
+        const kept = own(`${id} text`) || {}, room = normal(id).width;
+        let high = kept.height;
+        if (high === undefined) {
+            high = letters();
+            const fit = (words, most) => { const w = size(words, high).width; if (w > most) high *= most / w; };
+            fit(text, room * (id === "stamina" ? LONG : 1));
+            // the life and the mana have the same letters, as the game has it
+            const other = id === "health" ? "mana" : id === "mana" ? "health" : "";
+            if (now[other] !== undefined) fit(caption(now[other]), room);
+        }
+        const s = size(text, high);
+        if (kept.x !== undefined) return { x: clamp(kept.x - s.width / 2, 0, ALL - s.width), y: kept.y, ...s };
+        const above = bar.y - s.height * 1.05;
+        return { x: clamp(bar.x + (bar.width - s.width) / 2, 0, ALL - s.width), y: above >= 0 ? above : bar.y + bar.height * 1.05, ...s };
     }
 
     // --- the picture
@@ -108,13 +135,15 @@ function createBarPlaces({ screen, hero, keep, stamina, caption = () => "", more
             line(text, x + w * 0.06, y + high * 0.2, w * 0.88, high * 0.6, color);
             area(id, x, y, w, high);
         };
-        const full = 7600 * kx, x = 4096 - full / 2, y = 4096 - 1250 * ky, wide = full / 6;
-        line(t("title"), x, y, full, 480 * ky, GOLD);
-        line(t("help"), x, y + 560 * ky, full, 330 * ky, WHITE, FONT);
-        button("normal", t("normal"), x, y + 1050 * ky, wide * 2 - 60 * kx, WHITE);
-        button("smaller", "-", x + wide * 2, y + 1050 * ky, wide - 60 * kx, chosen === "" ? GREY : WHITE);
-        button("larger", "+", x + wide * 3, y + 1050 * ky, wide - 60 * kx, chosen === "" ? GREY : WHITE);
-        button("done", t("done"), x + wide * 4, y + 1050 * ky, wide * 2, GOLD);
+        const full = Math.min(ALL * 0.96, WIDE * kx), x = 4096 - full / 2, gap = 60 * kx, row = n => (2450 + n * (BUTTON + 80)) * ky, sized = mode.endsWith("size");
+        line(t("title"), x, 1450 * ky, full, 420 * ky, GOLD);
+        line(t("help")[mode], x, 1980 * ky, full, 320 * ky, WHITE, FONT);
+        const cells = (n, list) => { const w = list.reduce((sum, c) => sum + c[2], 0); let at = x; for (const [id, text, part, color] of list) { const wide = full * part / w; if (id === "") line(text, at, row(n) + BUTTON * 0.2 * ky, wide - gap, BUTTON * 0.6 * ky, WHITE); else button(id, text, at, row(n), wide - gap, color); at += wide; } };
+        cells(0, MODES.map(m => [`mode ${m}`, t("modes")[m], 1, m === mode ? GOLD : WHITE]));
+        if (mode === "bar size") cells(1, [["", t("wide"), 2], ["wide -", "-", 1, WHITE], ["wide +", "+", 1, WHITE], ["", t("high"), 2], ["high -", "-", 1, WHITE], ["high +", "+", 1, WHITE]]);
+        if (mode === "text size") cells(1, [["", t("letters"), 2], ["high -", "-", 1, WHITE], ["high +", "+", 1, WHITE]]);
+        // always in the same place: never where another button has just been
+        cells(2, [["undo", t("undo"), 1, steps.length > 0 ? WHITE : GREY], ["normal", mode === "" ? t("all") : t("normal"), 1, WHITE], ["done", t("done"), 1, GOLD]]);
         out.push(...panel);
 
         const frame = (p, color) => {
@@ -131,35 +160,30 @@ function createBarPlaces({ screen, hero, keep, stamina, caption = () => "", more
             write(out, text, at);
             things.push({ id: `${id} text`, x: at.x, y: at.y, width: at.width, height: at.height });
         }
-        if (chosen !== "" && !things.some(r => r.id === chosen)) chosen = "";
-        for (const r of things) frame(r, r.id === chosen ? GOLD : 0x80FFFFFF);
-        const at = things.find(r => r.id === chosen);
-        if (at !== undefined) {
-            const w = CORNER * kx, high = CORNER * ky, c = corner(at, w, high);
-            out.push({ fill: true, x: c.x, y: c.y, width: w, height: high, color: GOLD });
-            shape.unshift({ id: "corner", ...c, width: w, height: high });
-        }
+        if (!things.some(r => r.id === chosen && isActive(r.id))) chosen = "";
+        // only what can be changed now has a frame, gold: what the finger or the buttons change
+        for (const r of things) if (isActive(r.id)) frame(r, r.id === chosen || sized && chosen === "" ? GOLD : 0x80FFFFFF);
         shape.push(...things);
+        if (drag !== null && isSize(drag.id) && (drag.held += dt) >= HOLD) { drag.held -= AGAIN; grow(drag.id); drag.done = true; }
         return out;
     }
-    /// outside of its thing, so it hides nothing; on the other side of it at the edge of the screen
-    const corner = (p, w, high) => ({ x: p.x + p.width + w <= ALL ? p.x + p.width : p.x - w, y: p.y + p.height + high <= ALL ? p.y + p.height : p.y - high });
+    const isActive = id => mode !== "" && isText(id) === mode.startsWith("text");
+    const isThing = id => BARS.includes(id) || isText(id), isSize = id => /^(wide|high) [-+]$/.test(id);
 
     // --- the finger
     function under(x, y) {
         const { width, height } = screen.size(), side = Math.min(width, height), fx = FINGER * side / width, fy = FINGER * side / height;
         const far = r => Math.hypot(Math.max(r.x - x, 0, x - r.x - r.width) / fx, Math.max(r.y - y, 0, y - r.y - r.height) / fy);
-        const isButton = r => ["normal", "smaller", "larger", "done"].includes(r.id);
-        // what the finger is on, a bar before a button that it lies on; else the nearest one around the finger
-        const on = shape.filter(r => far(r) === 0), exact = on.find(r => !isButton(r)) || on[0];
-        if (exact !== undefined) return exact;
-        return shape.filter(r => !isButton(r)).map(r => [far(r), r]).filter(([d]) => d < 1).sort((a, b) => a[0] - b[0]).map(([, r]) => r)[0];
+        const things = shape.filter(r => isThing(r.id) && isActive(r.id));
+        const button = shape.find(r => !isThing(r.id) && far(r) === 0) || null;
+        // what the finger is on; else the nearest one around the finger, but not from a button
+        const near = things.map(r => [far(r), r]).filter(([d]) => d === 0 || d < 1 && button === null).sort((a, b) => a[0] - b[0]).map(([, r]) => r)[0] || null;
+        return { button, near };
     }
     const thing = id => shape.find(r => r.id === id);
-    const isText = id => id.endsWith(" text");
-    /// the edges and the middle of the others and of the screen catch the one that comes near: so the bars get in one line
+    /// the edges and the middle of the others of its kind (of its bar for a text) and of the screen catch the one that comes near: so the bars get in one line
     function caught(id, r) {
-        const others = shape.filter(o => o.id !== id && (BARS.includes(o.id) || isText(o.id)));
+        const others = shape.filter(o => o.id !== id && (isThing(o.id) && isText(o.id) === isText(id) || `${o.id} text` === id));
         const near = (from, size, axis, long) => {
             let best = 0, most = NEAR;
             for (const [a, b] of [...others.flatMap(o => [[from, o[axis]], [from + size, o[axis] + o[long]], [from + size / 2, o[axis] + o[long] / 2]]), [from + size / 2, 4096]]) if (Math.abs(b - a) < most) { most = Math.abs(b - a); best = b - a; }
@@ -167,37 +191,57 @@ function createBarPlaces({ screen, hero, keep, stamina, caption = () => "", more
         };
         return { x: r.x + near(r.x, r.width, "x", "width"), y: r.y + near(r.y, r.height, "y", "height") };
     }
+    /// a text is kept by its middle: the numbers in it get longer and shorter
     function put(id, r) {
-        const x = clamp(r.x, 0, ALL - r.width), y = clamp(r.y, 0, ALL - r.height), n = Math.round;
-        // a text is kept by its middle: the numbers in it get longer and shorter
-        places()[id] = isText(id) ? { x: n(x + r.width / 2), y: n(y), height: n(r.height) } : { x: n(x), y: n(y), width: n(r.width), height: n(r.height) };
-        if (scale()) places().scale = scale();
+        const x = clamp(r.x, 0, ALL - r.width), y = clamp(r.y, 0, ALL - r.height);
+        places()[id] = { ...own(id), x: Math.round(isText(id) ? x + r.width / 2 : x), y: Math.round(y) };
     }
-    const save = () => { keep.set({ ...places() }); tell(); };
+    const save = () => { if (scale() && Object.keys(places()).some(k => k !== "scale")) places().scale = scale(); keep.set({ ...places() }); tell(); };
+    /// before a change: COFNIJ goes back to it
+    const step = () => { steps.push(JSON.stringify(places())); if (steps.length > 50) steps.shift(); };
 
-    /// `ax`, `ay`: what of it stays where it is, 0: the left or the upper edge, 1: the other one, 0.5: the middle
-    function resize(r, id, width, height, ax, ay) {
-        let w = clamp(width, SMALLEST.width, LARGEST.width), high = clamp(height, SMALLEST.height, LARGEST.height);
-        if (isText(id)) { high = clamp(Math.max(r.height * width / Math.max(1, r.width), height), SMALLEST.letters, LARGEST.letters); w = r.width * high / Math.max(1, r.height); }
-        put(id, { x: r.x + (r.width - w) * ax, y: r.y + (r.height - high) * ay, width: w, height: high });
+    /// a step of the size: the chosen one, else all of them. What has a place of its own stays around its middle
+    function grow(id) {
+        const k = id.endsWith("+") ? STEP : 1 / STEP, n = Math.round;
+        for (const r of shape.filter(o => isThing(o.id) && isActive(o.id) && (chosen === "" || o.id === chosen))) {
+            const kept = own(r.id) || {}, text = isText(r.id), least = text ? SMALLEST.letters : SMALLEST.height, most = text ? LARGEST.letters : LARGEST.height;
+            const height = id.startsWith("high") ? clamp(r.height * k, least, most) : r.height, width = text ? r.width * height / r.height : id.startsWith("wide") ? clamp(r.width * k, SMALLEST.width, LARGEST.width) : r.width;
+            const next = { ...kept, ...(text ? {} : { width: n(width) }), height: n(height) };
+            if (kept.x !== undefined) { if (!text) next.x = n(clamp(r.x + (r.width - width) / 2, 0, ALL - width)); next.y = n(clamp(r.y + (r.height - height) / 2, 0, ALL - height)); }
+            places()[r.id] = next;
+            Object.assign(r, placeAfter(r, width, height));
+        }
+        save();
+    }
+    /// the picture is made again in the next frame, a second step may come before
+    const placeAfter = (r, width, height) => ({ x: r.x + (r.width - width) / 2, y: r.y + (r.height - height) / 2, width, height });
+
+    /// the default of what is changed now, or of all: a place and a size go back one without the other
+    function normalAgain() {
+        for (const id of Object.keys(places())) {
+            if (mode !== "" && (id === "scale" || !isActive(id))) continue;
+            const kept = mode === "" || id === "scale" ? null : own(id), now = kept === null || isText(id) ? null : placeOf(id), n = now === null ? null : normal(id);
+            if (kept !== null && mode.endsWith("place")) { delete kept.x; delete kept.y; }
+            else if (kept !== null) { delete kept.width; delete kept.height; if (now !== null && kept.x !== undefined) { kept.x = Math.round(clamp(now.x + (now.width - n.width) / 2, 0, ALL - n.width)); kept.y = Math.round(clamp(now.y + (now.height - n.height) / 2, 0, ALL - n.height)); } }
+            if (kept !== null && Object.keys(kept).length > 0) places()[id] = kept; else delete places()[id];
+        }
+        if (Object.keys(places()).every(k => k === "scale")) all = {};
     }
     function press(id) {
         if (id === "done") leave();
-        else if (id === "normal") { all = {}; chosen = ""; save(); }
-        else if (chosen !== "") {
-            const r = thing(chosen), k = id === "larger" ? STEP : 1 / STEP;
-            if (r === undefined) return;
-            resize(r, chosen, r.width * k, r.height * k, 0.5, 0.5);
-            save();
-        }
+        else if (id.startsWith("mode ")) { const m = id.slice(5); mode = m === mode ? "" : m; chosen = ""; }
+        else if (id === "undo") { if (steps.length > 0) { all = JSON.parse(steps.pop()); chosen = ""; save(); } }
+        else if (id === "normal") { step(); normalAgain(); chosen = ""; save(); if (steps.at(-1) === JSON.stringify(places())) steps.pop(); }
+        else if (isSize(id)) grow(id);
     }
     function leave() {
         if (!open) return false;
-        open = false; drag = null; chosen = ""; shape = [];
+        if (drag !== null && drag.moved && isThing(drag.id)) save();
+        open = false; drag = null; mode = chosen = ""; shape = []; steps = [];
         tell();
         return true;
     }
-    function enter() { open = true; asks = false; chosen = ""; drag = null; tell(); log("[bars] the player moves the bars"); }
+    function enter() { open = true; asks = false; mode = chosen = ""; drag = null; steps = []; tell(); log("[bars] the player moves the bars"); }
 
     return {
         /// the same object of the game: what the plugins want with the bars is kept, but bars that have been moved stay away from their old place
@@ -224,7 +268,7 @@ function createBarPlaces({ screen, hero, keep, stamina, caption = () => "", more
             return [...out, ...texts];
         },
         /// for the bar of the stamina, which is drawn in lib/statusbars.js: its place and its text
-        stamina: { own: () => own("stamina"), write(bar, place) { const out = [], text = caption({ id: "stamina", ...bar }); if (text !== "") write(out, text, textPlace("stamina", text, place)); return out; } },
+        stamina: { own: () => own("stamina") === null ? null : placeOf("stamina"), write(bar, place) { const out = [], text = caption({ id: "stamina", ...bar }); if (text !== "") write(out, text, textPlace("stamina", text, place)); return out; } },
         isOpen: () => open,
         close: leave,
         /// Shift+V of the plugin
@@ -235,26 +279,26 @@ function createBarPlaces({ screen, hero, keep, stamina, caption = () => "", more
         touch({ x, y, phase }) {
             if (!open) return;
             if (phase === "down") {
-                const r = under(x, y);
-                if (r === undefined) { chosen = ""; drag = null; return; }
-                const target = r.id === "corner" ? thing(chosen) : r;
-                drag = { id: r.id, from: { x, y }, target: { ...target }, moved: false, corner: { ...r } };
-                if (BARS.includes(r.id) || isText(r.id)) chosen = r.id;
+                const { button, near } = under(x, y), moves = near !== null && mode.endsWith("place");
+                // a bar may lie on a button: a tap is for the button, a finger that moves takes the bar
+                drag = { id: moves ? near.id : button !== null ? button.id : near !== null ? near.id : "", button: button === null ? "" : button.id, from: { x, y }, target: near === null ? null : { ...near }, moved: false, held: 0, done: false };
+                if (isSize(drag.id)) step();
                 return;
             }
             if (drag === null) return;
-            const { id, from, target } = drag, dx = x - from.x, dy = y - from.y;
-            if (Math.hypot(dx, dy) > SLIP) drag.moved = true;
-            if (id === "corner") {
-                // the corner may be on the other side of its thing: away from it is larger there too
-                const left = drag.corner.x < target.x, up = drag.corner.y < target.y;
-                if (drag.moved) resize(target, target.id, target.width + (left ? -dx : dx), target.height + (up ? -dy : dy), left ? 1 : 0, up ? 1 : 0);
-            } else if (BARS.includes(id) || isText(id)) { if (drag.moved) put(id, { ...target, ...caught(id, { ...target, x: target.x + dx, y: target.y + dy }) }); }
+            const { id, from, target } = drag, dx = x - from.x, dy = y - from.y, moves = isThing(id) && mode.endsWith("place");
+            if (!drag.moved && Math.hypot(dx, dy) > SLIP) { drag.moved = true; if (moves) { chosen = id; step(); } }
+            if (moves && drag.moved) put(id, { ...target, ...caught(id, { ...target, x: target.x + dx, y: target.y + dy }) });
+            if (isSize(id) && drag.held > 0) { const now = under(x, y).button; if (now === null || now.id !== id) drag.held = -Infinity; }
             if (phase !== "up") return;
-            const last = drag;
+            const last = drag, now = under(x, y);
             drag = null;
-            if (last.id === "corner" || BARS.includes(last.id) || isText(last.id)) { if (last.moved) save(); }
-            else { const r = under(x, y); if (r !== undefined && r.id === last.id) press(last.id); }
+            if (moves && last.moved) { save(); return; }
+            if (last.button !== "") {
+                if (now.button !== null && now.button.id === last.button && !last.done) press(last.button);
+                else if (isSize(last.id) && !last.done) steps.pop();
+            }
+            else if (mode.endsWith("size") && !last.moved) chosen = last.id === chosen ? "" : last.id;
         },
         newGame() { leave(); dives = null; since = Infinity; }
     };

@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.128: ustawienie pasków z osobnymi przyciskami
+
+**Wystarczy zip.** Sprawdzone testami, na telefonie jeszcze nie.
+
+- **Cztery osobne przyciski, jak na PC:** POŁOŻENIE PASKA, POŁOŻENIE PODPISU, ROZMIAR PASKA, ROZMIAR PODPISU. Działa tylko ten, który jest wybrany (złoty), reszty nie da się ruszyć przez pomyłkę. Bez wyboru nic się nie zmienia.
+- **Rozmiar tylko przyciskami − i +**, palec go już nie zmienia, a złoty róg zniknął. Pasek ma osobno szerokość i wysokość. Zmieniają się wszystkie paski naraz albo tylko ten, który stukniesz. Przytrzymany przycisk zmienia rozmiar dalej.
+- Rozmiar paska nie zmienia już podpisu.
+- **COFNIJ** cofa ostatnie zmiany, po kolei. **DOMYŚLNE** dotyczy tylko wybranej rzeczy, na przykład samego rozmiaru pasków; bez wyboru jest to WSZYSTKO DOMYŚLNE.
+- **Nazwy na paskach:** „Zdrowie:” i „Mana:” są teraz także wtedy, gdy liczby pokazuje wtyczka zUtilities / ItemsAndStatusbar. Brakowało ich na zrzucie ekranu z 0.9.127.
+
 ### 0.9.127: ustawienie pasków i podpisy jak na PC
 
 **Zip wystarczy, nowy APK jest wygodniejszy.** Sprawdzone testami, na telefonie jeszcze nie.

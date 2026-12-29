@@ -310,6 +310,7 @@ The plugin of New Balance moves its bars with Shift+V (`KEY_BARS_SETTINGS`): the
 move it, and `[AST] healthBarPositionX`, `healthStringPositionX`, `barSizeX`... keep it. `lib/barplace.js` does the same with a finger: the row *Ustawienie pasków* of the category of the interface, or
 Shift+V. The places are in the storage of the mod (`bars`, 0..8192 of the screen), not in these settings: they are pixels of the screen of a computer. While nothing is moved the game draws the life and
 the mana itself; then `hud.configure({ hideBars: true })` leaves them out and `barplace.js` draws them. A text stands over the middle of its bar, as in the plugin, until it gets a place of its own.
+As in the plugin one thing is chosen first: the place or the size, of the bars or of the texts, and only that can be changed then. A place and a size are kept one without the other.
 The icons of the effects cannot be moved yet.
 
 The scripts for the death of a boss (`AI_OnDead_<instance>`, `AI_OnDead_Common`) are called by the plugin: `ZS_DEAD` calls its function

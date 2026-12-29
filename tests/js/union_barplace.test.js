@@ -18,6 +18,9 @@ function make(o = {}) {
     s.finger = (a, b = a) => { s.b.touch({ ...a, phase: "down" }); s.b.touch({ ...b, phase: "move" }); s.b.touch({ ...b, phase: "up" }); return s.tick(); };
     s.word = (list, t) => list.filter(p => p.text !== undefined && p.text.startsWith(t)).at(-1);
     s.bar = (list, image) => { const i = list.findIndex(p => p.image === image); return i < 0 ? null : list[i - 1]; };
+    s.mode = t => { s.b.toggle(true); s.press(t); };
+    s.tap = r => s.finger({ x: r.x + 5, y: r.y + 5 });
+    s.sign = (sign, n = 0) => { const at = s.tick().filter(p => p.text === sign && p.color !== 0xD9000000)[n]; return s.finger({ x: at.x + 2, y: at.y + 2 }); };
     s.press = t => { const w = s.word(s.tick(), t); return s.finger({ x: w.x + 5, y: w.y + 5 }); };
     return s;
 }
@@ -38,10 +41,13 @@ test("the window: the bars are at the places of the game with their texts over t
     assert.ok(Math.abs(life.x + life.width - GAP.x) < 1 && life.y === GAP.y && mana.x === GAP.x + GAP.width && life.width === mana.width);
     assert.ok(text.y + 200 * text.scale <= life.y && Math.abs(text.x + text.text.length * 25 * text.scale - life.x - life.width / 2) < 1, "over its middle, as in the plugin");
     assert.equal(s.word(list, "mana").scale, text.scale, "the same letters");
+    s.finger({ x: life.x + 100, y: life.y + 100 }, { x: 500, y: 1000 });
+    assert.deepEqual(s.kept, {}, "nothing moves before the player has said what he changes");
+    s.press("POŁOŻENIE PASKA");
     const after = s.finger({ x: life.x + 100, y: life.y + 100 }, { x: 500, y: 1000 }), now = s.bar(after, "BAR_HEALTH.TGA");
-    assert.deepEqual([Math.round(now.x), now.y], [400, 900]);
+    assert.deepEqual([Math.round(now.x), now.y, now.width], [400, 900, life.width]);
     assert.ok(s.word(after, "health").y < 900, "the text goes with it");
-    assert.deepEqual(Object.keys(s.kept), ["health", "scale"]);
+    assert.deepEqual(s.kept, { health: { x: 400, y: 900 }, scale: 1 }, "its size is not touched");
     s.press("GOTOWE");
     assert.equal(s.b.isOpen(), false);
     const game = s.tick();
@@ -52,13 +58,33 @@ test("the window: the bars are at the places of the game with their texts over t
     assert.deepEqual(s.given.at(-1), { hideBars: true, barValues: 1 }, "a plugin cannot bring the old ones back");
 });
 
+test("the four buttons: each one changes only its own thing", () => {
+    const s = make(), of = image => s.bar(s.tick(), image);
+    s.mode("POŁOŻENIE PASKA");
+    let t = s.word(s.tick(), "stamina");
+    s.finger({ x: t.x + 20, y: t.y + 5 }, { x: 900, y: 900 });
+    const bar = of("BAR_STAMINA.TGA");
+    assert.equal(s.kept["stamina text"], undefined, "a text does not move with the button of the bars");
+    s.press("POŁOŻENIE PODPISU");
+    const mana = of("BAR_MANA.TGA");
+    s.finger({ x: mana.x + mana.width - 5, y: mana.y + mana.height - 5 }, { x: 900, y: 900 });
+    assert.equal(s.kept.mana, undefined, "and a bar not with the one of the texts");
+    assert.deepEqual(of("BAR_STAMINA.TGA"), bar);
+    s.press("ROZMIAR PASKA");
+    const before = JSON.stringify(s.kept), life = of("BAR_HEALTH.TGA");
+    s.finger({ x: life.x + 5, y: life.y + 5 }, { x: 900, y: 900 });
+    assert.equal(JSON.stringify(s.kept), before, "a finger moves nothing while the size is changed");
+    s.press("ROZMIAR PASKA");
+    assert.equal(s.tick().some(p => p.text === "SZEROKOŚĆ"), false, "a second tap lets it go");
+});
+
 test("a text has a place of its own: its middle stays while the numbers change", () => {
     const s = make();
-    s.b.toggle(true);
+    s.mode("POŁOŻENIE PODPISU");
     const t = s.word(s.tick(), "mana");
-    s.finger({ x: t.x + 20, y: t.y + 20 }, { x: 1020, y: 3020 });
+    s.finger({ x: t.x + 20, y: t.y + 20 }, { x: 1020, y: 1020 });
     const kept = s.kept["mana text"], bar = s.bar(s.tick(), "BAR_MANA.TGA");
-    assert.deepEqual([bar.x, bar.y, kept.y, s.kept.mana], [GAP.x + GAP.width, GAP.y, 3000, undefined]);
+    assert.deepEqual([bar.x, bar.y, kept.y, kept.height, s.kept.mana], [GAP.x + GAP.width, GAP.y, 1000, undefined, undefined]);
     s.hero.mana = 5;
     const now = s.word(s.tick(), "mana");
     assert.ok(Math.abs(now.x + now.text.length * 25 * now.scale - kept.x) < 1);
@@ -66,48 +92,79 @@ test("a text has a place of its own: its middle stays while the numbers change",
     assert.equal(s.word(s.tick(), "mana"), undefined, "the texts are off in the options");
 });
 
-test("the size: the corner and the two buttons, not too small and not too large", () => {
-    const s = make();
-    s.b.toggle(true);
-    const p = s.bar(s.tick(), "BAR_STAMINA.TGA");
-    s.finger({ x: p.x + 5, y: p.y + 5 });
-    assert.deepEqual(s.kept, {}, "a tap only chooses");
-    const corner = () => s.tick().at(-1), c = corner();
-    assert.deepEqual([c.fill, c.x, c.y], [true, p.x + p.width, p.y + p.height]);
-    s.finger({ x: c.x + 50, y: c.y + 50 }, { x: c.x + 650, y: c.y + 150 });
-    assert.deepEqual(s.kept.stamina, { x: 3600, y: 6200, width: 1500, height: 320 });
-    assert.deepEqual(s.b.stamina.own(), s.kept.stamina);
-    s.press("+");
-    assert.deepEqual([s.kept.stamina.width, s.kept.stamina.height, s.kept.stamina.x], [1650, 352, 3525], "from its middle");
-    for (let i = 0; i < 40; ++i) s.press("-");
+test("the size of the bars: all of them or the one that was tapped, the width and the height, the place and the letters stay", () => {
+    const s = make(), of = image => s.bar(s.tick(), image);
+    s.mode("ROZMIAR PASKA");
+    const life = of("BAR_HEALTH.TGA"), text = s.word(s.tick(), "health").scale;
+    s.sign("+");
+    const wide = of("BAR_HEALTH.TGA");
+    assert.deepEqual([wide.width, wide.height], [Math.round(life.width * 1.05), Math.round(life.height)]);
+    assert.ok(Math.abs(wide.x + wide.width / 2 - life.x - life.width / 2) < 2, "around its middle");
+    assert.deepEqual([Object.keys(s.kept).sort(), s.word(s.tick(), "health").scale], [["health", "mana", "scale", "stamina"], text]);
+    s.tap(of("BAR_STAMINA.TGA"));
+    s.sign("+", 1);
+    assert.deepEqual([s.kept.stamina.height, s.kept.health.height, s.kept.stamina.x], [231, GAP.height, undefined]);
+    for (let i = 0; i < 80; ++i) { s.sign("-"); s.sign("-", 1); }
     assert.deepEqual([s.kept.stamina.width, s.kept.stamina.height], [500, 60]);
-    for (let i = 0; i < 60; ++i) s.press("+");
-    assert.deepEqual([s.kept.stamina.width, s.kept.stamina.height], [6000, 900]);
-    assert.ok(s.kept.stamina.x >= 0 && s.kept.stamina.x + 6000 <= 8192);
-    // the letters keep their shape
-    const t = s.word(s.tick(), "health"), was = t.scale;
-    s.finger({ x: t.x + 5, y: t.y + 5 }); s.press("+");
-    assert.ok(Math.abs(s.kept["health text"].height / (200 * was * 1.1) - 1) < 0.01);
+    for (let i = 0; i < 80; ++i) { s.sign("+"); s.sign("+", 1); }
+    assert.deepEqual([s.kept.stamina.width, s.kept.stamina.height, s.kept.health.width], [6000, 900, wide.width]);
+    assert.deepEqual([s.b.stamina.own().width, s.b.stamina.own().x >= 0], [6000, true]);
+    // a button that is held goes on by itself, one step back undoes all of it
+    const was = JSON.stringify(s.kept), minus = s.tick().find(p => p.text === "-"), at = { x: minus.x + 2, y: minus.y + 2 };
+    s.b.touch({ ...at, phase: "down" });
+    for (let i = 0; i < 60; ++i) s.tick();
+    s.b.touch({ ...at, phase: "up" }); s.tick();
+    assert.ok(s.kept.stamina.width < 6000 / 1.3);
+    s.press("COFNIJ");
+    assert.equal(JSON.stringify(s.kept), was);
 });
 
-test("a bar stays on the screen, comes in line with another one, and the default brings all back", () => {
+test("the size of the texts: it stays over its bar, one with a place stays around its middle", () => {
     const s = make();
-    s.b.toggle(true);
-    let p = s.bar(s.tick(), "BAR_HEALTH.TGA");
+    s.mode("ROZMIAR PODPISU");
+    const t = s.word(s.tick(), "health");
+    s.tap(t); s.sign("+");
+    const now = s.word(s.tick(), "health"), bar = s.bar(s.tick(), "BAR_HEALTH.TGA");
+    assert.ok(Math.abs(now.scale / t.scale / 1.05 - 1) < 0.01 && now.y + 200 * now.scale <= bar.y);
+    assert.deepEqual([Object.keys(s.kept), bar.y], [["health text", "scale"], GAP.y]);
+    s.finger({ x: 100, y: 100 }); s.sign("-");
+    assert.deepEqual(Object.keys(s.kept).sort(), ["health text", "mana text", "scale", "stamina text"], "all of them after a tap beside");
+});
+
+test("a step back, and the default of what is changed now or of all", () => {
+    const s = make(), of = image => s.bar(s.tick(), image);
+    s.mode("POŁOŻENIE PASKA");
+    let p = of("BAR_HEALTH.TGA");
     s.finger({ x: p.x + 5, y: p.y + 5 }, { x: -900, y: 9000 });
-    assert.deepEqual([s.kept.health.x, s.kept.health.y], [0, 8192 - GAP.height]);
-    const c = s.tick().at(-1);
-    assert.ok(c.y + c.height <= p.y + 8192 && c.y < s.kept.health.y, "the corner is over it at the lower edge");
-    s.finger({ x: c.x + 50, y: c.y + 50 }, { x: c.x + 50, y: c.y - 150 });
-    assert.deepEqual([s.kept.health.y, s.kept.health.height], [8192 - GAP.height - 200, GAP.height + 200], "it grows to the finger");
-    s.b.close(); s.kept = {}; const t = make(); t.b.toggle(true);
-    p = t.bar(t.tick(), "BAR_STAMINA.TGA");
-    t.finger({ x: p.x + 5, y: p.y + 5 }, { x: 1005, y: GAP.y + 10 });
-    assert.equal(t.kept.stamina.y, GAP.y, "the edge of the life catches it");
-    t.press("DOMYŚLNE");
-    assert.deepEqual([t.kept, t.b.stamina.own()], [{}, null]);
-    t.b.close();
-    assert.deepEqual([t.tick(), t.given.at(-1)], [[], { hideBars: false }]);
+    assert.deepEqual([s.kept.health.x, s.kept.health.y], [0, 8192 - GAP.height], "it stays on the screen");
+    s.press("COFNIJ");
+    assert.deepEqual([s.kept, of("BAR_HEALTH.TGA").y], [{}, GAP.y]);
+    s.press("COFNIJ");
+    p = of("BAR_STAMINA.TGA");
+    s.finger({ x: p.x + 5, y: p.y + 5 }, { x: 1005, y: GAP.y + 10 });
+    assert.equal(s.kept.stamina.y, GAP.y, "the edge of the life catches it");
+    s.press("ROZMIAR PASKA"); s.sign("+"); s.press("DOMYŚLNE");
+    assert.deepEqual([Object.keys(s.kept).sort(), s.kept.stamina.width, s.kept.stamina.y], [["scale", "stamina"], undefined, GAP.y], "the places stay");
+    s.press("COFNIJ");
+    assert.equal(s.kept.stamina.width, 945);
+    s.press("POŁOŻENIE PASKA"); s.press("DOMYŚLNE");
+    assert.deepEqual([s.kept.stamina.x, s.kept.stamina.width], [undefined, 945], "the sizes stay");
+    s.press("POŁOŻENIE PASKA"); s.press("WSZYSTKO DOMYŚLNE");
+    assert.deepEqual([s.kept, s.b.stamina.own()], [{}, null]);
+    s.b.close();
+    assert.deepEqual([s.tick(), s.given.at(-1)], [[], { hideBars: false }]);
+});
+
+test("a bar that lies on a button: a tap is for the button, a finger that moves takes the bar", () => {
+    const s = make();
+    s.mode("POŁOŻENIE PASKA");
+    const p = s.bar(s.tick(), "BAR_STAMINA.TGA"), done = s.word(s.tick(), "GOTOWE");
+    s.finger({ x: p.x + 5, y: p.y + 5 }, { x: done.x - 100, y: done.y - 40 });
+    const at = { x: done.x + 5, y: done.y + 5 };
+    s.finger(at, { x: at.x, y: at.y + 1500 });
+    assert.ok(s.b.isOpen() && s.kept.stamina.y > done.y + 1000);
+    s.press("COFNIJ"); s.finger(at);
+    assert.equal(s.b.isOpen(), false);
 });
 
 test("under water the air is in the place of the mana, more of a spell lies on the life", () => {

@@ -28,11 +28,10 @@ function createFocusInfo({ game, setting, npcVar = () => 0, drawn = () => false,
         if (!drawn()) {
             if (known("bHealthAboveTarget")) next.focusBar = on("bHealthAboveTarget");
             if (known("bShowEnemyHealth")) next.focusValues = on("bShowEnemyHealth") ? INSIDE : 0;
-            if (known("bHideBarsTextValues")) {
-                next.barValues = on("bHideBarsTextValues") ? 0 : ABOVE;
-                next.barNames = on("bHideBarsText") ? ["", "", ""] : language() === "pl" ? ["Zdrowie", "Mana", "Powietrze"] : ["Health", "Mana", "Air"];
-            }
+            if (known("bHideBarsTextValues")) next.barValues = on("bHideBarsTextValues") ? 0 : ABOVE;
         }
+        // the other part has numbers and no names: the names of the plugin are there too
+        if (known("bHideBarsTextValues")) next.barNames = on("bHideBarsText") ? ["", "", ""] : language() === "pl" ? ["Zdrowie", "Mana", "Powietrze"] : ["Health", "Mana", "Air"];
         const text = JSON.stringify(next);
         if (text !== "{}" && text !== given) { given = text; game.hud.configure(next); log(`[focus] the bars: ${text}`); }
         const free = (on("bStrafeNFocusMelee") ? MELEE : 0) | (on("bStrafeNFocusBow") ? RANGED : 0) | (on("bStrafeNFocusMag") ? MAGIC : 0);
