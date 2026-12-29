@@ -30,7 +30,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/keynames.js` | the names of the keys (`LSHIFT + G`) for the plugins |
 | `mods/union/lib/attitudes.js` | a new character has the attitude of its guild, as at the end of `oCNpc::InitByScript`, and not the one that the script of its instance has set |
 | `mods/union/lib/heroname.js` | a hero without a name in the scripts (New Balance) is `player` |
-| `mods/union/lib/humans.js` | the human guilds above 15 (`GIL_SEPERATOR_HUM` of the scripts, 21 in New Balance): the values of `GIL_HUMAN` in `Gil_Values`, `oCNpc::IsHuman` and `oCNpc::IsMonster` |
+| `mods/union/lib/humans.js` | the human guilds above 15 (`GIL_SEPERATOR_HUM` of the scripts, 21 in New Balance): the values of `GIL_HUMAN` in `Gil_Values`, `oCNpc::IsHuman` and `oCNpc::IsMonster`; when the mod is started in a game that runs, the border is read from the scripts that are there |
 | `mods/union/lib/falls.js` | the falls: the height of a fall from the speed that the game gives, the height without harm and the damage of a guild |
 | `mods/union/lib/bars.js` | the numbers of the bars, the health over the name, the icons, the preview of the healing and the middle of the screen of the one who aims (`hud:bars`, `hud:focus`, `focus.aiming`) |
 | `mods/union/lib/scriptworld.js` | The Chronicles of Myrtana: what its scripts do with the models, the sky and the menus of the old engine. Their last functions are compiled anew and call functions that this file answers (`scripts.define`): the tables of the dice, the cups and tic-tac-toe, the bridges and stones that fall, the rain (how long, how strong), the snow, the pages that take mana, the credits, the flute. It draws the health over the limit too |

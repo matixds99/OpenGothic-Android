@@ -65,8 +65,8 @@ test("with LeGo a character keeps its own pointer of Ikarus", () => {
 });
 
 /// index.js in a host with nothing but names: every function of the game gives undefined. `gone`: objects that the program does not have,
-/// `more(seen, any)`: other ones
-function run(plugins, gone = [], more = () => ({})) {
+/// `more(seen, any)`: other ones, `instead`: the exports of a file of lib/ in the place of its own
+function run(plugins, gone = [], more = () => ({}), instead = {}) {
     const seen = { open: 0, handlers: {}, places: {}, rules: [], errors: [] };
     const any = own => new Proxy(own, { get: (o, k) => k in o ? o[k] : typeof k === "string" ? () => undefined : undefined });
     const store = new Map(), say = () => { };
@@ -85,8 +85,9 @@ function run(plugins, gone = [], more = () => ({})) {
     const context = vm.createContext(g), cache = new Map();
     const load = file => {
         if (cache.has(file)) return cache.get(file).exports;
-        const m = { exports: {} };
+        const m = { exports: instead[path.basename(file)] || {} };
         cache.set(file, m);
+        if (path.basename(file) in instead) return m.exports;
         vm.runInContext(`(function(require,module,exports){${fs.readFileSync(file, "utf8")}\n})`, context, { filename: file })(r => load(path.resolve(path.dirname(file), r)), m, m.exports);
         return m.exports;
     };
@@ -107,6 +108,24 @@ test("the plugins of the Chronicles do not start the program of the game and cha
 });
 
 test("a plugin that works starts it as before", () => assert.strictEqual(run(["zCredits.dll", "UNION_ABI.DLL"]).open, 1));
+
+test("Union is switched off and on in a game that runs: the hero of the guild 19 is no monster and has his bag", () => {
+    const numbers = { GIL_SEPERATOR_HUM: 21, GIL_SEPERATOR_ORC: 61 };
+    // the program of the game with the plugins: it starts, and every part of it does nothing
+    const nothing = own => new Proxy(function () { }, { get: (o, k) => k in own ? own[k] : typeof k === "string" ? nothing({}) : undefined, apply: () => undefined });
+    const start = lego => run(["UNION_ABI.DLL"], [], s => ({
+        union: { open: () => { ++s.open; return true; } },
+        world: { name: () => "NEWWORLD.ZEN", symbol: n => n in numbers ? { index: 1, value: numbers[n], text: null } : null },
+        scripts: { symbol: n => lego && n === "LEGO_VERSION" ? { index: 2, name: n } : null },
+        places: { list: () => [{ name: "oCNpc::IsMonster" }, { name: "oCNpc::IsHuman" }], wrap: (n, f) => { s.places[n] = f; } },
+        player: { valid: false }
+    }), { "camera.js": { createCamera: () => nothing({}) }, "runtime.js": { createRuntime: () => nothing({ matches: () => true, externals: nothing({ list: () => [] }), views: nothing({ end: () => [], drawn: () => [] }), pointer: nothing({ state: () => ({ big: false }), isOn: () => false }) }) } });
+    const seen = start(false);
+    assert.ok(seen.places["oCNpc::IsMonster"], `nobody asks the mod: ${seen.errors.slice(0, 3).join("; ")}`);
+    assert.strictEqual(seen.places["oCNpc::IsMonster"]({ guild: 19 }, [], () => 1), 0);
+    assert.strictEqual(seen.places["oCNpc::IsHuman"]({ guild: 19 }, [], () => 0), 1);
+    assert.strictEqual(start(true).places["oCNpc::IsMonster"], undefined, "a modification with LeGo is left to the game");
+});
 
 test("a program without Union (the branch upstream-touch-ui): the module does nothing and does not stop", () => {
     const seen = run([], ["union", "scripts", "places", "rules", "hud", "focus", "effects", "camera", "inventory", "savegame"]);

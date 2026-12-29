@@ -16,15 +16,16 @@ function constant(sc, name, without) {
     return typeof v === "number" && v > 0 ? v : without;
 }
 
-function createHumans({ call, log }) {
-    let last = ENGINE, orcs = 0, told = false;
+/// `call(name)`: a function of the scripts, `read(name)`: a number of the scripts that are loaded already, null without it
+function createHumans({ call, log, read = () => null }) {
+    let last = ENGINE, orcs = 0, told = false, scanned = false;
     const guildOf = c => c !== null && typeof c === "object" && typeof c.guild === "number" ? c.guild : -1;
     return {
         /// the scripts of a game are loaded: the function for them, "" when they have the guilds of the original
         script(sc) {
             last = constant(sc, "GIL_SEPERATOR_HUM", ENGINE);
             orcs = constant(sc, "GIL_SEPERATOR_ORC", 0);
-            told = false;
+            told = false; scanned = true;
             if (last <= ENGINE) return "";
             const rooms = constant(sc, "GIL_PUBLIC", -1), guilds = [];
             // GIL_PUBLIC are the portal rooms, not a guild of characters. The engine leaves its own one out (15)
@@ -39,6 +40,13 @@ function createHumans({ call, log }) {
         border: () => last,
         /// a world is there: Gil_Values is made again with every game that is loaded
         enter() {
+            if (!scanned) {
+                // The mod was started in a game that runs (switched off and on in the menu of the mods): nobody has shown it the scripts. The hero of
+                // the guild 19 was a monster then until a savegame was loaded, and a monster has no bag
+                scanned = true;
+                last = read("GIL_SEPERATOR_HUM") || ENGINE;
+                orcs = read("GIL_SEPERATOR_ORC") || 0;
+            }
             if (last <= ENGINE || call(VALUES) === undefined || told) return;
             told = true;
             log(`the guilds up to ${last - 1} are human in these scripts (${ENGINE - 1} in the engine): they move and fight like people`);

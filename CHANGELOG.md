@@ -5,6 +5,13 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.125: ekwipunek otwiera się po ponownym włączeniu Uniona
+
+**Wystarczy zip.** Sprawdzone testami, na telefonie jeszcze nie.
+
+- **New Balance:** po wyłączeniu i włączeniu Uniona w trakcie gry (menu modów) bohater z gildii powyżej 15 był dla gry potworem: ekwipunek nie otwierał się do wczytania zapisu. Moduł czytał granicę ludzkich gildii tylko przy wczytywaniu skryptów, teraz odczytuje ją także z trwającej gry. Przycisk COMBO nie miał z tym nic wspólnego.
+- Tak samo wraca od razu pilnowanie nastawień postaci (`Npc_SetAttitude`).
+
 ### 0.9.124: kolba, szczypce i strzała nie zostają w dłoni
 
 **Wystarczy zip.** Sprawdzone testami, na telefonie jeszcze nie.

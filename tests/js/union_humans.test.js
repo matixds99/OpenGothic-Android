@@ -39,6 +39,24 @@ test("who is a human and who a monster: the engine is asked where it is right", 
     assert.equal(h.isHuman(null), undefined);
 });
 
+test("the mod is started again while a game runs: the border comes from the scripts that are there", () => {
+    const calls = [], asked = [], numbers = { GIL_SEPERATOR_HUM: 21, GIL_SEPERATOR_ORC: 61 };
+    const make = read => createHumans({ call: n => { calls.push(n); return null; }, log() { }, read });
+    const h = make(n => { asked.push(n); return numbers[n]; });
+    assert.equal(h.isMonster({ guild: 19 }), undefined);
+    h.enter(); h.enter();
+    assert.deepEqual([h.more(), h.isHuman({ guild: 19 }), h.isMonster({ guild: 19 }), h.isMonster({ guild: 22 })], [true, 1, 0, 1]);
+    assert.equal(asked.length, 2, "once");
+    assert.equal(h.script(scriptsOf(ORIGINAL).sc), "");       // a game is loaded after it: its scripts count
+    assert.equal(h.more(), false);
+    const without = make(() => null);
+    without.enter();
+    assert.deepEqual([without.more(), without.isMonster({ guild: 19 })], [false, undefined]);
+    const loaded = make(() => { throw new Error("the scripts were shown"); });
+    loaded.script(scriptsOf(NB).sc); loaded.enter();
+    assert.equal(loaded.isMonster({ guild: 19 }), 0);
+});
+
 test("the scripts of the original are left alone, scripts without the values too", () => {
     const calls = [], h = createHumans({ call: n => { calls.push(n); return null; }, log() { } });
     assert.equal(h.script(scriptsOf(NB).sc) !== "", true);

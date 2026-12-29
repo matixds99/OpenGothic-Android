@@ -923,18 +923,20 @@ function watchAttitudes() {
 }
 
 /// the guilds above 15 that are human in the scripts (lib/humans.js)
-const humans = typeof scripts === "undefined" ? null : createHumans({ call: createScriptCalls({ scripts, log: t => console.warn(t) }), log: t => console.log(t) });
+const humans = typeof scripts === "undefined" ? null : createHumans({ call: createScriptCalls({ scripts, log: t => console.warn(t) }), log: t => console.log(t), read: n => lego.has() ? null : number(n) });
 let asksHumans = false, keepsWorn = false;
 function humanGuilds(sc) {
     keepWorn();
     if (humans === null) return "";
     const text = humans.script(sc);
-    if (humans.more() && !asksHumans) {
-        asksHumans = true;
-        atPlace.own("oCNpc::IsHuman", self => humans.isHuman(self));
-        atPlace.own("oCNpc::IsMonster", self => humans.isMonster(self));
-    }
+    askHumans();
     return text;
+}
+function askHumans() {
+    if (!humans.more() || asksHumans) return;
+    asksHumans = true;
+    atPlace.own("oCNpc::IsHuman", self => humans.isHuman(self));
+    atPlace.own("oCNpc::IsMonster", self => humans.isMonster(self));
 }
 
 /// While a game is made (a new one, a savegame, a save of the original) the hero gets his things one after the other and his attributes last. The
@@ -979,9 +981,11 @@ function frame(dt) {
         inWorld = name;
         // the scripts are known only now
         if (name !== "" && lego.has()) { pluginRules(false); nameLists(has.rules ? rules : null, false); }
+        // the mod was started in a game that runs: its function is in the scripts from before, the event "parser" does not come
+        if (name !== "" && !lego.has() && typeof scripts !== "undefined" && scripts.symbol("UNION_GUILD_ATTITUDE") !== null) watchAttitudes();
         if (watchesAttitudes && name !== "") attitudes.enter(name);
         if (heroName !== null) heroName.enter();
-        if (humans !== null && name !== "") humans.enter();
+        if (humans !== null && name !== "") { humans.enter(); askHumans(); }
         if (falls !== null) falls.enter();
         for (const m of Object.values(made)) { m.enter(); if (m.apply) m.apply(); }
         if (worn !== null) worn.enter();
