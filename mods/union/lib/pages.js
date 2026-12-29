@@ -35,7 +35,7 @@ function createPages({ plugins, sources, game, message, isOff, setOff, value, se
     }
 
     const t = () => TEXT[language] || TEXT.en;
-    const label = p => { const e = entriesOf(p); return e.length > 0 ? e[0].label : p.name.replace(/\.DLL$/i, ""); };
+    const label = p => { if (p.title) return p.title(language); const e = entriesOf(p); return e.length > 0 ? e[0].label : p.name.replace(/\.DLL$/i, ""); };
 
     function menuRows(name) {
         const menu = menus.open(name);

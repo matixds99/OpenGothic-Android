@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.125** (29.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.126** (29.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -57,7 +57,7 @@ To stała zasada tej gałęzi. **Gdy skrypt Union nie działa, podstawka Gothica
 4. **Funkcje skryptów, które gra już ma, zostają.** Wtyczka DLL dostarcza tylko te funkcje silnika, których OpenGothic nie zna. Skrypty gry zmieniają tylko skrypty
    wtyczek z modyfikacji (zParserExtender, Ninja). Dzieje się to tak jak na PC: w pamięci, przy każdej nowej grze i wczytaniu zapisu, i tylko gdy działa Union
    z włączonym wierszem **Scripts**.
-5. **Wtyczki pochodzą od gracza.** Bez wtyczek w folderze gry lub w modyfikacji Union dodaje tylko przycisk przyspieszania i jego stronę w menu.
+5. **Wtyczki pochodzą od gracza.** Bez wtyczek w folderze gry lub w modyfikacji Union dodaje tylko przycisk przyspieszania, koło szybkiego wyboru (na początku wyłączone) i ich strony w menu.
 6. **Nie zmieniamy podstawki.** Skrypty i funkcje z modyfikacji obsługuje **moduł Union**: czysta wtyczka JavaScript (`mods/union`), która działa jak Union na PC.
    Kompilator Daedalus, `META`, hooki `_OLD`, Ninja i łatki `.patch` są napisane w JS. Silnika, `GOTHIC.DAT` ani ZenKit nie przerabiamy pod żadną modyfikację.
    Silnik daje modułowi tylko **cienki most**: obiekt `parser` (symbole i kod DAT w chwili wczytania) i odczyt plików wtyczek (`union.text`). Bez działającego
@@ -175,7 +175,7 @@ Union składa się z silnika (C++, w APK) i moda (JavaScript). Mod jest wbudowan
 | `needs a newer APK` | mod jest nowszy niż APK |
 | `off` | wyłączona przez gracza |
 
-- **Przycisk MIKSTURY**: lista z miksturami, ostrzeniem broni i wskrzeszeniem (tylko to, co jest w skryptach moda).
+- **Przycisk KOŁO**: dziewięć miejsc na rzeczy z ekwipunku, które wybiera gracz. Włącza się go w Ustawienia → Pluginy → Koło szybkiego wyboru (w New Balance także Ustawienia gry → Rozgrywka). Puste miejsce otwiera wybór, zajęte używa rzeczy, ZMIEŃ zamienia.
 - **Błysk**: z runą albo zwojem w ręku dwa szybkie stuknięcia w wolne miejsce ekranu przenoszą tam bohatera.
 
 ## Jak to działa
@@ -514,6 +514,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 29.12.2026 | 0.9.126 (zip) | koło szybkiego wyboru na 9 rzeczy z ekwipunku (`lib/wheel.js`), przycisk KOŁO włączany w ustawieniach, zastępuje listę MIKSTURY; wygląd rzeczy i czar do ręki przez `UNION_ITEM_LOOK` i `UNION_READY_SPELL` w skryptach gry | testy; na telefonie jeszcze nie |
 | 29.12.2026 | 0.9.125 (zip) | Union włączony ponownie w trakcie gry: granica ludzkich gildii brana z wczytanych już skryptów (`enter` w `lib/humans.js`), bohater z gildii 19 nie jest potworem i ma ekwipunek; wraca też śledzenie `Npc_SetAttitude` | testy, w grze jeszcze nie |
 | 29.12.2026 | 0.9.124 (zip) | przedmioty w dłoniach: haki `EV_Insert/Exchange/DestroyInteractItem`, które robią wszystko same, nie wstrzymują już gry (`hands` w `lib/hooks.js`, `holding` w `lib/objects.js`), strzała od wtyczki nie zostaje na modelu i znika ze starych zapisów (`lib/worn.js`) | testy; na telefonie jeszcze nie |
 | 29.12.2026 | 0.9.123 (APK + zip) | muzyka MP3 stref New Balance: `lib/addons/bassmusic.js` czyta `BASSMUSICCONTROLLER*.D` i wybiera utwory, C++ tylko je gra (`music`, `common/sound/mp3music.cpp`, `dr_mp3`), miejsce `zCMusicSystem::PlayThemeByScript` | testy, czeka na telefon |
@@ -720,6 +721,7 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/locks.js` | zamknięte skrzynie: akcja naciska klawisz wtyczki dla siły, runy albo wytrychów |
 | `mods/union/lib/rhythm.js` | jak często pracują wtyczki: pełne tempo, gdy coś się dzieje, inaczej połowa |
 | `mods/union/lib/buttons.js` | miejsca przycisków wtyczek na ekranie telefonu |
+| `mods/union/lib/wheel.js` | koło szybkiego wyboru: dziewięć rzeczy z ekwipunku |
 | `mods/union/lib/statwindow.js` | strona *Okno statystyk*: na całą wysokość ekranu, wielkość liter (`[Union] bStatsFullHeight`, `iStatsLetters`) |
 | `mods/union/lib/inventorysize.js` | strona *Rozmiar ekwipunku*: kolumny, wiersze, kratki, opis i napisy (`[Union] iInventory…`) |
 | `mods/union/lib/worldsearch.js` | `oCWorld::SearchVobByName` dla wtyczek: punkty świata OpenGothic jako voby |

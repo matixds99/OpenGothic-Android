@@ -54,6 +54,7 @@ const { createScriptHooks } = require("./lib/scripthooks.js");
 const { createSureHits } = require("./lib/surehits.js");
 const { createUnread } = require("./lib/unread.js");
 const { createHotkeys } = require("./lib/hotkeys.js");
+const { createWheel, wheelScript } = require("./lib/wheel.js");
 const { createLocks, lockScript } = require("./lib/locks.js");
 const { createRhythm, SHORTEST } = require("./lib/rhythm.js");
 const { createInventorySize } = require("./lib/inventorysize.js");
@@ -116,9 +117,10 @@ const doesNothing = (p, long) => p.loaded && runtime.externals.count(p.name) ===
     (p.broken || [PRE_LOOP, GAME_LOOP, POST_LOOP].every(id => p.silent.has(id)) || (long && !p.draws && !p.acts));
 const SOON = 100, LONG = 3 * 60 * 60, ASKED = 5 * 60 * 60;       // frames
 
-const isOff = name => storage.get("off", []).includes(name);
+const isOff = name => name === WHEEL ? !wheelWanted() : storage.get("off", []).includes(name);
 
 function setOff(name, off) {
+    if (name === WHEEL) { turnWheel(!off); return true; }
     const list = storage.get("off", []).filter(n => n !== name);
     if (off) list.push(name);
     storage.set("off", list);
@@ -133,6 +135,11 @@ function setOff(name, off) {
 // zUtilities has a setting for the same button. How fast it is (1.0x to 3.0x) is in the settings of the touch interface.
 const SPEED = "Fast Forward";
 const wantsSpeed = () => !isOff(SPEED) || (tools !== null && Number(settingOf(TOOLS_SECTION, "UseTimeMultiplier")) === 1);
+// The quick wheel (lib/wheel.js): in the list as well, off until the player turns it on. One setting for this row and for the switch in the settings of New Balance
+const WHEEL = "Quick Wheel", WHEEL_SETTING = "bButtonWheel", WHEEL_TITLE = { pl: ["Koło szybkiego wyboru", "przycisk na ekranie i 9 miejsc na rzeczy z ekwipunku"], en: ["Quick wheel", "a button on the screen and 9 places for things of the bag"] };
+let wheelOn = null;                     // the search goes through all the settings of the plugins: once, until one of them changes
+const wheelWanted = () => { if (wheelOn === null) wheelOn = Number(settingOf("Union", WHEEL_SETTING)) === 1; return wheelOn; };
+const turnWheel = on => setSetting(`UNION.${WHEEL_SETTING}`, on ? 1 : 0);
 const speedButton = () => { if (typeof touch !== "undefined") touch.fastForward(wantsSpeed()); };
 
 const hex = v => "0x" + v.toString(16).toUpperCase();
@@ -234,6 +241,7 @@ function setSetting(id, value) {
     if (value !== undefined) all[id] = value;
     optionsChanged = true;
     wantedKeys.clear();
+    wheelOn = null;
     if (runtime !== null) runtime.options.changed(id);
     storage.set("settings", all);
     storage.save();
@@ -295,16 +303,16 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return [...archolosScripts(sc), ...attackScripts(sc), ...weaponScripts(sc), ...journalScripts(sc), ...scriptWorld.scripts(sc)]; watchAttitudes(); return [...attackScripts(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), falls === null ? "" : falls.script(sc)]; } });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return [...archolosScripts(sc), ...attackScripts(sc), ...weaponScripts(sc), ...journalScripts(sc), ...scriptWorld.scripts(sc), wheelScript(sc)]; watchAttitudes(); return [wheelScript(sc), ...attackScripts(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), falls === null ? "" : falls.script(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) autorun = null;
     if (autorun !== null) plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
     if (autorun !== null) patchFiles(false);
     // the story of The Chronicles of Myrtana does not go on without its part: it is there without plugins too, and with the row Scripts off
-    const story = createAutorun({ union: { scripts: () => [], ninja: () => [], setting: () => null }, log: t => console.log(t), own: (e, sc) => [...archolosScripts(sc), ...attackScripts(sc), ...weaponScripts(sc), ...journalScripts(sc), ...scriptWorld.scripts(sc)] });
+    const story = createAutorun({ union: { scripts: () => [], ninja: () => [], setting: () => null }, log: t => console.log(t), own: (e, sc) => e.name !== "GAME" ? "" : [...(isArcholos(e) ? [...archolosScripts(sc), ...attackScripts(sc), ...weaponScripts(sc), ...journalScripts(sc), ...scriptWorld.scripts(sc)] : []), ...(wheelWanted() ? [wheelScript(sc)] : [])] });
     events.on("parser", e => {
         if (autorun === null || isOff(SCRIPTS)) {
-            try { if (isArcholos(e)) story.onParser(e, parser); }
+            try { if (isArcholos(e) || e.name === "GAME" && wheelWanted()) story.onParser(e, parser); }
             catch (err) { console.warn(`the events of the quests are not in the scripts: ${err === null ? "the memory of the mods is full" : err.message || err}`); }
             return;
         }
@@ -535,7 +543,7 @@ const worldVobs = createWorldVobs({
 const statWindow = createStatWindow({ value: settingOf, set: values => { for (const [key, v] of Object.entries(values)) setSetting(`UNION.${key}`, v); } });
 
 /// the buttons for the keys of the plugins (lib/hotkeys.js); the player may turn each of them off
-const HOTKEYS = "KEYS", HOTKEY_SETTINGS = { sprint: "bButtonSprint", summons: "bButtonSummons", ammo: "bButtonAmmo", combo: "bButtonCombo", snc: "bButtonSnc", quick: "bButtonQuick" };
+const HOTKEYS = "KEYS", HOTKEY_SETTINGS = { sprint: "bButtonSprint", summons: "bButtonSummons", ammo: "bButtonAmmo", combo: "bButtonCombo", snc: "bButtonSnc" };
 const wantedKeys = new Map();           // the search goes through all the settings of the plugins: once, until one of them changes
 const hotkeyWanted = name => {
     if (!wantedKeys.has(name)) { const v = settingOf("Union", HOTKEY_SETTINGS[name]); wantedKeys.set(name, v === null || v === undefined || Number(v) !== 0); }
@@ -575,7 +583,7 @@ const companions = createCompanions({ scripts: typeof scripts === "undefined" ? 
 const scriptJournal = createScriptJournal({ scripts: typeof scripts === "undefined" ? null : scripts, rules: typeof rules === "undefined" ? null : rules, number: name => number(name) || 0, log: t => console.log(t) });
 const hotkeys = typeof touch === "undefined" || !touch.buttons ? null : createHotkeys({
     setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key),
-    press: keys => runtime.pointer.press(keys, key => runtime.hooks.key(key)), wasAsked: key => runtime.pointer.wasAsked(key),
+    press: keys => runtime.pointer.press(keys, key => runtime.hooks.key(key)),
     call: (name, ...args) => { try { return scriptsOf().call(name, ...args); } catch (e) { console.warn(`${name}: ${e.message}`); return undefined; } },
     has: name => scriptsOf().symbol(name) !== null,
     variable: number, hero, around: radius => typeof npcs === "undefined" ? [] : npcs.nearby(radius),
@@ -604,16 +612,30 @@ const windows = createWindows({
 events.on("world:change", () => { windows.newGame(); if (locks !== null) locks.newGame(); scriptJournal.newGame(); scriptWorld.newGame(); companions.newGame(); });
 /// their switches are with the plugin that has the keys
 const HOTKEY_LABELS = {
-    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"], snc: ["Przycisk: SnC", "rozwój za zadane obrażenia, jest tylko w tym trybie gry"], quick: ["Przycisk: mikstury", "mikstury, ostrzenie broni i wskrzeszenie w jednej liście"] },
-    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], summons: ["Button: summons", "commands for the summoned creatures"], ammo: ["Button: arrows and bolts", "choose the kind"], combo: ["Button: combo", "one tap: a step to the left and a blow, with a weapon in the hand"], snc: ["Button: SnC", "growth from the damage you do, only in this mode of the game"], quick: ["Button: potions", "potions, the whetstone and the raising of a creature in one list"] }
+    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"], snc: ["Przycisk: SnC", "rozwój za zadane obrażenia, jest tylko w tym trybie gry"] },
+    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], summons: ["Button: summons", "commands for the summoned creatures"], ammo: ["Button: arrows and bolts", "choose the kind"], combo: ["Button: combo", "one tap: a step to the left and a blow, with a weapon in the hand"], snc: ["Button: SnC", "growth from the damage you do, only in this mode of the game"] }
 };
 const hotkeyRows = name => hotkeys === null || name.toUpperCase() !== "UNION_ABI.DLL" ? [] : Object.entries(HOTKEY_LABELS[language] || HOTKEY_LABELS.en).map(([id, [label, hint]]) => (
     { id: `hotkey ${id}`, type: "switch", label, hint, value: hotkeyWanted(id), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }));
 
 if (hotkeys !== null) events.on("world:change", () => hotkeys.newGame());
+/// The quick wheel (lib/wheel.js). It needs no plugin. What lies on it is kept for each modification: their things have other names
+const modification = () => storage.get("modification", GothicJS.game);
+events.on("parser", e => { if (e.name === "GAME") storage.set("modification", `${GothicJS.game} ${String(e.mod || "").toUpperCase()}`.trim()); });
+const wheel = typeof touch === "undefined" || !touch.buttons || typeof screen === "undefined" || typeof focus === "undefined" ? null : createWheel({
+    screen, hero, bag: () => wornFocus.items(true), language: () => language, say: t => screen.print(t), wanted: wheelWanted, log: t => console.log(t),
+    indexOf: name => { const s = scriptsOf().symbol(name); return s === null || s === undefined ? null : s.index; },
+    call: (name, ...args) => { try { return scriptsOf().symbol(name) === null ? undefined : scriptsOf().call(name, ...args); } catch (e) { console.warn(`${name}: ${e.message}`); return undefined; } },
+    keep: { get: () => storage.get("wheel", {})[modification()], set: list => { storage.set("wheel", { ...storage.get("wheel", {}), [modification()]: list }); storage.save(); } }
+});
+if (wheel !== null) {
+    events.on("world:change", wheel.newGame);
+    events.on("player:use", wheel.used);
+}
 if (typeof touch !== "undefined" && touch.buttons) events.on("touch:button", e => {
     const at = e.id.indexOf(" "), file = e.id.slice(0, at), a = addons.find(x => x.file === file);
-    if (file === HOTKEYS && hotkeys !== null) hotkeys.press(e.id.slice(at + 1));
+    if (file === "WHEEL" && wheel !== null) { if (hotkeys !== null) hotkeys.close(); wheel.press(); }
+    else if (file === HOTKEYS && hotkeys !== null) { if (wheel !== null) wheel.close(); hotkeys.press(e.id.slice(at + 1)); }
     else if (a !== undefined) a.run.press(e.id.slice(at + 1));
 });
 
@@ -623,11 +645,12 @@ function showButtons() {
     if (typeof touch === "undefined" || !touch.buttons) return;
     // The game stands still: its menu may open the editor of the buttons, which shows the ones that are given now. All of them are given then, each
     // in its place, or there was nothing to move
-    const still = runtime !== null && inWorld !== "" && !!(world.isPaused && world.isPaused());
+    const paused = typeof world !== "undefined" && world.name() !== "" && !!(world.isPaused && world.isPaused()), still = runtime !== null && inWorld !== "" && paused;
     const all = [];
     for (const { file, run } of addons) for (const b of still && run.all ? run.all() : run.buttons ? run.buttons() : [])
         all.push({ ...b, id: `${file} ${b.id}`, image: b.image && screen.hasImage(b.image) ? b.image : "" });
     if (hotkeys !== null) for (const b of still ? hotkeys.all() : hotkeys.buttons()) all.push({ ...b, id: `${HOTKEYS} ${b.id}`, image: "" });
+    if (wheel !== null) for (const b of wheel.buttons(paused)) all.push({ ...b, id: `WHEEL ${b.id}`, image: "" });
     const list = placeButtons(all, touch.places || 4), now = JSON.stringify(list);
     if (now === shown) return;
     shown = now;
@@ -746,6 +769,7 @@ function start() {
     startAddons();
     const none = plugins.length === 0;
     if (typeof touch !== "undefined") plugins.push({ name: SPEED, where: "", state: "works", detail: "the button of the speed is on the screen, how fast it is: Settings, Fast forward (keyboard: Z)", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
+    if (typeof touch !== "undefined" && touch.buttons) plugins.push({ name: WHEEL, title: l => (WHEEL_TITLE[l] || WHEEL_TITLE.en)[0], where: "", state: "works", detail: "a button on the screen opens nine places for things of the bag", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
     speedButton();
     startScripts();
     if (none) { if (autorun === null) message = "No plugins in System/Autorun or in the VDF files."; return; }
@@ -1064,7 +1088,8 @@ events.on("tick", e => {
     for (const { run } of addons) if (run.tick) picture.push(...run.tick(e && e.dt || 0));
     const ofPlugin = runtime !== null && inWorld !== "" && runtime.pointer.isOn();
     if (hotkeys !== null) picture.push(...hotkeys.tick(e && e.dt || 0, runtime !== null && inWorld !== "" && !ofPlugin && !(world.isPaused && world.isPaused())));
-    if (typeof touch !== "undefined" && touch.pointer) { const on = ofPlugin || (hotkeys !== null && hotkeys.isOpen()); if (on !== pointing) { pointing = on; touch.pointer(on); console.log(on ? "a window of a plugin wants the mouse: a finger moves it, a tap is a click" : "the window of a plugin has no mouse any more"); } }
+    if (wheel !== null) picture.push(...wheel.tick(e && e.dt || 0, wheelWanted() && typeof world !== "undefined" && world.name() !== "" && !ofPlugin && !windows.isOpen() && !(world.isPaused && world.isPaused())));
+    if (typeof touch !== "undefined" && touch.pointer) { const on = ofPlugin || (hotkeys !== null && hotkeys.isOpen()) || (wheel !== null && wheel.isOpen()); if (on !== pointing) { pointing = on; touch.pointer(on); console.log(on ? "a window of a plugin wants the mouse: a finger moves it, a tap is a click" : "the window of a plugin has no mouse any more"); } }
     buttonsAt += e && e.dt || 0;
     if (buttonsAt >= 50) { buttonsAt = 0; showButtons(); }
     // a window of a plugin is open: nothing else is drawn over it
@@ -1083,7 +1108,7 @@ events.on("tick", e => {
 });
 
 // a window of a plugin with a mouse: a finger is the mouse, the button "back" is Escape
-events.on("touch:pointer", e => { if (hotkeys !== null && hotkeys.isOpen()) hotkeys.touch(e); else if (windows.isOpen()) windows.touch(e); else if (runtime !== null) runtime.pointer.touch(e); });
+events.on("touch:pointer", e => { if (wheel !== null && wheel.isOpen()) wheel.touch(e); else if (hotkeys !== null && hotkeys.isOpen()) hotkeys.touch(e); else if (windows.isOpen()) windows.touch(e); else if (runtime !== null) runtime.pointer.touch(e); });
 
 // A menu of the game opens. A plugin has a window of its own for it, or its hooks want to know the name (the difficulty of a new game). The game
 // shows the settings of the plugins then, so they are in its file before
@@ -1099,6 +1124,7 @@ events.on("menu:open", e => {
 });
 
 events.on("key:down", ({ key }) => {
+    if (key === "Escape" && wheel !== null && wheel.close()) return;
     if (key === "Escape" && hotkeys !== null && hotkeys.close()) return;
     const flame = wisp !== null && key === "F5" && input.isDown("Shift");
     if (isWispKey(key)) { 
@@ -1119,7 +1145,7 @@ events.on("key:down", ({ key }) => {
 
 // a page of the options is drawn: the ones with names that are too long for the game are drawn here. Not without a modification of Union: the game
 // keeps its look then
-const menuPage = typeof screen === "undefined" || plugins.every(p => p.name === SPEED || p.name === SCRIPTS || p.state === "unneeded" || isOff(p.name)) ? null : createMenuPage(screen);
+const menuPage = typeof screen === "undefined" || plugins.every(p => p.name === SPEED || p.name === WHEEL || p.name === SCRIPTS || p.state === "unneeded" || isOff(p.name)) ? null : createMenuPage(screen);
 if (menuPage !== null) events.on("menu:paint", e => { const p = menuPage.draw(e); if (p !== null) { e.items = p.items; e.control = p.control; } });
 
 // a hit with a weapon: the plugins may change how much of the strength and of the dexterity is added
@@ -1173,7 +1199,7 @@ if (typeof menu !== "undefined") {
         value: settingOf,
         set: (section, key, value) => setSetting(`${section.toUpperCase()}.${key}`, value),
         extra: name => name === SPEED ? [{ id: "", type: "text", label: language === "pl" ? "Prędkość" : "Speed", hint: language === "pl" ? "zmienisz ją w ustawieniach dotyku: Przyspieszenie. Na klawiaturze Z" : "it is in the settings of the touch interface: Fast forward. The key Z" },
-            { id: "far characters", type: "switch", ...farNpcs.row(language), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }] : wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : tools !== null && name.toUpperCase() === TOOLS ? tools.rows() : [...addonRows(name), ...barRows(name), ...hotkeyRows(name), ...wispRows(name)],
+            { id: "far characters", type: "switch", ...farNpcs.row(language), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }] : name === WHEEL ? [{ id: "", type: "text", label: language === "pl" ? "Jak to działa" : "How it works", hint: language === "pl" ? "przycisk KOŁO: puste miejsce wybiera rzecz z ekwipunku, pełne jej używa, ZMIEŃ zamienia" : "the button WHEEL: an empty place chooses a thing of the bag, a full one uses it, CHANGE puts another there" }] : wisp !== null && name.toUpperCase() === WISP ? wisp.rows() : tools !== null && name.toUpperCase() === TOOLS ? tools.rows() : [...addonRows(name), ...barRows(name), ...hotkeyRows(name), ...wispRows(name)],
         translate: (row, l) => {
             const small = ADDONS.reduce((r, d) => r === null || !d.translate ? r : d.translate(r, l), row), r = small === null ? null : translateInventory(small, l);
             return r === null ? null : translate(r, l);
@@ -1218,7 +1244,8 @@ if (typeof menu !== "undefined") {
         },
         set: (section, key, value) => setSetting(`${section}.${key}`, value),
         restart: () => GothicJS.restart(), own: ownPages,
-        switches: hasCombo ? [{ in: "2", id: "combo button", label: l => (HOTKEY_LABELS[l] || HOTKEY_LABELS.en).combo, value: () => hotkeyWanted("combo"), set: on => setSetting(`UNION.${HOTKEY_SETTINGS.combo}`, on ? 1 : 0) }] : [],
+        switches: [...(hasCombo ? [{ in: "2", id: "combo button", label: l => (HOTKEY_LABELS[l] || HOTKEY_LABELS.en).combo, value: () => hotkeyWanted("combo"), set: on => setSetting(`UNION.${HOTKEY_SETTINGS.combo}`, on ? 1 : 0) }] : []),
+            ...(wheel !== null ? [{ in: "2", id: "wheel button", label: l => WHEEL_TITLE[l] || WHEEL_TITLE.en, value: wheelWanted, set: turnWheel }] : [])],
         keep: { get: () => storage.get("game settings texts", {}), set: texts => { storage.set("game settings texts", texts); storage.save(); } }
     })).find(s => s !== null);
     if (drawer !== undefined) {

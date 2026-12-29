@@ -5,6 +5,16 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.126: koło szybkiego wyboru
+
+**Wystarczy zip.** Sprawdzone testami, na telefonie jeszcze nie.
+
+- **Koło szybkiego wyboru:** przycisk KOŁO otwiera dziewięć miejsc na dowolne używalne rzeczy z ekwipunku: mikstury, jedzenie, runy i zwoje, broń, stroje, księgi. Stuknięcie w puste miejsce otwiera wybór, w zajęte używa rzeczy. ZMIEŃ pozwala wstawić coś innego, zamienić miejsca albo usunąć.
+- Czar trafia od razu do ręki, mikstura jest wypijana, a broń i strój zakładane. Rzecz, której bohater już nie ma, zostaje na kole na szaro.
+- **Włączanie:** przycisk jest na początku wyłączony. Włącza się go w **Ustawienia → Pluginy → Koło szybkiego wyboru**, a w New Balance także w **Ustawienia gry → Rozgrywka**. Działa też w Kronikach i bez wtyczek.
+- **Przycisk MIKSTURY usunięty:** koło zajmuje jego miejsce. Z tą listą zniknęły też jej pozycje „naostrz broń” i „wskrzeszenie”.
+- Zdjęcia rzeczy pojawiają się po wczytaniu gry z włączonym modułem, wcześniej koło pokazuje same nazwy.
+
 ### 0.9.125: ekwipunek otwiera się po ponownym włączeniu Uniona
 
 **Wystarczy zip.** Sprawdzone testami, na telefonie jeszcze nie.

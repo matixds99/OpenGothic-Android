@@ -1,4 +1,4 @@
-// Buttons on the screen for keys that a mod gives its own work: the sprint, the summoned creatures, the kinds of arrows and bolts, the potions. A phone has no
+// Buttons on the screen for keys that a mod gives its own work: the sprint, the summoned creatures, the kinds of arrows and bolts. A phone has no
 // "LSHIFT + G", so a button presses the key and the plugin does the rest itself, with its own conditions. A button is there only when the scripts have
 // what it needs, so the game itself and the mods without these things have none.
 "use strict";
@@ -18,22 +18,18 @@ const NEAR = 600, PLACE = 180;          // cm: a creature that has come, how far
 const LEAST = 520, TEXT_PART = 0.5;     // of 8192: the least height of a row for a finger, how much of it the letters take
 
 // what the plugin takes itself (its Gothic_Keys.ini is seldom there, and nobody changes the keys of a keyboard on a phone)
-const NORMAL = { KEY_SPRINT: "GRAVE ACCENT", KEY_ATTACK_SUMMONS: "G", KEY_SUMMON_CHANGEMOD: "LSHIFT + R", KEY_SUMMON_TELEPORT: "LSHIFT + E", KEY_RESET_SUMMONS: "LSHIFT + G", KEY_SHOW_SNC: "LSHIFT + Z",
-    KEY_USE_FAST_HEALTH_POTION: "NUM 1", KEY_USE_FAST_MANA_POTION: "NUM 2", KEY_USE_FAST_STAMINA_POTION: "NUM 3", KEY_USE_FAST_SPEED_POTION: "NUM 4", KEY_USE_FAST_ANTIDOTE_POTION: "NUM 5",
-    KEY_USE_SHARP: "NUM 9", KEY_USE_RESSURECTION: "LSHIFT + NUM 9" };
+const NORMAL = { KEY_SPRINT: "GRAVE ACCENT", KEY_ATTACK_SUMMONS: "G", KEY_SUMMON_CHANGEMOD: "LSHIFT + R", KEY_SUMMON_TELEPORT: "LSHIFT + E", KEY_RESET_SUMMONS: "LSHIFT + G", KEY_SHOW_SNC: "LSHIFT + Z" };
 
 const TEXTS = {
     pl: {
-        combo: "COMBO", sprint: "BIEG", summons: "STWORY", arrows: "STRZAŁY", bolts: "BEŁTY", close: "ZAMKNIJ", snc: "SnC", quick: "MIKSTURY",
-        health: "ŻYCIE", mana: "MANA", stamina: "WYTRZYMAŁOŚĆ", speed: "SZYBKOŚĆ", antidote: "ANTIDOTUM", sharp: "NAOSTRZ BROŃ", raise: "WSKRZESZENIE", noAnswer: "Teraz nie można.",
+        combo: "COMBO", sprint: "BIEG", summons: "STWORY", arrows: "STRZAŁY", bolts: "BEŁTY", close: "ZAMKNIJ", snc: "SnC",
         attack: "ATAK", active: "AKTYWNE", passive: "PASYWNE", teleport: "PRZYWOŁAJ", reset: "ODEŚLIJ",
         none: "Nie masz takiej amunicji: ", now: "Już używasz: ", noFocus: "Najpierw wybierz cel.", wait: "Przywołanie możliwe za (s): ",
         ITRW_ARROW: "Zwykłe", ITRW_ADDON_FIREARROW: "Ogniste", ITRW_ADDON_MAGICARROW: "Magiczne", ITRW_HOLYARROW: "Poświęcone", ITRW_POISONARROW: "Zatrute", ITRW_EXPLOSIVEARROW: "Wybuchające",
         ITRW_BOLT: "Zwykłe", ITRW_ADDON_MAGICBOLT: "Magiczne", ITRW_HOLYBOLT: "Poświęcone", ITRW_PIERCINGBOLT: "Przebijające", ITRW_SHARPBOLT: "Ostre", ITRW_CRUSHINGBOLT: "Miażdżące", ITRW_EXPLOSIVEBOLT: "Wybuchające"
     },
     en: {
-        combo: "COMBO", sprint: "SPRINT", summons: "SUMMONS", arrows: "ARROWS", bolts: "BOLTS", close: "CLOSE", snc: "SnC", quick: "POTIONS",
-        health: "HEALTH", mana: "MANA", stamina: "STAMINA", speed: "SPEED", antidote: "ANTIDOTE", sharp: "SHARPEN THE WEAPON", raise: "RAISE A CREATURE", noAnswer: "Not possible now.",
+        combo: "COMBO", sprint: "SPRINT", summons: "SUMMONS", arrows: "ARROWS", bolts: "BOLTS", close: "CLOSE", snc: "SnC",
         attack: "ATTACK", active: "ACTIVE", passive: "PASSIVE", teleport: "CALL", reset: "DISMISS",
         none: "You have none of these: ", now: "In use already: ", noFocus: "Choose a target first.", wait: "They can be called again in (s): ",
         ITRW_ARROW: "Common", ITRW_ADDON_FIREARROW: "Fire", ITRW_ADDON_MAGICARROW: "Magic", ITRW_HOLYARROW: "Holy", ITRW_POISONARROW: "Poisoned", ITRW_EXPLOSIVEARROW: "Explosive",
@@ -51,16 +47,11 @@ const AMMO = {
 const OWN_AMMO = new Set(["ITRW_SHADOWBOW", "ITRW_ADDON_MAGICCROSSBOW_SHV"]);       // these weapons shoot one kind only
 
 const SUMMONS = [["attack", "KEY_ATTACK_SUMMONS"], ["mode", "KEY_SUMMON_CHANGEMOD"], ["teleport", "KEY_SUMMON_TELEPORT"], ["reset", "KEY_RESET_SUMMONS"]];
-// what the hero does with one key in a fight: the row, the key, the function of the scripts that has to be there, the one that does it when nobody has asked for
-// the key ("": none; the last two are the ones that the panel of the plugin calls itself, the first two are of the game)
-const POTIONS = "B_HOTKEY_HEALTH_POTION_01", QUICK = [["health", "KEY_USE_FAST_HEALTH_POTION", POTIONS, "PLAYER_HOTKEY_LAME_HEAL"], ["mana", "KEY_USE_FAST_MANA_POTION", POTIONS, "PLAYER_HOTKEY_LAME_POTION"],
-    ["stamina", "KEY_USE_FAST_STAMINA_POTION", POTIONS, ""], ["speed", "KEY_USE_FAST_SPEED_POTION", POTIONS, ""], ["antidote", "KEY_USE_FAST_ANTIDOTE_POTION", POTIONS, ""],
-    ["sharp", "KEY_USE_SHARP", "RX_QUICKPANEL_WEAPONSHARP", "RX_QUICKPANEL_WEAPONSHARP"], ["raise", "KEY_USE_RESSURECTION", "RX_QUICKPANEL_RESSURECT", "RX_QUICKPANEL_RESSURECT"]];
 
 /// `setting(key)`: the text of a key that the player has set in [KEYS] of Gothic.ini, undefined without it. `press([keys])`: the plugins get them pressed, true:
-/// one of them has asked for it at once. `wasAsked(key)`: whether one has asked for it since then. `call(name, ...)`, `has(name)`: a function of the scripts; `variable(name)`: a number of them or null.
+/// one of them has asked for it at once. `call(name, ...)`, `has(name)`: a function of the scripts; `variable(name)`: a number of them or null.
 /// `hold(control, on)`: holds a control of the game down (input.hold), null: an older app cannot. `attack(creature, target)`: the creature begins to fight. `wanted(name)`: the player has not turned the button off
-function createHotkeys({ setting, press, call, has, variable, hero, around, focus, attack, screen, language, say, wasAsked = () => true, hold = null, phone = false, wanted = () => true, log = () => { } }) {
+function createHotkeys({ setting, press, call, has, variable, hero, around, focus, attack, screen, language, say, hold = null, phone = false, wanted = () => true, log = () => { } }) {
     const t = key => (TEXTS[language()] || TEXTS.en)[key];
     let list = [], since = Infinity, panel = null, shape = null, told = 0, clock = 0, callAt = 0, later = [], combo = null;
 
@@ -134,15 +125,12 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
             if (kind !== null) out.push({ slot: 1, id: "ammo", text: t(kind), on: panel !== null && panel.id === "ammo" });
             if (wanted("summons") && SUMMONS.some(([, key]) => keysOf(key) !== null) && creatures().length > 0) out.push({ slot: 2, id: "summons", text: t("summons"), on: panel !== null && panel.id === "summons" });
             if (wanted("snc") && grows()) out.push({ slot: 5, id: "snc", text: t("snc"), on: true });
-            if (wanted("quick") && quickRows().length > 0) out.push({ slot: 6, id: "quick", text: t("quick"), on: panel !== null && panel.id === "quick" });
         }
         if (hold !== null && wanted("combo") && armed(h)) out.push({ slot: 3, id: "combo", text: t("combo"), on: combo !== null });
         else endCombo();
         list = out;
         if (panel !== null && !out.some(b => b.id === panel.id)) panel = null;
     }
-
-    const quickRows = () => QUICK.filter(([, key, needs]) => has(needs) && keysOf(key) !== null);
 
     /// the key of the plugin; for the log what it was
     function send(name) {
@@ -198,18 +186,6 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
         if (told < 40) log(`[button] the sprint: ${before} -> ${variable("SPRINT_ACTIVE")}`);
     }
 
-    /// a potion, the whetstone: the scripts ask for the key in their HandleEvent or in every frame. The plugin does not send a key to them in every state
-    /// of the hero: then it is sent here
-    function quick([id, key, , instead]) {
-        const keys = keysOf(key), code = keys[keys.length - 1];
-        if (!send(key) && has("HANDLEEVENT")) call("HANDLEEVENT", code);
-        check(() => {
-            if (wasAsked(code)) return;
-            note(`${key}: nobody has asked for it${instead !== "" && has(instead) ? `, ${instead} is called` : ""}`);
-            if (instead !== "" && has(instead)) call(instead); else say(t("noAnswer"));
-        });
-    }
-
     function choose(kind, k) {
         if (k.count <= 0) { say(t("none") + t(k.item)); return; }
         if (variable(AMMO[kind].now) === k.type) { say(t("now") + t(k.item)); return; }
@@ -226,7 +202,6 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
             }
             return { text: t(what), color: WHITE, act: () => COMMANDS[what](key) };
         });
-        if (id === "quick") return quickRows().map(row => ({ text: t(row[0]), color: WHITE, act: () => quick(row) }));
         const kind = weaponOf(hero());
         if (kind === null) return [];
         const now = variable(AMMO[kind].now);
@@ -279,14 +254,13 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
             if (wanted("summons") && variable("RX_SUMMON_ID") !== null) out.push({ slot: 2, id: "summons", text: t("summons"), on: true });
             if (wanted("combo") && hold !== null) out.push({ slot: 3, id: "combo", text: t("combo"), on: true });
             if (wanted("snc") && grows()) out.push({ slot: 5, id: "snc", text: t("snc"), on: true });
-            if (wanted("quick") && quickRows().length > 0) out.push({ slot: 6, id: "quick", text: t("quick"), on: true });
             return out;
         },
         press(id) {
             if (id === "sprint") sprint();
             else if (id === "snc") send("KEY_SHOW_SNC");
             else if (id === "combo") { if (combo !== null) combo.again = true; else if (hold !== null && armed(hero())) startCombo(); }
-            else if (id === "ammo" || id === "summons" || id === "quick") { panel = panel !== null && panel.id === id ? null : { id, down: -1 }; shape = null; }
+            else if (id === "ammo" || id === "summons") { panel = panel !== null && panel.id === id ? null : { id, down: -1 }; shape = null; }
             since = Infinity;
         },
         isOpen: () => panel !== null,

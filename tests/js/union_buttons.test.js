@@ -252,27 +252,3 @@ test("the button of SnC: only in the way of the game where the hero grows from t
     g.off.add("snc");
     assert.deepEqual(g.ids(), ["sprint"]);
 });
-
-test("the potions, the whetstone and the raising: one list, the keys of the plugin, a function of the scripts when nobody asks for the key", () => {
-    const g = game(), asked = new Set();
-    g.options.wasAsked = k => asked.has(k);
-    g.h = createHotkeys(g.options); g.tick = (ms = 400) => g.h.tick(ms, true);
-    assert.deepEqual(g.ids(), ["sprint"], "scripts without them");
-    for (const f of ["B_HOTKEY_HEALTH_POTION_01", "RX_QUICKPANEL_WEAPONSHARP", "HANDLEEVENT", "PLAYER_HOTKEY_LAME_HEAL"]) { g.functions.add(f); g.by[f] = () => { }; }
-    assert.deepEqual(g.ids(), ["sprint", "quick"]);
-    assert.equal(g.h.buttons()[1].slot, 6);
-    const open = () => { g.h.press("quick"); };
-    open();
-    assert.deepEqual(g.tick().filter(p => p.text !== undefined).map(p => p.text), ["ŻYCIE", "MANA", "WYTRZYMAŁOŚĆ", "SZYBKOŚĆ", "ANTIDOTUM", "NAOSTRZ BROŃ", "ZAMKNIJ"]);
-    asked.add(0x4F); g.tap("ŻYCIE"); g.tick();
-    assert.deepEqual([g.pressed.pop(), g.calls, g.h.isOpen()], [[0x4F], [], false], "the scripts have done it");
-    // the plugin has not sent the key: the scripts get it here, and nobody wants it
-    g.asked = false; asked.clear();
-    open(); g.tap("ŻYCIE"); g.tick();
-    assert.deepEqual(g.calls.splice(0), [["HANDLEEVENT", 0x4F], ["PLAYER_HOTKEY_LAME_HEAL"]]);
-    open(); g.tap("NAOSTRZ BROŃ"); g.tick();
-    assert.deepEqual([g.pressed.pop(), g.calls.splice(0)], [[0x49], [["HANDLEEVENT", 0x49], ["RX_QUICKPANEL_WEAPONSHARP"]]]);
-    open(); g.tap("SZYBKOŚĆ"); g.tick();
-    assert.deepEqual(g.said, ["Teraz nie można."]);
-    g.off.add("quick"); assert.deepEqual(g.ids(), ["sprint"]);
-});

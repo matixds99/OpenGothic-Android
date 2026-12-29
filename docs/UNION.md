@@ -65,7 +65,8 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/blink.js` | the Blink (`ITRU_BLINK`, `ITSC_BLINK`): two quick taps on the world show the place, the rules are the ones of the plugin, which has the mouse for it |
 | `mods/union/lib/locks.js` | the action at a locked chest (the place `oCMobLockable::Interact`) presses the key of the plugin for what the hero holds: `KEY_BREAKCHEST_STR` with a weapon or the rune, `KEY_BREAKCHEST_DEX` with empty hands; `focus.locks` puts the chest into the focus of a fight |
 | `mods/union/lib/rhythm.js` | how often the plugins have their frame: about 60 times in a second while something happens (a fight, a window or a key of a plugin, things that fly, a picture that changes, the start of a world), about 30 without it. `[Union] bSavePower=0`: always the full pace |
-| `mods/union/lib/buttons.js` | the places of the buttons of the plugins on the screen of a phone: the first that wants a place has it, the fifth one is only for the loot, the sixth for SnC, the seventh for the potions |
+| `mods/union/lib/buttons.js` | the places of the buttons of the plugins on the screen of a phone: the first that wants a place has it, the fifth one is only for the loot, the sixth for SnC, the seventh for the quick wheel |
+| `mods/union/lib/wheel.js` | the quick wheel: nine things of the bag that the player has chosen, with a button of its own |
 | `mods/union/lib/statwindow.js` | the page *Okno statystyk* among the categories of `lib/gamesettings.js`: the window of the statistics (`ASTMENU.TGA`) as high as the screen, larger letters (`[Union] bStatsFullHeight`, `iStatsLetters`). `lib/views.js` enlarges it while it draws (`enlarge`), the plugin does not know of it |
 | `mods/union/lib/inventorysize.js` | the page *Rozmiar ekwipunku* (size of the inventory on a touch screen) among the categories of `lib/gamesettings.js`, or a page of its own in a game without them: columns, rows, slots, description, texts (`[Union] iInventoryColumns`, `iInventoryRows`, `iInventorySlot`, `iInventoryInfoWidth`, `iInventoryInfoHeight`, `iInventoryText`) |
 | `mods/union/lib/tools.js` | the rules of `zUtilities`, OpenGothic draws it (`hud`, `screen.draw`) |
@@ -209,13 +210,20 @@ A tap while it runs is one more after it. The weapon put away, a window, a menu 
 | sprint | the scripts have `B_HOTKEY_SPRINT` | presses `KEY_SPRINT`; lit while `SPRINT_ACTIVE` is 1. When no plugin asks for the key in `HandleEvent`, it calls `B_HOTKEY_SPRINT` |
 | summons | a living creature with aivar 91 = `RX_SUMMON_ID` is within 60 m | a list: `KEY_ATTACK_SUMMONS`, `KEY_SUMMON_CHANGEMOD`, `KEY_SUMMON_TELEPORT`, `KEY_RESET_SUMMONS`. The plugin keeps its own list of the creatures, and not every creature of this engine is in it: what has not happened after 300 ms is done by the module |
 | SnC | `RX_FMODE` of the scripts is not 0 (the hero grows from the damage that he does) | presses `KEY_SHOW_SNC` (`LSHIFT + Z`), the window of the plugin |
-| potions | the scripts have `B_HOTKEY_HEALTH_POTION_01` or a function of the panel of the plugin | a list: `KEY_USE_FAST_HEALTH_POTION`, `_MANA_`, `_STAMINA_`, `_SPEED_`, `_ANTIDOTE_`, `KEY_USE_SHARP`, `KEY_USE_RESSURECTION`. When nobody asks for the key, `RX_QUICKPANEL_WEAPONSHARP`, `RX_QUICKPANEL_RESSURECT` or the key of the game (`PLAYER_HOTKEY_LAME_HEAL`, `_POTION`) does it |
 | arrows, bolts | the hero wears a bow or a crossbow and the scripts have `EQUIPARROW`, `EQUIPBOLT` | a list of the kinds with their numbers, calls the function of the scripts |
 
 `pointer.press(keys, event)` holds the keys down until the next frame of the plugins is over, with every other modifier up; the hooks of `HandleEvent`
 get the key first. A key that a plugin has used (it clears the byte of the key itself) is up until the next press. Another key: `KEY_SPRINT` and the
-others in `[KEYS]` of `Gothic.ini`; a button is turned off by `bButtonSprint`, `bButtonSummons`, `bButtonAmmo`, `bButtonCombo`, `bButtonSnc`, `bButtonQuick` = 0 in `[Union]` or in the page of
+others in `[KEYS]` of `Gothic.ini`; a button is turned off by `bButtonSprint`, `bButtonSummons`, `bButtonAmmo`, `bButtonCombo`, `bButtonSnc` = 0 in `[Union]` or in the page of
 `UNION_ABI.DLL`. The log has `[button]` lines.
+
+### The quick wheel
+
+`lib/wheel.js` needs no plugin. `[Union] bButtonWheel` = 1 turns it on (0 without it): the row *Quick wheel* in the list of the plugins, or the switch in the category of the gameplay of New
+Balance. Its button takes the seventh place. An empty place opens the bag (only things that can be used, in tabs and pages), a full one uses its thing: `useItem` of the hero, once; a hero that
+runs is stopped first. What is worn already stays on. A rune or a scroll is put among the ready spells and comes into the hand with `UNION_READY_SPELL` (`AI_ReadySpell`). The pictures are the models
+of the things (`screen.models`), `UNION_ITEM_LOOK` tells `VISUAL`, `MATERIAL` and `INV_ROT*`. Both functions are put into the scripts of the game when they are loaded; without them there are names,
+and a spell is only among the ready ones. What lies on the wheel is kept in the storage of the module for each modification, by the names of the instances. The log has `[wheel]` lines.
 
 ### A window that is used with the arrows
 

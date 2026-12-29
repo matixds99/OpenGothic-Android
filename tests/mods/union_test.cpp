@@ -1076,7 +1076,7 @@ int main(int argc, char** argv) {
   script = {{"ZTEST_MENU.D",menuScript},{"ZZ_OTHER.D","META { Parser = Menu; Namespace = zTest; }; instance MenuItem_Union_Auto_zTest(C_MENU_ITEM_DEF) { text[0] = \"Other\"; onselaction[0] = SEL_ACTION_STARTMENU; onselaction_s[0] = \"Menu_Opt\"; };"},{"BROKEN.D","META { Parser = Menu; }; instance ;"},{"GAME.D","META { Parser = Game; }; func void X() {};"}};
   restart({{"SITE.DLL",fakeDll(CallSite)}});
   MenuPage page;
-  CHECK(pageText("pl",page)=="Pluginy | Test plugin | Fast Forward" && !page.back && page.rows[0].hint=="dzia\xC5\x82" "a");
+  CHECK(pageText("pl",page)=="Pluginy | Test plugin | Fast Forward | Ko\xC5\x82o szybkiego wyboru" && !page.back && page.rows[0].hint=="dzia\xC5\x82" "a");
   press(page,"Test plugin");
   CHECK(pageText("pl",page)=="Test plugin | W\xC5\x82\xC4\x85" "czona=tak | Pasek=? | Mode=? | More" && page.back);
   CHECK(page.rows[2].hint=="one of them");
@@ -1093,7 +1093,7 @@ int main(int argc, char** argv) {
   const auto before = host.menuRevision();
   press(page,"Apply now");
   host.tick(16);
-  CHECK(host.menuRevision()!=before && pageText("en",page)=="Pluginy | Test plugin | Fast Forward" && page.rows[0].hint=="off");
+  CHECK(host.menuRevision()!=before && pageText("en",page)=="Pluginy | Test plugin | Fast Forward | Quick wheel" && page.rows[0].hint=="off");
   CHECK(bonus({})==50);
   press(page,"Test plugin");
   press((pageText("en",page),page),"Enabled",1);

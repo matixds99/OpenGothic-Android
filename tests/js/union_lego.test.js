@@ -153,3 +153,35 @@ test("the music of New Balance plays in the whole module, by its scripts alone a
     assert.strictEqual(old.places[PLACE], undefined);
     assert.deepStrictEqual(old.errors, []);
 });
+
+test("the quick wheel: off at first, turned on in the list of the plugins, it works without any plugin", () => {
+    let page = null, buttons = [], pointer = false;
+    const drawn = [], used = [];
+    const bag = [{ instance: "ITPO_HEALTH", name: "Potion", description: "", count: 2, category: 128, flags: 0, useFunction: "USE", gold: false, equipped: false }];
+    const seen = run([], [], () => ({
+        union: { scripts: () => [], ninja: () => [] },
+        menu: { page: (id, title, p) => { if (id === "plugins") page = p; } },
+        world: { name: () => "NEWWORLD.ZEN", isPaused: () => false },
+        player: { valid: true, dead: false, itemCount: () => 2, useItem: n => { used.push(n); return true; }, compatibilityState: { mob: "" } },
+        focus: { items: own => own ? bag : [], get: () => null },
+        touch: { buttons: l => { buttons = l; }, places: 7, pointer: on => { pointer = on; } },
+        screen: { textSize: t => ({ width: t.length * 60, height: 200 }), draw: l => { drawn.push(l); } }
+    }));
+    assert.deepStrictEqual([...seen.errors], []);
+    const tick = (n = 5) => { for (let i = 0; i < n; ++i) for (const f of seen.handlers.tick) f({ dt: 16 }); };
+    const send = (name, e) => { for (const f of seen.handlers[name] || []) f(e); };
+    const row = () => page.view("pl").rows.find(r => r.id === "plugin Quick Wheel");
+    assert.deepStrictEqual([buttons.length, row().label, row().hint], [0, "Koło szybkiego wyboru", "wyłączona"]);
+    page.change("plugin Quick Wheel"); page.change("enable Quick Wheel", true);
+    assert.ok(!page.view("pl").rows.some(r => r.id === "restart"), "it works at once");
+    tick();
+    assert.deepStrictEqual([buttons[6].id, buttons[6].text], ["WHEEL wheel", "KOŁO"]);
+    send("touch:button", { id: "WHEEL wheel" }); tick();
+    assert.strictEqual(pointer, true);
+    const plus = () => drawn.at(-1).find(p => p.text === "+"), tap = p => { for (const phase of ["down", "up"]) send("touch:pointer", { x: p.x + 5, y: p.y + 5, phase }); tick(); };
+    tap(plus()); tap(drawn.at(-1).find(p => /^Potion/.test(p.text))); tap(drawn.at(-1).find(p => p.text === "GOTOWE")); tap(drawn.at(-1).find(p => /^Potion/.test(p.text)));
+    assert.deepStrictEqual([used, pointer], [["ITPO_HEALTH"], false]);
+    page.change("enable Quick Wheel", false); tick();
+    assert.strictEqual(buttons.filter(b => b).length, 0);
+    assert.deepStrictEqual([...seen.errors], []);
+});
