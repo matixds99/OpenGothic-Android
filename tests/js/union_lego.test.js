@@ -64,8 +64,9 @@ test("with LeGo a character keeps its own pointer of Ikarus", () => {
     assert.strictEqual(hero.pointer, 0x2000000);
 });
 
-/// index.js in a host with nothing but names: every function of the game gives undefined. `gone`: objects that the program does not have
-function run(plugins, gone = []) {
+/// index.js in a host with nothing but names: every function of the game gives undefined. `gone`: objects that the program does not have,
+/// `more(seen, any)`: other ones
+function run(plugins, gone = [], more = () => ({})) {
     const seen = { open: 0, handlers: {}, places: {}, rules: [], errors: [] };
     const any = own => new Proxy(own, { get: (o, k) => k in o ? o[k] : typeof k === "string" ? () => undefined : undefined });
     const store = new Map(), say = () => { };
@@ -79,6 +80,7 @@ function run(plugins, gone = []) {
         scripts: any({ symbol: () => null }), npcs: any({}), items: any({}), focus: any({}), inventory: any({}), hud: any({}), effects: any({}), camera: any({}), touch: any({}), input: any({}),
         places: { list: () => [{ name: "oCVisualFX::CanThisCollideWith" }], wrap: (n, f) => { seen.places[n] = f; } }, rules: { configure: o => seen.rules.push(o) }
     };
+    for (const [n, own] of Object.entries(more(seen))) g[n] = n in g ? Object.assign(g[n], own) : own;
     for (const n of gone) delete g[n];
     const context = vm.createContext(g), cache = new Map();
     const load = file => {
@@ -109,4 +111,26 @@ test("a plugin that works starts it as before", () => assert.strictEqual(run(["z
 test("a program without Union (the branch upstream-touch-ui): the module does nothing and does not stop", () => {
     const seen = run([], ["union", "scripts", "places", "rules", "hud", "focus", "effects", "camera", "inventory", "savegame"]);
     assert.deepStrictEqual([seen.open, seen.rules, seen.errors], [0, [], []]);
+});
+
+test("the music of New Balance plays in the whole module, by its scripts alone and without the program of the game", () => {
+    const D = "META\n{\n  Parser = Music;\n  Engine = G2A;\n};\ninstance DSP_DAY_STD(C_MUSICTHEME_STANDARD) { file = \"A.mp3|B.mp3\"; vol = 0.3; };\n";
+    const PLACE = "zCMusicSystem::PlayThemeByScript", played = [];
+    const more = seen => ({
+        union: { scripts: () => [{ name: "BASSMUSICCONTROLLER_NB.D", where: "AB_Scripts.vdf", path: "SYSTEM/AUTORUN/BASSMUSICCONTROLLER_NB.D" }], ninja: () => [], text: p => p.endsWith("_NB.D") ? D : null },
+        places: { list: () => [{ name: PLACE, args: "text" }], wrap: (n, f) => { seen.places[n] = f; } },
+        player: { valid: false },
+        music: { has: () => true, state: () => played.length === 0 ? null : { index: 0, time: 0, over: false }, volume() { }, stop() { }, play: (list, o) => { played.push([[...list].sort(), o.volume]); return true; } }
+    });
+    const seen = run([], [], more);
+    assert.strictEqual(seen.open, 0);
+    assert.strictEqual(seen.places[PLACE](null, ["DSP_DAY_STD"], () => 0), 1);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(played)), [[["A.MP3", "B.MP3"], 0.3]]);
+    assert.strictEqual(seen.places[PLACE](null, ["OWD_DAY_STD"], () => 1), 1);
+    for (let i = 0; i < 100; ++i) for (const f of seen.handlers.tick) f({ dt: 16 });
+    assert.deepStrictEqual(seen.errors, []);
+    // an older program has no `music`: the zones are as they were
+    const old = run([], ["music"], more);
+    assert.strictEqual(old.places[PLACE], undefined);
+    assert.deepStrictEqual(old.errors, []);
 });

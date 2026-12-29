@@ -43,6 +43,9 @@ void installItems (JSContext* ctx);   // items, the things that lie on the groun
 void installWorld (JSContext* ctx);   // world
 void installCamera(JSContext* ctx);   // camera, see game_camera.cpp
 void installEffects(JSContext* ctx);  // effects, particles and lights in the world, see game_effects.cpp
+void installMusic (JSContext* ctx);   // music, the MP3 files of a mod instead of a theme, see game_music.cpp
+/// the mod has stopped: the music of the game again
+void stopMusic(const std::string& mod);
 void installQuests(JSContext* ctx);   // quests
 void installScreen(JSContext* ctx);   // screen
 void installInput (JSContext* ctx);   // input

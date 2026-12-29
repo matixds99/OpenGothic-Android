@@ -62,7 +62,7 @@ const { placeButtons } = require("./lib/buttons.js");
 const { combinationOf } = require("./lib/keynames.js");
 const { createWindows } = require("./lib/windows.js");
 const { createMenuPage } = require("./lib/menupage.js");
-const ADDONS = ["rules", "hackchest", "quickloot", "markitems", "miscutils", "torch", "speech"].flatMap(n => require(`./lib/addons/${n}.js`));
+const ADDONS = ["rules", "hackchest", "quickloot", "markitems", "miscutils", "torch", "speech", "bassmusic"].flatMap(n => require(`./lib/addons/${n}.js`));
 
 /// how deep a guild falls without harm (lib/falls.js)
 const falls = typeof scripts === "undefined" ? null : createFalls({ call: createScriptCalls({ scripts, log: t => console.warn(t) }) });
@@ -487,7 +487,7 @@ function startInventory() {
 }
 
 /// the objects that came with a newer program than the first ones
-const has = { rules: typeof rules !== "undefined", focus: typeof focus !== "undefined", tts: typeof tts !== "undefined" };
+const has = { rules: typeof rules !== "undefined", focus: typeof focus !== "undefined", tts: typeof tts !== "undefined", music: typeof music !== "undefined" && typeof places !== "undefined" };
 
 function startAddons() {
     for (const def of ADDONS) {
@@ -497,8 +497,9 @@ function startAddons() {
         if (!has[def.needs] || !has.rules) { p.state = "old"; continue; }
         try {
             const settings = createSettings({ defaults: def.defaults, value: settingOf, seen });
-            const game = { rules: aimRules, around: atPlace.around, npcs: typeof npcs === "undefined" ? null : npcs, focus, tts, effects, inventory: bagsFor(def.file), items, savegame, screen, world, player, input, touch };
-            const run = def.create({ game, gothic: GothicJS.game, settings, language: () => language, say: t => screen.print(t) });
+            const game = { rules: aimRules, around: atPlace.around, npcs: typeof npcs === "undefined" ? null : npcs, focus, tts: has.tts ? tts : null, effects, inventory: bagsFor(def.file), items, savegame, screen, world, player, input, touch,
+                music: has.music ? music : null, camera: typeof camera === "undefined" ? null : camera, scripts: sources };
+            const run = def.create({ game, gothic: GothicJS.game, settings, language: () => language, say: t => screen.print(t), log: t => console.log(t) });
             addons.push({ file: def.file, def, settings, run });
             p.state = "works";
             p.detail = "made by this mod with the settings of the plugin";
@@ -734,6 +735,10 @@ function start() {
     message = "";
     if (typeof union === "undefined") { message = "This build of the game has no Union. The tile New Balance starts the engine of the mod, which has none: start the tile Gothic II with the folder of New Balance and the mod GothicII.ini, in the APK of the branch Onion."; return; }
     plugins = union.list().map(p => ({ ...p, state: "off", detail: "", patches: [], loaded: false, silent: new Set(), error: "" }));
+    for (const def of ADDONS) {
+        const by = def.found === undefined || plugins.some(p => p.name.toUpperCase() === def.file) || typeof union.scripts !== "function" ? undefined : def.found(union.scripts() || []);
+        if (by !== undefined) plugins.push({ name: def.file, where: by.where, state: "off", detail: "", patches: [], loaded: false, silent: new Set(), error: "" });
+    }
     startWisp();
     startTools();
     startXpBar();

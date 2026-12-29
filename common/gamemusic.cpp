@@ -6,6 +6,7 @@
 
 #include "game/definitions/musicdefinitions.h"
 #include "dmusic/mixer.h"
+#include "sound/mp3music.h"
 #include "resources.h"
 #include "dmusic.h"
 #include <algorithm>
@@ -21,7 +22,7 @@ using namespace Tempest;
 
 static constexpr uint16_t SAMPLE_RATE = 44100;
 
-struct GameMusic::RecordedMusic : Tempest::SoundProducer {
+struct GameMusic::RecordedMusic : FadingSound {
 #ifdef OPENGOTHIC_RECORDED_MUSIC
   struct Source {
     std::vector<uint8_t> bytes;
@@ -88,10 +89,9 @@ struct GameMusic::RecordedMusic : Tempest::SoundProducer {
   double loopStart = 0;
   float gain = 0.f, target = 1.f;
   uint64_t ramp = 0;
-  std::atomic<int32_t> fadeOut{-1};
 
   RecordedMusic(std::unique_ptr<Source> input, int loopMs, int fadeMs)
-    : SoundProducer(uint16_t(input->rate),2), source(std::move(input)) {
+    : FadingSound(uint16_t(input->rate),2), source(std::move(input)) {
     const double duration = ov_time_total(&source->file,-1);
     loopStart = double(loopMs)/1000.0;
     if(loopStart<0 || loopStart>=duration)
@@ -139,7 +139,7 @@ struct GameMusic::RecordedMusic : Tempest::SoundProducer {
       }
     }
 #else
-  RecordedMusic() : SoundProducer(SAMPLE_RATE,2) {}
+  RecordedMusic() : FadingSound(SAMPLE_RATE,2) {}
   void renderSound(int16_t* out, size_t frames) override { std::fill(out,out+frames*2,int16_t(0)); }
 #endif
   };
@@ -545,7 +545,66 @@ void GameMusic::overrideTrack(uint32_t instance) {
     Log::e("CoM music: unknown track instance ",instance);
   }
 
+bool GameMusic::playFiles(Files f) {
+  if(f.names.empty() || overrideTheme)
+    return false;
+  try {
+    Mp3Music::Track t;
+    t.files  = std::move(f.names);
+    t.volume = f.volume;
+    t.fadeIn = f.fadeIn;
+    t.loop   = f.loop;
+    t.index  = f.index;
+    t.time   = f.time;
+    auto  read     = [](const std::string& name, std::vector<uint8_t>& data) { return Resources::getFileData(name,data); };
+    auto  failed   = [](const std::string& name) { Log::e("music: the file cannot be played: ",name); };
+    auto  producer = std::make_unique<Mp3Music>(std::move(t),read,failed);
+    auto* files    = producer.get();
+    auto  next     = device.load(std::move(producer));
+    outgoingSound = SoundEffect();
+    if(recordedImpl!=nullptr) {
+      recordedImpl->fadeOut.store(recordedFadeOut);
+      outgoingSound = std::move(recordedSound);
+      }
+    recordedSound   = std::move(next);
+    recordedImpl    = files;
+    filesImpl       = files;
+    recordedFile.clear();
+    recordedFadeOut = f.fadeOut;
+    zoneMusicActive = true;
+    recordedSound.setVolume(Gothic::settingsGetF("SOUND","musicVolume"));
+    impl->setEnabled(false);
+    sound.pause();
+    if(enabled)
+      recordedSound.play();
+    return true;
+    }
+  catch(const std::exception& e) {
+    Log::e("music: ",e.what());
+    }
+  return false;
+  }
+
+void GameMusic::setFilesVolume(float volume, int32_t ms) {
+  if(filesImpl!=nullptr)
+    filesImpl->setVolume(volume,ms);
+  }
+
+void GameMusic::stopFiles() {
+  if(filesImpl!=nullptr)
+    playCurrent();
+  }
+
+std::optional<GameMusic::FilesState> GameMusic::filesState() const {
+  if(filesImpl==nullptr)
+    return std::nullopt;
+  const auto s = filesImpl->state();
+  return FilesState{s.index,s.time,s.over};
+  }
+
 void GameMusic::clearTrackOverride() {
+  if(filesImpl!=nullptr && !overrideTheme)
+    return;
   overrideTheme.reset();
   playCurrent();
   }
@@ -555,6 +614,7 @@ void GameMusic::playCurrent() {
     recordedSound = SoundEffect();
     outgoingSound = SoundEffect();
     recordedImpl = nullptr;
+    filesImpl = nullptr;
     recordedFile.clear();
     impl->setEnabled(false);
     sound.pause();
@@ -578,6 +638,7 @@ void GameMusic::playCurrent() {
         }
       recordedSound = std::move(next);
       recordedImpl = implementation;
+      filesImpl = nullptr;
       recordedFile = theme.file;
       recordedFadeOut = track->fadeOut;
       recordedSound.setVolume(Gothic::settingsGetF("SOUND","musicVolume"));
@@ -595,9 +656,14 @@ void GameMusic::playCurrent() {
 #endif
     return;
     }
-  recordedSound = SoundEffect();
   outgoingSound = SoundEffect();
+  if(filesImpl!=nullptr) {
+    filesImpl->fadeOut.store(recordedFadeOut);
+    outgoingSound = std::move(recordedSound);
+    }
+  recordedSound = SoundEffect();
   recordedImpl = nullptr;
+  filesImpl = nullptr;
   recordedFile.clear();
   impl->playTheme(theme,currentMusic.tags);
   impl->setEnabled(enabled);

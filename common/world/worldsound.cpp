@@ -26,6 +26,8 @@ const float WorldSound::talkRange = 2000;
 
 // the danger for the player, for the music: 0 none, 1 somebody attacks, 2 a fight; the room where the player is
 static Scripting::Place enemyThreatPlace("oCAIHuman::GetEnemyThreat","int,text");
+// a zone asks for a theme by its name (OWD_DAY_FGT), 0: there is none and the next one is tried
+static Scripting::Place playThemePlace("zCMusicSystem::PlayThemeByScript","text");
 
 struct WorldSound::WSound final {
   Sound          current;
@@ -493,11 +495,12 @@ bool WorldSound::setMusic(std::string_view zone, GameMusic::Tags tags) {
     smode = "FGT";
 
   string_frm name(zone,'_',(isDay ? "DAY" : "NGT"),'_',smode);
-  if(auto* theme = Gothic::musicDef()[name]) {
-    GameMusic::inst().setMusic(*theme,tags);
-    return true;
-    }
-  return false;
+  return playThemePlace(nullptr,{std::string(std::string_view(name))},[&] {
+    auto* theme = Gothic::musicDef()[name];
+    if(theme!=nullptr)
+      GameMusic::inst().setMusic(*theme,tags);
+    return theme!=nullptr ? 1 : 0;
+    })!=0;
   }
 
 bool WorldSound::isInListenerRange(const Tempest::Vec3& pos, float sndRgn) const {

@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.122** (29.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.123** (29.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,6 +514,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 29.12.2026 | 0.9.123 (APK + zip) | muzyka MP3 stref New Balance: `lib/addons/bassmusic.js` czyta `BASSMUSICCONTROLLER*.D` i wybiera utwory, C++ tylko je gra (`music`, `common/sound/mp3music.cpp`, `dr_mp3`), miejsce `zCMusicSystem::PlayThemeByScript` | testy, czeka na telefon |
 | 29.12.2026 | 0.9.122 (zip) | COMBO z czasami gracza na stałe (strzałka 25 ms, cios po 150 ms przez 75 ms), strona z czasami usunięta; włącznik przycisku w kategorii Rozgrywka (`switches` w `lib/gamesettings.js`) | czasy sprawdzone przez gracza, włącznik czeka |
 | 29.12.2026 | 0.9.121 (zip) | New Balance: wtyczki stawały w każdej klatce, bo `lib/surehits.js` nie miał `tick` (od 0.9.116); błąd jednej części nie zatrzymuje reszty. Przed wysłaniem zmian w `index.js` uruchamiać też `union_run` z `UNION_ABI.DLL` | działa: Union w New Balance ruszył |
 | 29.12.2026 | 0.9.120 (zip) | strona „Przycisk COMBO” w Ustawieniach gry New Balance: czasy strzałki i ciosu w ms (`lib/combosettings.js`). Tymczasowa: po wyborze gracza czasy trafią do `NORMAL`, a strona do usunięcia | testy, czeka na telefon |
@@ -657,9 +658,7 @@ Starsze wersje: [CHANGELOG.md](CHANGELOG.md).
    `oCWorld::CreateVob` dla postaci, `oCSpawnManager::InsertNpc`, `oCNpc::CreateVobList` i `ClearVobList` (rzeczy leżące w świecie jako `oCItem`),
    `zCVob::GetSectorNameVobIsIn`, `zCWorld::TraceRayFirstHit`, `oCNpc::DoTakeVob` wołane przez wtyczkę, ekwipunek ciał.
 10. Kroniki Myrtany: według logu `[talk]` z odczytanymi zmiennymi ustalić, dlaczego `ISHEROINVISIBLE` daje 1.
-11. Muzyka New Balance w strefach światów: `BassMusicController` ma własne motywy (pliki mp3) w `System/Autorun/BASSMUSICCONTROLLER_*.D`, a gra ma dekoder tylko
-    dla `.sgt` i `.ogg`. Strefy, których motywu nie ma w `Music.dat` albo brakuje jego pliku `.sgt`, są więc bez swojej muzyki. Potrzebne jest C++ (gałąź `touch-ui`
-    ma to jako poprawkę 183, z biblioteką `dr_mp3`).
+11. Muzyka New Balance: sprawdzić na telefonie strefy z MP3 (0.9.123). Zostaje motyw menu `SYS_MENU` (plik WAV), pogłos i funkcja `Ext_Bass_PlayMusicOnce`.
 12. `Music.dat`, `SFX.dat`, `ParticleFx.dat`, `VisualFx.dat`, `Camera.dat` i `Fight.dat` wczytują się, zanim ruszą mody (`Gothic::setupGlobalScripts` w `game/main.cpp`), więc
     według kodu zdarzenie `parser` do nich nie dochodzi i skrypty wtyczek dla tych plików nie wchodzą. Do potwierdzenia w logu i do poprawienia w C++.
 

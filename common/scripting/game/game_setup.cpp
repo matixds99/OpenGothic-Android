@@ -57,6 +57,7 @@ void game::setup() {
   host.stopSink = [](const std::string& mod) {
     if(auto* world = Gothic::inst().world())
       world->modEffects().clear(mod);
+    stopMusic(mod);
     };
 
   host.binder = [](JSContext* ctx, Mod&) {
@@ -68,6 +69,7 @@ void game::setup() {
     installWorld(ctx);
     installCamera(ctx);
     installEffects(ctx);
+    installMusic(ctx);
     installQuests(ctx);
     installScreen(ctx);
     installHud(ctx);

@@ -5,6 +5,15 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.123: muzyka MP3 z New Balance
+
+**Potrzebny nowy APK i zip razem.** Sprawdzone testami, na telefonie jeszcze nie. Ze starszym APK zip działa jak dotąd, bez tej muzyki.
+
+- **New Balance:** w strefach grają utwory MP3 z wtyczki `BassMusicController`: w dzień, w nocy i w walce. Utwory przechodzą płynnie jeden w drugi. Strefa bez pliku MP3 gra jak dotąd.
+- **Pluginy → Bass Music Controller:** muzyka wraca po walce do tego samego miejsca, bez muzyki walki, różne utwory w okolicy, cichsza muzyka w rozmowach.
+- **C++ (mostek):** odtwarzacz plików MP3 (`common/sound/mp3music.cpp`, dekoder `dr_mp3`), obiekt `music` dla modów i miejsce `zCMusicSystem::PlayThemeByScript`. Bez Uniona gra ma muzykę jak wcześniej.
+- **Licencja:** `dr_mp3` to domena publiczna lub MIT-0, wpis w `THIRD_PARTY.md` i plik `lib/dr_libs/LICENSE` (jest też w APK).
+
 ### 0.9.122: gotowy przycisk COMBO i jego włącznik
 
 **Wystarczy zip.** Sprawdzone testami, czasy wybrane przez gracza na telefonie.

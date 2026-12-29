@@ -325,7 +325,7 @@ console.log("wisp: ok");
 /// the small plugins: lib/addons
 const char* const addonsScript = R"js(
 const { createSettings, rowsOf, valueOf } = require("./lib/addons/common.js");
-const all = ["rules", "hackchest", "quickloot", "markitems", "miscutils", "torch", "speech"].flatMap(n => require(`./lib/addons/${n}.js`));
+const all = ["rules", "hackchest", "quickloot", "markitems", "miscutils", "torch", "speech", "bassmusic"].flatMap(n => require(`./lib/addons/${n}.js`));
 const check = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: ${JSON.stringify(a)} is not ${JSON.stringify(b)}`); };
 const settings = {}, defaults = {};
 let rule = {}, said = [], kept = {}, bag = {}, inFocus = null, chest = [], icons = null, unlocked = 0, overlays = [], playing = [], shift = false, spoken = [], torches = [], used = true;

@@ -154,6 +154,9 @@ target_link_libraries(${PROJECT_NAME} dmusic)
 add_definitions(-DTSF_NO_STDIO)
 include_directories(lib/TinySoundFont)
 
+# dr_mp3: the MP3 files of the music (common/sound/mp3music.cpp)
+include_directories(lib/dr_libs)
+
 # Rapidjson
 include_directories(lib/rapidjson/include)
 
