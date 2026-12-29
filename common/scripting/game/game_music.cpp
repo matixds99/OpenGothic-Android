@@ -29,7 +29,7 @@ JSValue has(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return JS_NewBool(ctx,argc>0 && Resources::hasFile(js::str(ctx,argv[0])));
   }
 
-/// music.play([files], {volume, fadeIn, fadeOut, loop, index, time}): MP3 files one after the other instead of the theme that plays,
+/// music.play([files], {volume, fadeIn, fadeOut, loop, index, time}): MP3 and WAV files one after the other instead of the theme that plays,
 /// until the game plays another one. false: not now
 JSValue play(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   if(argc<1 || !JS_IsArray(argv[0]))
@@ -92,7 +92,7 @@ void game::stopMusic(const std::string& mod) {
   GameMusic::inst().stopFiles();
   }
 
-/// music: the MP3 files of a mod
+/// music: the files of a mod. `formats`: the kinds that this program reads
 void game::installMusic(JSContext* ctx) {
   JSValue global = JS_GetGlobalObject(ctx);
   JSValue music  = JS_NewObject(ctx);
@@ -101,6 +101,10 @@ void game::installMusic(JSContext* ctx) {
   js::fn(ctx,music,"volume",volume,2);
   js::fn(ctx,music,"stop",  stop,  0);
   js::fn(ctx,music,"state", state, 0);
+  JSValue formats = JS_NewArray(ctx);
+  JS_SetPropertyUint32(ctx,formats,0,JS_NewString(ctx,"MP3"));
+  JS_SetPropertyUint32(ctx,formats,1,JS_NewString(ctx,"WAV"));
+  JS_SetPropertyStr(ctx,music,"formats",formats);
   JS_SetPropertyStr(ctx,global,"music",music);
   JS_FreeValue(ctx,global);
   }

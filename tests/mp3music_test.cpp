@@ -1,4 +1,4 @@
-// The MP3 files of the music (common/sound/mp3music.cpp) without the game and without a device of the sound:
+// The MP3 and WAV files of the music (common/sound/mp3music.cpp) without the game and without a device of the sound:
 //   g++ -std=c++20 -Icommon -Ilib/dr_libs -Ilib/Tempest/Engine/include tests/mp3music_test.cpp common/sound/mp3music.cpp -pthread -o mp3music_test
 #include "sound/mp3music.h"
 
@@ -128,11 +128,78 @@ static void check(bool ok, const char* what) {
 static std::mutex               failedSync;
 static std::vector<std::string> failed;
 
+// 441 Hz, mono, 11025 Hz, 0.15 s, the ADPCM of the game, made with ffmpeg
+static const uint8_t adpcmTone[] = {
+  82,73,70,70,52,4,0,0,87,65,86,69,102,109,116,32,20,0,0,0,17,0,1,0,17,43,0,0,128,62,0,0,0,1,4,0,2,0,249,1,102,97,99,116,4,0,0,0,
+  118,6,0,0,100,97,116,97,0,4,0,0,0,0,0,0,119,119,119,119,152,170,170,171,153,8,66,52,53,50,34,0,186,205,188,203,170,136,32,68,67,
+  36,35,17,168,218,188,188,187,154,24,67,53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,168,218,188,188,187,154,24,67,
+  53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,152,219,188,188,187,154,24,82,52,53,50,34,0,186,205,188,203,170,136,
+  32,68,67,36,35,17,168,218,188,188,187,154,24,67,53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,168,218,188,188,187,
+  154,24,67,53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,152,219,188,188,187,154,24,82,52,53,50,34,0,186,205,188,203,
+  170,136,32,68,67,36,35,17,168,218,188,188,187,154,24,67,53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,168,218,188,
+  188,187,154,24,67,53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,152,219,188,188,187,154,24,82,52,53,50,34,0,186,205,
+  188,203,170,136,32,68,67,36,35,210,22,55,0,0,170,204,188,172,170,9,32,52,69,35,35,2,160,219,204,187,172,138,8,66,52,37,51,34,0,
+  186,205,188,203,170,136,32,68,67,36,35,17,168,218,188,188,187,154,24,67,53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,
+  17,168,218,188,188,187,154,24,67,53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,168,218,188,188,187,154,24,67,53,37,
+  51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,152,219,188,188,187,154,24,82,52,53,50,34,0,186,205,188,203,170,136,32,68,
+  67,36,35,17,168,218,188,188,187,154,24,67,53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,168,218,188,188,187,154,24,
+  67,53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,152,219,188,188,187,154,24,82,52,53,50,34,0,186,205,188,203,170,
+  136,32,68,67,36,35,17,168,218,188,188,187,154,24,67,53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,168,218,188,188,
+  187,154,24,67,53,37,51,34,129,186,26,14,49,0,206,187,172,138,8,66,52,53,50,34,0,186,205,188,203,170,136,32,68,67,36,35,17,168,
+  218,188,188,187,154,24,67,53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,168,218,188,188,187,154,24,67,53,37,51,34,
+  129,186,205,188,203,170,136,32,68,67,36,35,17,168,218,188,188,187,154,24,67,53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,
+  35,17,168,218,188,188,187,154,24,67,53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,168,218,188,188,187,154,24,67,53,
+  37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,152,219,188,188,187,154,24,82,52,53,50,34,0,186,205,188,203,170,136,32,
+  68,67,36,35,17,168,218,188,188,187,154,24,67,53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,168,218,188,188,187,154,
+  24,67,53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,152,219,188,188,187,154,24,82,52,53,50,34,0,186,205,188,203,170,
+  136,32,68,67,36,35,17,168,218,188,188,231,241,56,0,170,137,48,68,52,52,35,2,152,188,190,203,171,154,24,66,68,52,50,34,0,186,205,
+  188,172,170,9,32,68,67,36,35,17,168,218,188,188,187,154,24,67,53,37,51,34,129,186,205,188,203,170,136,32,68,67,36,35,17,168,218,
+  188,188,187,154,24,67,53,37,51,159,136,0,136,128,0,8,136,0,136,128,0,8,136,128,0,8,136,0,136,0,136,128,128,128,128,0,8,8,8,8,8,
+  136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,
+  136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,
+  136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,
+  136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,
+  136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,136,
+  };
+
+/// a WAV file around the bytes
+static std::vector<uint8_t> wav(uint16_t tag, uint16_t channels, uint32_t rate, uint16_t bits, const std::vector<uint8_t>& body) {
+  std::vector<uint8_t> f;
+  auto text = [&](const char* t) { f.insert(f.end(),t,t+4); };
+  auto num  = [&](uint32_t v, int bytes) { for(int i=0; i<bytes; ++i) f.push_back(uint8_t(v>>(8*i))); };
+  text("RIFF"); num(uint32_t(body.size()+36),4); text("WAVE");
+  text("fmt "); num(16,4); num(tag,2); num(channels,2); num(rate,4); num(rate*channels*bits/8,4); num(uint32_t(channels*bits/8),2); num(bits,2);
+  text("data"); num(uint32_t(body.size()),4);
+  f.insert(f.end(),body.begin(),body.end());
+  return f;
+  }
+
+/// 882 Hz, stereo, 48000 Hz, 0.3 s, 16 bits
+static std::vector<uint8_t> pcmTone() {
+  std::vector<uint8_t> b;
+  for(int i=0; i<14400; ++i) {
+    const auto v = uint16_t(int16_t(8000*std::sin(i*882*6.283185307/48000)));
+    for(int c=0; c<2; ++c) {
+      b.push_back(uint8_t(v));
+      b.push_back(uint8_t(v>>8));
+      }
+    }
+  return b;
+  }
+
 static bool readFile(const std::string& name, std::vector<uint8_t>& data) {
   if(name=="A.MP3")
     data.assign(monoTone,monoTone+sizeof(monoTone));
   else if(name=="B.MP3")
     data.assign(stereoTone,stereoTone+sizeof(stereoTone));
+  else if(name=="ADPCM.WAV")
+    data.assign(adpcmTone,adpcmTone+sizeof(adpcmTone));
+  else if(name=="PCM.WAV")
+    data = wav(1,2,48000,16,pcmTone());
+  else if(name=="MP3.WAV")
+    data = wav(0x55,1,22050,0,std::vector<uint8_t>(monoTone,monoTone+sizeof(monoTone)));
+  else if(name=="ODD.WAV")
+    data = wav(2,2,22050,4,std::vector<uint8_t>(500));
   else if(name=="BROKEN.MP3")
     data.assign(5000,uint8_t(7));
   else
@@ -237,6 +304,49 @@ int main() {
   {
     auto m = make({{"NONE.MP3","A.MP3"}});
     check(waitFor(*m) && m->state().index==1,"a missing file is left out");
+    }
+  {
+    auto m = make({{"PCM.WAV","A.MP3"}});
+    check(waitFor(*m),"a WAV file");
+    hear(*m,1000);
+    const auto w = hear(*m,4410);
+    check(std::abs(w.tone()-882.f)<8.f && std::abs(w.peak()-8000)<100,"its tone and its volume");
+    while(m->state().index==0)
+      hear(*m,512);
+    check(waitFor(*m),"an MP3 file after it");
+    hear(*m,4000);
+    check(std::abs(hear(*m,8820).tone()-441.f)<4.f,"the tone of the MP3 file");
+    }
+  {
+    Mp3Music::Track t{{"PCM.WAV"}};
+    t.time = 100;
+    auto m = make(t);
+    check(waitFor(*m) && m->state().time>=100 && m->state().time<130,"a WAV file from the middle");
+    while(m->state().time>100)
+      hear(*m,512);
+    check(waitFor(*m) && !m->state().over,"and again from its beginning");
+    }
+  {
+    auto m = make({{"ADPCM.WAV"}});
+    check(waitFor(*m),"the ADPCM of the game");
+    hear(*m,500);
+    check(std::abs(hear(*m,4410).tone()-441.f)<6.f,"its tone");
+    }
+  {
+    auto m = make({{"MP3.WAV"}});
+    check(waitFor(*m),"an MP3 file with the header of a WAV file");
+    hear(*m,4000);
+    check(std::abs(hear(*m,8820).tone()-441.f)<4.f,"its tone");
+    }
+  {
+    { std::lock_guard<std::mutex> g(failedSync); failed.clear(); }
+    auto m = make({{"ODD.WAV"}});
+    for(int i=0; i<2000 && !m->state().over; ++i) {
+      hear(*m,8);
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      }
+    std::lock_guard<std::mutex> g(failedSync);
+    check(failed.size()==1 && failed[0]=="ODD.WAV (format 2, 4 bits, 2 channels)","the log says which kind is not known");
     }
   {
     auto m = make({{}});

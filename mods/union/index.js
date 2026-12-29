@@ -538,6 +538,7 @@ function startAddons() {
     each("inventory:close", "closed", e => e);
     each("dialog:line", "line", e => e);
     each("world:change", "newGame", e => e);
+    each("menu:open", "menu", e => e);
 }
 
 /// the bars that the scripts show with the functions of a plugin (the stamina), see lib/statusbars.js

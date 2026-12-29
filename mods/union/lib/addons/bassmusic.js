@@ -1,6 +1,8 @@
 // BassMusicController: the music of the zones from MP3 files (New Balance). Its scripts (BASSMUSICCONTROLLER*.D, Parser = Music) give themes to
 // the names that the zones ask for: OWD_DAY_STD, OWD_NGT_FGT... The game asks here for each theme (the place zCMusicSystem::PlayThemeByScript), the
-// files are played by it (`music`). A theme without an MP3 file, and all of them without this plugin, is the one of Music.dat.
+// files are played by it (`music`). A theme without a file, and all of them without this plugin, is the one of Music.dat.
+// The theme of the main menu (SYS_MENU) is not asked for: the plugin plays it when the game has started, loud at once, and leaves the theme of
+// Music.dat when it cannot. Here it plays also when the player comes back to the main menu.
 "use strict";
 
 const { readMeta } = require("../compiler.js");
@@ -47,17 +49,18 @@ function readThemes(sources, game = "G2") {
 function createBassMusic({ game, gothic, settings, log = () => { }, random = Math.random }) {
     const { music } = game, get = key => settings.get(SECTION, key), ms = key => Math.max(25, Math.min(10000, get(key)));
     const themes = readThemes(game.scripts().filter(s => /BASSMUSICCONTROLLER/i.test(s.name)), gothic), missing = new Set();
-    // the menu is no zone and its file is a WAV: the game cannot play it here yet, the log says whether it is there
+    // an older program reads MP3 files only and has no `formats`
+    const formats = Array.from(music.formats || ["MP3"]), plays = f => formats.some(x => f.endsWith(`.${x}`));
     const menu = themes.get(MENU), menuFiles = menu === undefined ? [] : menu.files;
     for (const [name, theme] of themes) {
-        const files = theme.files.filter(f => f.endsWith(".MP3"));
+        const files = theme.files.filter(f => plays(f));
         theme.files = files.filter(f => music.has(f) || !missing.add(f));
         if (theme.files.length === 0) themes.delete(name);
     }
     log(`[music] ${themes.size} themes of BassMusicController${missing.size > 0 ? `, ${missing.size} files are not in the game: ${[...missing].slice(0, 5).join(", ")}` : ""}`);
-    if (menuFiles.length > 0) log(`[music] ${MENU}: ${menuFiles.map(f => `${f} ${music.has(f) ? "is in the game" : "is not in the game"}`).join(", ")}, volume ${menu.volume}; the theme of Music.dat plays`);
+    if (menuFiles.length > 0 && !themes.has(MENU)) log(`[music] ${MENU}: ${menuFiles.map(f => `${f} ${!plays(f) ? "is not for this program, a new APK is needed" : "is not in the game"}`).join(", ")}; the theme of Music.dat plays`);
 
-    let now = null;                            // what plays: {key, kind, list, volume, bad}
+    let now = null;                            // what plays: {name, key, kind, list, volume, bad}
     let left = null;                           // what a fight has interrupted: {key, list, index, time}
     let quiet = 1, wait = 0;
     const broken = new Set();
@@ -80,9 +83,9 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
         const m = /^(.+)_(DAY|NGT)_(STD|THR|FGT)$/.exec(name), kind = m === null ? "STD" : m[3];
         if (kind !== "STD" && settings.on(SECTION, "forbidFightTheme")) return 0;
         const s = current(), theme = themes.get(name), key = theme === undefined ? "" : theme.files.join("|");
-        const plays = theme !== undefined && !broken.has(key);
+        const there = theme !== undefined && !broken.has(key);
         // the next zone has the same files: they go on
-        if (plays && now !== null && now.key === key) {
+        if (there && now !== null && now.key === key) {
             now.kind = kind;
             if (now.volume !== theme.volume) { now.volume = theme.volume; music.volume(now.volume * quiet, 1000); }
             return 1;
@@ -90,15 +93,19 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
         if (kind !== "STD") { if (now !== null && now.kind === "STD") left = { key: now.key, list: now.list, index: s.index, time: s.time }; }
         const back = kind === "STD" && left !== null && left.key === key && settings.on(SECTION, "restoreMusicAfterFight") ? left : null;
         if (kind === "STD") left = null;
-        if (!plays) return undefined;
+        if (!there) return undefined;
         const list = back === null ? order(theme.files) : back.list;
         const from = back === null ? {} : { index: back.index, time: back.time };
-        if (!music.play(list, { volume: theme.volume * quiet, fadeIn: ms(FADES[kind]), fadeOut: ms("fadeOutCurrent"), ...from })) return undefined;
-        now = { key, kind, list, volume: theme.volume };
+        if (!music.play(list, { volume: theme.volume * quiet, fadeIn: name === MENU ? 0 : ms(FADES[kind]), fadeOut: ms("fadeOutCurrent"), ...from })) return undefined;
+        now = { name, key, kind, list, volume: theme.volume };
         log(`[music] ${name}: ${list.join(", ")}`);
         return 1;
     }
     if (themes.size > 0) game.around(PLACE, (self, args) => asked(String(args[0]).toUpperCase()));
+
+    /// the main menu, there is no world
+    function inMenu() { if (themes.has(MENU) && !!game.world && game.world.name() === "") asked(MENU); }
+    inMenu();
 
     const talks = () => { const c = game.camera === null ? null : game.camera.state(); return !!c && (c.mode === "Dialog" || !!c.talk); };
     return {
@@ -106,10 +113,17 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
             wait -= dt;
             if (wait > 0 || now === null) return [];
             wait = LOOK;
+            // nobody asks again in the menu: a file that cannot be played leaves it to the game
+            if (now.name === MENU) {
+                const s = current();
+                if (s !== null && s.over) { log(`[music] ${MENU} cannot be played; the theme of Music.dat plays`); music.stop(); }
+                return [];
+            }
             const level = QUIET[get("fadeMusicInDialog")] || 1, want = level < 1 && talks() ? level : 1;
             if (want !== quiet) { quiet = want; music.volume(now.volume * quiet, QUIET_IN); }
             return [];
         },
+        menu: inMenu,
         newGame() { left = null; }
     };
 }

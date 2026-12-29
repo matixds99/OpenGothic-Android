@@ -1,4 +1,5 @@
 #include "mp3music.h"
+#include "wavfile.h"
 
 #include <algorithm>
 #include <cmath>
@@ -21,7 +22,9 @@ static constexpr uint32_t RATE = 44100;
 struct Mp3Music::Song final {
   std::vector<uint8_t> bytes;
   drmp3                file = {};
-  bool                 opened = false;
+  bool                 opened = false;             // `file`
+  std::optional<WavFile> wav;                      // or this one
+  uint32_t             channels = 0, rate = 0;
   double               step = 1.0, at = 1.0;     // from one frame of the output to the next one, in frames of the file
   float                a[2] = {}, b[2] = {};     // the two frames around `at`
   int16_t              buf[2*1024] = {};
@@ -33,15 +36,36 @@ struct Mp3Music::Song final {
       drmp3_uninit(&file);
     }
 
+  bool open() {
+    if(WavFile::isWav(bytes) && !WavFile::isMp3(bytes)) {
+      wav = WavFile::open(bytes);
+      if(!wav)
+        return false;
+      channels = wav->channelCount();
+      rate     = wav->sampleRate();
+      return true;
+      }
+    if(bytes.empty() || !drmp3_init_memory(&file,bytes.data(),bytes.size(),nullptr))
+      return false;
+    opened   = true;
+    channels = file.channels;
+    rate     = file.sampleRate;
+    return (channels==1 || channels==2) && rate>0;
+    }
+
+  bool seek(uint64_t frame) {
+    return wav ? wav->seek(frame) : drmp3_seek_to_pcm_frame(&file,frame)!=0;
+    }
+
   bool pull() {
     if(pos>=size) {
-      const uint32_t ch = file.channels;
-      size = size_t(drmp3_read_pcm_frames_s16(&file,sizeof(buf)/sizeof(buf[0])/ch,buf));
+      const size_t count = sizeof(buf)/sizeof(buf[0])/channels;
+      size = wav ? wav->read(buf,count) : size_t(drmp3_read_pcm_frames_s16(&file,count,buf));
       pos  = 0;
       if(size==0)
         return false;
       }
-    const uint32_t ch = file.channels;
+    const uint32_t ch = channels;
     a[0] = b[0];
     a[1] = b[1];
     b[0] = float(buf[pos*ch]);
@@ -95,32 +119,32 @@ Mp3Music::Mp3Music(Track t, Reader r, Failed f)
 Mp3Music::~Mp3Music() = default;
 
 std::unique_ptr<Mp3Music::Song> Mp3Music::load(const std::string& name, uint32_t time, const Reader& read, const Failed& failed) {
+  std::string why;
   try {
     auto s = std::make_unique<Song>();
-    if(read(name,s->bytes) && !s->bytes.empty() && drmp3_init_memory(&s->file,s->bytes.data(),s->bytes.size(),nullptr)) {
-      s->opened = true;
-      if((s->file.channels==1 || s->file.channels==2) && s->file.sampleRate>0) {
-        s->step = double(s->file.sampleRate)/double(RATE);
-        if(time>0) {
-          s->frames = uint64_t(time)*s->file.sampleRate/1000;
-          if(!drmp3_seek_to_pcm_frame(&s->file,s->frames)) {
-            s->frames = 0;
-            drmp3_seek_to_pcm_frame(&s->file,0);
-            }
-          }
-        // the first frame is the beginning of the line, not a jump from silence
-        if(s->pull()) {
-          s->a[0] = s->b[0];
-          s->a[1] = s->b[1];
-          return s;
+    if(read(name,s->bytes) && s->open()) {
+      s->step = double(s->rate)/double(RATE);
+      if(time>0) {
+        s->frames = uint64_t(time)*s->rate/1000;
+        if(!s->seek(s->frames)) {
+          s->frames = 0;
+          s->seek(0);
           }
         }
+      // the first frame is the beginning of the line, not a jump from silence
+      if(s->pull()) {
+        s->a[0] = s->b[0];
+        s->a[1] = s->b[1];
+        return s;
+        }
       }
+    else if(WavFile::isWav(s->bytes))
+      why = " ("+WavFile::kind(s->bytes)+")";
     }
   catch(const std::exception&) {
     }
   if(failed)
-    failed(name);
+    failed(name+why);
   return nullptr;
   }
 
@@ -184,7 +208,7 @@ void Mp3Music::renderSound(int16_t* out, size_t frames) {
       out[n*2+1] = int16_t(std::clamp(std::lround(r*gain),-32768l,32767l));
       }
     if(song!=nullptr)
-      atTime.store(uint32_t(song->frames*1000/song->file.sampleRate));
+      atTime.store(uint32_t(song->frames*1000/song->rate));
     }
   std::fill(out+n*2,out+frames*2,int16_t(0));
   // silent for good: nothing is decoded any more

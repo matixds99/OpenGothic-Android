@@ -5,6 +5,12 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.137: muzyka menu głównego z New Balance
+**Potrzebny nowy APK i zip.** Sprawdzone testami na komputerze, na telefonie jeszcze nie.
+- W menu głównym gra utwór, który wybrało New Balance (`GAMESTART.WAV`), z jego głośnością: po starcie gry i po powrocie do menu głównego.
+- Gdy gra nie ma tego pliku albo nie umie go odczytać, zostaje zwykły motyw Gothica, a log podaje powód. Tak samo jest ze starym APK.
+- C++ tylko czyta pliki WAV. Co i jak głośno gra, wybiera JavaScript. Bez Uniona menu gra jak wcześniej.
+
 ### 0.9.136: okno SnC w trybie absolutnym
 **Wystarczy zip.** Sprawdzone testami i z prawdziwą wtyczką New Balance w emulatorze na komputerze, na telefonie jeszcze nie.
 - Klawisz przycisku SnC widzi teraz tylko pętla wtyczki. Wcześniej mógł go zabrać skrypt albo hak silnika, który zapytał o niego pierwszy, i nic się nie działo.

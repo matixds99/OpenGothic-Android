@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.136** (29.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.137** (29.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,6 +514,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 29.12.2026 | 0.9.137 (APK + zip) | Muzyka menu New Balance. Według kodu `BASSMUSICCONTROLLER.DLL` wtyczka gra `SYS_MENU` raz po starcie gry, od razu z pełną głośnością (0,85), a gdy nie może, zostaje motyw `Music.dat`. Robi to `lib/addons/bassmusic.js` (start programu i powrót do menu głównego, zdarzenie `menu:open`). C++ tylko czyta pliki WAV (`common/sound/wavfile.h`: PCM, ułamkowe, ADPCM gry, MP3 w WAV) i podaje `music.formats` | testy, czeka na telefon |
 | 29.12.2026 | 0.9.136 (zip) | Klawisz przycisku SnC widzi tylko pętla wtyczki (`press(…, only)`, `loop`, `script` w `lib/pointer.js`): 0.9.135 omijała `HandleEvent`, ale skrypt pytający przez `RX_KeyPressed` albo hak silnika nadal mógł zużyć klawisz przed pętlą. „Absolutne SnC” ma w `UNION_ABI` drugie okno, bez myszki (`isOldSnc`): rozpoznawane po samym oknie (`hasGrown`), „wstecz” je zamyka. Gdy okno się nie otworzy, log podaje przyczynę (`whyClosed`). Muzyka menu: skrypt BassMusicController daje `SYS_MENU` = `GAMESTART.WAV`, głośność 0,85; do logu trafia, czy gra ma ten plik | na telefonie: okno SnC w trybie absolutnym |
 | 29.12.2026 | 0.9.135 (zip) | Przycisk SnC (`KEY_SHOW_SNC`) nie idzie już przez `HandleEvent` skryptów (`quiet` w `lib/hotkeys.js`): `RX_KeyPressed` skryptu zamków zużywał klawisz, zanim zobaczyła go pętla wtyczki | na telefonie: okno SnC; dlaczego oba klawisze się zeszły, powie log (`[button]`) |
 | 29.12.2026 | 0.9.134 (zip) | `Game_Init` wtyczki idzie u nas po menu nowej gry i zapisywał domyślne na wybory gracza: `starting()` w `lib/options.js` zostawia wtedy to, co jest już w pliku (tylko nowa gra, przy wczytaniu jak dotąd); okno pomocy (`KEY_SHOW_HELP`) palcem: `lib/helpwindow.js`, napis w rogu i pozycja w ustawieniach moda | na telefonie: nowa gra z SnC (przycisk SnC po rozmowie z Xardasem), okno pomocy |
@@ -671,7 +672,7 @@ Starsze wersje: [CHANGELOG.md](CHANGELOG.md).
    `oCWorld::CreateVob` dla postaci, `oCSpawnManager::InsertNpc`, `oCNpc::CreateVobList` i `ClearVobList` (rzeczy leżące w świecie jako `oCItem`),
    `zCVob::GetSectorNameVobIsIn`, `zCWorld::TraceRayFirstHit`, `oCNpc::DoTakeVob` wołane przez wtyczkę, ekwipunek ciał.
 10. Kroniki Myrtany: według logu `[talk]` z odczytanymi zmiennymi ustalić, dlaczego `ISHEROINVISIBLE` daje 1.
-11. Muzyka New Balance: sprawdzić na telefonie strefy z MP3 (0.9.123). Zostaje motyw menu `SYS_MENU` (plik WAV), pogłos i funkcja `Ext_Bass_PlayMusicOnce`.
+11. Muzyka New Balance: sprawdzić na telefonie strefy z MP3 (0.9.123) i menu główne z WAV (0.9.137). Zostaje pogłos i funkcja `Ext_Bass_PlayMusicOnce`.
 12. `Music.dat`, `SFX.dat`, `ParticleFx.dat`, `VisualFx.dat`, `Camera.dat` i `Fight.dat` wczytują się, zanim ruszą mody (`Gothic::setupGlobalScripts` w `game/main.cpp`), więc
     według kodu zdarzenie `parser` do nich nie dochodzi i skrypty wtyczek dla tych plików nie wchodzą. Do potwierdzenia w logu i do poprawienia w C++.
 

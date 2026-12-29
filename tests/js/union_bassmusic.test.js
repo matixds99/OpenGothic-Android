@@ -20,15 +20,16 @@ instance OWD_DAY_STD(C_MUSICTHEME_STANDARD) { /* two */ file = "Gone.mp3"; vol =
 instance ADW_DAY_STD(C_MUSICTHEME_STANDARD) { file = "Valley.mp3"; vol = 0.6; };
 `;
 
-function make({ set = {}, scripts = [{ name: "SYSTEM/AUTORUN/BASSMUSICCONTROLLER_NB.D", text: NB }], game = ["PIR_DAY_STD", "OWD_DAY_STD"] } = {}) {
-    const g = { played: [], volumes: [], log: [], theme: null, state: null, mode: "Normal", files: ["PLATO_DAY.MP3", "VARANT.MP3", "THIRD.MP3", "FIGHT.MP3", "VALLEY.MP3"], place: null };
+function make({ set = {}, scripts = [{ name: "SYSTEM/AUTORUN/BASSMUSICCONTROLLER_NB.D", text: NB }], game = ["PIR_DAY_STD", "OWD_DAY_STD"], files = [], formats = ["MP3", "WAV"], world = "NEWWORLD.ZEN" } = {}) {
+    const g = { played: [], volumes: [], log: [], theme: null, state: null, mode: "Normal", files: ["PLATO_DAY.MP3", "VARANT.MP3", "THIRD.MP3", "FIGHT.MP3", "VALLEY.MP3", ...files], place: null, world, stops: 0 };
     const places = createPlaces({ list: () => [{ name: "zCMusicSystem::PlayThemeByScript", args: "text" }], wrap: (name, fn) => { g.place = fn; } });
     const music = {
+        formats, stop() { g.stops++; g.state = null; g.theme = "MUSIC.DAT"; },
         has: f => g.files.includes(f), state: () => g.state, volume: (v, ms) => g.volumes.push([v, ms]),
         play(list, o) { g.played.push([list, o]); g.state = { index: o.index || 0, time: o.time || 0, over: false }; g.theme = null; return true; }
     };
     const settings = createSettings({ defaults: def.defaults, value: (s, k) => k in set ? set[k] : null, seen() { } });
-    g.run = def.create({ gothic: "G2", settings, log: t => g.log.push(t), random: () => 0, game: { music, camera: { state: () => ({ mode: g.mode, talk: null }) }, scripts: () => scripts, around: places.around } });
+    g.run = def.create({ gothic: "G2", settings, log: t => g.log.push(t), random: () => 0, game: { music, camera: { state: () => ({ mode: g.mode, talk: null }) }, scripts: () => scripts, around: places.around, world: { name: () => g.world } } });
     /// a zone asks, as WorldSound::setMusic: the theme of the game replaces the files
     g.zone = name => {
         const original = () => { if (!game.includes(name)) return 0; g.theme = name; g.state = null; return 1; };
@@ -49,8 +50,8 @@ test("music: the themes of the scripts, without the comments, for this game only
 
 test("music: a zone with files, the next one with the same goes on, one without them is of the game", () => {
     const g = make();
-    assert.match(g.log[0], /4 themes of BassMusicController, 1 files are not in the game: GONE\.MP3/);
-    assert.match(g.log[1], /SYS_MENU: GAMESTART\.WAV is not in the game, volume 0\.85/);
+    assert.match(g.log[0], /4 themes of BassMusicController, 2 files are not in the game: GAMESTART\.WAV, GONE\.MP3/);
+    assert.match(g.log[1], /SYS_MENU: GAMESTART\.WAV is not in the game; the theme of Music\.dat plays/);
     assert.equal(g.zone("DSP_DAY_STD"), 1);
     assert.deepEqual(g.played[0], [["PLATO_DAY.MP3", "VARANT.MP3", "THIRD.MP3"], { volume: 0.3, fadeIn: 4000, fadeOut: 3000 }]);
     assert.equal(g.zone("DSP_NGT_STD"), 1);
@@ -63,6 +64,30 @@ test("music: a zone with files, the next one with the same goes on, one without 
     assert.equal(g.zone("OWD_DAY_STD"), 1);
     assert.equal(g.theme, "OWD_DAY_STD", "the file is missing: the theme of the game");
     assert.equal(g.zone("XYZ_DAY_FGT"), 0, "nobody has it, the game tries the next name");
+});
+
+test("music: the main menu has its WAV file at the start and after a game, the menu in a game has not", () => {
+    const g = make({ files: ["GAMESTART.WAV"], world: "" });
+    assert.deepEqual(g.played, [[["GAMESTART.WAV"], { volume: 0.85, fadeIn: 0, fadeOut: 3000 }]]);
+    g.run.menu(); g.run.tick(250);
+    assert.equal(g.played.length, 1, "another page of the menu: it goes on");
+    // the loading screen has a theme of the game
+    g.world = "NEWWORLD.ZEN"; g.state = null; g.zone("DSP_DAY_STD"); g.run.menu();
+    assert.equal(g.played.length, 2);
+    g.world = ""; g.run.menu();
+    assert.deepEqual(g.played.slice(1).map(p => p[0][0]), ["PLATO_DAY.MP3", "GAMESTART.WAV"]);
+    // a kind of WAV that the game cannot read
+    g.state = { index: 0, time: 0, over: true }; g.run.tick(250); g.run.tick(250); g.run.menu();
+    assert.deepEqual([g.stops, g.theme, g.played.length], [1, "MUSIC.DAT", 3]);
+    assert.ok(g.log.some(t => /SYS_MENU cannot be played/.test(t)));
+});
+
+test("music: an older program and a game without the file keep the menu of the game", () => {
+    for (const [set, why] of [[{ formats: null, files: ["GAMESTART.WAV"] }, /a new APK is needed/], [{}, /is not in the game/]]) {
+        const g = make({ ...set, world: "" }); g.run.menu(); g.run.tick(250);
+        assert.equal(g.played.length, 0);
+        assert.match(g.log[1], why);
+    }
 });
 
 test("music: a fight", () => {
@@ -121,6 +146,7 @@ test("music: the bridge of the game has what the mod calls", () => {
     const root = path.join(__dirname, "..", ".."), read = f => fs.readFileSync(path.join(root, f), "utf8");
     const bridge = read("common/scripting/game/game_music.cpp");
     for (const f of ["has", "play", "volume", "stop", "state"]) assert.match(bridge, new RegExp(`js::fn\\(ctx,music,"${f}"`));
+    assert.match(bridge, /JS_SetPropertyStr\(ctx,music,"formats",formats\)/);
     assert.match(read("common/world/worldsound.cpp"), /Place playThemePlace\("zCMusicSystem::PlayThemeByScript","text"\)/);
     assert.ok(fs.existsSync(path.join(root, "lib/dr_libs/LICENSE")));
     assert.match(read("THIRD_PARTY.md"), /`lib\/dr_libs`/);
