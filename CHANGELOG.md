@@ -5,9 +5,17 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.131: mapy w całości i we właściwych proporcjach
+
+**Potrzebny nowy APK** (i zip). Sprawdzone testami, na telefonie jeszcze nie.
+
+- **Mapa mieści się na ekranie.** Duży obrazek mapy z New Balance był zwężany tylko na szerokość, więc góra i dół wychodziły poza ekran, a drzewa i jeziora były wysokie i chude.
+- **Właściwe proporcje terenu:** liczone z rogów świata, które podaje skrypt mapy (`Doc_SetLevelCoords`), a gdy ich nie ma, 4:3 jak na ekranie oryginału. Strzałka bohatera ma wielkość z oryginału i liczy się z tego samego miejsca.
+- C++: jeden mały most, zdarzenie `document:open`. Miejsce mapy liczy JS (`lib/maps.js`). Bez moda mapa jest rysowana jak wcześniej; listy i książki bez zmian.
+
 ### 0.9.130: pasek doświadczenia w „Ustawieniu pasków”
 
-**Wystarczy zip.** Sprawdzone testami, na telefonie jeszcze nie.
+**Wystarczy zip.** Działa na telefonie.
 
 - **Pasek doświadczenia (Union_XP_Bar) przesuwa się palcem** w tym samym oknie co życie, mana i wytrzymałość. Ma też swój rozmiar.
 - **Trzy podpisy, każdy osobno:** punkty doświadczenia, LVL i LP. Każdy ma własne miejsce i wielkość liter. Dopóki ich nie ruszysz, punkty są nad paskiem, a LVL i LP idą razem z paskiem, jeśli na nim leżą.

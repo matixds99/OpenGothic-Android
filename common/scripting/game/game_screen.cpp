@@ -308,6 +308,27 @@ bool game::menuPaint(MenuPicture& m) {
   return drawn;
   }
 
+game::MapArea game::mapOpening(std::string_view image, int left, int top, int right, int bottom) {
+  auto&   host = ModHost::inst();
+  MapArea area;
+  if(!host.hasHandlers("document:open"))
+    return area;
+  host.filter("document:open",[&](JSContext* ctx) {
+    JSValue o = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx,o,"image", JS_NewStringLen(ctx,image.data(),image.size()));
+    JS_SetPropertyStr(ctx,o,"left",  JS_NewInt32(ctx,left));
+    JS_SetPropertyStr(ctx,o,"top",   JS_NewInt32(ctx,top));
+    JS_SetPropertyStr(ctx,o,"right", JS_NewInt32(ctx,right));
+    JS_SetPropertyStr(ctx,o,"bottom",JS_NewInt32(ctx,bottom));
+    return o;
+    },
+    [&](JSContext* ctx, JSValueConst o) {
+      auto num = [&](const char* key) { return std::clamp(real(ctx,o,key),0.f,16384.f); };
+      area = {num("x"),num("y"),num("width"),num("height"),num("arrow")};
+      });
+  return area;
+  }
+
 /// screen: what the player sees
 void game::installScreen(JSContext* ctx) {
   JSValue global = JS_GetGlobalObject(ctx);

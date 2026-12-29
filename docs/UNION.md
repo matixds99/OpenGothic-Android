@@ -67,6 +67,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/rhythm.js` | how often the plugins have their frame: about 60 times in a second while something happens (a fight, a window or a key of a plugin, things that fly, a picture that changes, the start of a world), about 30 without it. `[Union] bSavePower=0`: always the full pace |
 | `mods/union/lib/buttons.js` | the places of the buttons of the plugins on the screen of a phone: the first that wants a place has it, the fifth one is only for the loot, the sixth for SnC, the seventh for the quick wheel |
 | `mods/union/lib/barplace.js` | the bars of the life, the mana (the air), the stamina and the experience with their texts where the player wants them, and the window in which a finger moves them |
+| `mods/union/lib/maps.js` | where on the screen a map of the scripts is (`Doc_CreateMap`) and the shape of its land |
 | `mods/union/lib/gains.js` | "+2 Siła" on the screen after a potion, a book or a plant that raises an attribute for good, when the scripts say nothing themselves |
 | `mods/union/lib/wheel.js` | the quick wheel: nine things of the bag that the player has chosen, with a button of its own |
 | `mods/union/lib/statwindow.js` | the page *Okno statystyk* among the categories of `lib/gamesettings.js`: the window of the statistics (`ASTMENU.TGA`) as high as the screen, larger letters (`[Union] bStatsFullHeight`, `iStatsLetters`). `lib/views.js` enlarges it while it draws (`enlarge`), the plugin does not know of it |

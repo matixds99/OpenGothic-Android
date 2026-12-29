@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.130** (29.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.131** (29.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,7 +514,8 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
-| 29.12.2026 | 0.9.130 (zip) | pasek doświadczenia i jego trzy podpisy (punkty, LVL, LP) w oknie „Ustawienie pasków” (`lib/xpbar.js`: `own`, `parts`; `lib/barplace.js`: `xp`, `forget`) | testy; na telefonie jeszcze nie |
+| 29.12.2026 | 0.9.131 (APK) | mapy skryptów w całości na ekranie i w proporcjach terenu (`lib/maps.js`); most `document:open` | testy; na telefonie jeszcze nie |
+| 29.12.2026 | 0.9.130 (zip) | pasek doświadczenia i jego trzy podpisy (punkty, LVL, LP) w oknie „Ustawienie pasków” (`lib/xpbar.js`: `own`, `parts`; `lib/barplace.js`: `xp`, `forget`) | działa na telefonie |
 | 29.12.2026 | 0.9.129 (zip, pasek: nowy APK) | dokumenty, mapy, mikstury: numer funkcji w obiekcie przedmiotu dla haka `oCItem::GetStateEffectFunc`; brzeg ramki paska wczytywania z JS (`game:loading`: `barLeft`, `barTop`); „+2 Siła” (`lib/gains.js`) | dokumenty, mapy i pasek działają na telefonie; mikstury i „+2 Siła” jeszcze niesprawdzone |
 | 29.12.2026 | 0.9.128 (zip) | ustawienie pasków: osobne przyciski na położenie i rozmiar paska i podpisu, COFNIJ, nazwy na paskach także przy zUtilities | działa na telefonie |
 | 29.12.2026 | 0.9.127 (zip, APK wygodniejszy) | ustawienie pasków palcem w „Interfejs” New Balance i podpisy nad paskami jak na PC (`lib/barplace.js`), L-Shift + V jak we wtyczce; mały most `menu.close()` | działa na telefonie, przyciski poprawione w 0.9.128 |
@@ -727,6 +728,7 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/buttons.js` | miejsca przycisków wtyczek na ekranie telefonu |
 | `mods/union/lib/wheel.js` | koło szybkiego wyboru: dziewięć rzeczy z ekwipunku |
 | `mods/union/lib/barplace.js` | paski życia, many, wytrzymałości i doświadczenia z podpisami tam, gdzie chce gracz, i okno do ich przesuwania |
+| `mods/union/lib/maps.js` | gdzie na ekranie jest mapa ze skryptów (`Doc_CreateMap`) i jakie ma proporcje |
 | `mods/union/lib/statwindow.js` | strona *Okno statystyk*: na całą wysokość ekranu, wielkość liter (`[Union] bStatsFullHeight`, `iStatsLetters`) |
 | `mods/union/lib/inventorysize.js` | strona *Rozmiar ekwipunku*: kolumny, wiersze, kratki, opis i napisy (`[Union] iInventory…`) |
 | `mods/union/lib/worldsearch.js` | `oCWorld::SearchVobByName` dla wtyczek: punkty świata OpenGothic jako voby |

@@ -10,6 +10,7 @@ const engine = engines[GothicJS.game];
 const { createPages } = require("./lib/pages.js");
 const { createTab } = require("./lib/tab.js");
 const { createWisp, FILE: WISP, SECTION: WISP_SECTION } = require("./lib/wisp.js");
+const { placeOfMap } = require("./lib/maps.js");
 const { createXpBar, placeOfSetting, FILE: XP_BAR } = require("./lib/xpbar.js");
 const { createStatusBars } = require("./lib/statusbars.js");
 const { createGameSettings } = require("./lib/gamesettings.js");
@@ -670,6 +671,9 @@ if (gains !== null) {
 /// The bar on the screen of the loading and of the saving: the frame of the original has an edge of 1200/8192 (oCViewGothicProgressBar). The game counts
 /// it in the pixels of its own picture, a mod with a larger one (New Balance) had the bar beside its frame
 if (GothicJS.game !== "G1") events.on("game:loading", e => { e.barLeft = e.barTop = 1200; });
+
+/// A map of the scripts: the whole of it on the screen, the land in its real shape (lib/maps.js)
+if (typeof screen !== "undefined") events.on("document:open", e => Object.assign(e, placeOfMap(e, screen.size())));
 
 let shown = "[]", buttonsAt = 50;       // ms since the buttons were looked at
 /// The buttons on the screen of a phone, see lib/buttons.js

@@ -1302,14 +1302,9 @@ int Gothic::doc_create() {
   }
 
 int Gothic::doc_createmap() {
-  for(size_t i=0;i<documents.size();++i){
-    if(documents[i]==nullptr){
-      documents[i].reset(new DocumentMenu::Show());
-      return static_cast<int>(i);
-      }
-    }
-  documents.emplace_back(new DocumentMenu::Show());
-  return static_cast<int>(documents.size())-1;
+  const int id = doc_create();
+  documents[size_t(id)]->map = true;
+  return id;
   }
 
 void Gothic::doc_setpage(int handle, int page, std::string_view img, int scale) {

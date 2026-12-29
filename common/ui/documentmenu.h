@@ -33,6 +33,9 @@ class DocumentMenu : public Tempest::Widget {
       std::string       img;
       // map
       bool              showPlayer=false;
+      bool              map=false;                // Doc_CreateMap
+      /// Where a mod wants the map (the event document:open), 0..8192 of the screen, and how high its arrow is; no width: the place of the game
+      struct { float x=0, y=0, width=0, height=0, arrow=0; } area;
       bool              spriteMap=false, rotateMap=false;
       Tempest::Rect     wbounds;
       };

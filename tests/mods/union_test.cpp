@@ -1061,6 +1061,19 @@ int main(int argc, char** argv) {
   CHECK(barLeft==1200);                                                     // the edge of the frame of the bar, as in the original
   }
 
+  // a map of the scripts: its place on the screen
+  {
+  double width = 0, height = 0;
+  host.filter("document:open",[](JSContext* ctx) {
+    JSValue o = JS_NewObject(ctx);
+    for(auto [key,v]:{std::pair{"left",-28000},std::pair{"top",50500},std::pair{"right",95500},std::pair{"bottom",-42500}})
+      JS_SetPropertyStr(ctx,o,key,JS_NewInt32(ctx,v));
+    return o;
+    },
+    [&](JSContext* ctx, JSValueConst o) { for(auto [key,to]:{std::pair{"width",&width},std::pair{"height",&height}}) { JSValue v = JS_GetPropertyStr(ctx,o,key); JS_ToFloat64(ctx,to,v); JS_FreeValue(ctx,v); } });
+  CHECK(width>0 && width<=8192 && height>0 && height<=8192);
+  }
+
   // a hook at the begin of a function
   restart({{"FUNCTION.DLL",fakeDll(Function)}});
   CHECK(logged("FUNCTION.DLL: works"));

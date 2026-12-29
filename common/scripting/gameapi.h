@@ -70,6 +70,10 @@ std::string loadingPicture(std::string_view world, bool gameStart, std::string p
 /// the edge of the frame of the bar on this screen, 0..8192 of the frame, from the same event; 0: the one of the game
 struct LoadingBar { float left = 0, top = 0; };
 LoadingBar loadingBar();
+/// The event document:open, when the scripts show a map (Doc_CreateMap) with the corners of its world (Doc_SetLevelCoords, all 0: none): a mod
+/// may say where on the screen it is, 0..8192, and how high the arrow of the player is. No width: the place of the game. See game_screen.cpp
+struct MapArea { float x = 0, y = 0, width = 0, height = 0, arrow = 0; };
+MapArea     mapOpening(std::string_view image, int left, int top, int right, int bottom);
 /// The event menu:open, before a menu of MENU.DAT opens (its name): false when a mod shows something of its own in its place
 bool        menuOpening(std::string_view name);
 /// A page of the menu with its rows, for the event menu:paint: a mod may draw the rows itself. The places are 0..8192 of the screen

@@ -243,7 +243,15 @@ void MainWindow::setupUi() {
 void MainWindow::showDocument(const DocumentMenu::Show& doc) {
   if(inventory.isOpen()==InventoryMenu::State::Equip)
     inventory.close();
-  document.show(doc);
+  if(!doc.map) {
+    document.show(doc);
+    return;
+    }
+  auto        map  = doc;
+  const auto& r    = map.wbounds;
+  const auto  area = Scripting::game::mapOpening(map.pages.empty() || map.pages[0].img.empty() ? map.img : map.pages[0].img, r.x,r.y,r.x+r.w,r.y+r.h);
+  map.area = {area.x,area.y,area.width,area.height,area.arrow};
+  document.show(map);
   }
 
 void MainWindow::paintEvent(PaintEvent& event) {

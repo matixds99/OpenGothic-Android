@@ -101,6 +101,13 @@ void DocumentMenu::paintEvent(PaintEvent &e) {
   float k  = std::min(1.f,float(800.f+float(document.margins.xMargin()))*scale/std::max(mw,1.f));
 
   int   x  = (w()-int(k*mw))/2, y = (h()-int(mh))/2;
+  const auto& area = document.area;
+  const bool  own  = area.width>0 && area.height>0;
+  if(own) {
+    x = int(area.x*float(w())/8192.f);
+    y = int(area.y*float(h())/8192.f);
+    }
+  const float ownW = area.width*float(this->w())/8192.f, ownH = area.height*float(this->h())/8192.f;
   auto  pl = Gothic::inst().player();
 
   Painter p(e);
@@ -121,8 +128,8 @@ void DocumentMenu::paintEvent(PaintEvent &e) {
     mgr.top    = int(float(mgr.top)   *scale);
     mgr.bottom = int(float(mgr.bottom)*scale);
 
-    const int w = int(k*scale*float(back->w()));
-    const int h = int(  scale*float(back->h()));
+    const int w = own ? int(ownW*scale*float(back->w())/std::max(mw,1.f)) : int(k*scale*float(back->w()));
+    const int h = own ? int(ownH) : int(scale*float(back->h()));
 
     p.setBrush(*back);
     p.drawRect(x,y,w,h,
@@ -148,7 +155,12 @@ void DocumentMenu::paintEvent(PaintEvent &e) {
       p.pushState();
       p.translate(cx,cy);
       p.rotate(-pl->rotation()-90);
-      p.drawRect(-cursor->w()/2,-cursor->h()/2, cursor->w(),cursor->h());
+      if(own && area.arrow>0) {
+        const int size = std::max(1,int(area.arrow*float(this->h())/8192.f));
+        p.drawRect(-size/2,-size/2,size,size,0,0,cursor->w(),cursor->h());
+        } else {
+        p.drawRect(-cursor->w()/2,-cursor->h()/2, cursor->w(),cursor->h());
+        }
       p.popState();
       }
     x+=w;
