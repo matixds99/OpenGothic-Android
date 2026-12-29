@@ -52,10 +52,10 @@ const SUMMONS = [["attack", "KEY_ATTACK_SUMMONS"], ["mode", "KEY_SUMMON_CHANGEMO
 /// one of them has asked for it at once. `call(name, ...)`, `has(name)`: a function of the scripts; `variable(name)`: a number of them or null.
 /// `hold(control, on)`: holds a control of the game down (input.hold), null: an older app cannot. `attack(creature, target)`: the creature begins to fight. `wanted(name)`: the player has not turned the button off.
 /// `quiet([keys])`: as `press`, but the scripts do not get the key (HandleEvent): a script that asks for a key takes it away from the loop of the plugin.
-/// `bound()`: [name, text] of the keys that the plugins have asked for
-function createHotkeys({ setting, press, quiet = press, bound = () => [], call, has, variable, hero, around, focus, attack, screen, language, say, hold = null, phone = false, wanted = () => true, log = () => { } }) {
+/// `bound()`: [name, text] of the keys that the plugins have asked for. `hasWindow()`: a plugin shows a window; `why()`: for the log, what may have kept it closed
+function createHotkeys({ setting, press, quiet = press, bound = () => [], hasWindow = () => false, why = () => "", call, has, variable, hero, around, focus, attack, screen, language, say, hold = null, phone = false, wanted = () => true, log = () => { } }) {
     const t = key => (TEXTS[language()] || TEXTS.en)[key];
-    let list = [], since = Infinity, panel = null, shape = null, told = 0, clock = 0, callAt = 0, later = [], combo = null, window = false;
+    let list = [], since = Infinity, panel = null, shape = null, told = 0, clock = 0, callAt = 0, later = [], combo = null, window = false, before = false, grown = false;
 
     const textOf = name => { const own = setting(name); return own === undefined || own === null ? NORMAL[name] : own; };
     const keysOf = name => combinationOf(textOf(name), phone);
@@ -152,6 +152,7 @@ function createHotkeys({ setting, press, quiet = press, bound = () => [], call, 
     function grow() {
         const name = "KEY_SHOW_SNC", keys = keysOf(name);
         if (keys === null) return;
+        before = hasWindow();
         quiet(keys);
         window = true;
         note(`${name} (${textOf(name)}): for the loop of the plugin`);
@@ -159,7 +160,7 @@ function createHotkeys({ setting, press, quiet = press, bound = () => [], call, 
             if (!window) return;
             window = false;
             const same = bound().filter(([other, text]) => other !== name && String(combinationOf(text, phone)) === String(keys)).map(([other]) => other);
-            note(`the window of SnC has not opened; the same key: ${same.join(", ") || "none"}`);
+            note(`the window of SnC has not opened; the same key: ${same.join(", ") || "none"}; ${why()}`);
         });
     }
     const COMMANDS = {
@@ -253,6 +254,9 @@ function createHotkeys({ setting, press, quiet = press, bound = () => [], call, 
     return {
         /// `free`: a world is there and no window of a plugin has the screen
         tick(dt, free) {
+            // "Absolute SnC" shows a page without a mouse: it is known by the window alone
+            if (grown && !hasWindow()) { grown = false; note("the window of SnC is closed"); }
+            if (window && !before && hasWindow()) { window = false; grown = true; note("the window of SnC is open"); }
             if (!free) { if (window) { window = false; note("the window of SnC is open"); } endCombo(); list = []; panel = null; since = Infinity; return []; }
             clock += dt;
             runCombo(dt);
@@ -263,6 +267,8 @@ function createHotkeys({ setting, press, quiet = press, bound = () => [], call, 
             return panel === null ? [] : draw();
         },
         buttons: () => list,
+        /// the window of SnC is open: the finger is its mouse and the button "back" closes it, as in the other windows
+        hasGrown: () => grown,
         /// every button that this game can have, each in its place: the editor of the buttons shows them, also the ones that are not there now
         all() {
             const out = [];
@@ -282,7 +288,7 @@ function createHotkeys({ setting, press, quiet = press, bound = () => [], call, 
         },
         isOpen: () => panel !== null,
         /// another world, another game
-        newGame() { endCombo(); list = []; panel = null; later = []; callAt = 0; since = Infinity; window = false; },
+        newGame() { endCombo(); list = []; panel = null; later = []; callAt = 0; since = Infinity; window = false; grown = false; },
         close() { const was = panel !== null; panel = null; since = Infinity; return was; },
         /// a finger while the list is open: a row is chosen when it goes up on the row where it came down; beside the list closes it
         touch({ x, y, phase }) {

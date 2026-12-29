@@ -1674,7 +1674,10 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         renewed: () => { const now = madeBy(), other = now !== lastMade; lastMade = now; return other; }, acts: () => acts, posted: () => posted, lastFrame: () => lastDt, modelOf: ptr => modelAt(ptr),
         /// the characters that the plugins have whole in this frame, the hero first: [address]
         inFrame: () => [...collectLater],
-        character, hasHero: () => heroPtr !== 0, gamePtr: () => gamePtr, infoPtr: () => infoPtr, player: () => game.player || null,
+        character, hasHero: () => heroPtr !== 0, gamePtr: () => gamePtr,
+        /// for the log: what the plugins take for a game that stands still
+        gameState: () => `singleStep ${u32(gamePtr + G.singleStep)}, game_testmode ${u32(gamePtr + G.game_testmode)}`,
+        infoPtr: () => infoPtr, player: () => game.player || null,
         /// the objects of the engine that a hook gets as `this`: the game, its manager, the manager of the savegames, the dialog, the
         /// window of its choices, the documents (0 when there is none yet)
         engineObject(name) {

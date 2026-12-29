@@ -5,6 +5,13 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.136: okno SnC w trybie absolutnym
+**Wystarczy zip.** Sprawdzone testami i z prawdziwą wtyczką New Balance w emulatorze na komputerze, na telefonie jeszcze nie.
+- Klawisz przycisku SnC widzi teraz tylko pętla wtyczki. Wcześniej mógł go zabrać skrypt albo hak silnika, który zapytał o niego pierwszy, i nic się nie działo.
+- „Absolutne SnC” ma we wtyczce osobne okno, bez myszki. Mod je rozpoznaje, a „wstecz” je zamyka.
+- Jeśli okno się nie otworzy, log podaje przyczynę: kto pytał o klawisz, czy gra stoi, w jakim stanie jest bohater.
+- Log mówi też, czy gra ma plik muzyki menu, którego chce New Balance (`GAMESTART.WAV`). Samej muzyki ta wersja nie zmienia.
+
 ### 0.9.135: przycisk SnC otwiera okno
 
 **Wystarczy zip.** Sprawdzone testami i z prawdziwym `UNION_ABI.DLL`, na telefonie jeszcze nie.

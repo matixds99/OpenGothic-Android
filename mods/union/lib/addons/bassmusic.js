@@ -5,7 +5,7 @@
 
 const { readMeta } = require("../compiler.js");
 
-const SECTION = "UNION_BASS_CONTROLLER", PLACE = "zCMusicSystem::PlayThemeByScript", FILE = "BASSMUSICCONTROLLER.DLL";
+const SECTION = "UNION_BASS_CONTROLLER", PLACE = "zCMusicSystem::PlayThemeByScript", FILE = "BASSMUSICCONTROLLER.DLL", MENU = "SYS_MENU";
 const FADES = { FGT: "fadeInFgt", THR: "fadeInThr", STD: "fadeInStd" };
 const QUIET = [1, 0.75, 0.5, 0.25];            // fadeMusicInDialog: off, weak, medium, strong
 const QUIET_IN = 700, LOOK = 200;              // ms
@@ -47,12 +47,15 @@ function readThemes(sources, game = "G2") {
 function createBassMusic({ game, gothic, settings, log = () => { }, random = Math.random }) {
     const { music } = game, get = key => settings.get(SECTION, key), ms = key => Math.max(25, Math.min(10000, get(key)));
     const themes = readThemes(game.scripts().filter(s => /BASSMUSICCONTROLLER/i.test(s.name)), gothic), missing = new Set();
+    // the menu is no zone and its file is a WAV: the game cannot play it here yet, the log says whether it is there
+    const menu = themes.get(MENU), menuFiles = menu === undefined ? [] : menu.files;
     for (const [name, theme] of themes) {
         const files = theme.files.filter(f => f.endsWith(".MP3"));
         theme.files = files.filter(f => music.has(f) || !missing.add(f));
         if (theme.files.length === 0) themes.delete(name);
     }
     log(`[music] ${themes.size} themes of BassMusicController${missing.size > 0 ? `, ${missing.size} files are not in the game: ${[...missing].slice(0, 5).join(", ")}` : ""}`);
+    if (menuFiles.length > 0) log(`[music] ${MENU}: ${menuFiles.map(f => `${f} ${music.has(f) ? "is in the game" : "is not in the game"}`).join(", ")}, volume ${menu.volume}; the theme of Music.dat plays`);
 
     let now = null;                            // what plays: {key, kind, list, volume, bad}
     let left = null;                           // what a fight has interrupted: {key, list, index, time}

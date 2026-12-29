@@ -602,9 +602,17 @@ if (scriptWorld.able) events.on("hud:bars", scriptWorld.bars);
 // who can be in the focus and whom a companion of the hero attacks, see lib/companions.js
 const companions = createCompanions({ scripts: typeof scripts === "undefined" ? null : scripts, npcs: typeof npcs === "undefined" ? null : npcs, at: atPlace, number, lego: () => lego.has(), log: t => console.log(t) });
 const scriptJournal = createScriptJournal({ scripts: typeof scripts === "undefined" ? null : scripts, rules: typeof rules === "undefined" ? null : rules, number: name => number(name) || 0, log: t => console.log(t) });
+/// for the log: what the plugins look at before they open a window with a key, and who has asked for the key
+function whyClosed() {
+    const r = runtime === null ? null : runtime.pointer.report(), h = hero();
+    const key = r === null ? "" : `the loop asked for it ${r.asked} times and got it ${r.seen} times${r.used ? ", it was used up" : ""}${r.hidden.length > 0 ? `; kept from ${r.hidden.join(", ")}` : ""}`;
+    const game = runtime === null || !runtime.gameState ? "" : runtime.gameState();
+    return [key, ["RX_FMODE", "ISOLDSNC", "ISFULLSNC"].map(n => `${n} ${number(n)}`).join(", "), game, h === null ? "no hero" : `${h.instance}${h.talking ? ", talks" : ""}, state ${h.state}, ${(h.animation ? h.animation() || [] : []).map(a => a[0]).join(" + ")}`].filter(t => t !== "").join("; ");
+}
 const hotkeys = typeof touch === "undefined" || !touch.buttons ? null : createHotkeys({
     setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key),
-    press: keys => runtime.pointer.press(keys, key => runtime.hooks.key(key)), quiet: keys => runtime.pointer.press(keys, () => { }),
+    press: keys => runtime.pointer.press(keys, key => runtime.hooks.key(key)), quiet: keys => runtime.pointer.press(keys, () => { }, true),
+    hasWindow: () => runtime !== null && runtime.views.hasWindow(), why: () => whyClosed(),
     bound: () => runtime === null ? [] : runtime.options.list().filter(o => o.section.toUpperCase() === HOTKEYS).map(o => [o.key, runtime.options.find(HOTKEYS, o.key) ?? o.normal]),
     call: (name, ...args) => { try { return scriptsOf().call(name, ...args); } catch (e) { console.warn(`${name}: ${e.message}`); return undefined; } },
     has: name => scriptsOf().symbol(name) !== null,
@@ -843,7 +851,7 @@ function start() {
                 get player() { return hero(); }, get npcs() { return typeof npcs === "undefined" ? null : npcs; },
                 get focus() { return wornFocus; }, get world() { return typeof world === "undefined" ? null : world; }
             },
-            touch: GothicJS.platform === "android", instead: { ...statusBars.externals, ...worldVobs.externals }, opened: () => windows.isOpen() || helpWindow.isOpen(), falls, made,
+            touch: GothicJS.platform === "android", instead: { ...statusBars.externals, ...worldVobs.externals }, opened: () => windows.isOpen() || helpWindow.isOpen() || (hotkeys !== null && hotkeys.hasGrown()), falls, made,
             store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], set: (id, v) => { storage.set("settings", { ...settings(), [sameId(settings(), id)]: v }); storage.save(); }, seen: (id, normal) => { if (!askedBy.has(id)) askedBy.set(id, asking); seen(id, normal); } }
         });
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
@@ -1092,7 +1100,7 @@ function frame(dt) {
     helpWindow.before();
     if (optionsChanged) { optionsChanged = false; const n = runtime.tellSettings(); if (n > 0) console.log(`${n} settings with a function of a plugin have changed`); send(APPLY_OPTIONS); for (const m of Object.values(made)) if (m.apply) m.apply(); }
     // nothing of the game runs between the three: who SELF, OTHER... are is looked up for the first one
-    send(PRE_LOOP); send(GAME_LOOP, false); send(POST_LOOP, false);
+    runtime.pointer.loop(() => { send(PRE_LOOP); send(GAME_LOOP, false); send(POST_LOOP, false); });
     runtime.options.keep();
     if (!world.isPaused || !world.isPaused()) runtime.turns();
     const acts = runtime.acts();

@@ -50,6 +50,7 @@ test("music: the themes of the scripts, without the comments, for this game only
 test("music: a zone with files, the next one with the same goes on, one without them is of the game", () => {
     const g = make();
     assert.match(g.log[0], /4 themes of BassMusicController, 1 files are not in the game: GONE\.MP3/);
+    assert.match(g.log[1], /SYS_MENU: GAMESTART\.WAV is not in the game, volume 0\.85/);
     assert.equal(g.zone("DSP_DAY_STD"), 1);
     assert.deepEqual(g.played[0], [["PLATO_DAY.MP3", "VARANT.MP3", "THIRD.MP3"], { volume: 0.3, fadeIn: 4000, fadeOut: 3000 }]);
     assert.equal(g.zone("DSP_NGT_STD"), 1);

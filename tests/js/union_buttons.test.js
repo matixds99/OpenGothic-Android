@@ -237,10 +237,43 @@ test("the window of SnC: the scripts do not get its key, the one that opens lock
     h.press("snc");
     assert.deepEqual([quiet, g.pressed], [[combinationOf("LSHIFT + Z")], []]);
     h.tick(400, true); h.tick(400, true);
-    assert.ok(g.log.some(t => t.endsWith("has not opened; the same key: KEY_BREAKCHEST_DEX")), g.log.join("\n"));
+    assert.ok(g.log.some(t => t.includes("has not opened; the same key: KEY_BREAKCHEST_DEX;")), g.log.join("\n"));
     h.press("snc"); h.tick(16, false); h.tick(400, true); h.tick(400, true);
     assert.equal(g.log.filter(t => t.includes("has not opened")).length, 1);
     assert.ok(g.log.some(t => t.endsWith("the window of SnC is open")));
+});
+
+test("the key of SnC is for the loop of the plugins alone: a script or a hook that asks before it does not use it up", () => {
+    const bytes = new Map(), state = (k, v) => { if (v !== undefined) bytes.set(k, v); return bytes.get(k) || 0; };
+    const p = createPointer({ union: {}, display: { size: () => ({}) }, views: { hasCursor: () => false, hasWindow: () => false }, state });
+    const keys = combinationOf("LSHIFT + Z", true), [shift, key] = keys;
+    // a plugin asks as New Balance does: the key, the other keys up, and it makes the byte 0 when it has used the key
+    const ask = () => { const is = p.isDown(key) && p.isDown(shift) && !p.isDown(0x1D); if (is) bytes.set(key, 0); return is; };
+    p.press(keys, () => { });
+    assert.deepEqual([p.script("RX_KEYPRESSED", ask), p.loop(ask)], [true, false], "without it the first one has the key");
+    p.next(); assert.equal(p.report(), null);
+    p.press(keys, () => { }, true);
+    assert.deepEqual([p.script("RX_KEYPRESSED", ask), ask(), p.loop(() => p.script("RX_KEYPRESSED", ask)), p.loop(ask), p.loop(ask)], [false, false, false, true, false]);
+    p.next();
+    assert.deepEqual(p.report(), { asked: 2, seen: 1, used: true, hidden: ["RX_KEYPRESSED 2 times", "a hook of the engine 1 times"] });
+    assert.equal(p.loop(ask), false, "one frame only");
+    // the other buttons are as before
+    p.press(keys, () => { }); assert.equal(p.script("RX_KEYPRESSED", ask), true);
+});
+
+test("the window of SnC without a mouse (Absolute SnC): it is known by the window, and why it has not come is in the log", () => {
+    const g = game(); let there = false;
+    const h = createHotkeys({ ...g.options, quiet: () => { }, hasWindow: () => there, why: () => "singleStep 1" });
+    h.press("snc"); assert.equal(h.hasGrown(), false);
+    there = true; h.tick(16, true); assert.equal(h.hasGrown(), true);
+    h.tick(400, false); h.tick(400, false); assert.equal(h.hasGrown(), true);
+    there = false; h.tick(16, false); assert.equal(h.hasGrown(), false);
+    assert.deepEqual(g.log.filter(t => t.includes("window of SnC")).map(t => t.replace("[button] ", "")), ["the window of SnC is open", "the window of SnC is closed"]);
+    h.press("snc"); h.tick(400, true); h.tick(400, true);
+    assert.ok(g.log.some(t => t.endsWith("has not opened; the same key: none; singleStep 1")), g.log.join("\n"));
+    // another window was there before
+    there = true; h.press("snc"); h.tick(16, true); assert.equal(h.hasGrown(), false);
+    h.newGame(); assert.equal(h.hasGrown(), false);
 });
 
 test("the button of SnC: only in the way of the game where the hero grows from the damage, it presses the key of the plugin", () => {

@@ -105,7 +105,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     const things = createThings({ union, gothic, objects, answers, makeText, textOf: zstring, log, near: around,
         show: typeof effects !== "undefined" && typeof effects.mesh === "function" ? effects : null, ray });
     const symbols = createSymbols({ shots, union, scripts, answer: objects.answer, objects, makeText, setText, textOf: zstring, parserPtr: engine.parser.object, callFunc: engine.parser.callFunc, bases: classBases(gothic), log });
-    const externals = createExternals({ instead, union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed, log });
+    const externals = createExternals({ instead, union, parser: engine.parser, objects, symbols, textOf: zstring, setText, owner, failed, asScript: (name, fn) => pointer.script(name, fn), log });
     const options = createOptions({ union, option: engine.option, text: zstring, makeText, store, log, touch, size: () => display.size(), music: on => { if (typeof world3d.music === "function") world3d.music(on); } });
     objects.settings.find = options.find;
     objects.settings.watch = options.watch;
@@ -363,7 +363,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         });
     }
 
-    return { tellSettings, isBusy: () => flights.count() > 0, savesPower: () => every("bSavePower", 1) !== 0, itemData, wears: w => { objects.settings.worn = w; }, apart: fn => { objects.settings.apart = fn; }, pointer, countFrame, turns, define, matches, isServed, attributeBonus, isHitAllowed, leave, hooks, beasts, nameOf, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, setGame, views, options, externals, symbols };
+    return { tellSettings, isBusy: () => flights.count() > 0, savesPower: () => every("bSavePower", 1) !== 0, itemData, wears: w => { objects.settings.worn = w; }, apart: fn => { objects.settings.apart = fn; }, pointer, countFrame, turns, define, matches, isServed, attributeBonus, isHitAllowed, leave, hooks, beasts, nameOf, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, gameState: objects.gameState, setGame, views, options, externals, symbols };
 }
 
 exports.createRuntime = createRuntime;

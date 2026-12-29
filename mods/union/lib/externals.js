@@ -15,7 +15,7 @@ const MOST = 12;                                         // words of the argumen
 
 /// `setText(ptr, text)` puts a text into a zSTRING that is there, `failed(plugin, name, why)` hears of a function that does not work,
 /// `instead` are more functions that are not asked in the plugin (lib/statusbars.js, lib/worldvobs.js)
-function createExternals({ instead = {}, union, parser, objects, symbols, textOf, setText, owner, failed, log = () => { } }) {
+function createExternals({ instead = {}, union, parser, objects, symbols, textOf, setText, owner, failed, asScript = (name, fn) => fn(), log = () => { } }) {
     const all = new Map();                               // NAME -> {name, fn, result, types, plugin}
     const off = new Set(), missed = new Map();           // missed: NAME -> how often it was called for nobody
     let call = null;                                     // the call that runs now: {args, touched, result}
@@ -79,7 +79,7 @@ function createExternals({ instead = {}, union, parser, objects, symbols, textOf
         call = { args: args.slice(), touched: new Set(), things: new Map(), result: undefined };
         try {
             symbols.pull();
-            union.call(e.fn, 0);
+            asScript(name, () => union.call(e.fn, 0));
             symbols.push();
             for (const ptr of call.touched) objects.collectOf(ptr);
             for (const [ptr, t] of call.things) if (objects.isActive(ptr) !== t.active) objects.settings.worn.mark(t.instance, !t.active);

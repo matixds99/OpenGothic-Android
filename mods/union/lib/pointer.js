@@ -49,7 +49,20 @@ function createPointer({ union, display, views, busy = () => false, opened = () 
 
     const told = new Set();                             // the keys that the plugins have been told are down, see `state`
     let combination = null;                             // the keys that a button on the screen presses now
+    // the keys that only the loop of the plugins may see (`press` with `alone`), and who has asked for the last of them
+    let alone = null, looping = false, report = null;
+    const inside = [];                                  // the functions of a plugin that the scripts are in now
     function isDown(key) {
+        if (alone !== null && alone.has(key)) {
+            const main = key === combination[combination.length - 1];
+            if (!looping || inside.length > 0) { if (main) { const who = inside[inside.length - 1] || "a hook of the engine"; report.hidden.set(who, (report.hidden.get(who) || 0) + 1); } return false; }
+            const is = answer(key);
+            if (main) { ++report.asked; if (is) ++report.seen; }
+            return is;
+        }
+        return answer(key);
+    }
+    function answer(key) {
         // the plugins want every other modifier up, and on the screen walking is Shift and the action is Control
         const up = combination !== null && MODIFIERS.has(key) && !combination.includes(key);
         if (up || !down.has(key) && !held(key)) { if (told.delete(key) && state !== null) state(key, 0); return false; }
@@ -116,14 +129,22 @@ function createPointer({ union, display, views, busy = () => false, opened = () 
         isToggled: key => (down.has(key) || toggled.has(key)) && !(told.has(key) && state !== null && state(key) === 0),
         /// a button on the screen presses keys (["LSHIFT", "G"] as DIK_*, the last one is the key itself): they are down until the frame of the
         /// plugins that comes next is over. `event(key)`: the hooks of HandleEvent get it now, as the original sends a key before the frame.
-        /// Gives back whether a plugin has asked for the key in it
-        press(keys, event) {
+        /// Gives back whether a plugin has asked for the key in it. `only`: nobody but the loop of the plugins sees the keys, not the scripts
+        /// that ask with a function of the plugin and not the hooks that the engine runs before the loop: who asks first may use the key up
+        press(keys, event, only = false) {
             const key = keys[keys.length - 1];
             combination = keys;
+            alone = only ? new Set(keys) : null;
+            if (only) report = { asked: 0, seen: 0, used: false, hidden: new Map() };
             for (const k of keys) { if (told.delete(k) && state !== null) state(k, 0); down.add(k); }
             event(key);
             return told.has(key);
         },
+        /// the loop of the plugins runs in `fn`; the scripts are in the function `name` of a plugin in `fn`
+        loop(fn) { looping = true; try { return fn(); } finally { looping = false; } },
+        script(name, fn) { inside.push(name); try { return fn(); } finally { inside.pop(); } },
+        /// for the log: who has asked for the key that was pressed for the loop alone, null: it was never pressed so
+        report: () => report === null ? null : { ...report, hidden: [...report.hidden].map(([name, n]) => `${name} ${n} times`) },
         /// a plugin has asked for the key while it was down
         isAsked: key => told.has(key),
         isOn: () => on,
@@ -145,6 +166,7 @@ function createPointer({ union, display, views, busy = () => false, opened = () 
             on = shown();
             if (!on) { waiting = []; from = null; closing = 0; }
             if (closing > 0 && --closing === 0) { views.close(); on = shown(); }
+            if (alone !== null) { const key = combination[combination.length - 1]; report.used = state !== null && told.has(key) && state(key) === 0; alone = null; }
             down = down.size > 0 || waiting.length === 0 ? new Set() : new Set([waiting.shift()].flat());
             const more = amount();
             if (more !== undefined && said !== more[2]) { said = more[2]; say(said); }
