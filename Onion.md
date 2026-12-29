@@ -514,7 +514,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
-| 29.12.2026 | 0.9.129 (zip, pasek: nowy APK) | dokumenty, mapy, mikstury: numer funkcji w obiekcie przedmiotu dla haka `oCItem::GetStateEffectFunc`; brzeg ramki paska wczytywania z JS (`game:loading`: `barLeft`, `barTop`); „+2 Siła” (`lib/gains.js`) | testy i prawdziwy DLL; na telefonie jeszcze nie |
+| 29.12.2026 | 0.9.129 (zip, pasek: nowy APK) | dokumenty, mapy, mikstury: numer funkcji w obiekcie przedmiotu dla haka `oCItem::GetStateEffectFunc`; brzeg ramki paska wczytywania z JS (`game:loading`: `barLeft`, `barTop`); „+2 Siła” (`lib/gains.js`) | dokumenty, mapy i pasek działają na telefonie; mikstury i „+2 Siła” jeszcze niesprawdzone |
 | 29.12.2026 | 0.9.128 (zip) | ustawienie pasków: osobne przyciski na położenie i rozmiar paska i podpisu, COFNIJ, nazwy na paskach także przy zUtilities | działa na telefonie |
 | 29.12.2026 | 0.9.127 (zip, APK wygodniejszy) | ustawienie pasków palcem w „Interfejs” New Balance i podpisy nad paskami jak na PC (`lib/barplace.js`), L-Shift + V jak we wtyczce; mały most `menu.close()` | działa na telefonie, przyciski poprawione w 0.9.128 |
 | 29.12.2026 | 0.9.126 (zip) | koło szybkiego wyboru na 9 rzeczy z ekwipunku (`lib/wheel.js`), przycisk KOŁO włączany w ustawieniach, zastępuje listę MIKSTURY; wygląd rzeczy i czar do ręki przez `UNION_ITEM_LOOK` i `UNION_READY_SPELL` w skryptach gry | testy; na telefonie jeszcze nie |

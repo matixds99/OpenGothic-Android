@@ -7,7 +7,7 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ### 0.9.129: dokumenty i mapy, pasek wczytywania, napisy „+2 Siła”
 
-**Dokumenty i napisy: wystarczy zip. Pasek wczytywania: potrzebny nowy APK.** Sprawdzone testami i z prawdziwym `UNION_ABI.DLL`, na telefonie jeszcze nie.
+**Dokumenty i napisy: wystarczy zip. Pasek wczytywania: potrzebny nowy APK.** Sprawdzone testami i z prawdziwym `UNION_ABI.DLL`. Na telefonie działają mapy, listy i pasek wczytywania; mikstury i „+2 Siła” jeszcze niesprawdzone.
 
 - **Mapy, listy i książki znów się otwierają** z ekwipunku w New Balance. Hak wtyczki (`oCItem::GetStateEffectFunc`) czyta numer funkcji z samego przedmiotu, a my go tam nie wpisywaliśmy, więc gra słyszała „ten przedmiot nic nie robi”. To samo dotyczyło mikstur i jedzenia: ich funkcja też się nie wykonywała.
 - **Pasek wczytywania i zapisu** mieści się w swojej ramce. Gra liczyła brzeg ramki w pikselach własnego obrazka, a New Balance ma większy. Liczby są teraz takie jak w oryginale (1200/8192 ramki) i podaje je JS.
