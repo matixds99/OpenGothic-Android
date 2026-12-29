@@ -49,6 +49,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
 | `mods/union/lib/focusinfo.js` | what `oCGame::UpdatePlayerStatus` of the original shows (OpenGothic has no such function): the color and the signs of the name in the focus, the health over it and as a number, the bar of the stagger, the frame of the bar of a rare enemy (AIVAR 94), the bars of the hero, and with which weapons the game does not turn him to the enemy. Only for settings that a plugin has asked for (`options.current`) |
+| `mods/union/lib/helpwindow.js` | the help of New Balance (`KEY_SHOW_HELP`) with a finger |
 | `mods/union/lib/gamesettings.js` | the settings that a plugin draws itself over an empty page of the options (New Balance: *Ustawienia gry*), as a page of the mod |
 | `mods/union/lib/itemdata.js` | the fields of an item from the scripts, for the items that a plugin makes from the number of an instance |
 | `mods/union/lib/life.js` | the state loop, the interruption by a hit, the danger for the music, the dead bodies: the objects of the original that these hooks need |
@@ -227,6 +228,18 @@ Balance. Its button takes the seventh place. An empty place opens the bag (only 
 runs is stopped first. What is worn already stays on. A rune or a scroll is put among the ready spells and comes into the hand with `UNION_READY_SPELL` (`AI_ReadySpell`). The pictures are the models
 of the things (`screen.models`), `UNION_ITEM_LOOK` tells `VISUAL`, `MATERIAL` and `INV_ROT*`. Both functions are put into the scripts of the game when they are loaded; without them there are names,
 and a spell is only among the ready ones. What lies on the wheel is kept in the storage of the module for each modification, by the names of the instances. The log has `[wheel]` lines.
+
+### The help
+
+`lib/helpwindow.js`: the help of New Balance is used with the arrows too. The plugin writes `RX_STR_HELP_SHOW_START` and the key in the corner once in a game
+(`RX_HELPSHOWN`); a tap on it (`touch:world`) presses `KEY_SHOW_HELP`. The row *Menu pomocy* in the category of the interface of the settings of the mod does the same
+at any time after the first talk with Xardas (`RX_XARDASFIRSTDIALOG`, the condition of the plugin). The window is known by `RX_STR_HELP_MENU` over a column of subjects: a tap on a
+subject presses up or down as often as needed, a swipe or a tap on a half of the page the arrows, "back" is Escape. The log has "the help of the plugin".
+
+### The settings of a new game
+
+`Game_Init` of New Balance writes the settings of a new game (`bOptionSNC`, `bOptionLP`...) as they are normally. In the original this is before the menu, here it is when the scripts are there, so
+after it. During it, for a new game, `options.starting` keeps every setting that is in the file already; one that is not there is written. The log has "a new game keeps what the menu has shown".
 
 ### A window that is used with the arrows
 

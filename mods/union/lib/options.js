@@ -69,11 +69,31 @@ function createOptions({ union, option, text, makeText, store, log = null, touch
         const t = kind === "bool" ? (value ? "1" : "0") : String(value);
         const file = union.setting ? union.setting(section, key) : null;
         if (FOR_MENU.has(id)) { if (file !== FOR_MENU.get(id)) waiting.set(id, [section, key, FOR_MENU.get(id)]); return; }
+        if (file === t) kept.set(id, t);        // the menu may change it from now on
         if (file === null || (store.has && store.has(`${section.toUpperCase()}.${key}`) && file !== t) || (forced(section, key) && file !== t)) waiting.set(id, [section, key, t]);
+    }
+
+    // Game_Init of a plugin puts the settings of a new game back to what they are normally (New Balance: SnC, the points for a level, the
+    // monsters...). In the original it runs when the program starts, before the menu. Here it waits for the scripts, so it comes after the
+    // player has chosen in the menu and started the game: then what the menu has shown stays
+    let choices = null;                 // the ones that have stayed: "SECTION.key=value"
+    function starting(run) {
+        choices = [];
+        try { run(); } finally { if (choices.length > 0 && log) log(`a new game keeps what the menu has shown: ${choices.join(", ")}`); choices = null; }
+    }
+    function stays(section, key, id, value) {
+        const file = union.setting ? union.setting(section, key) : null, own = `${section.toUpperCase()}.${key}`;
+        if (file === null || OURS.has(section.toUpperCase()) || FOR_MENU.has(id)) return false;
+        // a choice in the tab Union that is not in the file yet is later than the file
+        if (!touched.has(id)) { if (store.set && store.has(own)) store.set(own, file); kept.set(id, file); }
+        const now = find(section, key);
+        if (now !== value) choices.push(`${key}=${now}`);
+        return true;
     }
 
     function write(section, key, value, temporary) {
         const id = nameOf(section, key);
+        if (choices !== null && !temporary && key !== "" && stays(section, key, id, value)) return 1;
         if (FOR_MENU.has(id)) { written.set(id, value); show(section, key, "int", value); return 1; }
         // a plugin turns the music of the zones off while its own plays; the setting of the player stays as it is
         if (id === "SOUND.MUSICENABLED") music(number(value) !== 0);
@@ -167,7 +187,7 @@ function createOptions({ union, option, text, makeText, store, log = null, touch
         return e === undefined ? null : t !== undefined ? number(t) : Number(e.normal) || 0;
     }
 
-    return { define, find, own, keep, flush, watch, settle, mark, turned, tell, asked, current, changed: id => { touched.add(id.toUpperCase()); written.delete(id.toUpperCase()); shown.delete(id.toUpperCase()); }, list: () => [...known.values()] };
+    return { define, find, own, keep, flush, starting, watch, settle, mark, turned, tell, asked, current, changed: id => { touched.add(id.toUpperCase()); written.delete(id.toUpperCase()); shown.delete(id.toUpperCase()); }, list: () => [...known.values()] };
 }
 
 exports.createOptions = createOptions;

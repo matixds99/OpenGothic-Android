@@ -86,7 +86,7 @@ function read(categories) {
 /// `text(symbol)` a text of the scripts or null (there are none before a game is loaded), `value(section, key)` a setting or null, `keep` what
 /// stays for the next start: {get(), set(texts)}, `own` pages of this mod among the categories, they are used at once:
 /// [{id, after: the category before it, title(language), view(language), change(id, value)}], `switches` of this mod at the beginning of a category, used at
-/// once too: [{in: the category, id, label(language): [label, hint], value(), set(on)}], `buttons` before them: [{in, id, label(language), press()}]
+/// once too: [{in: the category, id, label(language): [label, hint], value(), set(on)}], `buttons` before them: [{in, id, label(language), press(), when(): it is there now}]
 function createGameSettings({ plugin, text, value, set, restart, keep, own = [], switches = [], buttons = [] }) {
     const menu = MENUS[plugin.toUpperCase()];
     if (menu === undefined) return null;
@@ -126,7 +126,7 @@ function createGameSettings({ plugin, text, value, set, restart, keep, own = [],
         const mine = own.find(p => p.id === open);
         if (mine !== undefined) return { ...mine.view(language), back: true };
         const at = categories.find(c => c.id === open);
-        if (at !== undefined) return { title: known(`CAT_${at.id}`) || title, back: true, rows: [...first, ...buttons.filter(b => b.in === at.id).map(b => ({ id: `press ${b.id}`, type: "button", label: b.label(language)[0], hint: b.label(language)[1] })), ...switches.filter(s => s.in === at.id).map(s => ({ id: `own ${s.id}`, type: "switch", label: s.label(language)[0], hint: s.label(language)[1], value: s.value(), items: [known("TOGGLE_OFF") || t.no, known("TOGGLE_ON") || t.yes] })),
+        if (at !== undefined) return { title: known(`CAT_${at.id}`) || title, back: true, rows: [...first, ...buttons.filter(b => b.in === at.id && (b.when === undefined || b.when())).map(b => ({ id: `press ${b.id}`, type: "button", label: b.label(language)[0], hint: b.label(language)[1] })), ...switches.filter(s => s.in === at.id).map(s => ({ id: `own ${s.id}`, type: "switch", label: s.label(language)[0], hint: s.label(language)[1], value: s.value(), items: [known("TOGGLE_OFF") || t.no, known("TOGGLE_ON") || t.yes] })),
             ...at.rows.filter(isThere).map(r => rowOf(r, t)).filter(r => r !== null)] };
         if (Object.keys(texts).length === 0) first.push({ id: "", type: "text", label: t.first, hint: t.firstHint });
         const names = { 0: "Interface", 1: "Inventory", 2: "Gameplay", 4: "Beliar", 5: "Gods" };

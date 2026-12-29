@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.134: wybory z menu nowej gry i menu pomocy
+
+**Wystarczy zip.** Sprawdzone testami i z prawdziwym `UNION_ABI.DLL`, na telefonie jeszcze nie.
+
+- **Nowa gra pamięta to, co wybrano w menu.** Tryb SnC, szybkość awansowania, siła i zdrowie potworów, mikstury i inne wracały do domyślnych po „Rozpocznij nową grę”. Na PC wtyczka ustawia domyślne przed menu, u nas robiła to dopiero po nim. Działało tylko przy drugiej nowej grze po włączeniu aplikacji.
+- **Menu pomocy na telefonie.** Dotknij napisu „Menu pomocy: H” albo wejdź w ustawienia moda → Interfejs → „Menu pomocy”. Napis jest w grze tylko raz, więc druga droga jest na stałe. Temat wybiera się palcem, strony zmienia się przesunięciem w bok albo dotknięciem prawej lub lewej połowy, zamyka „wstecz”. Pomoc działa od pierwszej rozmowy z Xardasem, tak jak na PC.
+- Ustawienie wybrane raz w zakładce Union da się potem zmienić także w menu gry.
+
 ### 0.9.133: SnC uczy broni, +10 i +50 palcem
 
 **Wystarczy zip.** Sprawdzone testami i z prawdziwym `UNION_ABI.DLL` w trzech odmianach SnC, na telefonie jeszcze nie.

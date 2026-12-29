@@ -65,6 +65,7 @@ const { createStatWindow } = require("./lib/statwindow.js");
 const { placeButtons } = require("./lib/buttons.js");
 const { combinationOf } = require("./lib/keynames.js");
 const { createWindows } = require("./lib/windows.js");
+const { createHelpWindow } = require("./lib/helpwindow.js");
 const { createMenuPage } = require("./lib/menupage.js");
 const ADDONS = ["rules", "hackchest", "quickloot", "markitems", "miscutils", "torch", "speech", "bassmusic"].flatMap(n => require(`./lib/addons/${n}.js`));
 
@@ -629,7 +630,13 @@ const windows = createWindows({
     setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key), press: keys => runtime.pointer.press(keys, () => { }),
     has: name => scriptsOf().symbol(name) !== null, drawn: () => runtime.views.drawn(), phone: GothicJS.platform === "android", log: t => console.log(t)
 });
-events.on("world:change", () => { windows.newGame(); if (locks !== null) locks.newGame(); scriptJournal.newGame(); scriptWorld.newGame(); companions.newGame(); });
+/// the help of New Balance: a tap on its text in the corner opens it (lib/helpwindow.js)
+const helpWindow = createHelpWindow({
+    text: name => { const s = scriptsOf(); return s.symbol(name) === null ? null : s.text(name); }, press: keys => runtime.pointer.press(keys, () => { }),
+    setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key), phone: GothicJS.platform === "android", ready: () => gameGoes(),
+    allowed: () => number("RX_XARDASFIRSTDIALOG") !== 0, close: typeof menu !== "undefined" && typeof menu.close === "function" ? () => menu.close() : null, log: t => console.log(t)
+});
+events.on("world:change", () => { windows.newGame(); helpWindow.newGame(); if (locks !== null) locks.newGame(); scriptJournal.newGame(); scriptWorld.newGame(); companions.newGame(); });
 /// their switches are with the plugin that has the keys
 const HOTKEY_LABELS = {
     pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"], snc: ["Przycisk: SnC", "rozwój za zadane obrażenia, jest tylko w tym trybie gry"] },
@@ -720,7 +727,7 @@ const summons = typeof npcs === "undefined" || typeof scripts === "undefined" ? 
 const blink = typeof world === "undefined" || typeof world.ray !== "function" || typeof scripts === "undefined" ? null : createBlink({
     hero, ray: (...a) => world.ray(...a), effect: (...a) => typeof effects !== "undefined" && typeof effects.visual === "function" && effects.visual(...a), variable: number,
     call: createScriptCalls({ scripts, log: t => console.warn(t) }), say: t => screen.print(t), language: () => language, log: t => console.log(t) });
-if (blink !== null) events.on("touch:world", e => { if (runtime !== null && inWorld !== "") blink.tap(e); });
+events.on("touch:world", e => { if (runtime !== null && inWorld !== "" && !helpWindow.tap(e) && blink !== null) blink.tap(e); });
 /// the blast of a spell of the hero hits only his enemies (lib/blasts.js); before the hooks, which may answer without the game
 if (typeof scripts !== "undefined") {
     const spares = createBlasts({ partyMember: GothicJS.game === "G1" ? 36 : 15, summonId: () => number("RX_SUMMON_ID") });
@@ -835,7 +842,7 @@ function start() {
                 get player() { return hero(); }, get npcs() { return typeof npcs === "undefined" ? null : npcs; },
                 get focus() { return wornFocus; }, get world() { return typeof world === "undefined" ? null : world; }
             },
-            touch: GothicJS.platform === "android", instead: { ...statusBars.externals, ...worldVobs.externals }, opened: () => windows.isOpen(), falls, made,
+            touch: GothicJS.platform === "android", instead: { ...statusBars.externals, ...worldVobs.externals }, opened: () => windows.isOpen() || helpWindow.isOpen(), falls, made,
             store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], set: (id, v) => { storage.set("settings", { ...settings(), [sameId(settings(), id)]: v }); storage.save(); }, seen: (id, normal) => { if (!askedBy.has(id)) askedBy.set(id, asking); seen(id, normal); } }
         });
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
@@ -907,7 +914,8 @@ function begin() {
     initialised = true;
     const start = Date.now();
     runtime.setGame(true);
-    send(GAME_INIT);
+    // after the menu of a new game the plugins do not take back what the player has chosen there (lib/options.js)
+    if (savegame.game && !savegame.game().loaded) runtime.options.starting(() => send(GAME_INIT)); else send(GAME_INIT);
     runtime.renew();
     console.log(`the plugins that run as DLL have asked for the scripts in ${Date.now() - start} ms`);
     report();
@@ -1080,6 +1088,7 @@ function frame(dt) {
     if (!refresh(passed)) { lastPicture = []; return []; }
     runtime.views.begin();
     windows.before();
+    helpWindow.before();
     if (optionsChanged) { optionsChanged = false; const n = runtime.tellSettings(); if (n > 0) console.log(`${n} settings with a function of a plugin have changed`); send(APPLY_OPTIONS); for (const m of Object.values(made)) if (m.apply) m.apply(); }
     // nothing of the game runs between the three: who SELF, OTHER... are is looked up for the first one
     send(PRE_LOOP); send(GAME_LOOP, false); send(POST_LOOP, false);
@@ -1096,6 +1105,7 @@ function frame(dt) {
     // the messages of the quests and of what one gets come in the middle of a conversation
     for (const i of lastPicture) i.talk = true;
     windows.after(lastPicture);
+    helpWindow.after(lastPicture);
     runtime.pointer.next();
     rhythm.done(lastPicture, passed);
     cost += (Math.min(200, Date.now() - start) - cost) * 0.05;
@@ -1149,7 +1159,7 @@ events.on("tick", e => {
 });
 
 // a window of a plugin with a mouse: a finger is the mouse, the button "back" is Escape
-events.on("touch:pointer", e => { if (barPlaces.isOpen()) barPlaces.touch(e); else if (wheel !== null && wheel.isOpen()) wheel.touch(e); else if (hotkeys !== null && hotkeys.isOpen()) hotkeys.touch(e); else if (windows.isOpen()) windows.touch(e); else if (runtime !== null) runtime.pointer.touch(e); });
+events.on("touch:pointer", e => { if (barPlaces.isOpen()) barPlaces.touch(e); else if (wheel !== null && wheel.isOpen()) wheel.touch(e); else if (hotkeys !== null && hotkeys.isOpen()) hotkeys.touch(e); else if (windows.isOpen()) windows.touch(e); else if (helpWindow.isOpen()) helpWindow.touch(e); else if (runtime !== null) runtime.pointer.touch(e); });
 
 // A menu of the game opens. A plugin has a window of its own for it, or its hooks want to know the name (the difficulty of a new game). The game
 // shows the settings of the plugins then, so they are in its file before
@@ -1289,7 +1299,7 @@ if (typeof menu !== "undefined") {
         restart: () => GothicJS.restart(), own: ownPages,
         switches: [...(hasCombo ? [{ in: "2", id: "combo button", label: l => (HOTKEY_LABELS[l] || HOTKEY_LABELS.en).combo, value: () => hotkeyWanted("combo"), set: on => setSetting(`UNION.${HOTKEY_SETTINGS.combo}`, on ? 1 : 0) }] : []),
             ...(wheel !== null ? [{ in: "2", id: "wheel button", label: l => WHEEL_TITLE[l] || WHEEL_TITLE.en, value: wheelWanted, set: turnWheel }] : [])],
-        buttons: typeof touch !== "undefined" && typeof touch.pointer === "function" ? [{ in: "0", id: "bars", label: barPlaces.row, press: barPlaces.ask }] : [],
+        buttons: typeof touch !== "undefined" && typeof touch.pointer === "function" ? [{ in: "0", id: "bars", label: barPlaces.row, press: barPlaces.ask }, { in: "0", id: "help", label: helpWindow.row, press: helpWindow.ask, when: helpWindow.exists }] : [],
         keep: { get: () => storage.get("game settings texts", {}), set: texts => { storage.set("game settings texts", texts); storage.save(); } }
     })).find(s => s !== null);
     if (drawer !== undefined) {

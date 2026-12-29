@@ -155,6 +155,41 @@ test("the settings: what the player chooses in the menu of the game comes after 
     assert.equal(read(4, 5, 1), 1080);
 });
 
+test("a new game: the start of a plugin does not take back what the player has chosen in the menu", () => {
+    const file = { "AST.bOptionSNC": "3", "AST.bOptionLP": "10", "VIDEO.zVidResFullscreenY": "600" }, chosen = { "AST.bOptionLP": "15" }, fns = new Map(), said = [];
+    const texts = { 1: "AST", 2: "bOptionSNC", 3: "bOptionLP", 4: "bOptionHealth", 5: "bLocal" }, id = (s, k) => `${s}.${k}`, f = n => ({ bool: n, int: n + 1, dword: n + 2, float: n + 3, text: n + 4 });
+    const union = { setting: (s, k) => file[id(s, k)] ?? null, keepSettings: l => { for (const [s, k, v] of l) file[id(s, k)] = v; }, str: a => texts[a], define: (a, how, fn) => fns.set(a, fn) };
+    const store = { has: k => k in chosen, get: k => chosen[k], set: (k, v) => { chosen[k] = v; }, seen() { } };
+    const o = createOptions({ union, option: { read: f(100), readNamed: f(110), write: f(120), writeNamed: f(130), exists: [], getDir: 140, rootDir: 9 }, text: a => texts[a], makeText() { }, store, size: () => ({ width: 2400, height: 1080 }), log: t => said.push(t) });
+    o.define();
+    const read = (k, normal = 0) => fns.get(101)(0, 1, k, normal), write = (k, v, temporary = 0) => fns.get(121)(0, 1, k, v, temporary);
+    o.changed("AST.bOptionLP");             // in the tab Union, not in the file yet
+    o.starting(() => { write(2, 0); write(3, 10); write(4, 3); write(5, 7, 1); });
+    o.flush();
+    assert.deepEqual([read(2), read(3), read(4), read(5)], [3, 15, 3, 7], "what was not in the file is written");
+    assert.deepEqual([file["AST.bOptionSNC"], file["AST.bOptionHealth"]], ["3", "3"]);
+    assert.ok(said.some(t => t.includes("bOptionSNC=3")), said.join());
+    // later the plugin writes as always
+    write(2, 1); assert.equal(read(2), 1); o.flush();
+    assert.equal(file["AST.bOptionSNC"], "1");
+    // an error of the plugin ends it too
+    assert.throws(() => o.starting(() => { throw new Error("x"); }));
+    write(2, 0); assert.equal(read(2), 0);
+});
+
+test("a choice of the tab Union that is in the file already: the menu may change it", () => {
+    const file = { "AST.bOptionSNC": "1" }, chosen = { "AST.bOptionSNC": "1" }, fns = new Map(), texts = { 1: "AST", 2: "bOptionSNC" }, f = n => ({ bool: n, int: n + 1, dword: n + 2, float: n + 3, text: n + 4 });
+    const union = { setting: (s, k) => file[`${s}.${k}`] ?? null, keepSettings: l => { for (const [s, k, v] of l) file[`${s}.${k}`] = v; }, str: a => texts[a], define: (a, how, fn) => fns.set(a, fn) };
+    const store = { has: k => k in chosen, get: k => chosen[k], set: (k, v) => { chosen[k] = v; }, seen() { } };
+    const o = createOptions({ union, option: { read: f(100), readNamed: f(110), write: f(120), writeNamed: f(130), exists: [], getDir: 140, rootDir: 9 }, text: a => texts[a], makeText() { }, store, size: () => ({ width: 2400, height: 1080 }) });
+    o.define();
+    const read = () => fns.get(101)(0, 1, 2, 0);
+    assert.equal(read(), 1); o.flush();
+    file["AST.bOptionSNC"] = "3";
+    assert.equal(read(), 3);
+    assert.equal(chosen["AST.bOptionSNC"], "3");
+});
+
 test("the log tells once what is on a page", () => {
     const said = [], w = createWindows({ setting: () => "B", press() { }, has: () => true, log: t => said.push(t),
         drawn: () => [{ back: "ASTMENU.TGA", x: 2000, y: 200, width: 4000, height: 7000 }, { back: "ASTBACKINFO0.TGA", x: 2000, y: 200, width: 4000, height: 7000 }] });
