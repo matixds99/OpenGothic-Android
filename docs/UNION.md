@@ -67,6 +67,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/rhythm.js` | how often the plugins have their frame: about 60 times in a second while something happens (a fight, a window or a key of a plugin, things that fly, a picture that changes, the start of a world), about 30 without it. `[Union] bSavePower=0`: always the full pace |
 | `mods/union/lib/buttons.js` | the places of the buttons of the plugins on the screen of a phone: the first that wants a place has it, the fifth one is only for the loot, the sixth for SnC, the seventh for the quick wheel |
 | `mods/union/lib/barplace.js` | the bars of the life, the mana (the air) and the stamina with their texts where the player wants them, and the window in which a finger moves them |
+| `mods/union/lib/gains.js` | "+2 Siła" on the screen after a potion, a book or a plant that raises an attribute for good, when the scripts say nothing themselves |
 | `mods/union/lib/wheel.js` | the quick wheel: nine things of the bag that the player has chosen, with a button of its own |
 | `mods/union/lib/statwindow.js` | the page *Okno statystyk* among the categories of `lib/gamesettings.js`: the window of the statistics (`ASTMENU.TGA`) as high as the screen, larger letters (`[Union] bStatsFullHeight`, `iStatsLetters`). `lib/views.js` enlarges it while it draws (`enlarge`), the plugin does not know of it |
 | `mods/union/lib/inventorysize.js` | the page *Rozmiar ekwipunku* (size of the inventory on a touch screen) among the categories of `lib/gamesettings.js`, or a page of its own in a game without them: columns, rows, slots, description, texts (`[Union] iInventoryColumns`, `iInventoryRows`, `iInventorySlot`, `iInventoryInfoWidth`, `iInventoryInfoHeight`, `iInventoryText`) |
@@ -113,7 +114,7 @@ in the program and leave the function as it is, `Hook_CallPatch`, see `lib/calls
 | `oCNpc::DoTakeVob` | a character picks up an item from the ground |
 | `oCNpc::DoDropVob` | a character drops an item (`Npc::dropItem`): a hook that does not call the original keeps it |
 | `oCNpc::DoShootArrow` | a shot of a bow or a crossbow begins, before its animation; without the original there is no shot |
-| `oCItem::GetStateEffectFunc` | an item is used (`Inventory::implUse`): what the hook gives back is the function that runs, 0 or less none |
+| `oCItem::GetStateEffectFunc` | an item is used (`Inventory::implUse`): what the hook gives back is the function that runs, 0 or less none. Its own function is written into the item before (`C_ITEM.on_state`): the hooks read it there |
 | `oCNpc::CanBeTalkedTo`, `oCNpc::OpenDeadNpc` | the player talks to a character, the player opens a dead or knocked out one (`PlayerControl::interact`): a no of a hook keeps the talk or the bag closed |
 | `oCNpc::BeamTo` | a character is teleported to a way point (`AI_Teleport`), the text is the name of the point |
 | `oCNpc::EquipBestWeapon` | a character takes its best melee weapon (2) or bow (4) (`AI_EquipBestMeleeWeapon`, `AI_EquipBestRangedWeapon`) |

@@ -1288,6 +1288,13 @@ void MainWindow::drawProgress(Painter &p, int x, int y, int w, int h, float v) {
     paddT = int((float(h)* 5.f)/float(loadBox->h()));
     }
 
+  // a mod may say how wide the edge of its frame is (game:loading)
+  const auto edge = Scripting::game::loadingBar();
+  if(edge.left>0)
+    paddL = int(float(w)*edge.left/8192.f);
+  if(edge.top>0)
+    paddT = int(float(h)*edge.top/8192.f);
+
   p.setBrush(*loadVal);
   p.drawRect(x+paddL,y+paddT,int(float(w-2*paddL)*v),h-2*paddT,
              0,0,loadVal->w(),loadVal->h());

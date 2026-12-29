@@ -5,6 +5,15 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.129: dokumenty i mapy, pasek wczytywania, napisy „+2 Siła”
+
+**Dokumenty i napisy: wystarczy zip. Pasek wczytywania: potrzebny nowy APK.** Sprawdzone testami i z prawdziwym `UNION_ABI.DLL`, na telefonie jeszcze nie.
+
+- **Mapy, listy i książki znów się otwierają** z ekwipunku w New Balance. Hak wtyczki (`oCItem::GetStateEffectFunc`) czyta numer funkcji z samego przedmiotu, a my go tam nie wpisywaliśmy, więc gra słyszała „ten przedmiot nic nie robi”. To samo dotyczyło mikstur i jedzenia: ich funkcja też się nie wykonywała.
+- **Pasek wczytywania i zapisu** mieści się w swojej ramce. Gra liczyła brzeg ramki w pikselach własnego obrazka, a New Balance ma większy. Liczby są teraz takie jak w oryginale (1200/8192 ramki) i podaje je JS.
+- **Napis „+2 Siła”, „+2 Mana”** po użyciu rzeczy, która podnosi atrybut na stałe: siła, zręczność, maksymalne zdrowie i mana, wytrzymałość, inteligencja. Gdy skrypty gry same o tym piszą, drugiego napisu nie ma (do tego potrzebny nowy APK; na starym mogą być dwa).
+- C++: dwa małe mosty. `game:loading` ma pola `barLeft` i `barTop`, a `scripts.watch` widzi też `Print` i `PrintScreen`. Bez moda gra działa jak wcześniej.
+
 ### 0.9.128: ustawienie pasków z osobnymi przyciskami
 
 **Wystarczy zip.** Sprawdzone testami, na telefonie jeszcze nie.

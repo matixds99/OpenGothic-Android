@@ -67,6 +67,9 @@ void installTts   (JSContext* ctx);   // tts, the speech synthesizer of the phon
 /// The event game:loading, when the screen of the loading opens: the mods may give another picture. `gameStart` as the original gives
 /// it: true only at the start of the program, false for a new game, a savegame and another world. See game_union.cpp
 std::string loadingPicture(std::string_view world, bool gameStart, std::string picture);
+/// the edge of the frame of the bar on this screen, 0..8192 of the frame, from the same event; 0: the one of the game
+struct LoadingBar { float left = 0, top = 0; };
+LoadingBar loadingBar();
 /// The event menu:open, before a menu of MENU.DAT opens (its name): false when a mod shows something of its own in its place
 bool        menuOpening(std::string_view name);
 /// A page of the menu with its rows, for the event menu:paint: a mod may draw the rows itself. The places are 0..8192 of the screen

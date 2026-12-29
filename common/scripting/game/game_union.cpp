@@ -237,8 +237,18 @@ void game::setupUnion(ModHost& host) {
     };
   }
 
+// written by the thread that loads, read by the one that draws
+static std::atomic<float> loadingBarLeft{0.f}, loadingBarTop{0.f};
+
+game::LoadingBar game::loadingBar() {
+  return {loadingBarLeft.load(),loadingBarTop.load()};
+  }
+
 std::string game::loadingPicture(std::string_view world, bool gameStart, std::string picture) {
   auto& host = ModHost::inst();
+  LoadingBar bar;
+  loadingBarLeft = 0.f;
+  loadingBarTop  = 0.f;
   if(!host.hasHandlers("game:loading"))
     return picture;
   // the file of the world without its folder, in capitals, as the original gives it: NEWWORLD.ZEN
@@ -253,9 +263,18 @@ std::string game::loadingPicture(std::string_view world, bool gameStart, std::st
     JS_SetPropertyStr(ctx,o,"world",    JS_NewString(ctx,w.c_str()));
     JS_SetPropertyStr(ctx,o,"gameStart",JS_NewBool(ctx,gameStart));
     JS_SetPropertyStr(ctx,o,"picture",  JS_NewString(ctx,picture.c_str()));
+    JS_SetPropertyStr(ctx,o,"barLeft",  JS_NewFloat64(ctx,double(bar.left)));
+    JS_SetPropertyStr(ctx,o,"barTop",   JS_NewFloat64(ctx,double(bar.top)));
     return o;
     },
     [&](JSContext* ctx, JSValueConst o) {
+      for(auto [key,to]:{std::pair{"barLeft",&bar.left},std::pair{"barTop",&bar.top}}) {
+        double  d = 0;
+        JSValue n = JS_GetPropertyStr(ctx,o,key);
+        if(JS_IsNumber(n) && JS_ToFloat64(ctx,&d,n)==0 && d>=0 && d<=4000)
+          *to = float(d);
+        JS_FreeValue(ctx,n);
+        }
       JSValue v = JS_GetPropertyStr(ctx,o,"picture");
       if(JS_IsString(v)) {
         auto p = upper(js::str(ctx,v));
@@ -265,6 +284,8 @@ std::string game::loadingPicture(std::string_view world, bool gameStart, std::st
         }
       JS_FreeValue(ctx,v);
       });
+  loadingBarLeft = bar.left;
+  loadingBarTop  = bar.top;
   return picture;
   }
 

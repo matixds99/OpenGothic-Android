@@ -40,6 +40,7 @@ static Scripting::Place unpausePlace        ("oCGame::Unpause",        "");
 static Scripting::Place closeLoadscreenPlace("oCGame::CloseLoadscreen","");
 #include "scripting/gameapi.h"
 #include "scripting/modhost.h"
+#include "scripting/scriptwatch.h"
 
 using namespace Tempest;
 using namespace FileUtil;
@@ -1265,7 +1266,15 @@ bool Gothic::playvideoex(std::string_view name, bool, bool) {
   return true;
   }
 
+/// scripts.watch of the mods, as for the functions of GameScript::bindExternal
+static void watchMessage(const char* name, std::atomic<uint32_t>& watched, std::string_view msg) {
+  if(watched.load(std::memory_order_relaxed)!=0)
+    Scripting::watchResult(name,{Scripting::toScriptValue(msg)},std::monostate());
+  }
+
 bool Gothic::printscreen(std::string_view msg, int posx, int posy, std::string_view font, int timesec) {
+  static auto& watched = Scripting::watchFlag("printscreen");
+  watchMessage("printscreen",watched,msg);
   onPrintScreen(msg,posx,posy,timesec,Resources::font(font, Resources::FontType::Normal, 1));
   return false;
   }
@@ -1276,6 +1285,8 @@ bool Gothic::printdialog(int, std::string_view msg, int posx, int posy, std::str
   }
 
 void Gothic::print(std::string_view msg) {
+  static auto& watched = Scripting::watchFlag("print");
+  watchMessage("print",watched,msg);
   onPrint(msg);
   }
 

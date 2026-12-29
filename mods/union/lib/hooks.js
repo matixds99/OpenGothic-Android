@@ -57,7 +57,7 @@ const { wayOf, isDeep } = require("./falls.js");
 /// `first`: the place where the hooks run before the ones of the place itself; the game does its work there as before (lib/hitframe.js)
 /// a thing that is used and not worn: no weapon, armor, rune or magic thing, no shield, belt, amulet or ring
 const isUsed = i => i !== null && typeof i === "object" && typeof i.category === "number" && ((i.category >>> 0) & 0x80000216) === 0 && ((i.flags >>> 0) & 0x01440800) === 0;
-const HELD_MS = 500;
+const HELD_MS = 500, USES = "oCItem::GetStateEffectFunc";
 const CALLS = [
     { name: "oCNpc::GetAttitude", external: "Npc_GetAttitude", self: 0, args: ["npc:1"], result: "int" },
     { name: "oCNpc::GetPermAttitude", external: "Npc_GetPermAttitude", self: 0, args: ["npc:1"], result: "int" },
@@ -982,6 +982,8 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
             if (s.result === "npc") painted.push(...objects.listAround(selfPtr, SENSES, true, LOOKS_AT));
             const made = thisOf(s, self, selfPtr, args, ptrOf, backs), thisPtr = s.life === true ? life.self(s.name, self, made, args) : made;
             if (thisPtr === 0) return undefined;
+            // the hook reads the function in the item itself. The scripts do not tell it with the other fields: without it no letter opened, no potion worked
+            if (s.name === USES) objects.usesFunction(thisPtr, args[1], original(args));
             const kinds = s.args.map(a => a.split(":"));
             const values = [...s.args.map(a => argument(a, s.address, self, selfPtr, args, ptrOf, backs)), ...(s.life === true ? life.values(s.name) : [])];
             const all = [thisPtr, ...values];

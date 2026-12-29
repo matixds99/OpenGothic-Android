@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.128** (29.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.129** (29.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,7 +514,8 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
-| 29.12.2026 | 0.9.128 (zip) | ustawienie pasków: osobne przyciski na położenie i rozmiar paska i podpisu, COFNIJ, nazwy na paskach także przy zUtilities | testy; na telefonie jeszcze nie |
+| 29.12.2026 | 0.9.129 (zip, pasek: nowy APK) | dokumenty, mapy, mikstury: numer funkcji w obiekcie przedmiotu dla haka `oCItem::GetStateEffectFunc`; brzeg ramki paska wczytywania z JS (`game:loading`: `barLeft`, `barTop`); „+2 Siła” (`lib/gains.js`) | testy i prawdziwy DLL; na telefonie jeszcze nie |
+| 29.12.2026 | 0.9.128 (zip) | ustawienie pasków: osobne przyciski na położenie i rozmiar paska i podpisu, COFNIJ, nazwy na paskach także przy zUtilities | działa na telefonie |
 | 29.12.2026 | 0.9.127 (zip, APK wygodniejszy) | ustawienie pasków palcem w „Interfejs” New Balance i podpisy nad paskami jak na PC (`lib/barplace.js`), L-Shift + V jak we wtyczce; mały most `menu.close()` | działa na telefonie, przyciski poprawione w 0.9.128 |
 | 29.12.2026 | 0.9.126 (zip) | koło szybkiego wyboru na 9 rzeczy z ekwipunku (`lib/wheel.js`), przycisk KOŁO włączany w ustawieniach, zastępuje listę MIKSTURY; wygląd rzeczy i czar do ręki przez `UNION_ITEM_LOOK` i `UNION_READY_SPELL` w skryptach gry | testy; na telefonie jeszcze nie |
 | 29.12.2026 | 0.9.125 (zip) | Union włączony ponownie w trakcie gry: granica ludzkich gildii brana z wczytanych już skryptów (`enter` w `lib/humans.js`), bohater z gildii 19 nie jest potworem i ma ekwipunek; wraca też śledzenie `Npc_SetAttitude` | testy, w grze jeszcze nie |

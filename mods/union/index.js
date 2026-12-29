@@ -13,6 +13,7 @@ const { createWisp, FILE: WISP, SECTION: WISP_SECTION } = require("./lib/wisp.js
 const { createXpBar, FILE: XP_BAR } = require("./lib/xpbar.js");
 const { createStatusBars } = require("./lib/statusbars.js");
 const { createGameSettings } = require("./lib/gamesettings.js");
+const { createGains } = require("./lib/gains.js");
 const { createInventory, translate: translateInventory, FILE: INVENTORY } = require("./lib/inventory.js");
 const { createTools, translate, FILE: TOOLS, SECTION: TOOLS_SECTION } = require("./lib/tools.js");
 const { createSettings, rowsOf, valueOf } = require("./lib/addons/common.js");
@@ -655,6 +656,19 @@ if (typeof touch !== "undefined" && touch.buttons) events.on("touch:button", e =
     else if (a !== undefined) a.run.press(e.id.slice(at + 1));
 });
 
+/// "+2 Siła" after a potion or a book (lib/gains.js)
+const gains = typeof screen === "undefined" ? null : createGains({
+    hero, watch: watchScripts, say: t => screen.print(t), language: () => language,
+    more: () => { const bar = runtime === null ? null : statusBars.first(); return { stamina: bar === null ? null : bar.max, intellect: number("ATR_INTELLECT") }; }
+});
+if (gains !== null) {
+    events.on("player:use", gains.used);
+    events.on("world:change", gains.newGame);
+}
+/// The bar on the screen of the loading and of the saving: the frame of the original has an edge of 1200/8192 (oCViewGothicProgressBar). The game counts
+/// it in the pixels of its own picture, a mod with a larger one (New Balance) had the bar beside its frame
+if (GothicJS.game !== "G1") events.on("game:loading", e => { e.barLeft = e.barTop = 1200; });
+
 let shown = "[]", buttonsAt = 50;       // ms since the buttons were looked at
 /// The buttons on the screen of a phone, see lib/buttons.js
 function showButtons() {
@@ -1103,6 +1117,7 @@ events.on("tick", e => {
     if (!barPlaces.isOpen()) picture.push(...ofBars);
     picture.push(...bars.cross());
     if (wisp !== null) picture.push(...wisp.tick(e && e.dt || 0));
+    if (gains !== null) gains.tick(e && e.dt || 0);
     if (tools !== null) picture.push(...tools.tick(e && e.dt || 0));
     for (const { run } of addons) if (run.tick) picture.push(...run.tick(e && e.dt || 0));
     // the place of the bars is chosen: nothing else is on the screen, and nothing else takes the finger

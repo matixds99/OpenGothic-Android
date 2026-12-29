@@ -951,16 +951,16 @@ int main(int argc, char** argv) {
   evaluate("menu.close()");                                                 // the window closes the menu after the frame of the mods
   CHECK(ModHost::inst().menuCloseAsked);
   ModHost::inst().menuCloseAsked = false;
-  CHECK(evaluate("Object.keys(watched).join()")=="");                       // nothing is hooked: the game is not asked
+  CHECK(evaluate("Object.keys(watched).filter(n => !/print/i.test(n)).join()")=="");                       // nothing is hooked: the game is not asked
   restart({{"ATTITUDE.DLL",fakeDll(Attitude)}});
   CHECK(logged("ATTITUDE.DLL: works") && logged("the hook of oCNpc::GetAttitude runs when the game calls Npc_GetAttitude"));
-  CHECK(evaluate("Object.keys(watched).join()")=="Npc_GetAttitude");
+  CHECK(evaluate("Object.keys(watched).filter(n => !/print/i.test(n)).join()")=="Npc_GetAttitude");
   // neutral (2) in the game: the hook makes it hostile; friendly (3) stays, though the answer of the module alone would be neutral
   CHECK(evaluate("watched.Npc_GetAttitude([testNpc(1,{}), testNpc(2,{})], 2)")=="0");
   CHECK(evaluate("String(watched.Npc_GetAttitude([testNpc(1,{}), testNpc(2,{})], 3))")=="undefined");
   CHECK(evaluate("String(watched.Npc_GetAttitude([null, testNpc(2,{})], 2))")=="undefined");
   restart({});
-  CHECK(evaluate("Object.keys(watched).join()")=="");
+  CHECK(evaluate("Object.keys(watched).filter(n => !/print/i.test(n)).join()")=="");
   host.binder = plain;
   }
 
@@ -1047,6 +1047,7 @@ int main(int argc, char** argv) {
   CHECK(logged("LOADING.DLL: works"));
   {
   std::string picture = "LOADING_NEWWORLD.TGA";
+  double      barLeft = 0;
   host.filter("game:loading",[](JSContext* ctx) {
     JSValue o = JS_NewObject(ctx);
     JS_SetPropertyStr(ctx,o,"world",JS_NewString(ctx,"NEWWORLD.ZEN"));
@@ -1054,8 +1055,10 @@ int main(int argc, char** argv) {
     JS_SetPropertyStr(ctx,o,"picture",JS_NewString(ctx,"LOADING_NEWWORLD.TGA"));
     return o;
     },
-    [&](JSContext* ctx, JSValueConst o) { JSValue v = JS_GetPropertyStr(ctx,o,"picture"); const char* t = JS_ToCString(ctx,v); picture = t ? t : ""; JS_FreeCString(ctx,t); JS_FreeValue(ctx,v); });
+    [&](JSContext* ctx, JSValueConst o) { JSValue v = JS_GetPropertyStr(ctx,o,"picture"); const char* t = JS_ToCString(ctx,v); picture = t ? t : ""; JS_FreeCString(ctx,t); JS_FreeValue(ctx,v);
+      v = JS_GetPropertyStr(ctx,o,"barLeft"); JS_ToFloat64(ctx,&barLeft,v); JS_FreeValue(ctx,v); });
   CHECK(picture=="LOADING_HOOKED.TGA");
+  CHECK(barLeft==1200);                                                     // the edge of the frame of the bar, as in the original
   }
 
   // a hook at the begin of a function

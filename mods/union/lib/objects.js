@@ -1613,6 +1613,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         listAround: (self, far, deep = false, most = 64) => listAround(self, far, deep, most),
         /// the character of the number that the game gives (-2: the hero)
         byNumber: id => id === 0 ? undefined : id === HERO_ID ? game.player || undefined : [...around].find(c => c.id === id && c.valid !== false),
+        /// the function of the scripts for a state of an item, C_ITEM.on_state
+        usesFunction(item, state, index) { put(item, shadowOf(item), I.onState + (state & 3) * 4, index | 0); },
         numberOf: c => c === undefined || c === null ? 0 : c.isPlayer === true ? HERO_ID : c.id | 0, ctrlOf: ptr => u32(ptr + N.anictrl), humanOf: ptr => u32(ptr + N.human_ai), statesOf: ptr => N.state === undefined ? 0 : ptr + N.state, frameOf, paint, fight: (ptr, c) => fightOf(ptr, c, 100), chanceOf: (ptr, talent) => (chances.get(ptr) || [])[talent], npcObject, itemObject, weaponOf, munitionOf, reachOf, hit: b => { const before = blow; blow = b; return before; }, tell: (name, ...args) => script(name, ...args),
         /// An attribute that a plugin has written into the character itself: the game gets it at the end of the hook, and until then the plugin has
         /// to read its own number (New Balance counts the damage of a hit from the health after it). undefined: it has changed nothing

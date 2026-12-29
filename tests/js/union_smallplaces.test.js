@@ -15,7 +15,7 @@ function game(gothic, work) {
     const union = { version: 6, isPatched: a => at.has(a), alloc: n => { const a = next; next += (n + 15) & ~15; return a; }, free() { }, u32, u16: () => 0, i32: a => u32(a) | 0, str: () => "", ints: () => [],
         define: (a, how, fn) => answers.set(a, fn),
         call(a, ptr, ...args) { ++calls; return work({ name: at.get(a), ptr, args, S, u32, focus, original: () => answers.get(a)(ptr, ...args) }) | 0; } };
-    const objects = { npcObject, paint: npcObject, repaint() { }, collectOf() { }, inFrame: () => [], character: p => people.get(p), hasHero: () => true, player: () => null, itemObject: () => 0x4000,
+    const objects = { npcObject, paint: npcObject, repaint() { }, collectOf() { }, inFrame: () => [], character: p => people.get(p), hasHero: () => true, player: () => null, itemObject: () => 0x4000, usesFunction: (item, state, index) => u32(item + 0x1F0 + state * 4, index),
         animated: (list, fn) => { assert.ok(list.every(p => people.has(p)), "only characters have animations"); return fn(); }, ctrlOf: p => p + 8,
         inFocus: (c, fn) => { const before = focus; focus = c; try { return fn(); } finally { focus = before; } } };
     const hooks = createHooks({ union, gothic, objects, views: { hasWindow: () => false }, makeText() { }, setText() { }, textOf: () => "", answers: new Map(), watch: () => true,
@@ -63,5 +63,9 @@ for (const gothic of ["G2", "G1"]) {
         other = 55;
         assert.equal(g.places.get(STATE)(g.hero, [book, 0], () => 77), 55);
         assert.deepEqual(seen, [[0x4000, 0], [0x4000, 0]]);
+        // New Balance reads the function in the item, -1 without one: no letter opened
+        const own = game(gothic, ({ ptr, args, u32 }) => u32(ptr + 0x1F0 + args[0] * 4) || -1);
+        assert.equal(own.places.get(STATE)(own.hero, [book, 0], () => 77), 77);
+        assert.equal(own.places.get(STATE)(own.hero, [book, 0], () => 0), -1, "a thing without a function");
     });
 }
