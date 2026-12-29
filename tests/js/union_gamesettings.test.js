@@ -4,11 +4,11 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { createGameSettings } = require("../../mods/union/lib/gamesettings.js");
 
-function make(scripts, kept = {}, own) {
+function make(scripts, kept = {}, own, switches) {
     const values = new Map(), state = { kept, restarted: 0, values };
     state.page = createGameSettings({
         plugin: "UNION_ABI.DLL", text: name => scripts[name] || null, value: (s, k) => values.has(`${s}.${k}`) ? values.get(`${s}.${k}`) : null,
-        set: (s, k, v) => values.set(`${s}.${k}`, v), restart: () => ++state.restarted, own, keep: { get: () => state.kept, set: t => { state.kept = t; } }
+        set: (s, k, v) => values.set(`${s}.${k}`, v), restart: () => ++state.restarted, own, switches, keep: { get: () => state.kept, set: t => { state.kept = t; } }
     });
     return state;
 }
@@ -73,4 +73,20 @@ test("game settings: a page of the mod stands among the categories", () => {
     assert.deepEqual(got, [["columns", 1]]);
     s.page.change("back");
     assert.deepEqual(s.page.view("pl").rows.map(r => r.id), ["open 0", "open 1", "open size", "open 4"], "used at once, nothing to restart");
+});
+
+test("game settings: a switch of the mod is the first row of its category and is used at once", () => {
+    let on = true;
+    const s = make({}, {}, undefined, [{ in: "2", id: "combo button", label: l => [l === "pl" ? "Przycisk" : "Button", "hint"], value: () => on, set: v => { on = v; } }]);
+    s.page.change("open 1");
+    assert.ok(!s.page.view("pl").rows.some(r => r.id === "own combo button"));
+    s.page.change("back"); s.page.change("open 2");
+    const rows = s.page.view("pl").rows;
+    assert.deepEqual([rows[0].id, rows[0].type, rows[0].label, rows[0].value, rows[0].items.length], ["own combo button", "switch", "Przycisk", true, 2]);
+    assert.ok(rows.length > 5, "the ones of the plugin are under it");
+    s.page.change("own combo button", false);
+    assert.equal(on, false);
+    assert.deepEqual([s.page.view("en").rows[0].id, s.page.view("en").rows[0].value, s.page.view("en").rows[0].label], ["own combo button", false, "Button"], "no restart is asked for");
+    s.page.change("own something", true);
+    assert.equal(s.values.size, 0);
 });

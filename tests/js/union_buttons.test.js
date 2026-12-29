@@ -200,7 +200,7 @@ test("the attack in the scripts: a human and a monster, the target is OTHER for 
     assert.deepEqual([got[1].slice(1), got[3][2], got[7][2]], [[a, b], sc.find("ZS_ATTACK").index, sc.find("ZS_MM_ATTACK").index]);
 });
 
-test("the combo: one press holds the step to the left for 200 ms, presses the blow and lets both go; a press while it runs is one more", () => {
+test("the combo: one press is a short step to the left (25 ms) and the blow after 150 ms for 75 ms; a press while it runs is one more", () => {
     assert.deepEqual((g => { g.hero.weaponState = 2; return g.ids(); })(game()), ["sprint"], "an older app cannot hold a control");
     const start = () => {
         const g = game(), held = new Set(), did = []; let at = 0;
@@ -209,12 +209,13 @@ test("the combo: one press holds the step to the left for 200 ms, presses the bl
         g.hero.weaponState = 2; g.run(400);
         return g;
     };
-    const ONE = "+stepLeft +action -stepLeft -action", of = x => x.h.buttons().find(b => b.id === "combo");
+    const ONE = "+stepLeft -stepLeft +action -action", of = x => x.h.buttons().find(b => b.id === "combo");
     const g = start();
     assert.deepEqual([of(g).slot, of(g).on, g.held.size], [3, false, 0]);
     g.h.press("combo"); g.run(20); assert.ok(of(g).on); g.run(4000);
     assert.equal(g.what(), ONE, "once, and nothing after it");
-    assert.deepEqual(g.did.map(d => d[0] - g.did[0][0]), [0, 200, 300, 300]);
+    assert.deepEqual(g.did.map(d => d[0] - g.did[0][0]), [0, 40, 180, 260], "to the next frame, two of them at least");
+    assert.deepEqual((x => { x.h.press("combo"); x.run(600, 25); return x.did.map(d => d[0] - x.did[0][0]); })(start()), [0, 50, 175, 250], "the times that the player has found");
     assert.equal(of(g).on, false);
     g.h.press("combo"); g.run(2000); assert.equal(g.what(), ONE + " " + ONE);
     // three presses while it runs: one more; what the hero plays is only for the log
@@ -225,7 +226,7 @@ test("the combo: one press holds the step to the left for 200 ms, presses the bl
     const slow = start(); slow.h.press("combo"); slow.run(6000, 700); assert.equal(slow.what(), ONE);
     // the weapon is put away, the hero dies, a window or a menu, another world, the button is turned off
     for (const stop of [x => { x.hero.weaponState = 0; }, x => { x.hero.dead = true; }, x => x.run(20, 20, false), x => x.h.newGame(), x => x.off.add("combo")]) {
-        const x = start(); x.h.press("combo"); x.run(60); assert.equal(x.held.size, 1);
+        const x = start(); x.h.press("combo"); x.run(20); assert.equal(x.held.size, 1);
         stop(x); x.run(400); assert.equal(x.held.size, 0); x.hero.weaponState = 2; x.hero.dead = false; x.off.clear(); x.run(2000); assert.equal(x.held.size, 0, "it does not begin again by itself");
     }
 });

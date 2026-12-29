@@ -5,6 +5,13 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.122: gotowy przycisk COMBO i jego włącznik
+
+**Wystarczy zip.** Sprawdzone testami, czasy wybrane przez gracza na telefonie.
+
+- **COMBO:** strzałka w lewo przez 25 ms, cios po 150 ms od kliknięcia przez 75 ms. Czasy są stałe, strona do ich ustawiania z 0.9.120 zniknęła.
+- **New Balance, Ustawienia gry → Rozgrywka:** na górze jest włącznik przycisku COMBO, działa od razu.
+
 ### 0.9.121: Union znów działa w New Balance
 
 **Wystarczy zip.** Błąd odtworzony i sprawdzony poza grą na prawdziwej `UNION_ABI.DLL`, na telefonie jeszcze nie.

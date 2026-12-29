@@ -46,7 +46,6 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/scripthooks.js` | the hooks that the scripts of a modification with LeGo have in the engine (The Chronicles of Myrtana): which place of the game calls them |
 | `mods/union/lib/places.js` | one function for a place of the game (`places.wrap`): the hooks of the plugins and what the mod itself does there |
 | `mods/union/lib/hotkeys.js` | buttons on the screen that press the keys of the plugins: the sprint, the summoned creatures, the arrows; the combo |
-| `mods/union/lib/combosettings.js` | the times of the button of the combo and their page in the settings of New Balance, until the player has found the best ones |
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
 | `mods/union/lib/focusinfo.js` | what `oCGame::UpdatePlayerStatus` of the original shows (OpenGothic has no such function): the color and the signs of the name in the focus, the health over it and as a number, the bar of the stagger, the frame of the bar of a rare enemy (AIVAR 94), the bars of the hero, and with which weapons the game does not turn him to the enemy. Only for settings that a plugin has asked for (`options.current`) |
@@ -201,8 +200,8 @@ open a window of New Balance. A button of the module can still press them (`comb
 `lib/hotkeys.js` puts up to five buttons on the screen (`touch.buttons`, `touch.places` for all mods; a button whose place is taken goes to a free one of the first four):
 
 The button of the combo is there while a melee weapon (or the fists) is in the hands and the app has `input.hold`: one tap holds the step to the left
-for 300 ms, and after 200 ms the action for 100 ms. The page `Przycisk COMBO` in the settings of New Balance (`lib/combosettings.js`) changes these times:
-`iComboLeft`, `iComboBlowAfter`, `iComboBlow`, `iComboPause` in `[Union]`, in ms from the tap. Everything lasts two frames of the game at least.
+for 25 ms, and 150 ms after the tap the action for 75 ms (the times that the player has found in New Balance). Everything lasts two frames of the game at
+least. Its switch is in the settings of New Balance too, in the category of the gameplay.
 A tap while it runs is one more after it. The weapon put away, a window, a menu or the death of the hero ends it.
 
 | Button | There when | What it does |
