@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.124: kolba, szczypce i strzała nie zostają w dłoni
+
+**Wystarczy zip.** Sprawdzone testami, na telefonie jeszcze nie.
+
+- **Stół alchemiczny i runiczny:** po skończonej pracy kolba i szczypce znikają z dłoni. Wtyczka podmienia funkcję, która je niszczy (`oCNpc::EV_DestroyInteractItem`), ale szukała ich w miejscu, które u nas jest puste, i nic nie robiła. Teraz gra robi to po niej sama. To samo dotyczy jedzenia, picia i innych przedmiotów używanych w animacjach.
+- **Łuk:** strzała nie zostaje w prawej dłoni. Wersje 0.9.86–0.9.88 wkładały ją tam na stałe i zapisywały w stanie gry. Po wczytaniu takiego zapisu strzała znika sama, a wtyczka nie doda następnej ani do dłoni, ani do plecaka.
+- Nadmiarowe kolby i szczypce, które przez ten błąd mogły uzbierać się w ekwipunku, zostają. Można je sprzedać.
+
 ### 0.9.123: muzyka MP3 z New Balance
 
 **Potrzebny nowy APK i zip razem.** Sprawdzone testami, na telefonie jeszcze nie. Ze starszym APK zip działa jak dotąd, bez tej muzyki.

@@ -45,6 +45,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     let posts = null;                                        // {ptr, list}: what a hook posts for the character of its place
     let aniName = () => "";                                  // the name of an animation by its number
     let blowOf = () => -1;                                   // the number of the animation of a blow
+    let held = null;                                         // a hook of a thing in the hands runs: what it has done to the bags and the hands (holding())
+    let gift = null;                                         // the last item that a plugin has put into a bag: {self, item, n}
     let inMessage = false;                                   // a hook of a message of the AI runs (message(), lib/hooks.js)
     let animated = (ptrs, fn) => fn(), playing = () => [], listAround = () => [];
     let posted = 0;                                          // the animations that the plugins have asked for with a message
@@ -97,7 +99,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     // --- the things
     // the animations of a character that stands, with any weapon and way of walking
     const STANDING = /^S_(FIST|1H|2H|BOW|CBOW|MAG)?(RUN|WALK|SNEAK)$/i;
-    const TALENT_MAGE = 7, ITM_CAT_ARMOR = 1 << 4, WEAR_TORSO = 1, ITEM_ACTIVE = 1 << 30, ITEM_BOW = 1 << 19, ITEM_CROSSBOW = 1 << 20;
+    const TALENT_MAGE = 7, ITM_CAT_MUN = 1 << 3, ITM_CAT_ARMOR = 1 << 4, WEAR_TORSO = 1, ITEM_ACTIVE = 1 << 30, ITEM_BOW = 1 << 19, ITEM_CROSSBOW = 1 << 20;
     const bags = new Map();                                  // "owner instance" -> {ptr, item, owner}
     const items = new Map();                                 // address -> {instance, owner, count}
     const usesMob = c => { const s = c && c.compatibilityState; return s !== undefined && s !== null && typeof s.mob === "string" && s.mob !== ""; };
@@ -141,6 +143,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     const freeItems = new Set();                             // the ones that the plugins have let go (zCObject::Release): the next ones
     // A window that shows many new items at once must not take the whole time of a frame (its part would be turned off): the items that
     // are too many get their fields in the next frames
+    const HAND_SLOTS = new Set(["ZS_RIGHTHAND", "ZS_LEFTHAND"]);
     const ITEM_MS = 150, LATER_MS = 30;
     let itemMs = 0;
     const lateItems = new Map();                             // address -> index
@@ -1146,6 +1149,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             const c = character(self);
             if (c === undefined || i === undefined || !c.removeItem) return 0;
             c.removeItem(i.instance, Math.max(1, n | 0));
+            if (held !== null) held.moved.push([c, i.instance, -Math.min(i.count, Math.max(1, n | 0))]);
             ++acts;
             bagAt = -1;
             return i.ptr;
@@ -1159,9 +1163,13 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             if (!c || !c.addItem || instance === "") return;
             c.addItem(instance, Math.max(1, n | 0));
             bagAt = -1; ++acts;
-            if (c.isPlayer === true && gifts < 40) { ++gifts; log(`[bag] a plugin gives the hero ${instance} x${Math.max(1, n | 0)}`); }
+            if (held !== null) held.moved.push([c, instance, Math.max(1, n | 0)]);
+            else if (c.isPlayer === true && gifts < 40) { ++gifts; log(`[bag] a plugin gives the hero ${instance} x${Math.max(1, n | 0)}`); }
         };
-        answer("oCNpc::PutInInv", "oCItem *", (self, item) => { if (items.has(item)) add(self, items.get(item).instance, u32(item + I.amount)); return item; });
+        answer("oCNpc::PutInInv", "oCItem *", (self, item) => {
+            if (items.has(item)) { const n = u32(item + I.amount); add(self, items.get(item).instance, n); gift = { self, item, n }; }
+            return item;
+        });
         answer("oCNpc::PutInInv", "zSTRING", (self, name, n) => { const t = textOf(name); add(self, t, n); return enough(find(self, i => sameName(i, t)), 1); });
         // the list of the things of a character: only the ones of the hero and of the one in the focus are known
         answer("oCItemContainer::GetContents", "", self => { bagOf(self - N.inventory2); return self + V.inventory; });
@@ -1204,8 +1212,23 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             const c = character(self);
             if (isHero(self) && settingsOf.worn) settingsOf.worn.decor(slot, instance); else if (c && typeof c.setDecor === "function") c.setDecor(slot.toUpperCase(), instance);
         };
-        answer("oCNpc::PutInSlot", "zSTRING", (self, slot, vob) => { if (items.has(vob)) decor(self, textOf(slot), items.get(vob).instance); return 0; });
-        answer("oCNpc::RemoveFromSlot", "zSTRING", (self, slot) => { decor(self, textOf(slot), ""); return 0; });
+        // The game has its own arrow in the hand of an archer and takes it away with the bow. The one of a plugin stayed there for good (New
+        // Balance: its slots of the model are empty here, so it never found the arrow to take it back), and it was one more in the bag
+        const isMunition = item => {
+            const data = u32(item + I.mainflag) !== 0 ? null : dataOf(u32(item + I.instanz), ITEM_MS), field = data ? data.fields.find(f => f.field === "MAINFLAG") : undefined;
+            return ((field === undefined ? u32(item + I.mainflag) : field.number) & ITM_CAT_MUN) !== 0;
+        };
+        const inSlot = (self, slot, instance) => { if (held !== null && HAND_SLOTS.has(slot)) held.placed.push(() => decor(self, slot, instance)); else decor(self, slot, instance); };
+        answer("oCNpc::PutInSlot", "zSTRING", (self, slot, vob) => {
+            const at = textOf(slot).toUpperCase(), last = gift;
+            gift = null;
+            if (!items.has(vob)) return 0;
+            const instance = items.get(vob).instance;
+            if (!HAND_SLOTS.has(at) || !isMunition(vob)) { inSlot(self, at, instance); return 0; }
+            if (last !== null && last.self === self && last.item === vob) take(self, find(self, i => sameName(i, instance)), last.n);
+            return 0;
+        });
+        answer("oCNpc::RemoveFromSlot", "zSTRING", (self, slot) => { inSlot(self, textOf(slot).toUpperCase(), ""); return 0; });
         // the worn things of the hero and of the one in the focus (the window of New Balance draws the weapons of the hero). They ran
         // in the program of the game on the objects of the plugins: what they gave was no item
         const ITM_CAT_NF = 1 << 1, ITM_CAT_FF = 1 << 2;
@@ -1546,6 +1569,19 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         /// oCNpc::fallDownHeight and fallDownDamage: the height (cm) that a character falls without harm, and the damage of a metre more
         fallsFrom(ptr, height, damage) { if (N.fallDownHeight === undefined) return; const s = shadowOf(ptr); putFloat(ptr, s, N.fallDownHeight, height); put(ptr, s, N.fallDownDamage, damage); },
         posting: (ptr, list, fn) => { const outer = posts; posts = { ptr, list }; try { return fn(); } finally { posts = outer; } },
+        /// A hook of the thing in the hands of a character (oCNpc::EV_InsertInteractItem...). The game has that thing, the field of the engine is
+        /// empty. `ran()`: the hook has called the original. If not, the game does the work after it: the bags are as they were before
+        holding(ptr, fn, ran) {
+            const outer = held, mine = held = { moved: [], placed: [] };
+            u32(ptr + N.interactItem, 0);
+            try { return fn(); } finally {
+                held = outer;
+                u32(ptr + N.interactItem, 0);
+                if (ran()) for (const place of mine.placed) place();
+                else for (const [c, instance, n] of mine.moved.reverse()) if (n > 0) c.removeItem(instance, n); else c.addItem(instance, -n);
+                bagAt = -1;
+            }
+        },
          inMessage: fn => { const outer = inMessage; inMessage = true; try { return fn(); } finally { inMessage = outer; } }, trafo: N.trafoObjToWorld,
         /// the item as it was made, for another thing of the same kind: the fields that the class of a plugin adds after the ones of the
         /// engine (New Balance: this arrow has exploded already)

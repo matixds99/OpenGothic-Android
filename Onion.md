@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.123** (29.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.124** (29.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,6 +514,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 29.12.2026 | 0.9.124 (zip) | przedmioty w dłoniach: haki `EV_Insert/Exchange/DestroyInteractItem`, które robią wszystko same, nie wstrzymują już gry (`hands` w `lib/hooks.js`, `holding` w `lib/objects.js`), strzała od wtyczki nie zostaje na modelu i znika ze starych zapisów (`lib/worn.js`) | testy; na telefonie jeszcze nie |
 | 29.12.2026 | 0.9.123 (APK + zip) | muzyka MP3 stref New Balance: `lib/addons/bassmusic.js` czyta `BASSMUSICCONTROLLER*.D` i wybiera utwory, C++ tylko je gra (`music`, `common/sound/mp3music.cpp`, `dr_mp3`), miejsce `zCMusicSystem::PlayThemeByScript` | testy, czeka na telefon |
 | 29.12.2026 | 0.9.122 (zip) | COMBO z czasami gracza na stałe (strzałka 25 ms, cios po 150 ms przez 75 ms), strona z czasami usunięta; włącznik przycisku w kategorii Rozgrywka (`switches` w `lib/gamesettings.js`) | czasy sprawdzone przez gracza, włącznik czeka |
 | 29.12.2026 | 0.9.121 (zip) | New Balance: wtyczki stawały w każdej klatce, bo `lib/surehits.js` nie miał `tick` (od 0.9.116); błąd jednej części nie zatrzymuje reszty. Przed wysłaniem zmian w `index.js` uruchamiać też `union_run` z `UNION_ABI.DLL` | działa: Union w New Balance ruszył |

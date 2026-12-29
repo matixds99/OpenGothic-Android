@@ -10,6 +10,7 @@ const FLAG = { RING: 1 << 11, SHIELD: 1 << 18, AMULET: 1 << 22, BELT: 1 << 24, T
 const PLACED = FLAG.RING | FLAG.SHIELD | FLAG.AMULET | FLAG.BELT;
 const WEAR_HEAD = 2, HEAD = ["ZS_HELMET", "BIP01 HEAD"];
 const ASK = "UNION_ITEM_FUNCTION", ON = 0, OFF = 1, USE = 2;
+const HANDS = ["ZS_RIGHTHAND", "ZS_LEFTHAND"];             // what a plugin puts there is not for the next game: an arrow of 0.9.86 to 0.9.88 stayed in it
 const SAVED = "worn", EVERY = 500, ATTRIBUTES = 6;
 const EQUIPPED = "INV_SLOT_EQUIPPED.TGA";
 
@@ -28,6 +29,7 @@ function createWorn({ hero, call, scripts, itemData, savegame, pictures = () => 
         if (state !== null) return state;
         const s = savegame.get(SAVED, null) || {};
         state = { places: { ...s.places }, marks: [...(s.marks || [])], decor: { ...s.decor } };
+        for (const slot of HANDS) delete state.decor[slot];
         // a savegame of the original: its hero has the attributes with the helmet already
         if (imported !== "" && state.places.helmet === undefined) { state.places.helmet = imported; imported = ""; onHead(state.places.helmet); }
         imported = "";

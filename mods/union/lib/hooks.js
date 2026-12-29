@@ -29,6 +29,8 @@ const { wayOf, isDeep } = require("./falls.js");
 /// `often`: the game comes there in every frame while it lasts (a message of the AI runs until it is done). The questions, the functions
 /// of the scripts and these places get BUDGET ms of a frame: after it the game does them itself in that frame, so the hooks do not make
 /// the game slow. The game does such a place also when a hook has done it itself (its animations of the old engine are not here), and the same character comes to them again after OFTEN_MS. Every 5 s the log tells how long the hooks have taken, when it was much
+/// `hands`: the thing in the hands of a character. It is the one of the game: a hook that does the work itself has nothing in the slots of the
+/// old model, so the game does it after it, and what the hook has done to the bag for it is taken back (objects.holding).
 /// `this`: the object of the function when it is not the character: an object of the engine ("game", "gameManager", "savegameManager",
 /// "infoManager", "dialogChoice", "documentManager"), or one that is made of the arguments of the game for the call ("spell": the
 /// oCSpell of the caster, "trigger": an oCTriggerChangeLevel). More kinds of `args`: "self" the character, "float:N" a number with a
@@ -184,9 +186,9 @@ const CALLS = [
     { name: "oCMobContainer::Open", place: "oCMobContainer::Open", this: "mob", args: ["self"], result: "void", must: true },
     // 0.9.41: the items in the hands in the animations (the flask at the table of alchemy, the food), the armor of AI_EquipArmor, a
     // character taken off a mob at once, a character that goes away from the world
-    { name: "oCNpc::EV_InsertInteractItem", place: "oCNpc::EV_InsertInteractItem", args: ["msg:oCMsgManipulate"], result: "int" },
-    { name: "oCNpc::EV_ExchangeInteractItem", place: "oCNpc::EV_ExchangeInteractItem", args: ["msg:oCMsgManipulate"], result: "int" },
-    { name: "oCNpc::EV_DestroyInteractItem", place: "oCNpc::EV_DestroyInteractItem", args: ["msg:oCMsgManipulate"], result: "int" },
+    { name: "oCNpc::EV_InsertInteractItem", place: "oCNpc::EV_InsertInteractItem", args: ["msg:oCMsgManipulate"], result: "int", hands: true },
+    { name: "oCNpc::EV_ExchangeInteractItem", place: "oCNpc::EV_ExchangeInteractItem", args: ["msg:oCMsgManipulate"], result: "int", hands: true },
+    { name: "oCNpc::EV_DestroyInteractItem", place: "oCNpc::EV_DestroyInteractItem", args: ["msg:oCMsgManipulate"], result: "int", hands: true },
     { name: "oCNpc::EV_EquipItem", place: "oCNpc::EV_EquipItem", args: ["msg:oCMsgManipulate"], result: "int" },
     { name: "oCMobInter::InterruptInteraction", place: "oCMobInter::InterruptInteraction", this: "mob", args: ["self"], result: "void", must: true },
     // the work of a character in every frame of the original (the poisons, the bleeding, the frost, the regeneration of New Balance): the
@@ -1032,7 +1034,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
             let r;
             try {
                 const own = () => { if (!call.ran) { call.ran = true; call.result = run(all) >>> 0; } return call.result; };
-                r = s.life === true ? life.around(s.name, self, selfPtr, args, own, () => callOf(s, thisPtr, values), thisPtr) : s.moves === true ? objects.posting(selfPtr, posted, () => callOf(s, thisPtr, values)) : s.this === "anictrl" ? objects.animated([selfPtr, ...values.filter((v, i) => kinds[i][0] === "npc")], () => callOf(s, thisPtr, values)) : s.often === true && objects.inMessage ? objects.inMessage(() => callOf(s, thisPtr, values)) : callOf(s, thisPtr, values);
+                r = s.life === true ? life.around(s.name, self, selfPtr, args, own, () => callOf(s, thisPtr, values), thisPtr) : s.moves === true ? objects.posting(selfPtr, posted, () => callOf(s, thisPtr, values)) : s.hands === true && objects.holding ? objects.holding(thisPtr, () => callOf(s, thisPtr, values), () => call.ran) : s.this === "anictrl" ? objects.animated([selfPtr, ...values.filter((v, i) => kinds[i][0] === "npc")], () => callOf(s, thisPtr, values)) : s.often === true && objects.inMessage ? objects.inMessage(() => callOf(s, thisPtr, values)) : callOf(s, thisPtr, values);
             } finally {
                 hit = outerHit;
                 pending = before;
@@ -1081,7 +1083,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
             // a message of the AI that the hook has done itself: its own animations of the model of the old engine are not here, the
             // game plays its own, and its result tells whether the message is over
             if (newBlow && !call.ran && objects.begun && objects.begun() === began) return REFUSED;
-            if (s.often && !call.ran) { call.ran = true; call.result = run(all) >>> 0; return call.result | 0; }
+            if ((s.often || s.hands) && !call.ran) { call.ran = true; call.result = run(all) >>> 0; return call.result | 0; }
             if (s.moves === true) {
                 const steps = call.ran ? 0 : stepsOf(self, posted);
                 if (lastMoves.size > 500) lastMoves.clear();
