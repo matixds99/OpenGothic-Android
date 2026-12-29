@@ -57,6 +57,7 @@ const { createHotkeys } = require("./lib/hotkeys.js");
 const { createLocks, lockScript } = require("./lib/locks.js");
 const { createRhythm, SHORTEST } = require("./lib/rhythm.js");
 const { createInventorySize } = require("./lib/inventorysize.js");
+const { createComboSettings } = require("./lib/combosettings.js");
 const { createStatWindow } = require("./lib/statwindow.js");
 const { placeButtons } = require("./lib/buttons.js");
 const { combinationOf } = require("./lib/keynames.js");
@@ -572,6 +573,8 @@ if (scriptWorld.able) events.on("hud:bars", scriptWorld.bars);
 // who can be in the focus and whom a companion of the hero attacks, see lib/companions.js
 const companions = createCompanions({ scripts: typeof scripts === "undefined" ? null : scripts, npcs: typeof npcs === "undefined" ? null : npcs, at: atPlace, number, lego: () => lego.has(), log: t => console.log(t) });
 const scriptJournal = createScriptJournal({ scripts: typeof scripts === "undefined" ? null : scripts, rules: typeof rules === "undefined" ? null : rules, number: name => number(name) || 0, log: t => console.log(t) });
+/// the times of the button COMBO, the player looks for the best ones (lib/combosettings.js)
+const comboSettings = createComboSettings({ value: settingOf, set: values => { for (const [key, v] of Object.entries(values)) setSetting(`UNION.${key}`, v); } });
 const hotkeys = typeof touch === "undefined" || !touch.buttons ? null : createHotkeys({
     setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key),
     press: keys => runtime.pointer.press(keys, key => runtime.hooks.key(key)), wasAsked: key => runtime.pointer.wasAsked(key),
@@ -586,7 +589,7 @@ const hotkeys = typeof touch === "undefined" || !touch.buttons ? null : createHo
         if (other) s.instance("OTHER", other);
     },
     hold: typeof input !== "undefined" && typeof input.hold === "function" ? (control, on) => input.hold(control, on) : null,
-    screen: typeof screen === "undefined" ? null : screen, language: () => language, say: t => screen.print(t), phone: GothicJS.platform === "android", wanted: hotkeyWanted, log: t => console.log(t)
+    screen: typeof screen === "undefined" ? null : screen, language: () => language, say: t => screen.print(t), phone: GothicJS.platform === "android", wanted: hotkeyWanted, combo: comboSettings.times, log: t => console.log(t)
 });
 /// the locks that the hero opens with his strength, a rune or many lockpicks: the action at a chest presses the key of the plugin (lib/locks.js)
 const locks = typeof focus === "undefined" || typeof scripts === "undefined" ? null : createLocks({
@@ -1191,7 +1194,8 @@ if (typeof menu !== "undefined") {
     });
     const sized = bagSize !== null && bagSize.apply();
     // the window of the statistics (lib/statwindow.js) belongs to the plugin with these settings
-    const ownPages = [{ id: "stats", after: "0", ...statWindow }, ...(sized ? [{ id: "size", after: "1", ...bagSize }] : [])];
+    const ownPages = [{ id: "stats", after: "0", ...statWindow }, ...(sized ? [{ id: "size", after: "1", ...bagSize }] : []),
+        ...(hotkeys !== null && typeof input !== "undefined" && typeof input.hold === "function" ? [{ id: "combo", after: "2", ...comboSettings }] : [])];
 
     // the settings that a plugin draws itself over an empty page of the options (New Balance: "Ustawienia gry")
     const drawer = plugins.map(p => isOff(p.name) || p.state === "unneeded" ? null : createGameSettings({

@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.119** (28.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.120** (29.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,6 +514,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 29.12.2026 | 0.9.120 (zip) | strona „Przycisk COMBO” w Ustawieniach gry New Balance: czasy strzałki i ciosu w ms (`lib/combosettings.js`). Tymczasowa: po wyborze gracza czasy trafią do `NORMAL`, a strona do usunięcia | testy, czeka na telefon |
 | 28.12.2026 | 0.9.119 (zip) | Kroniki: broń wraca do ręki po rozmowie w pozycji walki (`lib/equipweapon.js`), towarzysz nie wchodzi w cel i sprawdza kolejnych wrogów (`lib/companions.js`), kompilator: zmienna postaci jako liczba | testy i próba zakładania broni na skryptach 2.0.1 poza grą, czeka na telefon |
 | 28.12.2026 | 0.9.118 (APK) | Kroniki: ostatnie haki i funkcje skryptów (`lib/scriptworld.js`): stoły do gier, spadające mosty i głazy, deszcz, śnieg, prędkość bram, pulpity z książkami, flet, napisy końcowe, pasek przeleczenia, kody MARVIN i nieśmiertelności | testy, składnia C++ i próba na skryptach 2.0.1 poza grą, czeka na telefon |
 | 28.12.2026 | 0.9.117 (APK) | Kroniki: bestiariusz i zlecenia w dzienniku (`lib/scriptjournal.js`), kusze na trzy bełty (`oCNpc::DoShootArrow`), łamanie wytrychów (`oCMobLockable::PickLock#dice`) | testy, składnia C++ i próba na skryptach 2.0.1 poza grą, czeka na telefon |

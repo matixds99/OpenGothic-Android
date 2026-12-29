@@ -4,6 +4,7 @@
 "use strict";
 
 const { combinationOf } = require("./keynames.js");
+const { NORMAL: COMBO } = require("./combosettings.js");
 
 const FONT = "FONT_OLD_20_WHITE.TGA", WHITE = 0xFFFFFFFF, GOLD = 0xFFFFD070, GREY = 0xFF909090;
 const EVERY = 300;                      // ms between two looks at the hero and the creatures around him
@@ -12,7 +13,6 @@ const AIV_SUMMONED = 91;                // aivar of a summoned creature: RX_SUMM
 const NOT_COMMANDED = /^(WISP_DETECTOR|NIXDOG|PET_JINA|HERO_TOTEM_VOB)/;    // they follow the hero, the commands are not for them
 const PATIENCE = 300;                   // ms that a plugin has for a command before the button does it itself
 const CALL_AGAIN = 30, CALL_SOONER = 15;        // s between two calls of the creatures, the second one with the talent of the necromancer
-const COMBO = { step: 200, press: 100 };         // ms: how long the step to the left is held before the blow, how long the button of the blow is down
 const NEAR = 600, PLACE = 180;          // cm: a creature that has come, how far from the hero it is put
 const LEAST = 520, TEXT_PART = 0.5;     // of 8192: the least height of a row for a finger, how much of it the letters take
 
@@ -58,8 +58,9 @@ const POTIONS = "B_HOTKEY_HEALTH_POTION_01", QUICK = [["health", "KEY_USE_FAST_H
 
 /// `setting(key)`: the text of a key that the player has set in [KEYS] of Gothic.ini, undefined without it. `press([keys])`: the plugins get them pressed, true:
 /// one of them has asked for it at once. `wasAsked(key)`: whether one has asked for it since then. `call(name, ...)`, `has(name)`: a function of the scripts; `variable(name)`: a number of them or null.
-/// `hold(control, on)`: holds a control of the game down (input.hold), null: an older app cannot. `attack(creature, target)`: the creature begins to fight. `wanted(name)`: the player has not turned the button off
-function createHotkeys({ setting, press, call, has, variable, hero, around, focus, attack, screen, language, say, wasAsked = () => true, hold = null, phone = false, wanted = () => true, log = () => { } }) {
+/// `hold(control, on)`: holds a control of the game down (input.hold), null: an older app cannot. `attack(creature, target)`: the creature begins to fight. `wanted(name)`: the player has not turned the button off,
+/// `combo()`: the times of the combo {left, after, blow, pause}, see lib/combosettings.js
+function createHotkeys({ setting, press, call, has, variable, hero, around, focus, attack, screen, language, say, wasAsked = () => true, hold = null, phone = false, wanted = () => true, combo: comboTimes = () => COMBO, log = () => { } }) {
     const t = key => (TEXTS[language()] || TEXTS.en)[key];
     let list = [], since = Infinity, panel = null, shape = null, told = 0, clock = 0, callAt = 0, later = [], combo = null;
 
@@ -81,8 +82,8 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
     }
     const kindsOf = kind => AMMO[kind].kinds.map(([item, constant]) => ({ item, type: variable(constant), count: hero().itemCount(item) })).filter(k => k.type !== null);
 
-    /// The combo, as the player does it by hand: the step to the left is held for a moment, the blow is pressed while it is held, then both are
-    /// let go. One press of the button is one of it; a press while it runs is remembered: one more after it.
+    /// The combo, as the player does it by hand: the step to the left is held, the blow is pressed after a moment, each is let go after its time.
+    /// One press of the button is one of it; a press while it runs is remembered: one more after it.
     const armed = h => alive(h) && h.weaponState >= 1 && h.weaponState <= 3;
     /// what the hero plays, null: an older app does not say
     const plays = () => { const h = hero(); return typeof h.animation === "function" ? h.animation().map(l => String(l[0]).toUpperCase()) : null; };
@@ -91,17 +92,39 @@ function createHotkeys({ setting, press, call, has, variable, hero, around, focu
         combo = null; since = Infinity;
         hold("stepLeft", false); hold("action", false);
     }
-    function startCombo() { combo = { blow: false, at: 0, frames: 0, again: false }; hold("stepLeft", true); }
+    function startCombo() {
+        const { left, after, blow, pause } = comboTimes(), at = [];
+        // what is pressed goes before what is let go at the same moment
+        if (left > 0) at.push([0, "stepLeft", true]);
+        at.push([after, "action", true]);
+        if (left > 0) at.push([left, "stepLeft", false]);
+        at.push([after + blow, "action", false]);
+        combo = { at: 0, frames: 0, again: false, pause, from: null, what: `left ${left}, blow after ${after} for ${blow} ms`, next: at.map((x, i) => [...x, i]).sort((a, b) => a[0] - b[0] || a[3] - b[3]) };
+        stepCombo();
+    }
+    /// all that is due at this moment
+    function stepCombo() {
+        const c = combo;
+        while (c.next.length > 0 && c.next[0][0] <= c.at) {
+            const [, control, on] = c.next.shift();
+            if (control === "action") {
+                if (on) c.from = plays();
+                else { const now = plays(); if (now !== null) note(`the combo (${c.what}): ${(c.from || []).join("+")} -> ${now.join("+")}`); }
+            }
+            if (control !== null) hold(control, on);
+        }
+    }
     function runCombo(dt) {
         if (combo === null) return;
         if (!armed(hero())) { endCombo(); return; }
         const c = combo;
         c.at += dt;
-        // two frames: the game reads the controls between them
-        if (++c.frames < 2 || c.at < (c.blow ? COMBO.press : COMBO.step)) return;
-        if (!c.blow) { c.blow = true; c.at = c.frames = 0; c.from = plays(); hold("action", true); return; }
-        const now = plays();
-        if (now !== null) note(`the combo: ${(c.from || []).join("+")} -> ${now.join("+")}`);
+        // two frames: the game reads the controls between them. A slow frame does not go over the next moment
+        if (++c.frames < 2 || c.at < c.next[0][0]) return;
+        c.at = c.next[0][0]; c.frames = 0;
+        stepCombo();
+        if (c.next.length > 0) return;
+        if (c.again && c.pause > 0) { c.next.push([c.at + c.pause, null, false]); c.pause = 0; return; }
         endCombo();
         if (c.again) startCombo();
     }

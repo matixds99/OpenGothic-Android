@@ -3,6 +3,16 @@
 Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu JavaScript, na Androidzie.
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
+## 29.12.2026
+
+### 0.9.120: czasy przycisku COMBO do ustawienia
+
+**Wystarczy zip.** Sprawdzone testami, na telefonie jeszcze nie.
+
+- **New Balance, Ustawienia gry → Przycisk COMBO:** cztery czasy w ms do wyboru: jak długo trzymana jest strzałka w lewo, po jakim czasie idzie cios, jak długo jest trzymany i przerwa przed następnym combo. Działają od następnego kliknięcia.
+- Bez zmian w ustawieniach przycisk działa jak dotąd: strzałka 300 ms, cios po 200 ms przez 100 ms.
+- Strona jest tymczasowa: po wybraniu czasów zostaną wpisane na stałe, a strona zniknie (`lib/combosettings.js`).
+
 ## 28.12.2026
 
 ### 0.9.119: broń, celowanie i Jorn w Kronikach
