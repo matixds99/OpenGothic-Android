@@ -9,7 +9,7 @@ const JUMP = { G2: 0x6A1A16 }, NOPS = 0x90909090;
 function createSureHits({ rules, word, game, log = () => { } }) {
     let given = false;
     return {
-        enter() { },
+        enter() { }, tick() { },
         apply() {
             const at = JUMP[game];
             if (rules === null || at === undefined) return;

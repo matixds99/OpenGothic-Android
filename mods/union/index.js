@@ -1037,8 +1037,12 @@ function frame(dt) {
     return lastPicture.slice();
 }
 
+const brokenParts = new Set();
 events.on("tick", e => {
-    if (runtime !== null && inWorld !== "") for (const m of Object.values(made)) m.tick(e && e.dt || 0);
+    if (runtime !== null && inWorld !== "") for (const [name, m] of Object.entries(made)) {
+        // one that fails is said once, and the plugins go on without it
+        try { m.tick(e && e.dt || 0); } catch (err) { if (!brokenParts.has(name)) { brokenParts.add(name); console.warn(`the part ${name}: ${err === null ? "the memory of the mods is full" : err.message || err}`); } }
+    }
     ran = false;
     const picture = frame(e && e.dt || 0), ofPlugins = picture.slice();
     scriptHooks.tick();

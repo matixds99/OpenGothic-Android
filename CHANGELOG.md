@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.121: Union znów działa w New Balance
+
+**Wystarczy zip.** Błąd odtworzony i sprawdzony poza grą na prawdziwej `UNION_ABI.DLL`, na telefonie jeszcze nie.
+
+- **New Balance:** wtyczki stawały w każdej klatce z błędem `event 'tick': TypeError: not a function`. Tak było od 0.9.116 do 0.9.120. Kronik to nie dotyczyło.
+- Błąd w jednej części modułu nie zatrzymuje już pozostałych, w logu jest jedna linia z jej nazwą.
+- Nowy test sprawdza, czy każda część ma wszystko, co woła pętla (`tests/js/union_parts.test.js`).
+
 ### 0.9.120: czasy przycisku COMBO do ustawienia
 
 **Wystarczy zip.** Sprawdzone testami, na telefonie jeszcze nie.
