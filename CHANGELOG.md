@@ -5,6 +5,14 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.133: SnC uczy broni, +10 i +50 palcem
+
+**Wystarczy zip.** Sprawdzone testami i z prawdziwym `UNION_ABI.DLL` w trzech odmianach SnC, na telefonie jeszcze nie.
+
+- **Umiejętności broni zdobyte w SnC trafiają do gry.** Broń jednoręczna, dwuręczna, łuk i kusza rosły tylko w pamięci wtyczki. Gra ich nie znała, więc ekran statystyk ich nie pokazywał, a po wczytaniu zapisu znikały. Punkty i kamienie były już wydane.
+- **Okno SnC: przytrzymaj palec na plusie.** Pół sekundy to +10, półtorej sekundy to +50. Napis pokaże, ile już jest, a zakup jest po puszczeniu palca. Krótkie dotknięcie to dalej +1.
+- Umiejętności, które przepadły wcześniej, nie wrócą same. Reset w oknie SnC liczy je jak kupione i mógłby zabrać tyle samo z obecnych, więc lepiej go nie robić na starym zapisie.
+
 ### 0.9.132: wytrzymałość łuku i kuszy, siła naciągu, waga broni
 
 **Wystarczy zip.** Sprawdzone testami i z prawdziwym `UNION_ABI.DLL`, na telefonie jeszcze nie.

@@ -407,12 +407,27 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         const now = Date.now(), at = fights.get(ptr);
         if (N.hitChance === undefined || at !== undefined && now - at < age) return;
         fights.set(ptr, now);
+        takeChances(ptr, c);
         const line = script("UNION_FIGHT", c), v = typeof line === "string" ? line.split(" ").map(n => parseInt(n, 10)) : [];
         if (v.length !== 6 || v.some(Number.isNaN)) return;
         chances.set(ptr, v.slice(1));
         const s = shadowOf(ptr);
         if (s.get(N.guildTrue) !== v[0]) { s.set(N.guildTrue, v[0]); union.u8(ptr + N.guildTrue, v[0] & 0xFF); }
         for (let i = 0; i < 5; ++i) put(ptr, s, N.hitChance + i * 4, v[1 + i]);
+    }
+    /// a plugin raises a skill with a weapon in the memory itself (New Balance: the hero learns by his blows), the game has to know it
+    function takeChances(ptr, c) {
+        const known = chances.get(ptr);
+        if (known === undefined || c.valid === false) return;
+        const s = shadowOf(ptr);
+        union.ints(ptr + N.hitChance, known.length).forEach((v, i) => {
+            const at = N.hitChance + i * 4;
+            if (s.get(at) === v >>> 0) return;
+            s.set(at, v >>> 0);
+            known[i] = v;
+            ++acts;
+            script("UNION_HIT_CHANCE", c, i, v);
+        });
     }
     // oCNpc::OnDamage_Sound: the cry of one who is hurt and lives. One at a time: CRY_MS, the game itself lets every second hit be silent
     const CRY_MS = 700, criedAt = new Map();
@@ -544,6 +559,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             const at = N.protection + i * 4, v = all[i] >>> 0;
             if (s.has(at) && s.get(at) !== v) { s.set(at, v); ++acts; c.setProtection(i, v | 0); }
         }
+        takeChances(ptr, c);
         // only for the ones that are painted whole
         const old = vars.get(ptr);
         if (old !== undefined && c.setAiVar) {

@@ -137,7 +137,8 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     // the bytes of the keys are read by zCInput::KeyPressed itself: movzx eax, byte [eax + keys]
     const keysAt = union.u8(engine.game.keyPressed + 4) === 0x0F && union.u8(engine.game.keyPressed + 5) === 0xB6 ? union.u32(engine.game.keyPressed + 7) : 0;
     const keyState = keysAt === 0 ? null : (key, value) => key < 0 || key > 0x240 ? 1 : value === undefined ? union.u8(keysAt + key) : union.u8(keysAt + key, value);
-    const pointer = createPointer({ union, display, views, busy: () => objects.heroUsesMob(), opened, state: keyState });
+    const pointer = createPointer({ union, display, views, busy: () => objects.heroUsesMob(), opened, state: keyState,
+        amounts: () => views.shows(/^SNC_PLUS/), say: text => { if (typeof screen !== "undefined" && typeof screen.print === "function") screen.print(text); } });
     const beasts = createBeasts({ symbol, log });
     const hooks = createHooks({ made, symbols, beasts, shots, union, gothic, falls, slots: { "oCNpc::OnDamage": engine.npc.vtable + engine.npc.onDamageSlot }, objects, views, makeText, setText, textOf: zstring, answers, trace, nameOf: address => nameOf(address) || `0x${address.toString(16).toUpperCase()}`, watch, wrap, first, guarded: (place, value, fn) => guarded(place, value, fn), log,
         withKey: (key, fn) => pointer.withKey(key, fn), withActions: (actions, left, fn) => pointer.withActions(actions, left, fn), strictSaves: () => options.own("Union", "bPluginMayStopSaving", 0) !== 0,

@@ -26,7 +26,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/engines.js` | the addresses and the layouts of the engines |
 | `mods/union/lib/views.js` | zCView, the windows, pictures and texts of a plugin: they become `screen.draw` |
 | `mods/union/lib/colors.js` | the named colors of the engine (`GFX_WHITE`...), which the program of the game sets when it starts |
-| `mods/union/lib/pointer.js` | a finger as the mouse of the plugins, while one of them shows a cursor |
+| `mods/union/lib/pointer.js` | a finger as the mouse of the plugins, while one of them shows a cursor. In the window of SnC a finger that stays on a plus is a click with `LSHIFT` (0.5 s, +10) or `LCTRL` (1.4 s, +50) |
 | `mods/union/lib/keynames.js` | the names of the keys (`LSHIFT + G`) for the plugins |
 | `mods/union/lib/attitudes.js` | a new character has the attitude of its guild, as at the end of `oCNpc::InitByScript`, and not the one that the script of its instance has set |
 | `mods/union/lib/heroname.js` | a hero without a name in the scripts (New Balance) is `player` |
@@ -290,7 +290,8 @@ counts the bleeding from the worn weapon and the cost of the stamina from the we
 
 Such a hook counts the damage from the object of the attacker, so the object has `hitChance`, `damagetype` and `guildTrue`. JavaScript cannot ask
 the game for the first and the last one: the small function `UNION_FIGHT` in the scripts gives them (`lib/scriptcalls.js`), read again after a
-second and before a hit. Gothic 1 has no chances in `C_NPC`. `pItemWeapon` of the descriptor is the weapon in the hand for a blow; it is 0 for a
+second and before a hit. A plugin that writes another chance there (SnC of New Balance: the hero learns by his blows) changes it in the game too,
+with `UNION_HIT_CHANCE`. Gothic 1 has no chances in `C_NPC`. `pItemWeapon` of the descriptor is the weapon in the hand for a blow; it is 0 for a
 fist, a spell and a shot, whose damages are in `aryDamage` already. A blow that misses its chance does only a small part of the damage, as in Gothic 2.
 
 The state of a character (`oCNpc_States`: the function of the scripts, its index, valid) is painted with the character. The animations that it plays

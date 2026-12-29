@@ -26,21 +26,24 @@ test("one function of the scripts gives the true guild and the chances to hit", 
     assert.ok(text.includes("UNION_FIGHT"));
     const m = machine(sc, { CONCATSTRINGS: (a, b) => a + b, INTTOSTRING: String, NPC_GETTRUEGUILD: () => 32 });
     assert.match(String(m.call("UNION_FIGHT", { id: 1 })), /^32( -?\d+){5}$/);
+    assert.ok(text.includes("UNION_HIT_CHANCE"));
     // Gothic 1 has no chances in the class, and another size is not the one of the engine
     assert.ok(!build("").text.includes("UNION_FIGHT"));
     assert.ok(!build("var int hitchance[4];").text.includes("UNION_FIGHT"));
+    assert.ok(!build("var int hitchance[4];").text.includes("UNION_HIT_CHANCE"));
 });
 
 /// objects of the game in a memory, `line`: what the scripts give for a character
 function world(line, gothic = "G2") {
-    const words = new Map(), bytes = new Map(), asked = [], log = [];
+    const words = new Map(), bytes = new Map(), asked = [], log = [], taught = [];
     let next = 0x20000000;
     const u32 = (a, v) => v === undefined ? words.get(a) || 0 : void words.set(a, v >>> 0);
     const union = { version: 6, u32, i32: a => u32(a) | 0, f32: (a, v) => v === undefined ? 0 : undefined, u8: (a, v) => v === undefined ? bytes.get(a) || 0 : void bytes.set(a, v), ints: () => [], str: () => "",
         alloc(n) { const a = next; next += (n + 15) & ~15; return a; }, free() { }, allow() { }, define() { }, isPatched: () => false, call: () => 0 };
     const objects = createObjects({ union, gothic, engine: engines[gothic], game: {}, makeText() { }, textOf: () => "", symbol: () => null, weaponMode: () => 0, log: t => log.push(t), sound() { }, nameOf: () => "",
-        script: (name, c) => { asked.push(name); return name === "UNION_FIGHT" ? line(c) : undefined; } });
-    return { objects, union, asked, N: tables[gothic].fields.oCNpc };
+        script: (name, c, ...more) => { asked.push(name); if (name === "UNION_HIT_CHANCE") taught.push([c.id, ...more]); return name === "UNION_FIGHT" ? line(c) : undefined; } });
+    union.ints = (a, n) => Array.from({ length: n }, (_, i) => u32(a + i * 4) | 0);
+    return { objects, union, asked, taught, N: tables[gothic].fields.oCNpc };
 }
 const someone = more => Object.assign({ id: 1, serial: 1, valid: true, name: "A", instance: "A", instanceId: 1, health: 10, maxHealth: 10, protection: [0, 5], x: 0, y: 0, z: 0 }, more);
 
@@ -59,6 +62,34 @@ test("the object of a character has the chance to hit, the type of the damage an
     const real = Date.now, later = real() + 5000;
     try { Date.now = () => later; w.objects.fight(ptr, c); } finally { Date.now = real; }
     assert.equal(union.u32(ptr + N.hitChance + 4), 41);
+});
+
+test("a skill with a weapon that a plugin raises in the memory goes to the game once", () => {
+    let skill = 40;
+    const w = world(() => `0 0 ${skill} 20 15 0`), c = someone({ isPlayer: true, setHealth() { }, setMana() { } }), ptr = w.objects.npcObject(c), { N, union } = w, at = ptr + N.hitChance + 4, real = Date.now;
+    w.objects.repaint(c, true);
+    w.objects.later(ptr);
+    w.objects.collectAll();
+    assert.deepEqual(w.taught, [], "what the game has said itself is not a change");
+    union.u32(at, 41);
+    w.objects.collectAll();
+    w.objects.collectAll();
+    assert.deepEqual(w.taught, [[1, 1, 41]]);
+    assert.equal(w.objects.chanceOf(ptr, 1), 41);
+    // it is changed just before the scripts are asked again: the new number is not lost, and one of the game wins later
+    union.u32(at, 43);
+    skill = 43;
+    try {
+        Date.now = () => real() + 5000;
+        w.objects.fight(ptr, c);
+        assert.deepEqual(w.taught.at(-1), [1, 1, 43]);
+        skill = 50;
+        Date.now = () => real() + 10000;
+        w.objects.fight(ptr, c);
+    } finally { Date.now = real; }
+    w.objects.collectAll();
+    assert.equal(union.u32(at), 50);
+    assert.equal(w.taught.length, 2);
 });
 
 test("scripts without the function, or with a strange answer, leave the object as it is", () => {

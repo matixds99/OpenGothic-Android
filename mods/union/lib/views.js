@@ -398,7 +398,9 @@ function createViews({ union, view, text, makeText, display, textures = null, fo
             drawChildren(screenPtr);
             blit(screenPtr);
             return items;
-        }
+        },
+        /// the last frame of the plugins has a picture with such a name
+        shows: name => items.some(i => name.test(i.image || ""))
     };
 }
 

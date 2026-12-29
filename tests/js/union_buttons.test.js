@@ -252,3 +252,33 @@ test("the button of SnC: only in the way of the game where the hero grows from t
     g.off.add("snc");
     assert.deepEqual(g.ids(), ["sprint"]);
 });
+
+test("in the window of SnC a finger that stays buys ten or fifty, in the other windows it is one click", () => {
+    const real = Date.now, said = [];
+    let now = 1000, snc = true;
+    globalThis.input = { isDown: () => false };
+    const p = createPointer({ union: {}, display: { size: () => ({ width: 800, height: 600 }) }, views: { hasCursor: () => true, hasWindow: () => true }, amounts: () => snc, say: t => said.push(t) });
+    const LEFT = 0x20C, SHIFT = 0x2A, CTRL = 0x1D, hold = (ms, move = 0) => {
+        p.next();
+        p.touch({ x: 100, y: 100, phase: "down" });
+        for (let t = 0; t < ms; t += 100) { now += 100; p.next(); }
+        p.touch({ x: 100, y: 100 + move, phase: "up" });
+        p.next();
+        const keys = [LEFT, SHIFT, CTRL].map(k => p.isDown(k));
+        p.next();
+        assert.ok(!p.isDown(LEFT) && !p.isDown(SHIFT) && !p.isDown(CTRL));
+        return keys;
+    };
+    try {
+        Date.now = () => now;
+        assert.deepEqual(hold(100), [true, false, false]);
+        assert.deepEqual(said, []);
+        assert.deepEqual(hold(700), [true, true, false]);
+        assert.deepEqual(said, ["+10"]);
+        assert.deepEqual(hold(1600), [true, false, true]);
+        assert.deepEqual(said, ["+10", "+10", "+50"]);
+        assert.deepEqual(hold(700, 500), [false, false, false], "a swipe is not a click");
+        snc = false;
+        assert.deepEqual(hold(1600), [true, false, false]);
+    } finally { Date.now = real; }
+});

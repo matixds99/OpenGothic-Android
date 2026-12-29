@@ -1,6 +1,7 @@
 // The mouse and the keys for the windows of the plugins. There is no mouse on a phone: while a plugin shows one (a window with the picture of a cursor,
 // or the mouse of Windows),
-// a finger moves it, a tap is a click, a swipe up or down is the wheel, and the button "back" is the key Escape.
+// a finger moves it, a tap is a click, a swipe up or down is the wheel, and the button "back" is the key Escape. Where the original buys more at
+// once with Shift and Control (the window of SnC) a finger that stays does it: the click comes with the key when the finger goes up.
 "use strict";
 
 const ESCAPE = 0x01, LEFT = 0x20C, WHEEL_UP = 0x20A, WHEEL_DOWN = 0x20B;    // keys of zCInput
@@ -12,6 +13,7 @@ const LAST_ACTION = 29;
 const MODIFIERS = new Set([0x1D, 0x9D, 0x2A, 0x36, 0x38, 0xB8]);
 const VIRTUAL = 8192;
 const TAP = 250, STEP = 900;            // of 8192: a finger that has moved less is a tap; one step of the wheel
+const HOLDS = [[1400, [0x1D], "+50"], [500, [0x2A], "+10"]];     // ms that a finger stays, the keys of the click, what the player sees
 const PATIENCE = 20;                    // frames that a plugin has to close its window
 
 /// the keys of the keyboard of the game (input, the names of key:down) as the keys of DirectInput that the plugins ask (DIK_*)
@@ -34,11 +36,12 @@ const dikOf = name => { const c = DIK.get(name); return c === undefined ? 0 : c[
 
 /// `state(key[, value])`: the byte of the original for a key that is down. A plugin that has used the key makes it 0 itself, then the key is up for
 /// everyone until it is pressed again. Without it (a program that nobody knows) nothing is used up
-function createPointer({ union, display, views, busy = () => false, opened = () => false, state = null }) {
+function createPointer({ union, display, views, busy = () => false, opened = () => false, state = null, amounts = () => false, say = () => { } }) {
     let down = new Set(), waiting = [];                 // keys of this frame, and the ones of the next frames
     let holds = null;                                   // the actions of the game that count now (withActions), null: the keys
     let from = null, wheelAt = 0, moved = false, closing = 0, on = false, wasBusy = false;
     let moveX = 0, moveY = 0, last = null;             // how far the finger has moved since the plugins asked (zCInput::GetMousePos)
+    let since = 0, said = "";                           // when the finger came down, the amount that the player has seen
     let fresh = new Set(), toggled = new Set();         // the keys of the keyboard pressed since the last frame of the plugins, in it
     const keyboard = typeof input !== "undefined" && input && typeof input.isDown === "function" ? input : null;
     /// a key of the keyboard is down now (the game keeps them, lib/game_input)
@@ -69,8 +72,11 @@ function createPointer({ union, display, views, busy = () => false, opened = () 
         if (union.cursor) union.cursor(Math.max(0, Math.round(x * (s.width || 800) / VIRTUAL)), Math.max(0, Math.round(y * (s.height || 600) / VIRTUAL)));
     }
 
+    /// the amount of a finger that stays on its place, undefined: one
+    const amount = () => from !== null && !moved && amounts() ? HOLDS.find(([ms]) => Date.now() - since >= ms) : undefined;
+
     function touch({ x, y, phase }) {
-        if (phase === "down") { from = { x, y }; last = { x, y }; wheelAt = y; moved = false; moveTo(x, y); return; }
+        if (phase === "down") { since = Date.now(); said = ""; from = { x, y }; last = { x, y }; wheelAt = y; moved = false; moveTo(x, y); return; }
         if (from === null) return;
         // the mouse of the engine moves with the finger: a plugin moves its own cursor by it
         if (last !== null) { const s = display.size(); moveX += (x - last.x) * (s.width || 800) / VIRTUAL; moveY += (y - last.y) * (s.height || 600) / VIRTUAL; }
@@ -79,7 +85,7 @@ function createPointer({ union, display, views, busy = () => false, opened = () 
         if (Math.abs(x - from.x) > TAP || Math.abs(y - from.y) > TAP) moved = true;
         if (moved) for (; Math.abs(y - wheelAt) >= STEP && waiting.length < 8; wheelAt += Math.sign(y - wheelAt) * STEP) waiting.push(y > wheelAt ? WHEEL_UP : WHEEL_DOWN);
         if (phase !== "up") return;
-        if (!moved) { moveTo(from.x, from.y); waiting.push(LEFT); }
+        if (!moved) { const more = amount(); moveTo(from.x, from.y); waiting.push(more === undefined ? LEFT : [...more[1], LEFT]); }
         from = null;
     }
 
@@ -139,7 +145,9 @@ function createPointer({ union, display, views, busy = () => false, opened = () 
             on = shown();
             if (!on) { waiting = []; from = null; closing = 0; }
             if (closing > 0 && --closing === 0) { views.close(); on = shown(); }
-            down = down.size > 0 || waiting.length === 0 ? new Set() : new Set([waiting.shift()]);
+            down = down.size > 0 || waiting.length === 0 ? new Set() : new Set([waiting.shift()].flat());
+            const more = amount();
+            if (more !== undefined && said !== more[2]) { said = more[2]; say(said); }
             toggled = fresh; fresh = new Set();
             combination = null;
             for (const key of told) isDown(key);        // the ones that are up now can be pressed again
