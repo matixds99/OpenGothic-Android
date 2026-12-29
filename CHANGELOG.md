@@ -5,6 +5,15 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.130: pasek doświadczenia w „Ustawieniu pasków”
+
+**Wystarczy zip.** Sprawdzone testami, na telefonie jeszcze nie.
+
+- **Pasek doświadczenia (Union_XP_Bar) przesuwa się palcem** w tym samym oknie co życie, mana i wytrzymałość. Ma też swój rozmiar.
+- **Trzy podpisy, każdy osobno:** punkty doświadczenia, LVL i LP. Każdy ma własne miejsce i wielkość liter. Dopóki ich nie ruszysz, punkty są nad paskiem, a LVL i LP idą razem z paskiem, jeśli na nim leżą.
+- **Liczby w opcjach wtyczki dalej działają:** liczy się to, co zmienisz jako ostatnie. DOMYŚLNE w oknie wraca do miejsca z opcji.
+- Bez przesuwania pasek wygląda dokładnie tak jak wcześniej.
+
 ### 0.9.129: dokumenty i mapy, pasek wczytywania, napisy „+2 Siła”
 
 **Dokumenty i napisy: wystarczy zip. Pasek wczytywania: potrzebny nowy APK.** Sprawdzone testami i z prawdziwym `UNION_ABI.DLL`. Na telefonie działają mapy, listy i pasek wczytywania; mikstury i „+2 Siła” jeszcze niesprawdzone.

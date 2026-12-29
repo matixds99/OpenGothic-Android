@@ -66,7 +66,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/locks.js` | the action at a locked chest (the place `oCMobLockable::Interact`) presses the key of the plugin for what the hero holds: `KEY_BREAKCHEST_STR` with a weapon or the rune, `KEY_BREAKCHEST_DEX` with empty hands; `focus.locks` puts the chest into the focus of a fight |
 | `mods/union/lib/rhythm.js` | how often the plugins have their frame: about 60 times in a second while something happens (a fight, a window or a key of a plugin, things that fly, a picture that changes, the start of a world), about 30 without it. `[Union] bSavePower=0`: always the full pace |
 | `mods/union/lib/buttons.js` | the places of the buttons of the plugins on the screen of a phone: the first that wants a place has it, the fifth one is only for the loot, the sixth for SnC, the seventh for the quick wheel |
-| `mods/union/lib/barplace.js` | the bars of the life, the mana (the air) and the stamina with their texts where the player wants them, and the window in which a finger moves them |
+| `mods/union/lib/barplace.js` | the bars of the life, the mana (the air), the stamina and the experience with their texts where the player wants them, and the window in which a finger moves them |
 | `mods/union/lib/gains.js` | "+2 Siła" on the screen after a potion, a book or a plant that raises an attribute for good, when the scripts say nothing themselves |
 | `mods/union/lib/wheel.js` | the quick wheel: nine things of the bag that the player has chosen, with a button of its own |
 | `mods/union/lib/statwindow.js` | the page *Okno statystyk* among the categories of `lib/gamesettings.js`: the window of the statistics (`ASTMENU.TGA`) as high as the screen, larger letters (`[Union] bStatsFullHeight`, `iStatsLetters`). `lib/views.js` enlarges it while it draws (`enlarge`), the plugin does not know of it |
@@ -311,6 +311,7 @@ The plugin of New Balance moves its bars with Shift+V (`KEY_BARS_SETTINGS`): the
 move it, and `[AST] healthBarPositionX`, `healthStringPositionX`, `barSizeX`... keep it. `lib/barplace.js` does the same with a finger: the row *Ustawienie pasków* of the category of the interface, or
 Shift+V. The places are in the storage of the mod (`bars`, 0..8192 of the screen), not in these settings: they are pixels of the screen of a computer. While nothing is moved the game draws the life and
 the mana itself; then `hud.configure({ hideBars: true })` leaves them out and `barplace.js` draws them. A text stands over the middle of its bar, as in the plugin, until it gets a place of its own.
+The bar of the experience (`lib/xpbar.js`) draws itself and asks `own(id)` for its place and the ones of its three texts; a number set in the options of its plugin takes the place of the finger again.
 As in the plugin one thing is chosen first: the place or the size, of the bars or of the texts, and only that can be changed then. A place and a size are kept one without the other.
 The icons of the effects cannot be moved yet.
 

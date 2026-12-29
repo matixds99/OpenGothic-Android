@@ -10,7 +10,7 @@ const engine = engines[GothicJS.game];
 const { createPages } = require("./lib/pages.js");
 const { createTab } = require("./lib/tab.js");
 const { createWisp, FILE: WISP, SECTION: WISP_SECTION } = require("./lib/wisp.js");
-const { createXpBar, FILE: XP_BAR } = require("./lib/xpbar.js");
+const { createXpBar, placeOfSetting, FILE: XP_BAR } = require("./lib/xpbar.js");
 const { createStatusBars } = require("./lib/statusbars.js");
 const { createGameSettings } = require("./lib/gamesettings.js");
 const { createGains } = require("./lib/gains.js");
@@ -247,6 +247,8 @@ function setSetting(id, value) {
     if (runtime !== null) runtime.options.changed(id);
     storage.set("settings", all);
     storage.save();
+    const placed = placeOfSetting(id);
+    if (placed !== null) barPlaces.forget(...placed);
     if (tools !== null) { tools.apply(); speedButton(); }
     if (bar !== null) bar.apply();
     if (bags !== null) bags.apply();
@@ -406,7 +408,7 @@ function staminaText({ value, max }) {
 }
 const barPlaces = createBarPlaces({
     screen: typeof screen === "undefined" ? { size: () => display.size(), textSize: (t, f) => display.textSize(t, f), hasImage: () => false } : screen, hero: () => hero(), language: () => language, log: t => console.log(t),
-    keep: { get: () => storage.get("bars", {}), set: all => { storage.set("bars", all); storage.save(); } }, stamina: { first: () => runtime === null ? null : statusBars.first(), place: () => statusBars.place() },
+    keep: { get: () => storage.get("bars", {}), set: all => { storage.set("bars", all); storage.save(); if (bar !== null) bar.apply(); } }, xp: { place: () => bar === null ? null : bar.place(), parts: () => bar === null ? null : bar.parts() }, stamina: { first: () => runtime === null ? null : statusBars.first(), place: () => statusBars.place() },
     caption: b => b.id === "stamina" ? staminaText(b) : bars.caption(b), more: e => { if (scriptWorld.able) scriptWorld.bars(e); }, scale: bars.scale,
     off: () => !!askedOption("AST", "bHideStatusBars"), able: () => movesBars(), close: typeof menu !== "undefined" && typeof menu.close === "function" ? () => menu.close() : null
 });
@@ -477,7 +479,7 @@ function startXpBar() {
     p.detail = "made by this mod with the settings and the pictures of the plugin";
     forgetOldPlaces();
     bar = createXpBar({
-        display, seen,
+        display, seen, own: barPlaces.own,
         player: () => typeof player !== "undefined" && player.valid !== false ? player : null,
         chosen: (section, key) => { const id = sameId(settings(), `${section.toUpperCase()}.${key}`); return id === undefined ? undefined : settings()[id]; }
     });

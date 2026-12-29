@@ -1,4 +1,4 @@
-// The bars of the hero where the player wants them: the life, the mana (the air under water) and the stamina, each with its text. The plugin of New
+// The bars of the hero where the player wants them: the life, the mana (the air under water), the stamina and the experience, each with its texts. The plugin of New
 // Balance has a window for it (Shift+V: the numbers choose what is moved, the arrows move it); here a finger does it, and as there the player says
 // first what he changes: the place or the size, of the bars or of the texts. Nothing else can be changed by mistake then. While nothing has been moved
 // the game draws its bars itself, as before. After that it leaves them out (hud.configure: hideBars) and they are drawn here.
@@ -6,7 +6,7 @@
 
 const ALL = 8192, FONT = "FONT_OLD_10_WHITE.TGA", BIG = "FONT_OLD_20_WHITE.TGA", PLATE = "DLG_CONVERSATION.TGA", BACK = "BAR_BACK.TGA";
 const WHITE = 0xFFFFFFFF, GOLD = 0xFFFFD070, GREY = 0xFFB0B0B0, SHADOW = 0xD9000000, DARK = 0xB0000000, LIT = 0xD0504020;
-const BARS = ["health", "mana", "stamina"], IMAGES = { health: "BAR_HEALTH.TGA", mana: "BAR_MANA.TGA", breath: "BAR_MISC.TGA" };
+const BARS = ["health", "mana", "stamina"], BOXES = [...BARS, "xp"], IMAGES = { health: "BAR_HEALTH.TGA", mana: "BAR_MANA.TGA", breath: "BAR_MISC.TGA" };
 const EDGE = 0.05, INNER = 0.75;        // of a bar: the frame at its ends, how high the color is in it
 const WIDTH = 3.2 / 3.6;                // the game: a bar is this much of the free place between the two
 const LETTERS = 1.3;                    // the game writes the numbers of the touch interface so much bigger
@@ -19,12 +19,12 @@ const DIVE = 100;                       // ms: is the hero under water
 const FINGER = 330, BUTTON = 640, LINE = 26, WIDE = 11400;
 
 const TEXTS = {
-    pl: { label: "Ustawienie pasków", hint: "przesuń palcem życie, manę, wytrzymałość i ich podpisy; na klawiaturze L-Shift + V", asked: "wróć do gry: ustawianie otworzy się samo",
+    pl: { label: "Ustawienie pasków", hint: "przesuń palcem życie, manę, wytrzymałość, doświadczenie i ich podpisy; na klawiaturze L-Shift + V", asked: "wróć do gry: ustawianie otworzy się samo",
         title: "USTAWIENIE PASKÓW", done: "GOTOWE", undo: "COFNIJ", normal: "DOMYŚLNE", all: "WSZYSTKO DOMYŚLNE", wide: "SZEROKOŚĆ", high: "WYSOKOŚĆ", letters: "LITERY",
         modes: { "bar place": "POŁOŻENIE PASKA", "text place": "POŁOŻENIE PODPISU", "bar size": "ROZMIAR PASKA", "text size": "ROZMIAR PODPISU" },
         help: { "": "Najpierw wybierz, co chcesz zmienić.", "bar place": "Przesuń pasek palcem. Rozmiar i podpisy się nie zmienią.", "text place": "Przesuń podpis palcem. Paski się nie zmienią.",
             "bar size": "Przyciski zmieniają wszystkie paski. Stuknij pasek, żeby zmieniać tylko ten.", "text size": "Przyciski zmieniają wszystkie podpisy. Stuknij podpis, żeby zmieniać tylko ten." } },
-    en: { label: "Place of the bars", hint: "move the life, the mana, the stamina and their texts with a finger; on a keyboard L-Shift + V", asked: "go back to the game: it opens there",
+    en: { label: "Place of the bars", hint: "move the life, the mana, the stamina, the experience and their texts with a finger; on a keyboard L-Shift + V", asked: "go back to the game: it opens there",
         title: "THE BARS", done: "DONE", undo: "UNDO", normal: "DEFAULT", all: "ALL DEFAULT", wide: "WIDTH", high: "HEIGHT", letters: "LETTERS",
         modes: { "bar place": "PLACE OF A BAR", "text place": "PLACE OF A TEXT", "bar size": "SIZE OF THE BARS", "text size": "SIZE OF THE TEXTS" },
         help: { "": "Choose first what you want to change.", "bar place": "Move a bar with a finger. The sizes and the texts stay.", "text place": "Move a text with a finger. The bars stay.",
@@ -44,8 +44,9 @@ function setOf(p, text) {
 
 /// `keep`: {get(): {health: {x, y, width, height}, "health text": {x: its middle, y, height}, ..., scale}, x and y or the size may be missing, set(all)}, 0..8192 is the whole screen. `caption({id, value, max})`: the
 /// text at a bar, "" without one. `more(e)`: what else lies on the bars, as hud:bars has it. `scale()`: of the letters of the game, null: not known yet.
+/// `xp`: the bar of the experience (lib/xpbar.js), which draws itself: `place()` without a finger, `parts()`: {items, things: "xp" and its texts} or null.
 /// `able()`: the plugin with this window runs, else the bars are the ones of the game. `stamina`: lib/statusbars.js. `off()`: the player wants no bars. `close()`: the menu of the game goes away, null: this app cannot do it
-function createBarPlaces({ screen, hero, keep, stamina, caption = () => "", more = () => { }, scale = () => null, off = () => false, able = () => true, close = null, language = () => "pl", log = () => { } }) {
+function createBarPlaces({ screen, hero, keep, stamina, xp = { place: () => null, parts: () => null }, caption = () => "", more = () => { }, scale = () => null, off = () => false, able = () => true, close = null, language = () => "pl", log = () => { } }) {
     const t = key => (TEXTS[language()] || TEXTS.en)[key];
     let all = null, forward = null, asked = false, given = false, open = false, mode = "", chosen = "", drag = null, steps = [], asks = false, shape = [], since = Infinity, dives = null;
 
@@ -62,6 +63,7 @@ function createBarPlaces({ screen, hero, keep, stamina, caption = () => "", more
     function normal(id) {
         const { gap } = screen.size();
         if (id === "stamina") return stamina.place();
+        if (id === "xp") return xp.place() || { x: 3546, y: 7000, width: 1100, height: 150 };
         if (!gap) return { x: id === "health" ? 100 : ALL - 1500, y: 7800, width: 1400, height: 200 };
         const width = gap.width * WIDTH;
         return { x: id === "health" ? gap.x - width : gap.x + gap.width, y: gap.y, width, height: gap.height };
@@ -160,6 +162,8 @@ function createBarPlaces({ screen, hero, keep, stamina, caption = () => "", more
             write(out, text, at);
             things.push({ id: `${id} text`, x: at.x, y: at.y, width: at.width, height: at.height });
         }
+        const experience = xp.parts();
+        if (experience !== null) { out.push(...experience.items); things.push(...experience.things); }
         if (!things.some(r => r.id === chosen && isActive(r.id))) chosen = "";
         // only what can be changed now has a frame, gold: what the finger or the buttons change
         for (const r of things) if (isActive(r.id)) frame(r, r.id === chosen || sized && chosen === "" ? GOLD : 0x80FFFFFF);
@@ -168,7 +172,7 @@ function createBarPlaces({ screen, hero, keep, stamina, caption = () => "", more
         return out;
     }
     const isActive = id => mode !== "" && isText(id) === mode.startsWith("text");
-    const isThing = id => BARS.includes(id) || isText(id), isSize = id => /^(wide|high) [-+]$/.test(id);
+    const isThing = id => BOXES.includes(id) || isText(id), isSize = id => /^(wide|high) [-+]$/.test(id);
 
     // --- the finger
     function under(x, y) {
@@ -183,7 +187,7 @@ function createBarPlaces({ screen, hero, keep, stamina, caption = () => "", more
     const thing = id => shape.find(r => r.id === id);
     /// the edges and the middle of the others of its kind (of its bar for a text) and of the screen catch the one that comes near: so the bars get in one line
     function caught(id, r) {
-        const others = shape.filter(o => o.id !== id && (isThing(o.id) && isText(o.id) === isText(id) || `${o.id} text` === id));
+        const others = shape.filter(o => o.id !== id && (isThing(o.id) && isText(o.id) === isText(id) || `${o.id} text` === id || o.id === "xp" && id.startsWith("xp ")));
         const near = (from, size, axis, long) => {
             let best = 0, most = NEAR;
             for (const [a, b] of [...others.flatMap(o => [[from, o[axis]], [from + size, o[axis] + o[long]], [from + size / 2, o[axis] + o[long] / 2]]), [from + size / 2, 4096]]) if (Math.abs(b - a) < most) { most = Math.abs(b - a); best = b - a; }
@@ -269,6 +273,14 @@ function createBarPlaces({ screen, hero, keep, stamina, caption = () => "", more
         },
         /// for the bar of the stamina, which is drawn in lib/statusbars.js: its place and its text
         stamina: { own: () => own("stamina") === null ? null : placeOf("stamina"), write(bar, place) { const out = [], text = caption({ id: "stamina", ...bar }); if (text !== "") write(out, text, textPlace("stamina", text, place)); return out; } },
+        /// for the bar of the experience: what the player has given it or one of its texts
+        own,
+        /// a setting has just said the same with a number: it counts from now on
+        forget(ids, keys) {
+            const some = ids.filter(id => own(id) !== null && keys.some(k => k in own(id)));
+            for (const id of some) { const kept = own(id); for (const k of keys) delete kept[k]; if (Object.keys(kept).length > 0) places()[id] = kept; else delete places()[id]; }
+            if (some.length > 0) save();
+        },
         isOpen: () => open,
         close: leave,
         /// Shift+V of the plugin
