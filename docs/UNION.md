@@ -50,6 +50,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/doors.js` | the log of a door that the hero tries (`[door]`): the focus, the key, the lockpick, the condition, the room at its handle, the animation. And the rule of the original for the focus: the door is to be seen, the place at its handle (`ZS_POS`) does not matter |
 | `mods/union/lib/engineways.js` | a few ways of the original engine that a story waits for: triggers with the focus only, a character that is addressed stops its own line, points outside the net, dig places, the arrival in another world |
 | `mods/union/lib/sight.js` | the sight of a low animal as in the original (`oCNpc::CanSee`): from the top of its body, not from the bone of the head at the ground; the lines `[sight]` of the log: who notices the hero, or why it does not see him |
+| `mods/union/lib/fightmoves.js` | the small moves of a fight as in the original of Gothic 2: a wait or a turn near the enemy is no jump back, a blow does not send the character to the side first; the lines `[moves]` of the log |
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
 | `mods/union/lib/focusinfo.js` | what `oCGame::UpdatePlayerStatus` of the original shows (OpenGothic has no such function): the color and the signs of the name in the focus, the health over it and as a number, the bar of the stagger, the frame of the bar of a rare enemy (AIVAR 94), the bars of the hero, and with which weapons the game does not turn him to the enemy. Only for settings that a plugin has asked for (`options.current`) |
@@ -58,6 +59,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/keysfile.js` | `System/Gothic_Keys.ini`, the keys that New Balance reads itself: on a phone the plugin gets it with the keys of the buttons (`union.file`), other work on the same keys is `DISABLED` |
 | `mods/union/lib/drawdistance.js` | two sliders among the graphics of the game, the world and the characters (`world.setDrawDistance`) |
 | `mods/union/lib/stopwatches.js` | the stopwatches of Union (`Common::Timer` of Shw32.dll) of the characters whose turn does not come in every frame: they are not thrown away in between |
+| `mods/union/lib/engineaddresses.js` | the addresses that `FindEngineAddress` of Shw32.dll has found for the hooks of the plugins, kept in the storage of the mod: from the second start on nobody looks for them |
 | `mods/union/lib/remembered.js` | what a plugin keeps with a character goes into the savegame of the mod: `Archive` and `Unarchive` of the class of the plugin are called with an archiver of this file |
 | `mods/union/lib/newtarget.js` | a character that fights gets another enemy: `AI_StartState` with the state that it is in already begins this state again, as in the original engine (the scripts have turned its perceptions off) |
 | `mods/union/lib/instancevars.js` | what the instance function of a character tells the plugins (the learning points of a boss): the characters of a savegame that does not have it get what is missing, once for every world |
@@ -154,6 +156,7 @@ in the program and leave the function as it is, `Hook_CallPatch`, see `lib/calls
 | `oCNpc::IsInFightRange` | a character is farther away than the focus of a fight goes (`lib/hitrules.js`): the hero has it in the focus all the same when his blow reaches it (a dragon) |
 | `zCTrigger::OnTouch`, `oCNpc::GetDistToWP`, `oCNpc::CollectFocusVob`, `oCGame::EnterWorld` | rules of the original (`lib/engineways.js`): the pedestals of the crystals, a point outside the net of the ways, the dig places in the ground, the point of the arrival that the scripts of the enter make |
 | `oCNpc::CanSee`, `oCNpc::FreeLineOfSight` | rule of the original (`lib/sight.js`): what the bone of the head does not see is looked at from the top of a body that is at most 150 cm high |
+| `oCNpc::FindNextFightAction`, `oCNpc::FightAttackMelee` | rule of the original for Gothic 2 (`lib/fightmoves.js`), under the hooks of the plugins: `MOVE_WAIT` and `MOVE_TURN` stay on the spot, back goes only who is nearer to the box of the enemy than a quarter of its reach; no `MY_W_STRAFE` after a hit |
 | `oCGame::ChangeLevel` | the plugins get "the level changes" (event 10) while the old world is still there, and not when the new one is loaded |
 | `oCSpawnManager::DeleteNpc` | a character goes away from the world (`Wld_RemoveNpc`...); the game takes it away after the hooks (`must`) |
 | `CGameManager::HandleEvent`, `oCGame::HandleEvent` | a key of the keyboard in a world (`key:down`), as the key of DirectInput (`DIK_*`): first the manager of the game, then the game; a hook that gives 1 has used the key (the mods do not get it then). The game does its own work of the key as before. The plugins ask the keys too: `zCInput::KeyPressed`, `KeyToggled` (pressed in this frame of the plugins) and `GetState` give the keys of the keyboard (lib/pointer.js) |
@@ -489,7 +492,7 @@ The engine gives the scripts of a DAT while it is loaded, before its machine is 
 instead of 400 ms, and the mods may have 384 MB more memory while it runs (since 0.9.8; after it the memory that is let go is collected and the limit is
 192 MB again).
 
-The compiler keeps the symbols of the DAT in a table and makes an object only of the ones it takes or makes (`Script` in `lib/compiler.js`). The 270 000
+The compiler keeps the symbols of the DAT in a table and makes an object only of the ones it takes or makes (`Script` in `lib/compiler.js`). The code of the DAT is gone through once, after all the scripts (`relink`), not for each of them. The 270 000
 symbols of New Balance took 219 MB of the memory of the mods in 0.9.7, more than the limit; now they take 83 MB with `symbols()` (the APK of 0.9.7) and
 28 MB with `table()`. The scripts are compiled at every new game and every load of a savegame;
 the row **Scripts** in the tab Union tells what has been compiled, skipped (why) and what has failed (the file and the line), and turns it all off.

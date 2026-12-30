@@ -1107,7 +1107,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
             if (newBlow && !call.ran && objects.begun && objects.begun() === began) return REFUSED;
             if ((s.often || s.hands) && !call.ran) { call.ran = true; call.result = run(all) >>> 0; return call.result | 0; }
             if (s.moves === true) {
-                const steps = call.ran ? 0 : stepsOf(self, posted);
+                const steps = call.ran ? call.result | 0 : stepsOf(self, posted);    // the game may have steps too (lib/fightmoves.js)
                 if (lastMoves.size > 500) lastMoves.clear();
                 lastMoves.set(whoIs(self), { move: args[1] | 0, steps, at: Date.now() });
                 return steps;

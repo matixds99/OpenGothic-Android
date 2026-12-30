@@ -167,3 +167,26 @@ test("all the files of a patch or none", () => {
     assert.ok(ok.ok, ok.error);
     assert.equal(machine(sc).call("ONE"), 3);
 });
+
+test("the old code is gone through once for all the compiles, with the same result", () => {
+    const base = emptyScript();
+    assert.ok(createCompiler(base).compile([{ name: "BASE.D", text: BASE }], { merge: "error" }).ok);
+    const files = ["func int Add(var int a, var int b) { return Add_Old(a, b) + 100; };",
+        "func int Sub(var int a, var int b) { return Sub_Old(a, b) + Add(a, b); };\nfunc int More(var int a) { return Twice(a) + 1; };",
+        "func int Add(var int a, var int b) { return Add_Old(a, b) * 2; };\nfunc int Twice(var int x) { return Twice_Old(x) + Sub(x, 1); };"].map(t => `META { MergeMode = 1; };\n${t}`);
+    const run = watched => {
+        const game = new Script(base.syms.map(s => [s.name, s.type, s.flags, s.count, s.parent, s.address, s.rtype]), (i, k) => base.get(base.syms[i], k), base.code.slice()), c = createCompiler(game);
+        let ways = 0;
+        const relink = game.relink;
+        game.relink = function (code) { ++ways; relink.call(this, code); };
+        files.forEach((text, i) => { const r = c.compile([{ name: `F${i}.D`, text }]); assert.ok(r.ok, r.error); if (watched) assert.equal(game.code.length, game.codeLength); });
+        const m = machine(game), code = Buffer.from(game.code);
+        return { ways, code, results: [m.call("ADD", 1, 2), m.call("TWICE", 3), m.call("SUB", 9, 4), m.call("MORE", 3)] };
+    };
+    const once = run(false), each = run(true);
+    assert.equal(once.ways, 1);
+    assert.equal(each.ways, 3);
+    assert.ok(once.code.equals(each.code));
+    // Add: (a + b + 100) * 2; Sub: a - b + Add; Twice: Add + Sub(x, 1)
+    assert.deepEqual(once.results, [206, 212 + 2 + 208, 5 + 226, 212 + 210 + 1]);
+});

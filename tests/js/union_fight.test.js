@@ -44,6 +44,7 @@ for (const gothic of ["G2", "G1"]) {
         const ask = work => { given = null; return game(gothic, (n, a, o, post) => work(a, o, post)).ask(MELEE, wolf(), [hero(), 9], original); };
         assert.equal(ask((a, o) => o(5)), 0);
         assert.equal(given, 5);
+        assert.equal(game(gothic, (n, a, o) => o()).ask(MELEE, wolf(), [hero(), 19], () => 11), 11, "the mod has steps for the original (lib/fightmoves.js)");
         assert.deepEqual(steps(ask((a, o, post) => { ["left", "right", "forward", "wait"].forEach(post); return 0; })), [5, 6, 4, 11, 0, 0]);
         assert.equal(given, null, "the game does not make its own");
         assert.deepEqual(steps(ask((a, o, post) => { ["strafeR", "run", "parade", "back"].forEach(post); return 0; })), [8, 15, 4, 9, 3, 0]);

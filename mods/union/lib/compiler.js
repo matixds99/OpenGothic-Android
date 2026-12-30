@@ -423,6 +423,7 @@ class Script {
         // the code: a Uint8Array, or a function that gives it when it is needed first (not in the same moment as the symbols)
         this.bytes = typeof code === "function" ? null : code;
         this.loadCode = typeof code === "function" ? code : null;
+        this.tails = []; this.tailLength = 0; this.relinks = [];        // what has been compiled and is not in `bytes` yet, see append
         this.byName = new NameIndex(this.names);
         this.strings = 10000;
         for (const name of this.names) {
@@ -431,8 +432,63 @@ class Script {
             if (m) this.strings = Math.max(this.strings, Number(m[1]) + 1);
         }
     }
-    get code() { if (this.bytes === null) { this.bytes = this.loadCode(); this.loadCode = null; } return this.bytes; }
-    set code(v) { this.bytes = v; this.loadCode = null; }
+    /// the code of the DAT, before what waits in `tails` and `relinks`
+    get before() { if (this.bytes === null) { this.bytes = this.loadCode(); this.loadCode = null; } return this.bytes; }
+    /// how long the code is with everything that has been compiled
+    get codeLength() { return this.before.length + this.tailLength; }
+    /// One compile adds its code, and the code from before goes to it: `moved` old address -> the new one, `remaps` old address of a function -> (symbol ->
+    /// symbol) of its parameters and locals. The way over all the code takes most of a second on a phone (The Chronicles of Myrtana have 11 MB of it, and six
+    /// scripts of this module), so it is gone once for all of them, when somebody wants the code
+    append(out, moved, remaps) {
+        const limit = this.codeLength;
+        if (moved.size > 0 || remaps.length > 0) this.relinks.push({ limit, moved, remaps });
+        this.tails.push(out);
+        this.tailLength += out.length;
+    }
+    get code() {
+        if (this.tails.length === 0) return this.before;
+        const code = new Uint8Array(this.codeLength);
+        code.set(this.before, 0);
+        let end = this.before.length;
+        for (const t of this.tails) { code.set(t, end); end += t.length; }
+        if (this.relinks.length > 0) this.relink(code);
+        this.bytes = code; this.tails = []; this.tailLength = 0; this.relinks = [];
+        return code;
+    }
+    /// the code of every function, instance and prototype that was there: the calls (BL) of a hooked one go to the new code, and the old code that NAME_OLD
+    /// runs takes its own parameters and locals. Each compile does it to the code that was there before it, not to its own
+    relink(code) {
+        const { relinks, data } = this, last = relinks[relinks.length - 1].limit, places = [];
+        const add = address => { if (address >= 0 && address < last) places.push(address); };
+        for (let i = 0, o = 0; i < this.base; i++, o += 6) {
+            const type = data[o], flags = data[o + 1];
+            if (type === T.PROTOTYPE || type === T.INSTANCE || (type === T.FUNC && (flags & F.CONST) && !(flags & (F.EXTERNAL | F.MEMBER)))) add(data[o + 4]);
+        }
+        for (const s of this.added) if (s.type === T.PROTOTYPE || s.type === T.INSTANCE || s.type === T.FUNC && this.isConst(s) && !this.isExternal(s) && !this.isMember(s)) add(s.address);
+        for (const s of this.taken.values()) add(s.type === T.PROTOTYPE || s.type === T.INSTANCE || s.type === T.FUNC && this.isConst(s) && !this.isExternal(s) && !this.isMember(s) ? s.address : -1);
+        for (const r of relinks) for (const a of r.moved.keys()) add(a);
+        const starts = Int32Array.from(places).sort(), goes = new Set(relinks.flatMap(r => [...r.moved.keys()])), frames = new Set(relinks.flatMap(r => r.remaps.map(f => f.address)));
+        const n = starts.length, BL = OP.BL;
+        for (let r = 0; r < n; r++) {
+            const start = starts[r], end = r + 1 < n ? starts[r + 1] : last, framed = frames.has(start);
+            for (let at = start; at < end;) {
+                const o = code[at], sz = SIZES[o];
+                if (at + sz > last) break;
+                if (o === BL) {
+                    let to = code[at + 1] | code[at + 2] << 8 | code[at + 3] << 16 | code[at + 4] << 24;
+                    if (goes.has(to)) {
+                        for (const k of relinks) if (start < k.limit && k.moved.has(to)) to = k.moved.get(to);
+                        write32(code, at + 1, to);
+                    }
+                } else if (framed && (o === OP.PUSHV || o === OP.PUSHVI || o === OP.PUSHVV || o === OP.GMOVI)) {
+                    let to = read32(code, at + 1);
+                    for (const k of relinks) for (const f of k.remaps) if (f.address === start && f.remap.has(to)) to = f.remap.get(to);
+                    write32(code, at + 1, to);
+                }
+                at += sz;
+            }
+        }
+    }
     /// how many symbols there are, the new ones too
     get size() { return this.base + this.added.length; }
     sym(i) {
@@ -495,6 +551,7 @@ class Script {
 }
 
 const size = (op) => op === OP.PUSHVV ? 6 : [OP.BL, OP.BZ, OP.B, OP.PUSHI, OP.BE, OP.PUSHV, OP.PUSHVI, OP.GMOVI].includes(op) ? 5 : 1;
+const SIZES = Uint8Array.from({ length: 256 }, (_, op) => size(op));
 const read32 = (c, at) => (c[at] | (c[at + 1] << 8) | (c[at + 2] << 16) | (c[at + 3] << 24)) >>> 0;
 const write32 = (c, at, v) => { c[at] = v & 255; c[at + 1] = (v >>> 8) & 255; c[at + 2] = (v >>> 16) & 255; c[at + 3] = (v >>> 24) & 255; };
 
@@ -805,11 +862,11 @@ function createCompiler(script) {
 
     // --------------------------------------------------------------------------------------------- code
     const out = () => tx.out;
-    const here = () => sc.code.length + tx.out.length;
+    const here = () => sc.codeLength + tx.out.length;
     const emit = (op, v) => { out().push(op); if (v !== undefined) { const at = out().length; out().push(0, 0, 0, 0); write32(out(), at, v >>> 0); } };
     const jump = (op) => { emit(op, 0); return out().length - 4; };
     const bind = (at) => write32(out(), at, here());
-    const jumpTo = (op, target) => emit(op, sc.code.length + target);
+    const jumpTo = (op, target) => emit(op, sc.codeLength + target);
     const call = (f) => {
         if (sc.isExternal(f)) { emit(OP.BE, f.index); return; }
         out().push(OP.BL);
@@ -1025,40 +1082,9 @@ function createCompiler(script) {
             if (f.address < 0) fail(0, `'${f.name}' has no code`);
             write32(tx.out, c.at, f.address);
         }
-        let code = sc.code;
-        if (tx.moved.size || tx.frames.length) {
-            // the code of every function, instance and prototype that is there: the calls (BL) of a hooked one go to the new code,
-            // and the old code that NAME_OLD runs takes its own parameters and locals
-            code = code.slice();
-            const starts = new Set();
-            for (let i = 0; i < sc.size; i++) {
-                const type = sc.field(i, 0), flags = sc.field(i, 1), address = sc.field(i, 4);
-                const hasCode = type === T.PROTOTYPE || type === T.INSTANCE || (type === T.FUNC && (flags & F.CONST) && !(flags & (F.EXTERNAL | F.MEMBER)));
-                if (hasCode && address >= 0 && address < code.length) starts.add(address);
-            }
-            for (const addr of tx.moved.keys()) if (addr >= 0 && addr < code.length) starts.add(addr);
-            const remapAt = new Map(tx.frames.map(f => [f.address, f.remap]));
-            const list = [...starts].sort((x, y) => x - y);
-            list.forEach((start, r) => {
-                const end = r + 1 < list.length ? list[r + 1] : code.length, remap = remapAt.get(start);
-                for (let at = start; at < end;) {
-                    const o = code[at], sz = size(o);
-                    if (at + sz > code.length) break;
-                    if (o === OP.BL) {
-                        const to = tx.moved.get(read32(code, at + 1));
-                        if (to !== undefined) write32(code, at + 1, sc.sym(to).address);
-                    } else if (remap && (o === OP.PUSHV || o === OP.PUSHVI || o === OP.PUSHVV || o === OP.GMOVI)) {
-                        const to = remap.get(read32(code, at + 1));
-                        if (to !== undefined) write32(code, at + 1, to);
-                    }
-                    at += sz;
-                }
-            });
-        }
-        const next = new Uint8Array(code.length + tx.out.length);
-        next.set(code, 0);
-        next.set(tx.out, code.length);
-        sc.code = next;
+        // a later compile may give the same function another address: this one is the one of now
+        const moved = new Map([...tx.moved].map(([address, i]) => [address, sc.sym(i).address]));
+        sc.append(Uint8Array.from(tx.out), moved, tx.frames);
         stats.symbols += tx.added;
         stats.functions += tx.work.length - tx.hooked;
         stats.hooked += tx.hooked;

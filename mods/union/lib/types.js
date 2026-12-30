@@ -47,5 +47,22 @@ function importsOf(union, { base, size }, dll, names) {
     return found;
 }
 
+/// Where the functions `names` of a loaded DLL are → Map(name → address), read from its table of exports
+function exportsOf(union, { base, size }, names) {
+    const found = new Map();
+    if (!base || !size || union.u16(base) !== 0x5A4D) return found;
+    const table = base + union.u32(base + union.u32(base + 0x3C) + 24 + 96), count = Math.min(union.u32(table + 24), 65536);
+    if (table === base || table >= base + size) return found;
+    const [functions, texts, numbers] = [28, 32, 36].map(i => base + union.u32(table + i)), nameAt = i => union.str(base + union.u32(texts + i * 4));
+    // the names are in the order of their bytes
+    for (const name of names) {
+        let from = 0, to = count - 1;
+        while (from < to) { const m = from + to >> 1; if (nameAt(m) < name) from = m + 1; else to = m; }
+        if (count > 0 && nameAt(from) === name) found.set(name, base + union.u32(functions + union.u16(numbers + from * 2) * 4));
+    }
+    return found;
+}
+
 exports.plainTypes = plainTypes;
+exports.exportsOf = exportsOf;
 exports.importsOf = importsOf;

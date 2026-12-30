@@ -45,7 +45,7 @@ for (const gothic of ["G2", "G1"]) {
 }
 
 test("the scripts tell the voice of a character", () => {
-    const sc = new Script([], () => 0, new Map()), c = createCompiler(sc);
+    const sc = new Script([], () => 0, new Uint8Array(0)), c = createCompiler(sc);
     assert.ok(c.compile([{ name: "GAME.D", text: "class C_NPC { var int id; var int voice; };" }], { merge: "error" }).ok);
     const text = SCRIPTS.callScript(sc), r = c.compile([{ name: "UNION.D", text }], { merge: "error" });
     assert.ok(r.ok, r.error);

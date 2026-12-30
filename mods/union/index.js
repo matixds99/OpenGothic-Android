@@ -6,6 +6,7 @@ const { createRuntime } = require("./lib/runtime.js");
 const { dikOf } = require("./lib/pointer.js");
 const { plainTypes } = require("./lib/types.js");
 const { createStopwatches } = require("./lib/stopwatches.js");
+const { createEngineAddresses, KEY: ADDRESSES } = require("./lib/engineaddresses.js");
 
 const engine = engines[GothicJS.game];
 const { createPages } = require("./lib/pages.js");
@@ -53,6 +54,7 @@ const { createEngineWays } = require("./lib/engineways.js");
 const { createGuides } = require("./lib/guides.js");
 const { createHitRules } = require("./lib/hitrules.js");
 const { createSight } = require("./lib/sight.js");
+const { createFightMoves } = require("./lib/fightmoves.js");
 const { createSummonedWisp } = require("./lib/summonedwisp.js");
 const { createSummons, summonScript } = require("./lib/summons.js");
 const { createBlasts } = require("./lib/blasts.js");
@@ -226,6 +228,7 @@ function lookForFailures() {
 
 // what the plugins count for the characters (the attacks of the bosses) goes on between their turns, see lib/stopwatches.js
 const stopwatches = createStopwatches({ union: typeof union === "undefined" ? null : union, log: t => console.warn(t) });
+const addresses = createEngineAddresses({ union: typeof union === "undefined" ? null : union, gothic: GothicJS.game, keep: { get: () => storage.get(ADDRESSES, null), set: all => { storage.set(ADDRESSES, all); storage.save(); } }, log: t => console.log(t) });
 
 /// an event for all plugins; the ones without a function for it are not asked again
 function send(id, people = true) {
@@ -598,6 +601,8 @@ const guides = createGuides({
 createHitRules({ around: atPlace.around, own: atPlace.own, number: name => number(name), call: ruleCall, ready: pluginsRun, log: t => console.log(t) });
 // a low animal sees the hero from the top of its body, not from the head at the ground (lib/sight.js)
 createSight({ around: atPlace.around, first: atPlace.first, ray: typeof world === "undefined" || typeof world.ray !== "function" ? null : (...a) => world.ray(...a), log: t => console.log(t) });
+// between its blows an animal stands or turns, it does not jump away every time (lib/fightmoves.js)
+createFightMoves({ around: atPlace.around, gothic: GothicJS.game, log: t => console.log(t) });
 /// a character in a fight that gets another enemy begins its state again (lib/newtarget.js); not where the scripts have hooks of their own (LeGo)
 const newTarget = createNewTarget({ watch: watchScripts, symbol: i => scripts.symbol(i), call: ruleCall, on: () => pluginsRun() && !lego.has(), log: t => console.log(t) });
 events.on("world:change", newTarget.newGame);
@@ -966,6 +971,8 @@ function start() {
         // the .patch files of Union, before the plugins start, as on the PC
         if (autorun !== null) patchFiles(true);
         time("the program of the game");
+        // after everything that has a place in the program of the game
+        if (addresses.begin()) time("Shw32.dll");
     } catch (e) {
         message = `The plugins that run as DLL do not start: ${e.message}`;
         for (const p of plugins) if (!p.own && !isOff(p.name)) { p.state = "failed"; p.detail = e.message; }
@@ -990,6 +997,8 @@ function start() {
         }
         time(p.name);
     }
+    const looked = addresses.done();
+    if (looked !== "") console.log(looked);
     send(GAME_ENTRY);
     // the scripts of the game may use the functions of the plugins from their first line
     send(DEFINE_EXTERNALS);

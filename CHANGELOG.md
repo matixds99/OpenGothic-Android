@@ -4,6 +4,14 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.165: zwierzęta atakują częściej, Kroniki i New Balance ładują się szybciej
+**Wystarczy zip.** Sprawdzone testami i pomiarami na komputerze, w grze jeszcze nie.
+- **Kretoszczur atakował za rzadko.** Skrypty każą zwierzęciu między ciosami poczekać albo się obrócić. W oryginale stoi wtedy w miejscu, a odskakuje tylko wtedy, gdy prawie wchodzi w bohatera. OpenGothic zamieniał każde czekanie i każdy obrót blisko wroga w odskok, a po każdym trafieniu kazał zwierzęciu najpierw iść w bok.
+- Teraz jest jak w oryginale (`lib/fightmoves.js`). Dotyczy wszystkich postaci w Gothic 2, także ludzi i New Balance, więc walki mogą być trudniejsze.
+- Log ma linie `[moves]`: co wróg bohatera robił przez ostatnie 10 sekund.
+- **Kroniki długo wczytywały zapis**, bo każdy z naszych skryptów przeglądał od nowa cały kod gry (11 MB). Teraz robimy to raz (`lib/compiler.js`). Na komputerze ta część trwa 0,7 s zamiast 8 s, a wynik jest bajt w bajt ten sam.
+- **New Balance długo startował**, bo biblioteka Uniona szukała po nazwie 241 funkcji silnika. Teraz mod zapamiętuje znalezione adresy (`lib/engineaddresses.js`). Pierwszy start po aktualizacji trwa jak dotąd, następne są krótsze: na komputerze 0,5 s zamiast 2,7 s.
+
 ### 0.9.164: niskie zwierzęta widzą bohatera, panel edytora przycisków da się przesunąć
 **Potrzebny nowy APK.** Sprawdzona kompilacja i testy na komputerze, w grze jeszcze nie.
 - **Kretoszczur atakował dopiero po ciosie, bo nie widział bohatera.** W Kronikach potwór wybiera tylko wroga, którego widzi, sam węch nie wystarcza. Oryginał liczy wzrok od czubka ciała, OpenGothic od kości głowy, a kretoszczur ma ją tuż przy ziemi, więc zasłaniała mu ją byle nierówność.
