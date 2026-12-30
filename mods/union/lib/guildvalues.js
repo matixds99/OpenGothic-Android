@@ -14,7 +14,7 @@ const SAYS = ["TURN_SPEED", "SLIDE_ANGLE", "WATER_DEPTH_CHEST"];        // a gui
 
 /// `call(name)`: a function of the scripts, undefined when they do not have it
 function createGuildValues({ call, log }) {
-    let told = false;
+    let told = false, done = "";
     return {
         /// the scripts of a game are loaded: the function for them. `sc`: the Script of compiler.js
         script(sc) {
@@ -30,8 +30,12 @@ function createGuildValues({ call, log }) {
             }
             return `func int ${FUNCTION}() { var int n; n = 0; ${lines.join(" ")} return n; };`;
         },
-        /// a world is there: Gil_Values is made again with every game that is loaded
-        enter() {
+        /// every frame, with the name of the world ("" without one) and the number of the game: Gil_Values is made again with every game that is loaded
+        tick(world, game) {
+            if (world === "") { done = ""; return; }
+            const now = `${game} ${world}`;
+            if (now === done) return;
+            done = now;
             const n = call(FUNCTION);
             if (typeof n !== "number" || n <= 0 || told) return;
             told = true;

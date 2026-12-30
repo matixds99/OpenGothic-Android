@@ -222,3 +222,20 @@ test("the place of the bars: a row in the settings of New Balance, the menu goes
     assert.deepStrictEqual([pointer, hides().hideBars], [false, false], "the game draws its bars again");
     assert.deepStrictEqual(seen.errors.filter(e => !/the loops of the characters/.test(e)), []);
 });
+
+test("the Chronicles run no plugin as DLL: the function for the guilds without values is called all the same, once for a game", () => {
+    const called = [];
+    let game = 1, name = "";
+    const seen = run([], [], () => ({
+        world: { name: () => name }, savegame: { game: () => ({ number: game, loaded: true }) },
+        scripts: { symbol: n => n === "LEGO_VERSION" || n === "UNION_GUILD_VALUES" ? { index: 2, name: n } : null, call: n => { called.push(n); return 4; } }
+    }));
+    const tick = () => { for (let i = 0; i < 5; ++i) for (const f of seen.handlers.tick) f({ dt: 16 }); };
+    const calls = () => called.filter(n => n === "UNION_GUILD_VALUES").length;
+    assert.strictEqual(calls(), 0, "no world yet");
+    name = "ARCHOLOS_MAINLAND.ZEN"; tick();
+    assert.strictEqual(calls(), 1);
+    ++game; tick();                                       // a savegame of the same world
+    assert.strictEqual(calls(), 2);
+    assert.deepStrictEqual(seen.errors, []);
+});

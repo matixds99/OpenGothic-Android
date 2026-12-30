@@ -4,6 +4,12 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.169: poprawka bandyty na moście działa też bez wtyczki DLL
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **0.9.168 nic nie zmieniła w Kronikach.** Nowa reguła była uruchamiana razem z wtyczkami DLL, a w Kronikach żadna wtyczka DLL nie działa. Teraz uruchamia się w każdej grze zaraz po wczytaniu świata.
+- Nowy test uruchamia cały moduł tak jak w Kronikach i sprawdza, czy reguła jest wywoływana. Na wersji 0.9.168 ten test nie przechodzi.
+- W logu powinna być linia `4 guilds have no values in these scripts`.
+
 ### 0.9.168: bandyta na moście i inne postacie z zadań Kronik znowu chodzą
 **Wystarczy zip.** Sprawdzone testami na komputerze, także na prawdziwych skryptach Kronik, w grze jeszcze nie.
 - **Bandyta ścigany z Jornem stał na moście i próbował iść**, bo należy do gildii 63 („przyjazny człowiek”), dla której skrypty Kronik nie podają żadnych wartości. OpenGothic brał za nie zera. Taka postać nie umiała się obrócić, a każda deska, która nie jest idealnie płaska, była dla niej stromym stokiem.

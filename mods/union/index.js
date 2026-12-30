@@ -1190,7 +1190,6 @@ function frame(dt) {
         if (watchesAttitudes && name !== "") attitudes.enter(name);
         if (heroName !== null) heroName.enter();
         if (humans !== null && name !== "") { humans.enter(); askHumans(); }
-        if (guildValues !== null && name !== "") guildValues.enter();
         if (falls !== null) falls.enter();
         for (const m of Object.values(made)) { m.enter(); if (m.apply) m.apply(); }
         if (worn !== null) worn.enter();
@@ -1261,6 +1260,8 @@ events.on("tick", e => {
         // one that fails is said once, and the plugins go on without it
         try { m.tick(e && e.dt || 0); } catch (err) { if (!brokenParts.has(name)) { brokenParts.add(name); console.warn(`the part ${name}: ${err === null ? "the memory of the mods is full" : err.message || err}`); } }
     }
+    // not in frame(): that one ends at once when no plugin runs as DLL, as in The Chronicles of Myrtana
+    if (guildValues !== null && typeof world !== "undefined") guildValues.tick(world.name(), typeof savegame.game === "function" ? savegame.game().number : 0);
     ran = false;
     const picture = frame(e && e.dt || 0), ofPlugins = picture.slice();
     scriptHooks.tick();

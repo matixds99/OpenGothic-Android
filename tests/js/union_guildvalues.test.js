@@ -22,13 +22,15 @@ function gameOf(fields = FIELDS, size = 66) {
 
 test("a guild without a row turns and walks as in the original, the others stay as they are", () => {
     const g = gameOf(), logs = [];
-    let m = null;
-    const v = createGuildValues({ call: n => m.call(n), log: t => logs.push(t) });
+    let m = null, calls = 0;
+    const v = createGuildValues({ call: n => { ++calls; return m.call(n); }, log: t => logs.push(t) });
     g.compile(v.script(g.sc));
     m = machine(g.sc);
     const values = m.create("GIL_VALUES"), wolf = FIELDS.map(f => (values[`C_GILVALUES.${f}`] || [])[27]), man = FIELDS.map(f => (values[`C_GILVALUES.${f}`] || [])[1]);
     const of = (f, guild) => (values[`C_GILVALUES.${f}`] || [])[guild];
-    v.enter();
+    v.tick("", 1);
+    assert.equal(of("TURN_SPEED", 63), undefined, "no world yet");
+    v.tick("OLDWORLD.ZEN", 1);
     assert.deepEqual(["TURN_SPEED", "SLIDE_ANGLE", "STEP_HEIGHT", "WATER_DEPTH_KNEE", "WATER_DEPTH_CHEST", "FALLDOWN_HEIGHT", "JUMPUP_HEIGHT"].map(f => of(f, 63)), [150, 50, 75, 50, 151, 500, 200]);
     assert.deepEqual([of("TURN_SPEED", 16), of("TURN_SPEED", 65)], [150, 150]);
     // the original keeps its 0 there
@@ -40,11 +42,12 @@ test("a guild without a row turns and walks as in the original, the others stay 
     assert.deepEqual(FIELDS.map(f => of(f, 1)), man);
     assert.equal(of("TURN_SPEED", 0), undefined, "the engine has done the guilds under 15");
     assert.deepEqual(logs, ["50 guilds have no values in these scripts: they walk and turn with those of the original engine"]);
-    v.enter();
-    assert.equal(logs.length, 1);
+    v.tick("OLDWORLD.ZEN", 1);
+    assert.equal(calls, 1, "once for a world");
     // a savegame is loaded: the values are made again
     const again = m.create("GIL_VALUES");
-    v.enter();
+    v.tick("OLDWORLD.ZEN", 2);
+    assert.equal(logs.length, 1);
     assert.equal(again["C_GILVALUES.TURN_SPEED"][63], 150);
 });
 
@@ -57,14 +60,14 @@ test("a field that these scripts do not have is left out, scripts without the va
     assert.equal(v.script(gameOf(["TURN_SPEED", "SLIDE_ANGLE"]).sc), "");
     assert.equal(v.script(gameOf(FIELDS, 10).sc), "");
     assert.equal(v.script(new Script([], () => 0, new Uint8Array(0))), "");
-    v.enter();
+    v.tick("OLDWORLD.ZEN", 1);
     assert.deepEqual(logs, []);
 });
 
 test("nothing to do, or no such function in the scripts: nothing is said", () => {
     for (const r of [0, undefined, null]) {
         const logs = [], v = createGuildValues({ call: () => r, log: t => logs.push(t) });
-        v.enter();
+        v.tick("OLDWORLD.ZEN", 1);
         assert.deepEqual(logs, []);
     }
 });
