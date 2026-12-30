@@ -75,6 +75,7 @@ const { createWheel, wheelScript } = require("./lib/wheel.js");
 const { createBarPlaces } = require("./lib/barplace.js");
 const { createLocks, lockScript, NORMAL: LOCK_KEYS } = require("./lib/locks.js");
 const { createMobStates } = require("./lib/mobstates.js");
+const { createDoors } = require("./lib/doors.js");
 const { createRhythm, SHORTEST } = require("./lib/rhythm.js");
 const { createInventorySize } = require("./lib/inventorysize.js");
 const { createStatWindow } = require("./lib/statwindow.js");
@@ -704,6 +705,11 @@ const locks = typeof focus === "undefined" || typeof scripts === "undefined" ? n
 if (locks !== null) atPlace.own("oCMobLockable::Interact", () => runtime !== null && inWorld !== "" && locks.action() ? 1 : undefined);
 /// AI_UseMob with a state that the mob does not have (lib/mobstates.js)
 createMobStates({ around: atPlace.around, log: t => console.log(t) });
+/// a door that the hero tries: the log tells every step of it (lib/doors.js)
+const doors = typeof world === "undefined" || typeof world.vob !== "function" || typeof focus === "undefined" ? null : createDoors({
+    around: atPlace.around, hero, door: (x, y, z, radius) => world.vob({ x, y, z, radius }), focus: () => focus.get(), mobOf: h => h.compatibilityState.mob || "", count: (h, thing) => h.itemCount(thing),
+    picks: h => ({ talent: h.talent(number("NPC_TALENT_PICKLOCK") || 5), tools: h.itemCount("ITKE_LOCKPICK") + h.itemCount("ITKELOCKPICK") }), log: t => console.log(t)
+});
 /// the windows of the plugins that a key opens: the button of the game "character" opens the one of a mod (the statistics of New Balance)
 const windows = createWindows({
     setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key), press: keys => runtime.pointer.press(keys, () => { }),
@@ -1234,6 +1240,7 @@ events.on("tick", e => {
     scriptHooks.tick();
     movers.tick();
     guides.tick();
+    if (doors !== null) doors.tick(e && e.dt || 0);
     trails.tick();
     scriptWorld.tick();
     companions.tick();

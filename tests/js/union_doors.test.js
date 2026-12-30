@@ -1,0 +1,77 @@
+// The log of a door that the hero tries (mods/union/lib/doors.js)
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert");
+const { createDoors, wantsOf } = require("../../mods/union/lib/doors.js");
+const { createPlaces } = require("../../mods/union/lib/places.js");
+
+const CAN = "oCMobInter::CanInteractWith", START = "oCMobInter::StartInteraction", STOP = "oCMobInter::StopInteraction";
+/// vobName, scheme, state, stateNum, onStateFunc, conditionFunc, useWithItem, triggerTarget, focName, keyInstance, pickLockStr, class
+const mob = more => Object.values({ name: "HOUSE", scheme: "DOOR", state: 0, states: 1, fn: "", condition: "", with: "", target: "", focus: "MOBNAME_DOOR", key: "", code: "", cls: "oCMobDoor", ...more });
+
+function game({ bag = {}, focus = null, door = null } = {}) {
+    const wrapped = {}, log = [], g = { log, focus, door, mob: "", hero: { isPlayer: true, x: 0, y: 0, z: 0, weaponState: 0 } };
+    const places = createPlaces({ list: () => [CAN, START, STOP].map(name => ({ name })), wrap: (n, f) => { wrapped[n] = f; } });
+    const doors = createDoors({ around: places.around, hero: () => g.hero, door: () => g.door, focus: () => g.focus, mobOf: () => g.mob, count: (h, n) => bag[n] || 0, picks: () => ({ talent: 0, tools: 2 }), log: t => log.push(t) });
+    g.ask = (place, args, result, self = g.hero) => wrapped[place](self, args, () => result);
+    g.tick = (dt = 16) => doors.tick(dt);
+    return g;
+}
+
+test("what a door wants", () => {
+    const none = { talent: 0, tools: 0 };
+    assert.equal(wantsOf(mob(), () => 0, none), "nothing");
+    assert.equal(wantsOf(mob({ key: "ITKE_A", code: "LRR", condition: "COND_X", with: "ITMI_SAW" }), n => n === "ITKE_A" ? 1 : 0, none),
+        "the key ITKE_A (he has it), a lockpick, 3 moves (the talent 0, lockpicks 0), the function COND_X, the thing ITMI_SAW (he does not have it)");
+});
+
+test("the answer of the game stays, the log tells it; chests and other characters are not told", () => {
+    const g = game();
+    assert.equal(g.ask(CAN, mob({ key: "ITKE_A" }), 0), 0);
+    assert.equal(g.ask(CAN, mob(), 1), 1);
+    assert.equal(g.ask(CAN, mob({ cls: "oCMobContainer" }), 1), 1);
+    assert.equal(g.ask(CAN, mob(), 1, { isPlayer: false }), 1);
+    assert.deepEqual(g.log, ['[door] "HOUSE" (DOOR, MOBNAME_DOOR), state 0 of 1: the hero tries it, it wants the key ITKE_A (he does not have it): the game says no',
+        '[door] "HOUSE" (DOOR, MOBNAME_DOOR), state 0 of 1: the hero tries it, it wants nothing: he may']);
+});
+
+test("no room at the handle: the game has started it, but the hero is not at the door in the next frame", () => {
+    const g = game();
+    assert.equal(g.ask(START, mob(), 0), 0);
+    g.tick();
+    assert.match(g.log[0], /there is no room for him at its handle/);
+    g.ask(START, mob(), 0); g.mob = "DOOR"; g.tick(); g.ask(STOP, mob({ state: 1 }), 0);
+    assert.equal(g.log[1], '[door] "HOUSE" (DOOR, MOBNAME_DOOR): the hero leaves it, state 1 of 1');
+});
+
+test("a door that does not move has no animation", () => {
+    const g = game();
+    g.mob = "DOOR"; g.ask(START, mob({ state: -1 }), 0); g.tick(); g.ask(STOP, mob({ state: -1 }), 0);
+    assert.match(g.log[0], /it did not move \(state -1\)/);
+});
+
+test("a door beside the hero is told once: in the focus at once, not in the focus after three seconds", () => {
+    const door = { name: "HOUSE", scheme: "DOOR", x: 100, y: 0, z: 0, locked: true, key: "ITKE_A" };
+    const g = game({ door, focus: { kind: "mob", door: true } });
+    for (let i = 0; i < 20; ++i) g.tick(500);
+    assert.deepEqual(g.log, ['[door] "HOUSE" (DOOR) at 100 0 0, 100 cm from the hero, locked, the key ITKE_A: in the focus']);
+    const b = game({ door, focus: { kind: "npc", name: "Viktor" } });
+    for (let i = 0; i < 5; ++i) b.tick(500);
+    assert.equal(b.log.length, 0);
+    b.tick(500);
+    assert.match(b.log[0], /not in the focus for 3 s \(there: npc Viktor\)$/);
+    const none = game({ door }); none.hero = null; none.tick(500);
+    assert.equal(none.log.length, 0);
+});
+
+test("the log does not grow without an end", () => {
+    const g = game();
+    for (let i = 0; i < 200; ++i) g.ask(CAN, mob({ name: `D${i}` }), 1);
+    assert.equal(g.log.length, 80);
+});
+
+test("an error of the log does not stop the game", () => {
+    const log = [], doors = createDoors({ around: () => true, hero: () => { throw new Error("gone"); }, door: () => null, focus: () => null, mobOf: () => "", count: () => 0, picks: () => ({}), log: t => log.push(t) });
+    doors.tick(500); doors.tick(500);
+    assert.deepEqual(log, ["[door] the log of the doors ends: gone"]);
+});

@@ -4,6 +4,12 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.158: zapis w logu, co się dzieje przy drzwiach
+**Wystarczy zip.** To narzędzie do znalezienia przyczyny, samych drzwi jeszcze nie naprawia. Sprawdzone testami na komputerze.
+- Log z telefonu nie mówił nic o drzwiach, które się nie otwierają (Kroniki Myrtany). Gra odmawia czasem po cichu: drzwi nie wchodzą w cel, przy klamce brakuje miejsca albo postać nie ma do nich animacji.
+- Teraz każdy taki krok to linia `[door]`: które to drzwi, jakiego klucza, wytrycha lub warunku chcą, czy bohater to ma i na czym stanęło (`lib/doors.js`).
+- Muzyka Kronik z 0.9.157 gra (potwierdzone na telefonie).
+
 ### 0.9.157: muzyka Kronik Myrtany
 **Potrzebny nowy APK i zip.** Sprawdzone na komputerze na prawdziwych skryptach 2.0.1 i zastępczych plikach muzyki, w grze jeszcze nie.
 - **Muzyka w menu głównym:** gra wstęp `02A`, a po nim w kółko `02`, tak jak robi to `KmLib.dll`. Wcześniej gra szukała plików starszego wydania (`02.OGG`), a w 2.0.1 nazywają się one `.OGA`, więc nie grało żadne nagranie.
