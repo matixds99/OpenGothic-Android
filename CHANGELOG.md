@@ -4,8 +4,16 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
-### 0.9.171: Kurt naprawdę staje przy łóżku Jorna
+### 0.9.172: ciosy z bliska trafiają w zwierzęta
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Kroniki: miecz nie trafiał w ścierwojada, który stał tuż przed bohaterem.** OpenGothic mierzy odległość do punktu z pliku modelu, a u ścierwojada ten punkt leży około metra za jego ciałem. W logu było 274 cm przy zasięgu 240, choć do ciała było około 140 cm.
+- Teraz zasięg jest liczony jak w oryginale: od środka atakującego do ciała celu, z zasięgiem jego broni albo pięści (`lib/fightreach.js`). Dotyczy to też ciosów wrogów. W przeciwnika na innej wysokości, na przykład na skale, cios nie trafia.
+- W walce z ludźmi zasięg jest trochę krótszy niż w OpenGothic, tak jak w oryginale i w New Balance.
+- **New Balance bez zmian:** gdy działa wtyczka DLL, zasięg liczy ona, a nowa reguła nie odpowiada.
+- W logu są linie `[range]`: kto, czym i z jakiej odległości sięga.
+
+### 0.9.171: Kurt naprawdę staje przy łóżku Jorna
+**Wystarczy zip.** Działa na telefonie: Kurt staje w domu i zaczyna rozmowę.
 - **Kurt cały czas spadał.** Log z 0.9.170 pokazał, że był ponad 1000 km pod mapą. Na czas zadania skrypt odsyła go poza świat (punkt `TOT2`), a tam nie ma ziemi. Potem gra stawiała go w domu, ale z prędkością z tego spadania, więc od razu przelatywał przez podłogę.
 - Teraz mod szuka takich postaci w całym świecie, zatrzymuje je i stawia na podłodze przy ich punkcie (`lib/waypoints.js`). Zajmuje to kilka sekund. Stary zapis też się naprawi, także ten zrobiony już po nocy u Kurta.
 - W logu powinna być linia `[routine] Kurt (46) was falling, … he stands there now`.

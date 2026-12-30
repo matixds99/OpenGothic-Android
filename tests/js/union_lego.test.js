@@ -237,6 +237,20 @@ test("the Chronicles: a character under the floor of a house is put at his point
     assert.deepStrictEqual(seen.errors, []);
 });
 
+test("the reach of a blow is counted as in the original without a plugin, and left to the plugins when they run", () => {
+    const nothing = own => new Proxy(function () { }, { get: (o, k) => k in own ? own[k] : typeof k === "string" ? nothing({}) : undefined, apply: () => undefined });
+    const REACH = "oCNpc::GetFightRange", places = seen => ({ list: () => [{ name: REACH }], wrap: (n, f) => { seen.places[n] = f; } });
+    const body = { scale: [1, 1, 1], box: [-20, -50, -40, 20, 50, 40], fightRange: [60, 50, 100], weaponRange: 80 };
+    const hero = { isPlayer: true, name: "Marvin", weaponState: 2, weaponItem: "SWORD", x: 0, y: 0, z: 0, rotation: 90, body }, animal = z => ({ name: "Bird", x: 0, y: 0, z, rotation: 270, body });
+    const alone = run([], [], seen => ({ places: places(seen) })), ask = (seen, z) => seen.places[REACH](hero, [animal(z), 240, 0], () => 240);
+    assert.deepStrictEqual([ask(alone, 175), ask(alone, 185)], [10000, 1]);
+    assert.deepStrictEqual(alone.errors, []);
+    const nb = run(["UNION_ABI.DLL"], ["camera"], seen => ({ places: places(seen), union: { open: () => true, setting: () => null }, world: { name: () => "NEWWORLD.ZEN" } }),
+        { "camera.js": { createCamera: () => nothing({}) }, "runtime.js": { createRuntime: () => nothing({ matches: () => true, options: nothing({ current: () => 0, list: () => [], turned: () => false }), externals: nothing({ list: () => [] }), views: nothing({ end: () => [], drawn: () => [] }), pointer: nothing({ state: () => ({ big: false }), isOn: () => false }) }) } });
+    assert.deepStrictEqual(nb.errors.filter(e => /do not start|have stopped/.test(e)), []);
+    assert.strictEqual(ask(nb, 175), undefined, "New Balance has the reach of its own memory");
+});
+
 test("the Chronicles run no plugin as DLL: the function for the guilds without values is called all the same, once for a game", () => {
     const called = [];
     let game = 1, name = "";
