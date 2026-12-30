@@ -903,6 +903,10 @@ void GameScript::loadQuests(Serialize& fin) {
   for(size_t i=0;i<sz;++i){
     uint32_t f=0,s=0;
     fin.read(f,s);
+    f = fin.mapSymbol(f);
+    s = fin.mapSymbol(s);
+    if(fin.symbolMap()!=nullptr && (f==uint32_t(-1) || s==uint32_t(-1)))
+      continue; // a dialog that the scripts do not have any more
     dlgKnownInfos.insert(std::make_pair(f,s));
     }
 
@@ -983,6 +987,10 @@ void GameScript::loadVar(Serialize &fin) {
         if(dataClass>0){
           uint32_t id=0;
           fin.read(name,id);
+          uint32_t itmClass=0;
+          if(dataClass==3)
+            fin.read(itmClass); // also for a symbol that is not in the scripts any more: the next one lies behind it
+          itmClass = fin.mapSymbol(itmClass);
           auto* s = findSymbol(name);
           if (s == nullptr)
             break;
@@ -995,8 +1003,6 @@ void GameScript::loadVar(Serialize &fin) {
             s->set_instance(itm != nullptr ? itm->handlePtr() : nullptr);
             }
           else if(dataClass==3) {
-            uint32_t itmClass=0;
-            fin.read(itmClass);
             if(auto npc = world().npcById(id)) {
               auto itm = npc->getItem(itmClass);
               s->set_instance(itm ? itm->handlePtr() : nullptr);

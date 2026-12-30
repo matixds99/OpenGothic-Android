@@ -9,6 +9,7 @@
 #include "game/gamescript.h"
 #include "world/objects/npc.h"
 #include "world/world.h"
+#include "scripting/gameapi.h"
 #include "utils/versioninfo.h"
 #include "utils/fileext.h"
 #include "utils/dbgpainter.h"
@@ -42,15 +43,7 @@ Item::Item(World &owner, Serialize &fin, Type type)
 
   uint32_t instanceSymbol=0;
   fin.read(instanceSymbol);
-
-  auto& vm = owner.script().getVm();
-  auto* sym = vm.find_symbol_by_index(instanceSymbol);
-
-  if (sym != nullptr) {
-    vm.allocate_instance(h, sym);
-    } else {
-    Tempest::Log::e("Loading unknown item from save: " , instanceSymbol);
-    }
+  instanceSymbol = fin.mapSymbol(instanceSymbol);
 
   fin.read(h->id,h->name,h->name_id,h->hp,h->hp_max,h->main_flag);
   fin.read(reinterpret_cast<int&>(h->flags),h->weight,h->value,h->damage_type,h->damage_total,h->damage);
@@ -59,6 +52,18 @@ Item::Item(World &owner, Serialize &fin, Type type)
   fin.read(h->owner,h->owner_guild,h->disguise_guild,h->visual,h->visual_change);
   fin.read(h->effect,h->visual_skin,h->scheme_name,h->material);
   fin.read(h->munition,h->spell,h->range,h->mag_circle);
+
+  auto& vm = owner.script().getVm();
+  if(fin.symbolMap()!=nullptr)
+    instanceSymbol = Scripting::game::savedItem(vm,instanceSymbol,*h,[&fin](int32_t v) { return fin.mapField(v); });
+  auto* sym = vm.find_symbol_by_index(instanceSymbol);
+
+  if (sym != nullptr) {
+    vm.allocate_instance(h, sym);
+    } else {
+    Tempest::Log::e("Loading unknown item from save: " , instanceSymbol);
+    }
+
   fin.read(h->description,h->text,h->count);
   fin.read(h->inv_zbias,h->inv_rot_x,h->inv_rot_y,h->inv_rot_z,h->inv_animate);
   fin.read(amount);

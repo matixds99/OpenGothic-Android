@@ -849,6 +849,7 @@ class Npc final {
     AiQueue                        aiQueue;
     AiQueue                        aiQueueOverlay;
     std::vector<Routine>           routines;
+    bool                           routineLost = false; // a state of the routine is not in the scripts any more, see game/savesymbols.h
 
     Interactive*                   currentInteract=nullptr;
     Npc*                           currentOther   =nullptr;

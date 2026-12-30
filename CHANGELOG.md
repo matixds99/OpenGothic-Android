@@ -4,6 +4,13 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.147: stare zapisy po aktualizacji modyfikacji
+**Potrzebny nowy APK i zip.** Sprawdzone na komputerze na skryptach Kronik Myrtany z udawaną aktualizacją, na prawdziwym zapisie z telefonu jeszcze nie.
+- **„Cannot init …: not an instance” przy wczytywaniu:** zapis trzyma numery przedmiotów, postaci, funkcji i dialogów, a nowa wersja modyfikacji (np. New Balance) te numery przesuwa. Moduł przelicza je teraz na nowe (`lib/savesymbols.js`), także dla światów, które bohater już odwiedził.
+- Rzecz lub postać ze zmienioną nazwą w skryptach jest szukana po wyglądzie. Przedmiot, którego nowa wersja już nie ma, znika z zapisu, a gra wczytuje się dalej. Log pokazuje linie `[save]`.
+- Nowe zapisy mają w sobie nazwy ze skryptów (kilkaset KB więcej), więc przy następnej aktualizacji niczego nie trzeba zgadywać.
+- Reguły są w JavaScript. W C++ jest odczyt spisu z zapisu i podstawienie nowego numeru. Bez modułu gra zapisuje i wczytuje jak wcześniej.
+
 ### 0.9.146: kowale z Khorinis (New Balance)
 **Potrzebny nowy APK i zip.** Okna sprzedaży sprawdzone z prawdziwą wtyczką w emulatorze na komputerze, na telefonie jeszcze nic.
 - **Harad, „sprzedaj broń za 20%”:** otwiera się okno wtyczki z bronią bohatera. Wcześniej wtyczka czytała pusty wskaźnik i okna nie było. Tak samo **Bosper i sprzedaż łuków**. Do tego wystarczy zip.

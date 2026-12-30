@@ -69,6 +69,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/categories.js` | the categories of the options that are not shown on a phone while plugins run: the keys of a keyboard (`menu:categories`) |
 | `mods/union/lib/buttons.js` | the places of the buttons of the plugins on the screen of a phone: the first that wants a place has it, the fifth one is only for the loot, the sixth for SnC, the seventh for the quick wheel |
 | `mods/union/lib/barplace.js` | the bars of the life, the mana (the air), the stamina and the experience with their texts where the player wants them, and the window in which a finger moves them |
+| `mods/union/lib/savesymbols.js` | a savegame from before an update of the modification: the numbers of the symbols of its scripts become the ones of the scripts now |
 | `mods/union/lib/maps.js` | where on the screen a map of the scripts is (`Doc_CreateMap`) and the shape of its land |
 | `mods/union/lib/gains.js` | "+2 Siła" on the screen after a potion, a book or a plant that raises an attribute for good, when the scripts say nothing themselves |
 | `mods/union/lib/wheel.js` | the quick wheel: nine things of the bag that the player has chosen, with a button of its own |
@@ -222,6 +223,16 @@ A tap while it runs is one more after it. The weapon put away, a window, a menu 
 get the key first. A key that a plugin has used (it clears the byte of the key itself) is up until the next press. Another key: `KEY_SPRINT` and the
 others in `[KEYS]` of `Gothic.ini`; a button is turned off by `bButtonSprint`, `bButtonSummons`, `bButtonAmmo`, `bButtonCombo`, `bButtonSnc` = 0 in `[Union]` or in the page of
 `UNION_ABI.DLL`. The log has `[button]` lines.
+
+### Savegames from before an update of the modification
+
+A savegame keeps the numbers of the symbols of the scripts, and a new `GOTHIC.DAT` moves them ("Cannot init ...: not an instance"). `lib/savesymbols.js`
+needs no plugin. A savegame of 0.9.147 and later has the names of the functions and instances (`game/symtab`), so each has its new number by its name.
+An older one knows the names of its variables and of the characters and items in use: a function is the symbol before its first parameter, and between
+two known symbols the row of the kinds is compared, with one block of symbols added or removed. What is not sure gets no number. An item or a character
+without one is looked for among the new symbols by its look (the fields that the code of the instance writes); an item that is not there any more is
+left out, the routine of a character with a lost state is made again. The worlds that the hero has left are not written again, their numbers go
+through `worlds/<name>.symmap`. The log has `[save]` lines.
 
 ### The quick wheel
 

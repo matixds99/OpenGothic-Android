@@ -27,4 +27,6 @@ class WorldStateStorage final {
 
     std::string          name;
     std::vector<uint8_t> storage;
+    /// the symbols of the scripts that it was written with -> now (Serialize::SymbolMap), nullptr: the same
+    std::shared_ptr<const std::vector<uint32_t>> symMap;
   };

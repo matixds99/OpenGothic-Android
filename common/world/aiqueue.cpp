@@ -29,6 +29,9 @@ void AiQueue::load(Serialize& fin) {
     fin.read(i.point,i.func,i.i0,i.i1,i.s0);
     if(i.act==AI_PrintScreen)
       fin.read(i.i2,i.s1);
+    // the item of these orders is a symbol of the scripts
+    if(i.act==AI_DropItem || i.act==AI_EquipArmor || i.act==AI_UseItem || i.act==AI_UseItemToState)
+      i.i0 = fin.mapField(i.i0);
     }
   syncIssued = syncCompleted = 0;
   if(fin.version()>=56)

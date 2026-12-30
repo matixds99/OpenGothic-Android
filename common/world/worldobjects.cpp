@@ -105,6 +105,8 @@ void WorldObjects::load(Serialize &fin) {
   fin.read(sz);
   for(size_t i=0; i<sz; ++i) {
     auto it = std::make_unique<Item>(owner,fin,Item::T_World);
+    if(fin.symbolMap()!=nullptr && uint32_t(it->clsId())==uint32_t(-1))
+      continue; // an item that the scripts do not have any more
     itemArr.emplace_back(std::move(it));
     items.add(itemArr.back().get());
     }

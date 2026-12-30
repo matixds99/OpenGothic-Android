@@ -92,6 +92,24 @@ class Serialize {
     void setContext(World* ctx) { this->ctx=ctx; }
     std::string_view worldName() const;
 
+    /// the numbers of the symbols of the scripts of the savegame -> the numbers now, see game/savesymbols.h. nullptr: the same scripts,
+    /// uint32_t(-1): the symbol is not in the scripts any more
+    using SymbolMap = std::shared_ptr<const std::vector<uint32_t>>;
+    void             setSymbolMap(SymbolMap m) { symMap = std::move(m); }
+    const SymbolMap& symbolMap() const { return symMap; }
+    uint32_t         mapSymbol(uint32_t v) const {
+      if(symMap==nullptr || v==uint32_t(-1))
+        return v;
+      return v<symMap->size() ? (*symMap)[v] : uint32_t(-1);
+      }
+    /// a field of the scripts where 0 is "none": a lost symbol is none too
+    int32_t          mapField(int32_t v) const {
+      if(symMap==nullptr || v<=0)
+        return v;
+      const uint32_t r = mapSymbol(uint32_t(v));
+      return r==uint32_t(-1) ? 0 : int32_t(r);
+      }
+
     // raw
     void writeBytes(const void* v,size_t sz);
     void readBytes (void* v,size_t sz);
@@ -322,6 +340,7 @@ class Serialize {
     std::string              tmpStr;
     std::unordered_set<std::string> outFileList;
     World*                   ctx       = nullptr;
+    SymbolMap                symMap;
 
     mz_zip_archive           impl      = {};
     std::string              entryName;

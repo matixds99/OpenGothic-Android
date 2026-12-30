@@ -1,5 +1,6 @@
 #include "gamesession.h"
 #include "savegameheader.h"
+#include "savesymbols.h"
 
 #include <Tempest/Log>
 #include <Tempest/MemReader>
@@ -166,6 +167,9 @@ GameSession::GameSession(Serialize &fin) {
   cam.reset(new Camera());
   vm.reset(new GameScript(*this));
   vm->initDialogs();
+  fin.setSymbolMap(SaveSymbols::build(fin,vm->getVm()));
+  for(auto& i:visitedWorlds)
+    i.symMap = SaveSymbols::compose(i.symMap,fin.symbolMap());
 
   if(true) {
     setWorld(std::unique_ptr<World>(new World(*this,wname,false,[&](int v){
@@ -287,6 +291,7 @@ void GameSession::save(Serialize &fout, std::string_view name, const Pixmap& scr
 
   fout.setEntry("game/daedalus");
   vm->saveVar(fout);
+  SaveSymbols::write(fout,vm->getVm());
   vm->dmaSave(fout);
   Gothic::inst().setLoadingProgress(80);
   }
@@ -468,6 +473,7 @@ auto GameSession::implChangeWorld(std::unique_ptr<GameSession>&& game,
   if(!wss.isEmpty()) {
     Tempest::MemReader rd {wss.storage.data(),wss.storage.size()};
     Serialize          fin{rd};
+    fin.setSymbolMap(wss.symMap);
     wrld->load(fin);
     }
 

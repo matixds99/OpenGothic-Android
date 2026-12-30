@@ -69,6 +69,7 @@ const { combinationOf } = require("./lib/keynames.js");
 const { createWindows } = require("./lib/windows.js");
 const { createHelpWindow } = require("./lib/helpwindow.js");
 const { createMenuPage } = require("./lib/menupage.js");
+const { createSaveSymbols } = require("./lib/savesymbols.js");
 const ADDONS = ["rules", "hackchest", "quickloot", "markitems", "miscutils", "torch", "speech", "bassmusic"].flatMap(n => require(`./lib/addons/${n}.js`));
 
 /// how deep a guild falls without harm (lib/falls.js)
@@ -659,6 +660,13 @@ const hotkeyRows = name => hotkeys === null || name.toUpperCase() !== "UNION_ABI
     { id: `hotkey ${id}`, type: "switch", label, hint, value: hotkeyWanted(id), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }));
 
 if (hotkeys !== null) events.on("world:change", () => hotkeys.newGame());
+/// A savegame from before an update of the modification (lib/savesymbols.js). It needs no plugin
+const saved = typeof parser === "undefined" ? null : createSaveSymbols({ log: t => console.log(`[save] ${t}`) });
+if (saved !== null) {
+    events.on("save:symbols", e => saved.match(e, parser));
+    events.on("save:lost", saved.lost);
+}
+
 /// The quick wheel (lib/wheel.js). It needs no plugin. What lies on it is kept for each modification: their things have other names
 const modification = () => storage.get("modification", GothicJS.game);
 events.on("parser", e => { if (e.name === "GAME") storage.set("modification", `${GothicJS.game} ${String(e.mod || "").toUpperCase()}`.trim()); });

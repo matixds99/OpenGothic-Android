@@ -7,6 +7,7 @@
 #include <vector>
 
 #include <zenkit/DaedalusScript.hh>
+#include <zenkit/addon/daedalus.hh>
 
 #include "scripting/modjs.h"
 #include "scripting/modutil.h"
@@ -409,23 +410,154 @@ void game::installParser(JSContext* ctx) {
   JS_FreeValue(ctx,global);
   }
 
+namespace {
+
+/// The object `parser` for one event. The compiler of a big patch takes longer than the 400 ms of a handler, and the scripts of a big
+/// modification need more memory for a while: New Balance has 270 000 symbols. After the event the memory that the handler has let go is
+/// given back and both limits are the old ones again
+struct Scope {
+  ModHost&                host;
+  zenkit::DaedalusScript* last  = editing;
+  uint64_t                limit = host.callLimitMs;
+
+  Scope(ModHost& host, zenkit::DaedalusScript& sc):host(host) {
+    editing          = &sc;
+    host.callLimitMs = 20000;
+    host.memoryLimit(ModHost::MemoryLimit + size_t(384)*1024*1024);
+    }
+  ~Scope() { editing = last; host.callLimitMs = limit; host.memoryLimit(ModHost::MemoryLimit); }
+  };
+
+template<class T>
+JSValue typedArray(JSContext* ctx, const std::vector<T>& v, JSTypedArrayEnum type) {
+  JSValue buf = JS_NewArrayBufferCopy(ctx,reinterpret_cast<const uint8_t*>(v.data()),v.size()*sizeof(T));
+  if(JS_IsException(buf))
+    return buf;
+  JSValue arr = JS_NewTypedArray(ctx,1,&buf,type);
+  JS_FreeValue(ctx,buf);
+  return arr;
+  }
+
+/// a savegame is loaded: the event save:lost, `read` when a mod has given a symbol
+uint32_t savedLook(zenkit::DaedalusScript& sc, uint32_t symbol, const std::function<void(JSContext*,JSValueConst)>& write,
+                   const std::function<void(JSContext*,JSValueConst)>& read) {
+  auto  known = [&sc](uint32_t i) { auto* s = sc.find_symbol_by_index(i); return s!=nullptr && s->type()==DaedalusDataType::INSTANCE; };
+  auto& host  = ModHost::inst();
+  ModHost::Lock lock(host);
+  if(known(symbol))
+    return symbol;
+  symbol = uint32_t(-1);
+  if(!host.hasHandlers("save:lost"))
+    return symbol;
+  Scope scope(host,sc);
+  host.filter("save:lost",[&](JSContext* ctx) {
+    JSValue o = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx,o,"symbol",JS_NewInt32(ctx,-1));
+    write(ctx,o);
+    return o;
+    },
+    [&](JSContext* ctx, JSValueConst o) {
+      const int64_t i = prop(ctx,o,"symbol",-1);
+      if(symbol!=uint32_t(-1) || i<0 || !known(uint32_t(i)))
+        return;
+      symbol = uint32_t(i);
+      read(ctx,o);
+      });
+  return symbol;
+  }
+
+}
+
+game::SavedSymbols::Kind game::savedKind(const zenkit::DaedalusSymbol& s) {
+  const auto t = s.type();
+  if(t==DaedalusDataType::INSTANCE)
+    return SavedSymbols::Instance;
+  const bool value = t==DaedalusDataType::INT || t==DaedalusDataType::FLOAT || t==DaedalusDataType::STRING;
+  return value && s.count()>0 && !s.is_member() && !s.is_const() ? SavedSymbols::Variable : SavedSymbols::Other;
+  }
+
+bool game::knowsSavedSymbols() {
+  auto& host = ModHost::inst();
+  ModHost::Lock lock(host);
+  return host.hasHandlers("save:symbols");
+  }
+
+bool game::savedSymbols(zenkit::DaedalusScript& sc, const SavedSymbols& old, std::vector<uint32_t>& map) {
+  auto& host = ModHost::inst();
+  ModHost::Lock lock(host);
+  Scope scope(host,sc);
+  bool  done = false;
+  std::vector<uint8_t> kinds;
+  kinds.reserve(sc.symbols().size());
+  for(auto& s:sc.symbols())
+    kinds.push_back(savedKind(s));
+  host.filter("save:symbols",[&](JSContext* ctx) {
+    JSValue o = JS_NewObject(ctx), names = JS_NewArray(ctx);
+    for(uint32_t i=0; i<old.names.size(); ++i)
+      JS_SetPropertyUint32(ctx,names,i,JS_NewString(ctx,gameToUtf8(old.names[i]).c_str()));
+    JS_SetPropertyStr(ctx,o,"names",   names);
+    JS_SetPropertyStr(ctx,o,"kinds",   typedArray(ctx,old.kinds,JS_TYPED_ARRAY_UINT8));
+    JS_SetPropertyStr(ctx,o,"kindsNow",typedArray(ctx,kinds,    JS_TYPED_ARRAY_UINT8));
+    JS_SetPropertyStr(ctx,o,"exact",   JS_NewBool(ctx,old.exact));
+    JS_SetPropertyStr(ctx,o,"map",     JS_NULL);
+    return o;
+    },
+    [&](JSContext* ctx, JSValueConst o) {
+      JSValue     v     = JS_GetPropertyStr(ctx,o,"map");
+      JSValue     b     = JS_IsObject(v) ? JS_GetPropertyStr(ctx,v,"buffer") : JS_NULL;
+      size_t      bytes = 0;
+      const auto* d     = JS_IsObject(b) ? JS_GetArrayBuffer(ctx,&bytes,b) : nullptr;
+      if(!done && d!=nullptr && bytes==old.names.size()*sizeof(int32_t)) {
+        map.resize(old.names.size());
+        std::memcpy(map.data(),d,bytes);
+        done = true;
+        }
+      JS_FreeValue(ctx,b);
+      JS_FreeValue(ctx,v);
+      });
+  return done;
+  }
+
+uint32_t game::savedNpc(zenkit::DaedalusScript& sc, uint32_t symbol, int32_t id, const std::string& name) {
+  return savedLook(sc,symbol,[&](JSContext* ctx, JSValueConst o) {
+    JS_SetPropertyStr(ctx,o,"kind",JS_NewString(ctx,"npc"));
+    JS_SetPropertyStr(ctx,o,"id",  JS_NewInt32(ctx,id));
+    JS_SetPropertyStr(ctx,o,"name",JS_NewString(ctx,gameToUtf8(name).c_str()));
+    },[](JSContext*, JSValueConst) {});
+  }
+
+uint32_t game::savedItem(zenkit::DaedalusScript& sc, uint32_t symbol, zenkit::IItem& it, const std::function<int32_t(int32_t)>& field) {
+  for(auto* f:{&it.magic,&it.on_equip,&it.on_unequip,&it.owner,&it.munition})
+    *f = field(*f);
+  for(auto& f:it.on_state)
+    f = field(f);
+  return savedLook(sc,symbol,[&](JSContext* ctx, JSValueConst o) {
+    JS_SetPropertyStr(ctx,o,"kind",  JS_NewString(ctx,"item"));
+    JS_SetPropertyStr(ctx,o,"name",  JS_NewString(ctx,gameToUtf8(it.name).c_str()));
+    JS_SetPropertyStr(ctx,o,"visual",JS_NewString(ctx,gameToUtf8(it.visual).c_str()));
+    JS_SetPropertyStr(ctx,o,"value", JS_NewInt32(ctx,it.value));
+    },[&](JSContext* ctx, JSValueConst o) {
+      // the functions of the item, which the mod has read in the scripts
+      auto set = [&](const char* name, int32_t& f) { f = int32_t(prop(ctx,o,name,f)); };
+      set("magic",     it.magic);
+      set("on_equip",  it.on_equip);
+      set("on_unequip",it.on_unequip);
+      set("owner",     it.owner);
+      set("munition",  it.munition);
+      uint32_t i = 0;
+      each(ctx,o,"on_state",[&](JSValueConst v) {
+        if(i<zenkit::IItem::state_count)
+          it.on_state[i++] = int32_t(number(ctx,v));
+        });
+      });
+  }
+
 void game::parserLoaded(zenkit::DaedalusScript& sc, std::string_view name, std::string_view file) {
   auto& host = ModHost::inst();
   ModHost::Lock lock(host);
   if(!host.hasHandlers("parser"))
     return;
-  // the compiler of a big patch takes longer than the 400 ms of a handler; both go back as they were
-  // the scripts of a big modification need more memory for a while: New Balance has 270 000 symbols. After the event the memory
-  // that the handler has let go is given back and the limit of all the mods is the old one again
-  struct Scope {
-    ModHost&                host;
-    zenkit::DaedalusScript* last  = editing;
-    uint64_t                limit = host.callLimitMs;
-    ~Scope() { editing = last; host.callLimitMs = limit; host.memoryLimit(ModHost::MemoryLimit); }
-    } scope{host};
-  editing          = &sc;
-  host.callLimitMs = 20000;
-  host.memoryLimit(ModHost::MemoryLimit + size_t(384)*1024*1024);
+  Scope scope(host,sc);
   const std::string n(name), f(file);
   const auto        game = host.unionGame ? host.unionGame() : ModHost::UnionGame();
   host.emit("parser",[&](JSContext* ctx) {

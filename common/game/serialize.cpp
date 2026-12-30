@@ -9,6 +9,7 @@
 #include "world/world.h"
 #include "world/fplock.h"
 #include "world/waypoint.h"
+#include "scripting/gameapi.h"
 
 #include <Tempest/MemReader>
 #include <Tempest/MemWriter>
@@ -338,6 +339,7 @@ void Serialize::implWrite(const ScriptFn& fn) {
 void Serialize::implRead(ScriptFn& fn) {
   uint32_t v=0;
   implRead(v);
+  v = mapSymbol(v);
   if(v==std::numeric_limits<uint32_t>::max())
     fn.ptr = size_t(-1); else
     fn.ptr = v;
@@ -421,6 +423,10 @@ void Serialize::implWrite(const zenkit::INpc& h) {
 void Serialize::readNpc(zenkit::DaedalusVm& vm, std::shared_ptr<zenkit::INpc>& h) {
   uint32_t instanceSymbol=0;
   read(instanceSymbol);
+  instanceSymbol = mapSymbol(instanceSymbol);
+  read(h->id,h->name,h->slot,h->effect, reinterpret_cast<int32_t&>(h->type));
+  if(symMap!=nullptr)
+    instanceSymbol = Scripting::game::savedNpc(vm,instanceSymbol,h->id,h->name[0]);
 
   auto sym = vm.find_symbol_by_index(instanceSymbol);
 
@@ -430,13 +436,14 @@ void Serialize::readNpc(zenkit::DaedalusVm& vm, std::shared_ptr<zenkit::INpc>& h
     Tempest::Log::e("Cannot load serialized NPC ", instanceSymbol, ": Symbol not found.");
     }
 
-  read(h->id,h->name,h->slot,h->effect, reinterpret_cast<int32_t&>(h->type));
   read(reinterpret_cast<int32_t&>(h->flags));
   read(h->attribute,h->hitchance,h->protection,h->damage);
   read(h->damage_type,h->guild,h->level);
   read(h->mission);
   read(h->fight_tactic,h->weapon,h->voice,h->voice_pitch,h->body_mass);
   read(h->daily_routine,h->start_aistate);
+  h->daily_routine = mapField(h->daily_routine);
+  h->start_aistate = mapField(h->start_aistate);
   read(h->spawnpoint,h->spawn_delay,h->senses,h->senses_range);
   read(h->aivar);
   read(h->wp,h->exp,h->exp_next,h->lp,h->bodystate_interruptable_override,h->no_focus);

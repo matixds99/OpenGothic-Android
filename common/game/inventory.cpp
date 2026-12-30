@@ -169,6 +169,23 @@ void Inventory::implLoad(Npc* owner, World& world, Serialize &s) {
   for(auto& i:numslot)
     i = readPtr(s);
 
+  // the items that the scripts do not have any more, see game/savesymbols.h
+  for(size_t i=0; s.symbolMap()!=nullptr && i<items.size();) {
+    Item* lost = items[i].get();
+    if(uint32_t(lost->clsId())!=uint32_t(-1)) {
+      ++i;
+      continue;
+      }
+    for(Item** slot:{&armor,&belt,&amulet,&ringL,&ringR,&melee,&range,&shield,&ammotSlot.item,&stateSlot.item})
+      if(*slot==lost)
+        *slot = nullptr;
+    for(auto& slot:numslot)
+      if(slot==lost)
+        slot = nullptr;
+    std::erase_if(mdlSlots,[lost](const MdlSlot& slot) { return slot.item==lost; });
+    items.erase(items.begin()+ptrdiff_t(i));
+    }
+
   uint8_t id=255;
   s.read(id);
   if(id==1)
@@ -178,6 +195,8 @@ void Inventory::implLoad(Npc* owner, World& world, Serialize &s) {
   else if(3<=id && id<10)
     active=&numslot[id-3];
   s.read(curItem,stateItem);
+  curItem   = s.mapField(curItem);
+  stateItem = s.mapField(stateItem);
 
   if(owner!=nullptr)
     updateView(*owner);

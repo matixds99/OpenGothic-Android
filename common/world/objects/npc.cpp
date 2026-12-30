@@ -482,6 +482,7 @@ void Npc::load(Serialize &fin, size_t id, std::string_view directory) {
   {
   uint32_t currentSpellCastU32 = uint32_t(-1);
   fin.read(currentSpellCastU32);
+  currentSpellCastU32 = fin.mapSymbol(currentSpellCastU32);
   currentSpellCast = (currentSpellCastU32==uint32_t(-1) ? size_t(-1) : currentSpellCastU32);
   }
   fin.read(reinterpret_cast<uint8_t&>(castLevel),castNextTime);
@@ -525,6 +526,8 @@ void Npc::load(Serialize &fin, size_t id, std::string_view directory) {
   std::fill(std::begin(quickItems),std::end(quickItems),0u);
   if(fin.setEntry("worlds/",fin.worldName(),directory,id,"/quick-items"))
     fin.read(quickItems);
+  for(auto& i:quickItems)
+    i = i==0 ? 0 : fin.mapSymbol(i-1)+1;
 
   walkStopChasmEnabled = true;
   if(fin.setEntry("worlds/",fin.worldName(),directory,id,"/compat-movement")) {
@@ -643,6 +646,9 @@ void Npc::loadAiState(Serialize& fin) {
     if(fin.version()>51)
       fin.read(i.fallbackName);
     }
+  // a state that the scripts do not have any more: the routine is made again at the first tick
+  if(fin.symbolMap()!=nullptr)
+    routineLost = std::erase_if(routines,[](const Routine& r) { return !r.callback.isValid(); })>0;
   }
 
 void Npc::saveTrState(Serialize& fout) const {
@@ -3651,6 +3657,11 @@ void Npc::setModelSpeed(float speed) {
   }
 
 void Npc::tick(uint64_t dt) {
+  if(routineLost) {
+    routineLost = false;
+    if(hnpc->daily_routine>0 && !isPlayer())
+      excRoutine(size_t(hnpc->daily_routine));
+    }
   tickModelSpeed();
   static bool dbg = false;
   static int  kId = 432;

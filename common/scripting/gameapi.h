@@ -20,6 +20,7 @@ namespace zenkit {
   class DaedalusVm;
   class DaedalusScript;
   class DaedalusSymbol;
+  struct IItem;
   }
 
 namespace Tempest {
@@ -60,6 +61,24 @@ void installParser(JSContext* ctx);   // parser, a DAT while it is loaded (the s
 /// A DAT is loaded (name: GAME, MENU, SFX, PFX, VFX, CAMERA, MUSIC, FIGHT), its machine is not made yet: a running mod with a handler
 /// of the event "parser" may put new symbols and code into it. Without such a mod nothing happens.
 void parserLoaded(zenkit::DaedalusScript& sc, std::string_view name, std::string_view file);
+/// The symbols of the scripts that a savegame was written with, see game/savesymbols.h. A name is empty when it is not known.
+struct SavedSymbols {
+  enum Kind : uint8_t { Other = 0, Instance = 1, Variable = 2 };
+  std::vector<std::string> names;
+  std::vector<uint8_t>     kinds;
+  bool                     exact = false;   // all the functions and the instances have their names
+  };
+/// how a savegame writes the symbol
+SavedSymbols::Kind savedKind(const zenkit::DaedalusSymbol& s);
+/// is there a mod with a handler of the event save:symbols
+bool     knowsSavedSymbols();
+/// The event save:symbols: the scripts are not the ones of the savegame, the mods give the new number of each symbol (uint32_t(-1): none).
+/// false: no mod has done it
+bool     savedSymbols(zenkit::DaedalusScript& sc, const SavedSymbols& old, std::vector<uint32_t>& map);
+/// The event save:lost: a character or an item of the savegame without a symbol, a mod may know it by its look. A known `symbol` comes back
+/// as it is. `field` gives the new number of a function or an instance in a field of the item
+uint32_t savedNpc (zenkit::DaedalusScript& sc, uint32_t symbol, int32_t id, const std::string& name);
+uint32_t savedItem(zenkit::DaedalusScript& sc, uint32_t symbol, zenkit::IItem& item, const std::function<int32_t(int32_t)>& field);
 void installFocus (JSContext* ctx);   // focus, what the player looks at, see game_focus.cpp
 void installUi    (JSContext* ctx);   // ui, the tabs of the menu of the mods, see game_ui.cpp
 void installDebug (JSContext* ctx);   // debug, for the developers: the log, the scripts, the triggers, see game_debug.cpp
