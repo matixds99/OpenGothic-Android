@@ -24,7 +24,7 @@ class Mp3Music final : public FadingSound {
     /// the bytes of a file, false: there is none
     using Reader = std::function<bool(const std::string& name, std::vector<uint8_t>& data)>;
     using Failed = std::function<void(const std::string& name)>;
-    using Opened = std::function<void(const std::string& what)>;   // a WAV file, for the log
+    using Opened = std::function<void(const std::string& what)>;   // what is known of the file, for the log
 
     struct Track {
       std::vector<std::string> files;

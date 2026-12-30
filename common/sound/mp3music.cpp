@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 #if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic push
@@ -57,10 +59,51 @@ struct Mp3Music::Song final {
     return wav ? wav->seek(frame) : drmp3_seek_to_pcm_frame(&file,frame)!=0;
     }
 
+  /// How rough the first seconds sound, for a file that is not an MP3 file by its name. Music is below 0.5, a noise is about 1.4: then
+  /// the bytes are not what the header says, and it would hurt the ears
+  double probe(std::string& text) {
+    std::vector<int16_t> t(2048u*channels);
+    double step = 0, sum = 0;
+    int    peak = 0;
+    if(!seek(uint64_t(rate)*2))                       // the beginning may be silent
+      seek(0);
+    for(int i=0; i<100; ++i) {
+      const size_t n = decode(t.data(),2048);
+      for(size_t k=1; k<n; ++k) {
+        const int a = t[(k-1)*channels], b = t[k*channels];
+        step += double(b-a)*double(b-a);
+        sum  += double(b)*double(b);
+        peak  = std::max(peak,std::abs(b));
+        }
+      if(n==0)
+        break;
+      }
+    seek(0);
+    const double rough = sum>0 ? std::sqrt(step/sum) : 0;
+    char line[128] = {};
+    std::snprintf(line,sizeof(line),"%u Hz, %u channels, peak %.2f, roughness %.2f",unsigned(rate),unsigned(channels),double(peak)/32768.0,rough);
+    text = line;
+    return rough;
+    }
+
+  size_t decode(int16_t* out, size_t count) {
+    return wav ? wav->read(out,count) : size_t(drmp3_read_pcm_frames_s16(&file,count,out));
+    }
+
+  /// the size and the first bytes, for the log
+  std::string head() const {
+    std::string s = std::to_string(bytes.size())+" bytes,";
+    for(size_t i=0; i<std::min<size_t>(bytes.size(),48); ++i) {
+      char b[4] = {};
+      std::snprintf(b,sizeof(b)," %02x",unsigned(bytes[i]));
+      s += b;
+      }
+    return s;
+    }
+
   bool pull() {
     if(pos>=size) {
-      const size_t count = sizeof(buf)/sizeof(buf[0])/channels;
-      size = wav ? wav->read(buf,count) : size_t(drmp3_read_pcm_frames_s16(&file,count,buf));
+      size = decode(buf,sizeof(buf)/sizeof(buf[0])/channels);
       pos  = 0;
       if(size==0)
         return false;
@@ -122,9 +165,16 @@ std::unique_ptr<Mp3Music::Song> Mp3Music::load(const std::string& name, uint32_t
   std::string why;
   try {
     auto s = std::make_unique<Song>();
-    if(read(name,s->bytes) && s->open()) {
-      if(s->wav && opened)
-        opened(name+": "+WavFile::kind(s->bytes)+", "+s->wav->sound());
+    const bool known = read(name,s->bytes) && s->open();
+    bool       noise = false;
+    if(!name.ends_with(".MP3")) {
+      std::string text;
+      noise = known && s->probe(text)>1.0;
+      if(opened)
+        opened(name+": "+(WavFile::isWav(s->bytes) ? WavFile::kind(s->bytes) : known ? "an MP3 file" : "not known")+
+               (known ? ", " : "")+text+(noise ? ", a noise: it is not played" : "")+"; "+s->head());
+      }
+    if(known && !noise) {
       s->step = double(s->rate)/double(RATE);
       if(time>0) {
         s->frames = uint64_t(time)*s->rate/1000;

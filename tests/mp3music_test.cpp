@@ -1,7 +1,6 @@
 // The MP3 and WAV files of the music (common/sound/mp3music.cpp) without the game and without a device of the sound:
 //   g++ -std=c++20 -Icommon -Ilib/dr_libs -Ilib/Tempest/Engine/include tests/mp3music_test.cpp common/sound/mp3music.cpp -pthread -o mp3music_test
 #include "sound/mp3music.h"
-#include "sound/wavfile.h"
 
 #include <chrono>
 #include <cmath>
@@ -127,7 +126,7 @@ static void check(bool ok, const char* what) {
   }
 
 static std::mutex               failedSync;
-static std::vector<std::string> failed;
+static std::vector<std::string> failed, told;
 
 // 441 Hz, mono, 11025 Hz, 0.15 s, the ADPCM of the game, made with ffmpeg
 static const uint8_t adpcmTone[] = {
@@ -207,6 +206,11 @@ static bool readFile(const std::string& name, std::vector<uint8_t>& data) {
     data = wav(1,2,48000,24,body);
     data[32] = 8;
     }
+  else if(name=="NOISE.WAV") {
+    // 24 bits read from the wrong places
+    readFile("PADDED.WAV",data);
+    data[32] = 6;
+    }
   else if(name=="ODD.WAV")
     data = wav(2,2,22050,4,std::vector<uint8_t>(500));
   else if(name=="BROKEN.MP3")
@@ -248,7 +252,8 @@ static bool waitFor(Mp3Music& m) {
   }
 
 static std::unique_ptr<Mp3Music> make(Mp3Music::Track t) {
-  return std::make_unique<Mp3Music>(std::move(t),readFile,[](const std::string& n) { std::lock_guard<std::mutex> g(failedSync); failed.push_back(n); });
+  return std::make_unique<Mp3Music>(std::move(t),readFile,[](const std::string& n) { std::lock_guard<std::mutex> g(failedSync); failed.push_back(n); },
+                                    [](const std::string& s) { std::lock_guard<std::mutex> g(failedSync); told.push_back(s); });
   }
 
 int main() {
@@ -341,14 +346,18 @@ int main() {
     hear(*m,1000);
     const auto w = hear(*m,4410);
     check(std::abs(w.tone()-882.f)<8.f && std::abs(w.peak()-8000)<100,"no noise in it");
-    std::vector<uint8_t> a, b;
-    readFile("PADDED.WAV",a);
-    b = a;
-    b[32] = 6;                                         // the noise of the wrong size, the log tells it
-    const std::string good = WavFile::open(a)->sound(), bad = WavFile::open(b)->sound();
-    check(good=="48000 Hz, 0 s, peak 0.24, roughness 0.11","what the log says about a tone");
-    check(std::atof(bad.c_str()+bad.rfind(' '))>0.9,"and about a noise");
-    std::printf("%s | %s\n",good.c_str(),bad.c_str());
+    }
+  {
+    { std::lock_guard<std::mutex> g(failedSync); failed.clear(); told.clear(); }
+    auto m = make({{"NOISE.WAV"}});
+    for(int i=0; i<2000 && !m->state().over; ++i) {
+      check(hear(*m,64).peak()==0,"a noise is not heard");
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      }
+    std::lock_guard<std::mutex> g(failedSync);
+    check(m->state().over && failed.size()==1,"it is as a file that cannot be played");
+    check(told.size()==1 && told[0].find("roughness 1.4")!=std::string::npos && told[0].find("a noise")!=std::string::npos &&
+          told[0].find(" 52 49 46 46 ")!=std::string::npos,"the log says it with the first bytes");
     }
   {
     auto m = make({{"ADPCM.WAV"}});

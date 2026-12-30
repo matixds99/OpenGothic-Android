@@ -92,7 +92,8 @@ void game::stopMusic(const std::string& mod) {
   GameMusic::inst().stopFiles();
   }
 
-/// music: the files of a mod. `formats`: the kinds that this program reads
+/// music: the files of a mod. `formats`: the kinds that this program reads, `checked`: a file that
+/// sounds like a noise is not played
 void game::installMusic(JSContext* ctx) {
   JSValue global = JS_GetGlobalObject(ctx);
   JSValue music  = JS_NewObject(ctx);
@@ -105,6 +106,7 @@ void game::installMusic(JSContext* ctx) {
   JS_SetPropertyUint32(ctx,formats,0,JS_NewString(ctx,"MP3"));
   JS_SetPropertyUint32(ctx,formats,1,JS_NewString(ctx,"WAV"));
   JS_SetPropertyStr(ctx,music,"formats",formats);
+  JS_SetPropertyStr(ctx,music,"checked",JS_TRUE);
   JS_SetPropertyStr(ctx,global,"music",music);
   JS_FreeValue(ctx,global);
   }

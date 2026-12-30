@@ -1,7 +1,6 @@
 #pragma once
 
 #include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <optional>
@@ -56,29 +55,6 @@ class WavFile final {
 
     uint32_t channelCount() const { return channels; }
     uint32_t sampleRate()   const { return rate; }
-
-    /// For the log: how long it is, how loud (0..1) and how rough. Music is below 0.5, a noise is about 1.4: then the bytes are read wrong
-    std::string sound() {
-      std::vector<int16_t> t(2048u*channels);
-      double step = 0, sum = 0;
-      int    peak = 0;
-      seek(frames/3);                                 // the beginning may be silent
-      for(int i=0; i<100; ++i) {
-        const size_t n = read(t.data(),2048);
-        for(size_t k=1; k<n; ++k) {
-          const int a = t[(k-1)*channels], b = t[k*channels];
-          step += double(b-a)*double(b-a);
-          sum  += double(b)*double(b);
-          peak  = std::max(peak,b<0 ? -b : b);
-          }
-        if(n==0)
-          break;
-        }
-      seek(0);
-      const int rough = sum>0 ? int(100*std::sqrt(step/sum)) : 0, loud = peak*100/32768;
-      auto num = [](int v) { return std::to_string(v/100)+"."+(v%100<10 ? "0" : "")+std::to_string(v%100); };
-      return std::to_string(rate)+" Hz, "+std::to_string(frames/rate)+" s, peak "+num(loud)+", roughness "+num(rough);
-      }
 
     /// how many frames were written to `out`, 0: the end
     size_t read(int16_t* out, size_t count) {

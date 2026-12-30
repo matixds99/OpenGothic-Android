@@ -20,11 +20,11 @@ instance OWD_DAY_STD(C_MUSICTHEME_STANDARD) { /* two */ file = "Gone.mp3"; vol =
 instance ADW_DAY_STD(C_MUSICTHEME_STANDARD) { file = "Valley.mp3"; vol = 0.6; };
 `;
 
-function make({ set = {}, scripts = [{ name: "SYSTEM/AUTORUN/BASSMUSICCONTROLLER_NB.D", text: NB }], game = ["PIR_DAY_STD", "OWD_DAY_STD"], files = [], formats = ["MP3", "WAV"], world = "NEWWORLD.ZEN" } = {}) {
+function make({ set = {}, scripts = [{ name: "SYSTEM/AUTORUN/BASSMUSICCONTROLLER_NB.D", text: NB }], game = ["PIR_DAY_STD", "OWD_DAY_STD"], files = [], formats = ["MP3", "WAV"], checked = true, world = "NEWWORLD.ZEN" } = {}) {
     const g = { played: [], volumes: [], log: [], theme: null, state: null, mode: "Normal", files: ["PLATO_DAY.MP3", "VARANT.MP3", "THIRD.MP3", "FIGHT.MP3", "VALLEY.MP3", ...files], place: null, world, stops: 0 };
     const places = createPlaces({ list: () => [{ name: "zCMusicSystem::PlayThemeByScript", args: "text" }], wrap: (name, fn) => { g.place = fn; } });
     const music = {
-        formats, stop() { g.stops++; g.state = null; g.theme = "MUSIC.DAT"; },
+        formats, checked, stop() { g.stops++; g.state = null; g.theme = "MUSIC.DAT"; },
         has: f => g.files.includes(f), state: () => g.state, volume: (v, ms) => g.volumes.push([v, ms]),
         play(list, o) { g.played.push([list, o]); g.state = { index: o.index || 0, time: o.time || 0, over: false }; g.theme = null; return true; }
     };
@@ -97,7 +97,7 @@ test("music: the menu of the mod is off until the player turns it on, and it cha
 });
 
 test("music: an older program and a game without the file keep the menu of the game", () => {
-    for (const [set, why] of [[{ formats: null, files: ["GAMESTART.WAV"] }, /a new APK is needed/], [{}, /is not in the game/]]) {
+    for (const [set, why] of [[{ formats: null, files: ["GAMESTART.WAV"] }, /a new APK is needed/], [{ checked: false, files: ["GAMESTART.WAV"] }, /a new APK is needed/], [{}, /is not in the game/]]) {
         const g = make({ ...set, set: { menuMusic: 1 }, world: "" }); g.run.menu(); g.run.tick(250);
         assert.equal(g.played.length, 0);
         assert.match(g.log[1], why);
@@ -161,6 +161,7 @@ test("music: the bridge of the game has what the mod calls", () => {
     const bridge = read("common/scripting/game/game_music.cpp");
     for (const f of ["has", "play", "volume", "stop", "state"]) assert.match(bridge, new RegExp(`js::fn\\(ctx,music,"${f}"`));
     assert.match(bridge, /JS_SetPropertyStr\(ctx,music,"formats",formats\)/);
+    assert.match(bridge, /JS_SetPropertyStr\(ctx,music,"checked",JS_TRUE\)/);
     assert.match(read("common/world/worldsound.cpp"), /Place playThemePlace\("zCMusicSystem::PlayThemeByScript","text"\)/);
     assert.ok(fs.existsSync(path.join(root, "lib/dr_libs/LICENSE")));
     assert.match(read("THIRD_PARTY.md"), /`lib\/dr_libs`/);

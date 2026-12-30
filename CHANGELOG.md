@@ -4,6 +4,12 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.140: szum z pliku GAMESTART.WAV
+**Sam zip usuwa szum na starym APK. Muzyka menu z moda wymaga nowego APK.** Sprawdzone testami na komputerze, na telefonie jeszcze nie.
+- Według logu z telefonu przy szumie grał `GAMESTART.WAV`. Na starszym APK mod już go nie włącza, nawet z włączonym przełącznikiem.
+- Nowy APK sprawdza próbkę pliku, zanim go zagra. Jeśli brzmi jak szum, zostaje motyw Gothica.
+- Log podaje rodzaj pliku i jego pierwsze bajty, żeby dało się naprawić odczyt.
+
 ### 0.9.139: szum w głośniku
 **Wystarczy zip, żeby wyłączyć muzykę menu New Balance. Poprawka odczytu WAV wymaga nowego APK.** Sprawdzone testami na komputerze, na telefonie jeszcze nie.
 - Muzyka menu z New Balance jest teraz domyślnie wyłączona i gra zwykły motyw Gothica. Włączysz ją w Ustawienia → Pluginy → BASSMUSICCONTROLLER: „Muzyka menu z moda”.

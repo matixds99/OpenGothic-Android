@@ -52,7 +52,8 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
     const { music } = game, get = key => settings.get(SECTION, key), ms = key => Math.max(25, Math.min(10000, get(key)));
     const themes = readThemes(game.scripts().filter(s => /BASSMUSICCONTROLLER/i.test(s.name)), gothic), missing = new Set();
     // an older program reads MP3 files only and has no `formats`
-    const formats = Array.from(music.formats || ["MP3"]), plays = f => formats.some(x => f.endsWith(`.${x}`));
+    // and a WAV file only with `checked`: a program before it has made a noise of the one of New Balance
+    const formats = Array.from(music.formats || ["MP3"]).filter(f => f === "MP3" || music.checked === true), plays = f => formats.some(x => f.endsWith(`.${x}`));
     const menu = themes.get(MENU), menuFiles = menu === undefined ? [] : menu.files;
     for (const [name, theme] of themes) {
         const files = theme.files.filter(f => plays(f));
@@ -61,6 +62,8 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
     }
     log(`[music] ${themes.size} themes of BassMusicController${missing.size > 0 ? `, ${missing.size} files are not in the game: ${[...missing].slice(0, 5).join(", ")}` : ""}`);
     if (menuFiles.length > 0 && !themes.has(MENU)) log(`[music] ${MENU}: ${menuFiles.map(f => `${f} ${!plays(f) ? "is not for this program, a new APK is needed" : "is not in the game"}`).join(", ")}; the theme of Music.dat plays`);
+
+    log(`[music] the files that this program plays: ${formats.join(", ")}; the music of the menu of the mod is ${settings.on(SECTION, "menuMusic") ? "on" : "off"}`);
 
     let now = null;                            // what plays: {name, key, kind, list, volume, bad}
     let left = null;                           // what a fight has interrupted: {key, list, index, time}
