@@ -278,6 +278,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             u32(ptr + N.type, VOB.npc);
             u32(ptr + N.inventory2, vtables.oCNpcInventory);
             u32(ptr + N.inventory2 + V.owner, ptr);
+            // a plugin reads the list also without oCItemContainer::GetContents (the windows of New Balance that buy weapons of the hero)
+            u32(ptr + N.inventory2 + V.contents, ptr + N.inventory2 + V.inventory);
             for (const [at, cls] of [[N.anictrl, "oCAniCtrl_Human"], [N.human_ai, "oCAIHuman"]]) {
                 const o = make(cls);
                 u32(o + fields[cls].npc, ptr);

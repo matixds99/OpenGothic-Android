@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.145** (30.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.146** (30.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,6 +514,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 30.12.2026 | 0.9.146 (APK + zip) | Kowale Khorinis (New Balance): okna `RX_Form_Harad_SellWeapons` i `RX_Form_Bosper_SellBows` czytają wprost `oCItemContainer::contents` ekwipunku, było 0, teraz wskazuje na listę (`lib/objects.js`). `AI_UseMob` ze stanem, którego obiekt nie ma: reguła oryginału `oCMobInter::AI_UseMobToState` (`min(stan, state_num)`) w `lib/mobstates.js`, w C++ nowe miejsce o tej nazwie | na telefonie: sprzedaż u Harada i Bospera; nauka ostrzenia u Briana (linia `[mob] Brian at ...` w logu) |
 | 30.12.2026 | 0.9.145 (APK + zip) | Na prośbę gracza cofnięta cała muzyka menu z 0.9.137 i 0.9.139–0.9.144 (też wpis w logu z 0.9.136): `GAMESTART.WAV`, odczyt WAV i OGG, przełącznik, własny `SYS_MENU.MP3`. Pliki muzyki w C++ są takie jak w 0.9.136, Kroniki grają swoim kodem. Zostaje muzyka stref z MP3 (0.9.123) | na telefonie: menu i muzyka Kronik jak wcześniej |
 | 30.12.2026 | 0.9.144 (zip) | Sprawdzone przez gracza w Winlatorze: obecny New Balance nie gra tej muzyki w menu. Wstęp `GAMESTART.WAV` jest domyślnie wyłączony, w menu gra motyw gry; przełącznik i własny `SYS_MENU.MP3` zostają | na telefonie: samo menu z motywem gry |
 | 30.12.2026 | 0.9.143 (zip) | Motyw menu Returninga to nie `GAMESTART.WAV` (inne nagranie, gra ponad 30 s). Silnik czyta `.sgt` tylko z kilku folderów `_work/Data/Music`, nie z archiwów, więc gra motyw Gothica. Własny plik `SYS_MENU.MP3` w `_work/Data/Music` jest muzyką menu; log mówi, czy `SYS_MENU.SGT` i `EGE_DAY_STD.SGT` są w plikach gry | na telefonie: własny plik w menu; linia `in the files of the game` z logu |

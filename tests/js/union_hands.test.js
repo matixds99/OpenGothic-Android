@@ -95,3 +95,12 @@ test("a savegame with an arrow in the hand (0.9.86 to 0.9.88): it is gone, the o
     worn.decor("BIP01 PELVIS", "TUSK");
     assert.deepEqual(Object.keys(saved.worn.decor), ["BIP01 SPINE", "BIP01 PELVIS"]);
 });
+
+for (const gothic of ["G2", "G1"]) test(`${gothic}: a plugin that reads the list of the bag itself finds the things (Harad and Bosper of New Balance buy weapons)`, () => {
+    const g = world(gothic, () => 1), { oCNpc: N, oCNpcInventory: V, oCItem: I } = tables[gothic].fields, bag = g.ptr() + N.inventory2, seen = [];
+    g.ask("oCNpcInventory::UnpackAllItems", "", bag);
+    const list = g.u32(bag + V.contents);
+    assert.equal(list, g.ask("oCItemContainer::GetContents", "", bag));
+    for (let n = g.u32(list + 8); n !== 0; n = g.u32(n + 8)) seen.push(g.u32(g.u32(n + 4) + I.amount));
+    assert.deepEqual(seen, [20, 1]);
+});

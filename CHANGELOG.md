@@ -4,6 +4,11 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.146: kowale z Khorinis (New Balance)
+**Potrzebny nowy APK i zip.** Okna sprzedaży sprawdzone z prawdziwą wtyczką w emulatorze na komputerze, na telefonie jeszcze nic.
+- **Harad, „sprzedaj broń za 20%”:** otwiera się okno wtyczki z bronią bohatera. Wcześniej wtyczka czytała pusty wskaźnik i okna nie było. Tak samo **Bosper i sprzedaż łuków**. Do tego wystarczy zip.
+- **Postać, która pracuje bez końca (Brian i ostrzenie mieczy):** skrypt może poprosić o stan obiektu, którego ten nie ma. Oryginał bierze wtedy ostatni stan, u nas postać czekała wiecznie i blokowała dialog. Reguła jest w JavaScript (`lib/mobstates.js`), w C++ jest tylko nowe miejsce. Log zapisze linię `[mob]`, gdy reguła zadziała.
+
 ### 0.9.145: cofnięta muzyka menu
 **Potrzebny nowy APK i zip.** Sprawdzone testami na komputerze, na telefonie jeszcze nie.
 - Usunięte wszystko, co wersje 0.9.137 i 0.9.139–0.9.144 dodały do muzyki w menu: `GAMESTART.WAV`, odczyt plików WAV i OGG w modzie, przełącznik „Wstęp w menu głównym” i własny `SYS_MENU.MP3`.

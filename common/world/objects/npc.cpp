@@ -72,6 +72,9 @@ static Scripting::Place evEquipItemPlace     ("oCNpc::EV_EquipItem",     "int,np
 static Scripting::Place evInsertInteractItemPlace  ("oCNpc::EV_InsertInteractItem",  "int,npc,text,int,int,text");
 static Scripting::Place evExchangeInteractItemPlace("oCNpc::EV_ExchangeInteractItem","int,npc,text,int,int,text");
 static Scripting::Place evDestroyInteractItemPlace ("oCNpc::EV_DestroyInteractItem", "int,npc,text,int,int,text");
+// AI_UseMob while the mob has not the state that the scripts want: {the scheme, its state, how many states it has, the state that is wanted}.
+// The result: the state to wait for, less than 0: the character leaves the mob
+static Scripting::Place useMobToStatePlace("oCMobInter::AI_UseMobToState","text,int,int,int");
 // a whole hit, oCNpc::OnDamage: {the attacker, the 8 damages, the spell, do not kill, the kinds of the damage, the arrow of a shot,
 // the attribute that is in every damage of a shot}, then its parts
 static Scripting::Place processCollisionPlace("oCVisualFX::ProcessCollision","text,npc,int");   // a spell of this one hits the other: the mask of the scripts, 0: nothing
@@ -4185,6 +4188,11 @@ void Npc::implAiAction(AiQueue& queue, AiQueue::AiAction&& act, uint64_t dt) {
         if(!setInteraction(inter)) {
           // queue.pushFront(std::move(act));
           }
+        }
+
+      if(currentInteract!=nullptr && currentInteract->stateId()!=act.i0 && useMobToStatePlace.isWrapped()) {
+        const int32_t want = act.i0;
+        act.i0 = useMobToStatePlace(*this,{std::string(act.s0),currentInteract->stateId(),currentInteract->stateCount(),want},[&] { return want; });
         }
 
       if(currentInteract==nullptr || currentInteract->stateId()!=act.i0) {

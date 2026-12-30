@@ -60,6 +60,7 @@ const { createHotkeys } = require("./lib/hotkeys.js");
 const { createWheel, wheelScript } = require("./lib/wheel.js");
 const { createBarPlaces } = require("./lib/barplace.js");
 const { createLocks, lockScript } = require("./lib/locks.js");
+const { createMobStates } = require("./lib/mobstates.js");
 const { createRhythm, SHORTEST } = require("./lib/rhythm.js");
 const { createInventorySize } = require("./lib/inventorysize.js");
 const { createStatWindow } = require("./lib/statwindow.js");
@@ -635,6 +636,8 @@ const locks = typeof focus === "undefined" || typeof scripts === "undefined" ? n
     call: (name, ...args) => { try { return scriptsOf().call(name, ...args); } catch (e) { console.warn(`${name}: ${e.message}`); return undefined; } }, log: t => console.log(t)
 });
 if (locks !== null) atPlace.own("oCMobLockable::Interact", () => runtime !== null && inWorld !== "" && locks.action() ? 1 : undefined);
+/// AI_UseMob with a state that the mob does not have (lib/mobstates.js)
+createMobStates({ around: atPlace.around, log: t => console.log(t) });
 /// the windows of the plugins that a key opens: the button of the game "character" opens the one of a mod (the statistics of New Balance)
 const windows = createWindows({
     setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key), press: keys => runtime.pointer.press(keys, () => { }),
