@@ -4,6 +4,12 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.168: bandyta na moście i inne postacie z zadań Kronik znowu chodzą
+**Wystarczy zip.** Sprawdzone testami na komputerze, także na prawdziwych skryptach Kronik, w grze jeszcze nie.
+- **Bandyta ścigany z Jornem stał na moście i próbował iść**, bo należy do gildii 63 („przyjazny człowiek”), dla której skrypty Kronik nie podają żadnych wartości. OpenGothic brał za nie zera. Taka postać nie umiała się obrócić, a każda deska, która nie jest idealnie płaska, była dla niej stromym stokiem.
+- Oryginał ma na taki przypadek własne wartości w kodzie. Teraz są te same (`lib/guildvalues.js`). W Kronikach dotyczy to 63 postaci z zadań i scenek, także łowcy nagród i bandytów z tego pościgu.
+- Gildie, które mają swoje wartości, zostają bez zmian. Zaczynać od nowa nie trzeba. Log pisze raz: `guilds have no values in these scripts`.
+
 ### 0.9.167: ognisko goblinów w Kronikach znowu ma drewno i płomienie
 **Potrzebny nowy APK** (mały mostek w C++). Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Po ognisku zostawało samo światło** (wzgórze z Jornem i goblinami). Skrypty wysuwają to ognisko spod ziemi razem ze skrzynią. Zapis gry pamiętał miejsce skrzyni i światła, ale nie zwykłych części, czyli drewna i płomieni. Po wczytaniu były z powrotem pod ziemią.

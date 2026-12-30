@@ -39,6 +39,7 @@ const { createScriptWorld } = require("./lib/scriptworld.js");
 const { createAttitudes } = require("./lib/attitudes.js");
 const { createHeroName } = require("./lib/heroname.js");
 const { createHumans } = require("./lib/humans.js");
+const { createGuildValues } = require("./lib/guildvalues.js");
 const { createFalls } = require("./lib/falls.js");
 const { createAimWalk } = require("./lib/aimwalk.js");
 const { createFocusInfo, NPC_VAR } = require("./lib/focusinfo.js");
@@ -339,13 +340,13 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return [...archolosScripts(sc), ...attackScripts(sc), ...weaponScripts(sc), ...journalScripts(sc), ...scriptWorld.scripts(sc), wheelScript(sc)]; watchAttitudes(); return [wheelScript(sc), ...attackScripts(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), falls === null ? "" : falls.script(sc)]; } });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return [...archolosScripts(sc), ...attackScripts(sc), ...weaponScripts(sc), ...journalScripts(sc), ...scriptWorld.scripts(sc), wheelScript(sc), guildScript(sc)]; watchAttitudes(); return [wheelScript(sc), ...attackScripts(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), guildScript(sc), falls === null ? "" : falls.script(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) autorun = null;
     if (autorun !== null) plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
     if (autorun !== null) patchFiles(false);
     // the story of The Chronicles of Myrtana does not go on without its part: it is there without plugins too, and with the row Scripts off
-    const story = createAutorun({ union: { scripts: () => [], ninja: () => [], setting: () => null }, log: t => console.log(t), own: (e, sc) => e.name !== "GAME" ? "" : [...(isArcholos(e) ? [...archolosScripts(sc), ...attackScripts(sc), ...weaponScripts(sc), ...journalScripts(sc), ...scriptWorld.scripts(sc)] : []), ...(wheelWanted() ? [wheelScript(sc)] : [])] });
+    const story = createAutorun({ union: { scripts: () => [], ninja: () => [], setting: () => null }, log: t => console.log(t), own: (e, sc) => e.name !== "GAME" ? "" : [...(isArcholos(e) ? [...archolosScripts(sc), ...attackScripts(sc), ...weaponScripts(sc), ...journalScripts(sc), ...scriptWorld.scripts(sc), guildScript(sc)] : []), ...(wheelWanted() ? [wheelScript(sc)] : [])] });
     events.on("parser", e => {
         if (autorun === null || isOff(SCRIPTS)) {
             try { if (isArcholos(e) || e.name === "GAME" && wheelWanted()) story.onParser(e, parser); }
@@ -1124,6 +1125,9 @@ function watchAttitudes() {
 /// the guilds above 15 that are human in the scripts (lib/humans.js)
 const humans = typeof scripts === "undefined" ? null : createHumans({ call: createScriptCalls({ scripts, log: t => console.warn(t) }), log: t => console.log(t), read: n => lego.has() ? null : number(n) });
 let asksHumans = false, keepsWorn = false;
+/// the guilds that the scripts say nothing about (lib/guildvalues.js)
+const guildValues = typeof scripts === "undefined" ? null : createGuildValues({ call: createScriptCalls({ scripts, log: t => console.warn(t) }), log: t => console.log(t) });
+const guildScript = sc => guildValues === null ? "" : guildValues.script(sc);
 function humanGuilds(sc) {
     keepWorn();
     if (humans === null) return "";
@@ -1186,6 +1190,7 @@ function frame(dt) {
         if (watchesAttitudes && name !== "") attitudes.enter(name);
         if (heroName !== null) heroName.enter();
         if (humans !== null && name !== "") { humans.enter(); askHumans(); }
+        if (guildValues !== null && name !== "") guildValues.enter();
         if (falls !== null) falls.enter();
         for (const m of Object.values(made)) { m.enter(); if (m.apply) m.apply(); }
         if (worn !== null) worn.enter();

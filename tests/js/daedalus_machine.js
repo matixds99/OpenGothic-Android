@@ -32,7 +32,7 @@ function machine(sc, externals = {}) {
         if (s.flags & F.MEMBER) {
             if (e.inst === null) throw new Error(`no instance for ${s.name}`);
             const v = e.inst[s.name];
-            return v === undefined ? (s.type === T.STRING ? "" : 0)[0] ?? (s.type === T.STRING ? "" : 0) : v[e.at];
+            return (v === undefined ? undefined : v[e.at]) ?? (s.type === T.STRING ? "" : 0);         // what nobody has set is 0
         }
         if (s.type === T.INSTANCE) return instances[e.s];
         return values[e.s][e.at];
