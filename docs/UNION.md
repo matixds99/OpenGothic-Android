@@ -57,6 +57,8 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/drawdistance.js` | two sliders among the graphics of the game, the world and the characters (`world.setDrawDistance`) |
 | `mods/union/lib/stopwatches.js` | the stopwatches of Union (`Common::Timer` of Shw32.dll) of the characters whose turn does not come in every frame: they are not thrown away in between |
 | `mods/union/lib/remembered.js` | what a plugin keeps with a character goes into the savegame of the mod: `Archive` and `Unarchive` of the class of the plugin are called with an archiver of this file |
+| `mods/union/lib/newtarget.js` | a character that fights gets another enemy: `AI_StartState` with the state that it is in already begins this state again, as in the original engine (the scripts have turned its perceptions off) |
+| `mods/union/lib/deathtalk.js` | for the log: what the scripts have asked the plugins about a character that the hero has killed, and what the plugins keep with it |
 | `mods/union/lib/picture.js` | the brightness of the picture (`world.setBrightness`) and the switch of the trails, under these sliders |
 | `mods/union/lib/trails.js` | the trail of a weapon in a blow and the streak behind an arrow, ribbons of the particles of the game |
 | `mods/union/lib/partialfocus.js` | the free side steps in a fight, off until the player wants them (`rules.configure`, `partialFocus`) |

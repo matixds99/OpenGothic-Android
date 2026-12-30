@@ -186,3 +186,19 @@ for (const gothic of ["G2", "G1"]) test(`the bodies that a plugin takes away: on
     assert.ok(spawns !== 0 && spawns === fn("oCGame::GetSpawnManager")(0));
     assert.ok(!tables[gothic].own.includes(tables[gothic].functions["oCGame::GetSpawnManager"][0][0]), "the code of the program does not answer it");
 });
+
+test("a plugin gives a character another enemy: the character of the game turns to him", () => {
+    const { fn, objects, calls, u32, fields } = world("G2"), N = fields.oCNpc;
+    const hero = person({ id: 1, isPlayer: true }), wolf = person({ id: 7 }), golem = person({ id: 8 });
+    const h = objects.npcObject(hero), w = objects.npcObject(wolf), g = objects.npcObject(golem), set = fn("oCNpc::SetEnemy");
+    golem.target = wolf;
+    set(g, h);
+    assert.equal(u32(g + N.enemy), h);
+    assert.deepEqual(calls.splice(0), [["UNION_SET_TARGET", golem, hero]]);
+    golem.target = hero; set(g, h);
+    assert.equal(calls.length, 0, "it has him already");
+    set(g, 0);
+    assert.deepEqual(calls.splice(0), [["UNION_SET_TARGET", golem, null]]);
+    golem.target = null; set(g, 0); set(g, 0x999); set(h, w);
+    assert.equal(calls.length, 0, "nobody, a thing that is no character, the hero");
+});

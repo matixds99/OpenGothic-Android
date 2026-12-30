@@ -4,6 +4,7 @@
 "use strict";
 
 const attack = state => `var int r; Npc_ClearAIQueue(a); Npc_SetTarget(a, b); r = Npc_GetTarget(a); AI_StartState(a, ${state}, 0, "");`;
+const again = state => `AI_StartState(a, ${state}, 1, "");`;
 const joined = parts => parts.slice(1).reduce((a, b) => `ConcatStrings(${a}, ConcatStrings(" ", ${b}))`, parts[0]);
 const HIT_CHANCES = 5;
 const FIGHT = ["NPC_CLEARAIQUEUE", "NPC_SETTARGET", "NPC_GETTARGET", "AI_STARTSTATE"];
@@ -26,6 +27,11 @@ const CALLS = {
     // a character begins the fight with another one: a human, a monster. Npc_GetTarget puts the target into OTHER for the state
     UNION_ATTACK: ["void", "var C_NPC a, var C_NPC b", attack("ZS_Attack"), ["ZS_ATTACK", ...FIGHT]],
     UNION_ATTACK_BEAST: ["void", "var C_NPC a, var C_NPC b", attack("ZS_MM_Attack"), ["ZS_MM_ATTACK", ...FIGHT]],
+    // the same state from its beginning (lib/newtarget.js)
+    UNION_ATTACK_AGAIN: ["void", "var C_NPC a", again("ZS_Attack"), ["ZS_ATTACK", "AI_STARTSTATE"]],
+    UNION_ATTACK_BEAST_AGAIN: ["void", "var C_NPC a", again("ZS_MM_Attack"), ["ZS_MM_ATTACK", "AI_STARTSTATE"]],
+    // a plugin gives a character another enemy (oCNpc::SetEnemy)
+    UNION_SET_TARGET: ["void", "var C_NPC a, var C_NPC b", "Npc_SetTarget(a, b);", ["NPC_SETTARGET"]],
     // what a character fights with, that JavaScript cannot ask: "true guild, chance to hit with the talents 0..4" (in percent, Gothic 2)
     UNION_FIGHT: ["string", "var C_NPC a", `return ${joined(["Npc_GetTrueGuild(a)", ...Array.from({ length: HIT_CHANCES }, (_, i) => `a.hitchance[${i}]`)].map(v => `IntToString(${v})`))};`,
         ["CONCATSTRINGS", "INTTOSTRING", "NPC_GETTRUEGUILD", "C_NPC.HITCHANCE"]],

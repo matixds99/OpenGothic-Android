@@ -1348,7 +1348,16 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCVisualFX::CreateAndPlay", "", () => 0);
         answer("oCVisualFX::CreateAndPlay", "(zSTRING const &,zVEC3", (name, at) => { if (at !== 0 && effectAt(textOf(name), f32(at), f32(at + 4), f32(at + 8))) ++acts; return 0; });
         answer("oCVisualFX::CreateAndPlay", "(zSTRING const &,zCVob", (name, from, to, level, damage, kind, projectile) => { if (projectile === 1 && settingsOf.launch !== undefined && settingsOf.launch(textOf(name), from, to, toFloat(damage), kind) || effect(textOf(name), character(from), character(to))) ++acts; return 0; });
-        answer("oCNpc::SetEnemy", "", (self, other) => { u32(self + N.enemy, other); return 0; });
+        answer("oCNpc::SetEnemy", "", (self, other) => {
+            u32(self + N.enemy, other);
+            // the character of the game turns to him too (the hero has the target of his player)
+            const c = character(self), to = other === 0 ? null : character(other) || null;
+            if (c && c.isPlayer !== true && c.valid !== false && (other === 0 || to !== null)) {
+                const was = c.target || null, number = o => o === null ? -1 : o.isPlayer === true ? HERO_ID : o.id;
+                if (number(was) !== number(to)) script("UNION_SET_TARGET", c, to);
+            }
+            return 0;
+        });
         answer("oCNpc::CanSense", "", () => 1);
         // the distance goes into the third argument: to the box of the other one, on the ground
         answer("oCNpc::IsInFightRange", "", (self, vob, distance) => {

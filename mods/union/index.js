@@ -16,6 +16,8 @@ const { createXpBar, placeOfSetting, FILE: XP_BAR } = require("./lib/xpbar.js");
 const { createStatusBars } = require("./lib/statusbars.js");
 const { createGameSettings } = require("./lib/gamesettings.js");
 const { createGains } = require("./lib/gains.js");
+const { createDeathTalk } = require("./lib/deathtalk.js");
+const { createNewTarget } = require("./lib/newtarget.js");
 const { createInventory, translate: translateInventory, FILE: INVENTORY } = require("./lib/inventory.js");
 const { createTools, translate, FILE: TOOLS, SECTION: TOOLS_SECTION } = require("./lib/tools.js");
 const { createSettings, rowsOf, valueOf } = require("./lib/addons/common.js");
@@ -586,6 +588,9 @@ const guides = createGuides({
     npcs: typeof npcs === "undefined" ? null : npcs, world: typeof world === "undefined" ? null : world, first: atPlace.first, hero, call: ruleCall, ready: () => pluginsRun() && !lego.has(), log: t => console.log(t)
 });
 createHitRules({ around: atPlace.around, own: atPlace.own, number: name => number(name), call: ruleCall, ready: pluginsRun, log: t => console.log(t) });
+/// a character in a fight that gets another enemy begins its state again (lib/newtarget.js); not where the scripts have hooks of their own (LeGo)
+const newTarget = createNewTarget({ watch: watchScripts, symbol: i => scripts.symbol(i), call: ruleCall, on: () => pluginsRun() && !lego.has(), log: t => console.log(t) });
+events.on("world:change", newTarget.newGame);
 /// The hero goes to another world, the old one is there for the last time: the plugins tell their scripts so (RX_OnChangeLevel_Begin of New Balance
 /// takes the pirates out of the West Coast here). An older program does not say it, then they get it when the new world is there
 let toldLeave = false;
@@ -742,6 +747,10 @@ const gains = typeof screen === "undefined" ? null : createGains({
     hero, watch: watchScripts, say: t => screen.print(t), language: () => language, log: t => console.log(t),
     more: () => { const bar = runtime === null ? null : statusBars.first(); return { stamina: bar === null ? null : bar.max, intellect: number("ATR_INTELLECT") }; }
 });
+/// what the scripts ask about one that the hero has killed (lib/deathtalk.js)
+const deathTalk = createDeathTalk({ kept: c => runtime === null ? null : runtime.remembered.about(c), log: t => console.log(t) });
+events.on("combat:damage", deathTalk.hit);
+events.on("world:change", deathTalk.newGame);
 if (gains !== null) {
     events.on("player:use", gains.used);
     events.on("world:change", gains.newGame);
@@ -1004,7 +1013,9 @@ function scriptCall(name, args) {
     if (runtime === null) return undefined;
     begin();
     if (typeof world === "undefined" || world.name() === "") runtime.loading();
-    return runtime.externals.run(name, args);
+    const answer = runtime.externals.run(name, args);
+    deathTalk.asked(name, args, answer);
+    return answer;
 }
 
 /// The game in the memory of the plugins. When that fails (a program of the game that is not known, an older APK) the plugins stop, not the
@@ -1103,6 +1114,7 @@ function keepWorn() {
 /// AI_RemoveWeapon of a monster that has only its fists up: they are away at once, there is no animation for it (lib/beasts.js)
 let freesFists = false, tellsFights = false;
 function freeFists() {
+    newTarget.start();
     if (!freesFists) freesFists = watchScripts("AI_RemoveWeapon", args => { if (runtime !== null && !lego.has()) runtime.beasts.ordered(args[0]); return undefined; });
     if (!tellsFights) {
         tellsFights = watchScripts("Npc_SetTarget", args => { if (runtime !== null) runtime.beasts.fights("has a target", args[0], args[1]); return undefined; }) &&
@@ -1218,6 +1230,7 @@ events.on("tick", e => {
     picture.push(...bars.cross());
     if (wisp !== null) picture.push(...wisp.tick(e && e.dt || 0));
     if (gains !== null) gains.tick(e && e.dt || 0);
+    deathTalk.tick(e && e.dt || 0);
     if (tools !== null) picture.push(...tools.tick(e && e.dt || 0));
     for (const { run } of addons) if (run.tick) picture.push(...run.tick(e && e.dt || 0));
     // the place of the bars is chosen: nothing else is on the screen, and nothing else takes the finger

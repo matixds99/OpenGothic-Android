@@ -4,6 +4,12 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.154: przeciwnik zmienia cel, zapis nagrody za bossa w logu
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Agro:** gdy skrypty dawały walczącemu nowego wroga, wyłączały mu „zmysły” i zaczynały stan walki od nowa. OpenGothic zostawał w starym stanie, więc zmysły były wyłączone do końca walki i postać nie czuła kolejnych ciosów (Ognisty golem trafiony przez Im'Arah nie reagował potem na bohatera). Teraz stan zaczyna się od początku, tak jak w oryginale (`lib/newtarget.js`). O tym, po ilu ciosach cel się zmienia, decydują skrypty gry.
+- **Cel wybrany przez wtyczkę** (`oCNpc::SetEnemy`) dostaje też postać w grze. Wcześniej zmieniał się tylko w pamięci wtyczki.
+- **Log po zabiciu bossa** (`lib/deathtalk.js`): linie `[death]` pokazują, o co skrypty pytały wtyczkę i co ona trzyma przy tej postaci, w tym punkty nauki. Sam brak punktów nauki za Im'Arah nie jest jeszcze naprawiony.
+
 ### 0.9.153: Im'Arah i inni bossowie, wejście do świata, wartości wtyczek w zapisie gry
 **Wystarczy zip.** Sprawdzone testami i na prawdziwej bibliotece w emulatorze na komputerze, w grze jeszcze nie.
 - **Specjalne ataki bossów:** wtyczka odlicza czas do nich stoperem Uniona, a ten był kasowany między turami postaci, więc odliczanie zaczynało się w kółko od nowa. Teraz stoper postaci żyje dalej (`lib/stopwatches.js`). Im'Arah robi wszystkie trzy: wachlarz ognistych pocisków, burzę z piorunami i pociski dookoła siebie.

@@ -188,7 +188,9 @@ function createRemembered({ union, archive, objects, savegame, everyone, worldNa
             }
         } catch (e) { fail("kept", e); }
     }
-    return { define, born, frame, enter, keep, works: () => !off };
+    /// for the log (lib/deathtalk.js): what is different from a new character, the numbers of the places in base 36
+    const about = c => { const ptr = off ? undefined : objects.objectOf(c); return ptr === undefined ? null : dataOf(ptr); };
+    return { define, born, frame, enter, keep, about, works: () => !off };
 }
 
 exports.createRemembered = createRemembered;
