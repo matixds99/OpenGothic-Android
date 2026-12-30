@@ -81,6 +81,29 @@ test("music: the file of the main menu plays once after the start, then the them
     assert.equal(g.played.length, 2);
 });
 
+test("music: SYS_MENU.MP3 of the player is the music of the main menu, also after a game", () => {
+    const g = make({ files: ["GAMESTART.WAV", "SYS_MENU.MP3"], world: "" }), menu = [["SYS_MENU.MP3"], { volume: 1, fadeIn: 1000, fadeOut: 3000 }];
+    assert.deepEqual(g.played, [menu], "without the intro, again and again");
+    g.run.menu({}); g.run.tick(250);
+    assert.equal(g.played.length, 1, "another page of the menu: it goes on");
+    g.world = "NEWWORLD.ZEN"; g.zone("DSP_DAY_STD"); g.run.menu({}); g.run.tick(250);
+    assert.equal(g.played.length, 2, "the menu in a game has the music of the zone");
+    // the game ends: its menu opens, then its theme comes
+    g.world = ""; g.run.menu({}); g.state = null; g.run.tick(250);
+    assert.deepEqual(g.played.slice(2), [menu]);
+    // the loading screen has its own theme
+    g.state = null; g.run.tick(250); g.run.tick(250);
+    assert.equal(g.played.length, 3);
+    // a broken file: the theme of the game, once
+    g.run.menu({}); g.run.tick(250); g.state = { index: 0, time: 0, over: true }; g.run.tick(250); g.run.menu({}); g.run.tick(250);
+    assert.deepEqual([g.stops, g.played.length, g.theme], [1, 4, "MUSIC.DAT"]);
+    assert.ok(g.log.some(t => /SYS_MENU.MP3 cannot be played/.test(t)));
+});
+
+test("music: the log says whether the themes of the game are in its files", () => {
+    assert.ok(make({ files: ["EGE_DAY_STD.SGT"] }).log.some(t => /none \(SYS_MENU.MP3 in _work\/Data\/Music\).*SYS_MENU.SGT no, EGE_DAY_STD.SGT yes/.test(t)));
+});
+
 test("music: a file of the main menu that cannot be played, and a game that is loaded over it", () => {
     const g = make({ files: ["GAMESTART.WAV"], world: "" });
     g.state = { index: 0, time: 0, over: true }; g.run.tick(250); g.run.tick(250);

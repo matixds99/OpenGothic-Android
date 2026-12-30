@@ -3,6 +3,7 @@
 // files are played by it (`music`). A theme without a file, and all of them without this plugin, is the one of Music.dat.
 // The theme of the main menu (SYS_MENU) is not asked for: the plugin plays it one time when the game has started, loud at once, as the game its sound GAMESTART,
 // then comes the theme of Music.dat, or at once when the file cannot be played. The player can turn it off (menuMusic).
+// A file of the player SYS_MENU.MP3 (OGG, WAV) in _work/Data/Music is the music of the main menu in place of both.
 "use strict";
 
 const { readMeta } = require("../compiler.js");
@@ -15,6 +16,9 @@ const QUIET_IN = 700, LOOK = 200;              // ms
 // the menu comes with the plugin. What is not here has nothing to do in OpenGothic
 const TABLE = [{ section: SECTION, key: "menuMusic", pl: ["Wstęp w menu głównym", "GAMESTART.WAV raz po starcie gry, potem motyw menu"],
     en: ["The intro in the main menu", "GAMESTART.WAV once after the start of the game, then the theme of the menu"] }];
+const OWN = ["SYS_MENU.MP3", "SYS_MENU.OGG", "SYS_MENU.WAV"];
+// themes of the game that the log looks for: the game reads them from some folders of the disk only, `music.has` sees the archives and all folders
+const SEGMENTS = ["SYS_MENU.SGT", "EGE_DAY_STD.SGT"];
 const NAMES = {
     showDebugInfo: null, reverbActive: null, cleanSounds: null,
     restoreMusicAfterFight: { label: "Po walce graj dalej", hint: "utwór wraca do miejsca, w którym przerwała go walka" },
@@ -65,6 +69,9 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
 
     log(`[music] the files that this program plays: ${formats.join(", ")}; the intro of the main menu is ${settings.on(SECTION, "menuMusic") ? "on" : "off"}`);
 
+    let own = OWN.find(f => plays(f) && music.has(f));
+    log(`[music] a file of the player for the main menu: ${own || `none (${OWN[0]} in _work/Data/Music)`}; in the files of the game: ${SEGMENTS.map(f => `${f} ${music.has(f) ? "yes" : "no"}`).join(", ")}`);
+
     let now = null;                            // what plays: {name, key, kind, list, volume, bad}
     let left = null;                           // what a fight has interrupted: {key, list, index, time}
     let quiet = 1, wait = 0;
@@ -110,8 +117,18 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
 
     /// the main menu after the start of the program (zCMenu::Enter plays GAMESTART one time only), there is no world
     let wanted = settings.on(SECTION, "menuMusic");
-    function inMenu() { if (settings.on(SECTION, "menuMusic") && themes.has(MENU) && !!game.world && game.world.name() === "") asked(MENU); }
+    const noWorld = () => !!game.world && game.world.name() === "";
+    function inMenu() { if (own === undefined && settings.on(SECTION, "menuMusic") && themes.has(MENU) && noWorld()) asked(MENU); }
+    /// the file of the player, also after a game: the theme of the game has come over the files then
+    function ownMenu() {
+        if (own === undefined || !noWorld() || music.state() !== null) return;
+        if (!music.play([own], { volume: 1, fadeIn: 1000, fadeOut: ms("fadeOutCurrent") })) return;
+        now = { name: MENU, own: true, key: own, kind: "STD", list: [own], volume: 1 };
+        log(`[music] the main menu: ${own}`);
+    }
+    let opened = false;
     inMenu();
+    ownMenu();
 
     const talks = () => { const c = game.camera === null ? null : game.camera.state(); return !!c && (c.mode === "Dialog" || !!c.talk); };
     return {
@@ -123,14 +140,17 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
             if (settings.on(SECTION, "menuMusic") !== wanted) {
                 wanted = !wanted;
                 if (wanted) inMenu();
-                else if (now !== null && now.name === MENU && current() !== null) { now = null; music.stop(); }
+                else if (now !== null && now.name === MENU && !now.own && current() !== null) { now = null; music.stop(); }
             }
+            // a menu has opened, the game has given its theme by now
+            if (opened) { opened = false; ownMenu(); }
             if (now === null) return [];
             // it plays once, then the theme of the menu of the game; so it is with a file that cannot be played
             if (now.name === MENU) {
                 const s = music.state();
                 if (s !== null && s.over) {
-                    log(`[music] ${MENU} ${s.time > 0 ? `has ended after ${Math.round(s.time / 1000)} s` : "cannot be played"}; the theme of Music.dat plays`);
+                    if (now.own) own = undefined;
+                    log(`[music] ${now.own ? now.key : MENU} ${s.time > 0 ? `has ended after ${Math.round(s.time / 1000)} s` : "cannot be played"}; the theme of Music.dat plays`);
                     now = null;
                     music.stop();
                 } else if (s === null) now = null;
@@ -140,6 +160,7 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
             if (want !== quiet) { quiet = want; music.volume(now.volume * quiet, QUIET_IN); }
             return [];
         },
+        menu() { opened = true; },
         newGame() { left = null; }
     };
 }

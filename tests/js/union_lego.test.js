@@ -139,7 +139,7 @@ test("the music of New Balance plays in the whole module, by its scripts alone a
         union: { scripts: () => [{ name: "BASSMUSICCONTROLLER_NB.D", where: "AB_Scripts.vdf", path: "SYSTEM/AUTORUN/BASSMUSICCONTROLLER_NB.D" }], ninja: () => [], text: p => p.endsWith("_NB.D") ? D : null },
         places: { list: () => [{ name: PLACE, args: "text" }], wrap: (n, f) => { seen.places[n] = f; } },
         player: { valid: false },
-        music: { has: () => true, state: () => played.length === 0 ? null : { index: 0, time: 0, over: false }, volume() { }, stop() { }, play: (list, o) => { played.push([[...list].sort(), o.volume]); return true; } }
+        music: { has: f => /^[AB]\.MP3$/.test(f), state: () => played.length === 0 ? null : { index: 0, time: 0, over: false }, volume() { }, stop() { }, play: (list, o) => { played.push([[...list].sort(), o.volume]); return true; } }
     });
     const seen = run([], [], more);
     assert.strictEqual(seen.open, 0);
