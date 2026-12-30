@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.170** (30.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.171** (30.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -515,7 +515,8 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
-| 30.12.2026 | 0.9.170 (APK) | Kroniki: Kurt po nocy (Q106) nie zaczynał rozmowy, bo `implGoTo` stawia postać dalszą niż 60 m na `groundPos` punktu, a punkt pod podłogą domu daje ziemię głęboko pod nim. `lib/waypoints.js` stawia ją na podłodze przy punkcie (działa z samym zipem). Jorn tyłem do Marvina: `AI_AlignToWP` w oryginale (0x6EE3A0) bierze najbliższy punkt trasy, OpenGothic ostatni, do którego postać szła; reguła w tym samym pliku, mostek: miejsce `oCNpc::EV_AlignToFP`. Linie `[routine]` w logu | czeka na test |
+| 30.12.2026 | 0.9.171 (zip) | Kurt (Q106): postać odesłana na `TOT2` nie ma tam ziemi i spada bez końca (log: 1000 km), a `setPosition` w `implGoTo` nie zeruje `fallSpeed` w `MoveAlgo`, więc po powrocie przelatuje przez podłogę. `lib/waypoints.js` przegląda po 16 postaci na klatkę (`npcs.byId`), zeruje prędkość przez `setPuppet(true/false)` i stawia na podłodze przy punkcie rutyny | czeka na test |
+| 30.12.2026 | 0.9.170 (APK) | Kroniki: Kurt po nocy (Q106) nie zaczynał rozmowy, bo `implGoTo` stawia postać dalszą niż 60 m na `groundPos` punktu, a punkt pod podłogą domu daje ziemię głęboko pod nim. `lib/waypoints.js` stawia ją na podłodze przy punkcie (działa z samym zipem). Jorn tyłem do Marvina: `AI_AlignToWP` w oryginale (0x6EE3A0) bierze najbliższy punkt trasy, OpenGothic ostatni, do którego postać szła; reguła w tym samym pliku, mostek: miejsce `oCNpc::EV_AlignToFP`. Linie `[routine]` w logu | Jorn działa (obaj patrzą na rzekę); Kurt nie: przyczyną było spadanie (0.9.171) |
 | 30.12.2026 | 0.9.169 (zip) | reguła z 0.9.168 (`lib/guildvalues.js`) wywoływana z „tick”, a nie z `frame()`, która bez wtyczki DLL (`runtime === null`, czyli w Kronikach) od razu się kończy; test całego `index.js` w `union_lego.test.js` | działa: bandyta idzie, scena na moście i dalsze rozmowy przeszły |
 | 30.12.2026 | 0.9.168 (zip) | bandyta z Q105 (Kroniki) stał na moście: gildia `GIL_FRIENDLY_HUMAN` (63) nie ma wiersza w `Gil_Values`, więc `TURN_SPEED` i `SLIDE_ANGLE` były 0 (bez obrotu, każda nierówna podłoga jako stok). `oCAniCtrl_Human::SetScriptValues` pomija zera i zostawia wartości z `zCAIPlayer::SetVob`; to samo robi `lib/guildvalues.js` dla gildii bez żadnych wartości | nie działa: reguła nie była wywoływana w Kronikach (0.9.169) |
 | 30.12.2026 | 0.9.167 (APK) | ognisko goblinów z Q105 (Kroniki): `Q105_MOVER_GOBLINCHEST` wysuwa je spod ziemi, a `Vob::saveVobTree` nie zapisuje zwykłych `zCVob`, więc po wczytaniu drewno i płomienie wracały pod ziemię, a światło i skrzynia zostawały na górze. Miejsce `zCMover::Unarchive` + `lib/moverparts.js`: dzieci ruchomego obiektu (klatka inna niż 0) idą za nim. W logu `[mover] … is at its key …` | mostek działa (linia `[mover]` w logu z Kronik), czy widać płomienie: czeka na test |

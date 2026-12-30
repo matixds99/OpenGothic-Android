@@ -4,6 +4,13 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.171: Kurt naprawdę staje przy łóżku Jorna
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Kurt cały czas spadał.** Log z 0.9.170 pokazał, że był ponad 1000 km pod mapą. Na czas zadania skrypt odsyła go poza świat (punkt `TOT2`), a tam nie ma ziemi. Potem gra stawiała go w domu, ale z prędkością z tego spadania, więc od razu przelatywał przez podłogę.
+- Teraz mod szuka takich postaci w całym świecie, zatrzymuje je i stawia na podłodze przy ich punkcie (`lib/waypoints.js`). Zajmuje to kilka sekund. Stary zapis też się naprawi, także ten zrobiony już po nocy u Kurta.
+- W logu powinna być linia `[routine] Kurt (46) was falling, … he stands there now`.
+- Linie o obracaniu postaci są teraz tylko dla tych, które stoją blisko bohatera.
+
 ### 0.9.170: Kurt przychodzi po przebudzeniu, Jorn na moście staje tak jak w oryginale
 **Potrzebny nowy APK** dla ustawienia Jorna (mały mostek w C++). Kurt działa też z samym zipem. Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Po nocy u Kurta nic się nie działo.** Kurt ma wtedy stać przy łóżku Jorna i sam zacząć rozmowę. Daleką postać gra stawia od razu na ziemi pod jej punktem. Jeśli punkt jest trochę pod podłogą domu, postać trafia głęboko pod dom.

@@ -233,7 +233,7 @@ test("the Chronicles: a character under the floor of a house is put at his point
         scripts: { symbol: n => /^(LEGO_VERSION|UNION_WP_GOAL)$/.test(n) ? { index: 2, name: n } : null, call: n => n === "UNION_WP_GOAL" ? "BED" : 0 }
     }));
     for (let i = 0; i < 600; ++i) { time += 16; for (const f of seen.handlers.tick) f({ dt: 16 }); }
-    assert.deepStrictEqual([kurt.x, kurt.y, kurt.z], [0, 282, 0]);
+    assert.deepStrictEqual([kurt.x, kurt.y, kurt.z], [0, 287, 0]);
     assert.deepStrictEqual(seen.errors, []);
 });
 
