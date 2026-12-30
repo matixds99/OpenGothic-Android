@@ -2,7 +2,7 @@
 // the names that the zones ask for: OWD_DAY_STD, OWD_NGT_FGT... The game asks here for each theme (the place zCMusicSystem::PlayThemeByScript), the
 // files are played by it (`music`). A theme without a file, and all of them without this plugin, is the one of Music.dat.
 // The theme of the main menu (SYS_MENU) is not asked for: the plugin plays it when the game has started, loud at once, and leaves the theme of
-// Music.dat when it cannot. Here it plays also when the player comes back to the main menu, and only when the player has turned it on (menuMusic).
+// Music.dat when it cannot. Here it plays also when the player comes back to the main menu, unless the player has turned it off (menuMusic).
 "use strict";
 
 const { readMeta } = require("../compiler.js");
@@ -52,7 +52,7 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
     const { music } = game, get = key => settings.get(SECTION, key), ms = key => Math.max(25, Math.min(10000, get(key)));
     const themes = readThemes(game.scripts().filter(s => /BASSMUSICCONTROLLER/i.test(s.name)), gothic), missing = new Set();
     // an older program reads MP3 files only and has no `formats`
-    // and a WAV file only with `checked`: a program before it has made a noise of the one of New Balance
+    // and a WAV file only with `checked`: a program before it has made a noise of the one of New Balance, which is an OGG file by its bytes
     const formats = Array.from(music.formats || ["MP3"]).filter(f => f === "MP3" || music.checked === true), plays = f => formats.some(x => f.endsWith(`.${x}`));
     const menu = themes.get(MENU), menuFiles = menu === undefined ? [] : menu.files;
     for (const [name, theme] of themes) {
@@ -143,7 +143,7 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
 
 module.exports = [{
     file: FILE, needs: "music", translate, table: TABLE,
-    defaults: { [SECTION]: { menuMusic: 0, restoreMusicAfterFight: 0, forbidFightTheme: 0, playVariations: 1, fadeMusicInDialog: 0, fadeOutCurrent: 3000, fadeInFgt: 1000, fadeInThr: 1500, fadeInStd: 4000 } },
+    defaults: { [SECTION]: { menuMusic: 1, restoreMusicAfterFight: 0, forbidFightTheme: 0, playVariations: 1, fadeMusicInDialog: 0, fadeOutCurrent: 3000, fadeInFgt: 1000, fadeInThr: 1500, fadeInStd: 4000 } },
     /// the game does not list a DLL with this beginning of the name (they are libraries): the plugin is known by its scripts
     found: scripts => scripts.find(s => /(^|\/)BASSMUSICCONTROLLER(?!MENU)[^/]*\.D$/i.test(s.name)),
     readThemes, create: createBassMusic

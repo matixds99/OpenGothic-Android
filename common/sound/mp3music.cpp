@@ -1,10 +1,12 @@
 #include "mp3music.h"
 #include "wavfile.h"
+#include "oggfile.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 #if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic push
@@ -26,6 +28,9 @@ struct Mp3Music::Song final {
   drmp3                file = {};
   bool                 opened = false;             // `file`
   std::optional<WavFile> wav;                      // or this one
+#ifdef OPENGOTHIC_RECORDED_MUSIC
+  std::unique_ptr<OggFile> ogg;                    // or this one
+#endif
   uint32_t             channels = 0, rate = 0;
   double               step = 1.0, at = 1.0;     // from one frame of the output to the next one, in frames of the file
   float                a[2] = {}, b[2] = {};     // the two frames around `at`
@@ -38,7 +43,18 @@ struct Mp3Music::Song final {
       drmp3_uninit(&file);
     }
 
+  /// what the file is, by its bytes: the names lie
   bool open() {
+#ifdef OPENGOTHIC_RECORDED_MUSIC
+    if(OggFile::isOgg(bytes)) {
+      ogg = std::make_unique<OggFile>(bytes);
+      if(!ogg->isOpen())
+        return false;
+      channels = ogg->channelCount();
+      rate     = ogg->sampleRate();
+      return true;
+      }
+#endif
     if(WavFile::isWav(bytes) && !WavFile::isMp3(bytes)) {
       wav = WavFile::open(bytes);
       if(!wav)
@@ -56,6 +72,10 @@ struct Mp3Music::Song final {
     }
 
   bool seek(uint64_t frame) {
+#ifdef OPENGOTHIC_RECORDED_MUSIC
+    if(ogg!=nullptr)
+      return ogg->seek(frame);
+#endif
     return wav ? wav->seek(frame) : drmp3_seek_to_pcm_frame(&file,frame)!=0;
     }
 
@@ -87,7 +107,17 @@ struct Mp3Music::Song final {
     }
 
   size_t decode(int16_t* out, size_t count) {
+#ifdef OPENGOTHIC_RECORDED_MUSIC
+    if(ogg!=nullptr)
+      return ogg->read(out,count);
+#endif
     return wav ? wav->read(out,count) : size_t(drmp3_read_pcm_frames_s16(&file,count,out));
+    }
+
+  std::string kind() const {
+    if(bytes.size()>=4 && std::memcmp(bytes.data(),"OggS",4)==0)
+      return "an OGG file";
+    return WavFile::isWav(bytes) ? WavFile::kind(bytes) : opened ? "an MP3 file" : "not known";
     }
 
   /// the size and the first bytes, for the log
@@ -171,8 +201,7 @@ std::unique_ptr<Mp3Music::Song> Mp3Music::load(const std::string& name, uint32_t
       std::string text;
       noise = known && s->probe(text)>1.0;
       if(opened)
-        opened(name+": "+(WavFile::isWav(s->bytes) ? WavFile::kind(s->bytes) : known ? "an MP3 file" : "not known")+
-               (known ? ", " : "")+text+(noise ? ", a noise: it is not played" : "")+"; "+s->head());
+        opened(name+": "+s->kind()+(known ? ", " : "")+text+(noise ? ", a noise: it is not played" : "")+"; "+s->head());
       }
     if(known && !noise) {
       s->step = double(s->rate)/double(RATE);

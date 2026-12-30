@@ -17,7 +17,7 @@ class FadingSound : public Tempest::SoundProducer {
     std::atomic<int32_t> fadeOut{-1};   // ms, taken by the thread of the sound
   };
 
-/// MP3 files (dr_mp3) and WAV files (wavfile.h) one after the other. Which files, when and how loud is the work of a mod (`music` of the scripts), here they are
+/// MP3 files (dr_mp3), WAV files (wavfile.h) and OGG files (oggfile.h) one after the other. Which files, when and how loud is the work of a mod (`music` of the scripts), here they are
 /// only read and decoded: every file in a thread of its own, there is silence until it is ready.
 class Mp3Music final : public FadingSound {
   public:

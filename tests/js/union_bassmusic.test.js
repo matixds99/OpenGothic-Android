@@ -82,8 +82,9 @@ test("music: the main menu has its WAV file at the start and after a game, the m
     assert.ok(g.log.some(t => /SYS_MENU cannot be played/.test(t)));
 });
 
-test("music: the menu of the mod is off until the player turns it on, and it changes at once", () => {
-    const set = {}, g = make({ set, files: ["GAMESTART.WAV"], world: "" });
+test("music: the menu of the mod can be turned off, and it changes at once", () => {
+    assert.equal(make({ files: ["GAMESTART.WAV"], world: "" }).played.length, 1, "on without a choice of the player");
+    const set = { menuMusic: 0 }, g = make({ set, files: ["GAMESTART.WAV"], world: "" });
     g.run.menu(); g.run.tick(250);
     assert.equal(g.played.length, 0);
     set.menuMusic = 1; g.run.tick(250);
@@ -162,6 +163,7 @@ test("music: the bridge of the game has what the mod calls", () => {
     for (const f of ["has", "play", "volume", "stop", "state"]) assert.match(bridge, new RegExp(`js::fn\\(ctx,music,"${f}"`));
     assert.match(bridge, /JS_SetPropertyStr\(ctx,music,"formats",formats\)/);
     assert.match(bridge, /JS_SetPropertyStr\(ctx,music,"checked",JS_TRUE\)/);
+    assert.match(bridge, /JS_NewString\(ctx,"OGG"\)/);
     assert.match(read("common/world/worldsound.cpp"), /Place playThemePlace\("zCMusicSystem::PlayThemeByScript","text"\)/);
     assert.ok(fs.existsSync(path.join(root, "lib/dr_libs/LICENSE")));
     assert.match(read("THIRD_PARTY.md"), /`lib\/dr_libs`/);

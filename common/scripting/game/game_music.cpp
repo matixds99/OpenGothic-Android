@@ -29,7 +29,7 @@ JSValue has(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return JS_NewBool(ctx,argc>0 && Resources::hasFile(js::str(ctx,argv[0])));
   }
 
-/// music.play([files], {volume, fadeIn, fadeOut, loop, index, time}): MP3 and WAV files one after the other instead of the theme that plays,
+/// music.play([files], {volume, fadeIn, fadeOut, loop, index, time}): MP3, WAV and OGG files one after the other instead of the theme that plays,
 /// until the game plays another one. false: not now
 JSValue play(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   if(argc<1 || !JS_IsArray(argv[0]))
@@ -105,6 +105,9 @@ void game::installMusic(JSContext* ctx) {
   JSValue formats = JS_NewArray(ctx);
   JS_SetPropertyUint32(ctx,formats,0,JS_NewString(ctx,"MP3"));
   JS_SetPropertyUint32(ctx,formats,1,JS_NewString(ctx,"WAV"));
+#ifdef OPENGOTHIC_RECORDED_MUSIC
+  JS_SetPropertyUint32(ctx,formats,2,JS_NewString(ctx,"OGG"));
+#endif
   JS_SetPropertyStr(ctx,music,"formats",formats);
   JS_SetPropertyStr(ctx,music,"checked",JS_TRUE);
   JS_SetPropertyStr(ctx,global,"music",music);

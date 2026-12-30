@@ -53,6 +53,7 @@ Each one has its license file in its folder; the folders marked as submodules co
 | `lib/volk` | [zeux/volk](https://github.com/zeux/volk) | MIT | Copyright (c) 2018-2026 Arseny Kapoulkine | `LICENSE.md` |
 | `lib/miniz` (in this repository) | miniz | MIT | Copyright 2013-2014 RAD Game Tools and Valve Software, Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC | `LICENSE` |
 | `lib/dr_libs` (in this repository, only `dr_mp3.h` 0.7.5: the MP3 files of the music) | [mackron/dr_libs](https://github.com/mackron/dr_libs), made from [lieff/minimp3](https://github.com/lieff/minimp3) (CC0 1.0) | Public domain (Unlicense) or MIT No Attribution, as you choose | Copyright 2020 David Reid | `LICENSE`, and the end of `dr_mp3.h` |
+| `lib/Tempest/Engine/thirdparty/minivorbis` (a part of Tempest: the OGG files of the music) | [edubart/minivorbis](https://github.com/edubart/minivorbis), made from libogg and libvorbis of Xiph.org | BSD 3-Clause | Copyright (c) 2002-2020 Xiph.org Foundation, Copyright (c) 2020 Eduardo Bart | `minivorbis/LICENSE.txt` |
 | `lib/edd-dbg` (in this repository) | dbg by Edd Dawson | Boost Software License 1.0 | Copyright Edd Dawson 2012 | in the headers of its files |
 
 ## Java libraries of the Android launcher

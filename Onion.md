@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.140** (30.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.141** (30.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,6 +514,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 30.12.2026 | 0.9.141 (APK + zip) | Przyczyna szumu z logu: `GAMESTART.WAV` z New Balance to w środku OGG Vorbis (`4f 67 67 53`), a program czytał go jako MP3. Plik jest rozpoznawany po zawartości, OGG czyta minivorbis, który już jest w Tempest (`common/sound/oggfile.h`). `menuMusic` znów domyślnie włączone | na telefonie: muzyka menu New Balance bez szumu |
 | 30.12.2026 | 0.9.140 (APK + zip) | Log z telefonu: przy szumie grał `GAMESTART.WAV` (`menuMusic` włączone). Zip nie włącza go na APK bez sprawdzania (`music.checked`). Nowy APK mierzy szorstkość pliku, szumu nie gra i zostawia motyw Gothica; do logu idzie rodzaj pliku i 48 pierwszych bajtów | na telefonie: cisza od szumu, linia `music: GAMESTART.WAV: ...` z logu |
 | 30.12.2026 | 0.9.139 (APK + zip) | Zgłoszenie: szum w głośniku po 0.9.137/0.9.138, przyczyna nieznana (podejrzany `GAMESTART.WAV`). Muzyka menu New Balance jest domyślnie wyłączona, przełącznik `menuMusic`. Naprawiony odczyt WAV 24 bity w polach 32-bitowych (dawał szum). Do logu idzie format, długość i szorstkość pliku: muzyka poniżej 0,5, szum około 1,4 | na telefonie: czy szum znikł; log z włączoną muzyką menu |
 | 29.12.2026 | 0.9.138 (APK + zip) | Na telefonie nie ma stron klawiszy „Sterowanie podstawowe” (`MENU_OPT_CONTROLS`) i „Sterowanie dodatkowe” (`MENU_OPT_CONTROLS_EXTKEYS`): wybiera je `lib/categories.js`, C++ tylko pyta zdarzeniem `menu:categories` | testy, czeka na telefon |
