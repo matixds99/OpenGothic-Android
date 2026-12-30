@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.162** (30.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.163** (30.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,6 +514,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 30.12.2026 | 0.9.163 (zip) | QuickLoot: jedno stuknięcie ZBIERZ zbiera wszystko w zasięgu, bo wtyczka z PC działa w każdej klatce, dopóki klawisz jest wciśnięty (`KeyPressed`, potem `oCNpc::CollectFocusVob`); ustawienie „Zasięg zbierania”, cudze rzeczy tylko celowo. Ta sama poprawka w czystym Unionie 1.1 (bez New Balance i Kronik, zip na czacie) | czeka na test |
 | 30.12.2026 | 0.9.162 (APK) | napis nad „Ustawienia” i ekran zapisów Kronik po polsku: `GameMenu` woła `scanPolish()` przy otwarciu każdego menu, bo słowa („Nowa gra”) są tylko w menu głównym (za zgodą gracza, jedna linia w C++) | czeka na nowy APK |
 | 30.12.2026 | 0.9.161 (zip) | strony Uniona w opcjach Kronik po polsku: `GameMenu::scanPolish` szuka słów menu głównego, w opcjach Kronik ich nie ma i gra podaje `en`; `lib/language.js` poznaje język po nazwach zakładek (`menu:categories`). Napis „CUSTOMIZE YOUR ADVENTURE” i ekran zapisów rysuje C++, bez zmian. Jorn po rozmowie z Kurtem (Q108): scenka `Q108_MEETING` rusza dopiero przy karczmie, potem `Q108_ENDKURTJORNTRIALOG` daje mu rutynę `MEETINGWITHKURT` (krzesło `VILLAGE_PUB_ROOM01_CHAIR`), więc odchodzi zgodnie ze skryptem | czeka na sprawdzenie języka |
 | 30.12.2026 | 0.9.160 (zip) | log: bohater stoi, nic nie jest w celu: co ma przed sobą i gdzie są najbliższe używalne drzwi (`lib/doors.js`), żeby odróżnić drzwi-dekoracje od błędu | to nie błąd, tylko fabuła: 21 drzwi domów w Silbach (`VILLAGE_DOOR_01`-`21`) to ruchome elementy, a nie drzwi z klamką. `Q102_BLOCKSILBACH` zamyka je po skoku ze statku, `Q103_UNLOCKVILLAGE` otwiera przy pierwszym śnie w karczmie (łóżko `VILLAGE_PUB_ROOM02_BED01`). W logu 8ab9b4b5 bohater mówi `DIA_Marvin_Q102_VillageTooFar`, co gra puszcza tylko przed tym snem. Gracz: po śnie drzwi działają |

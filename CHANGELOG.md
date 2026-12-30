@@ -4,6 +4,14 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.163: QuickLoot zbiera wszystko dookoła, a nie jedną rzecz
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- Oryginalna wtyczka sprawdza klawisz w każdej klatce, bierze jedną rzecz i od razu szuka następnej, więc przytrzymane V zbiera wszystko przed bohaterem. U nas jedno naciśnięcie brało jedną rzecz.
+- Teraz jedno stuknięcie **ZBIERZ** zbiera po kolei wszystko w zasięgu: rzeczy z ziemi i łupy z ciał. Na klawiaturze V można trzymać i iść.
+- Nowe ustawienie **Zasięg zbierania**: przed bohaterem (jak na PC), 3 m dookoła (domyślnie), 5 m dookoła. Ściany zatrzymują zbieranie.
+- Cudze rzeczy, rzeczy z cudzych pomieszczeń, skrzynie i nieprzytomni nie są zabierani przy okazji, tylko gdy bohater na nich patrzy. Kto zacznie od cudzej rzeczy, zbiera też pozostałe cudze.
+- Te same rzeczy są na liście w jednej linii z sumą.
+
 ### 0.9.162: polski w ustawieniach i na ekranie zapisów Kronik
 **Potrzebny nowy APK.** Sprawdzona kompilacja i testy na komputerze, w grze jeszcze nie.
 - Napis nad „Ustawienia” i ekran zapisów były w Kronikach po angielsku. Gra szukała polskich słów tylko w tym menu, które akurat rysowała, a one są w menu głównym („Nowa gra”). Teraz sprawdza każde menu przy otwarciu (`common/ui/gamemenu.cpp`).

@@ -338,7 +338,7 @@ const hero = {
 const thing = i => ({ instance: i, name: i.toLowerCase(), count: bag[i] || 1, category: i.startsWith("ITWR") ? 64 : 2, useFunction: i.startsWith("ITWR") ? `USE${i}` : "" });
 const game = {
     player: hero, rules: { configure: o => { rule = { ...rule, ...o }; } }, input: { isDown: () => shift }, effects: { add: () => 1, sound: () => { } }, inventory: { icons: i => { icons = i; } },
-    items: { removeTorches: r => { torches.push(r); return 0; } }, savegame: { get: (k, d) => k in kept ? kept[k] : d, set: (k, v) => { kept[k] = v; } },
+    items: { nearby: () => [], corpses: () => [], removeTorches: r => { torches.push(r); return 0; } }, savegame: { get: (k, d) => k in kept ? kept[k] : d, set: (k, v) => { kept[k] = v; } },
     tts: { start: () => { }, stop: () => { }, speak: (t, o) => { spoken.push([t, o.female]); } },
     screen: { hasImage: () => true, size: () => ({ width: 1600, height: 800, gap: null }), textSize: () => ({ width: 10, height: 200 }), preload: () => { } },
     world: { isPaused: () => false, symbol: n => n === "NPC_TALENT_PICKLOCK" ? { index: 1, value: 5 } : null },
