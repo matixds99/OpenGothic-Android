@@ -61,6 +61,7 @@ namespace Special {
     EditHud,       // the settings: the layout of the HUD is edited on the game screen
     HudDone,       // the editor of the HUD: back to the settings
     HudReset,      // the editor of the HUD: every button goes back to its place
+    HudPanel      = 247,  // the editor of the HUD: the strip that the panel of the editor is dragged by
     HudOpacity    = 248,
     HudProfile    = 249,
     FirstSetting  = 11,
@@ -236,6 +237,8 @@ class Controls {
     /// The editor of the HUD is open: the buttons of the game are drawn and are dragged, a tap hides or shows one
     bool  editingCombat() const { return editing && editCombat; }
     bool  editingHud() const { return editing; }
+    /// The panel of the editor (its buttons and the line of the help), it can be dragged away from the buttons under it
+    Rect  editorPanel() const;
     /// The buttons are those of the game: playing or editing the HUD
     bool  gameLayout() const { return current==Mode::Game || editing; }
     /// The buttons are those of the inventory, not the keys of the keyboard over it (the search of a mod)
@@ -320,6 +323,7 @@ class Controls {
     void  buildKeyboard(const Anchor& a);
     void  buildGame(const Anchor& a);
     void  buildHudEditor();
+    void  movePanel(float x, float y);
     void  updateOpacity(const Rect& rect,float x,bool commit);
     void  downEditor(int id, float x, float y, uint64_t now);
     void  moveEditor(Finger& f, float x, float y);
@@ -378,6 +382,7 @@ class Controls {
     bool gothic1 = false;
     bool combat = false;
     bool editCombat = false;
+    float panelX = -1, panelY = 0;      // the editor of the HUD: the left top corner of its panel as a part of the free place, x<0 is the top center
     std::string placeKey(std::string_view id) const {
       return (editing ? editCombat : combat) ? "combat_"+std::string(id) : std::string(id);
       }

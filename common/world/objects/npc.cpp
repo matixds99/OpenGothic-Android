@@ -45,6 +45,7 @@ static Scripting::Place changeAttributePlace("oCNpc::ChangeAttribute","int,int")
 static Scripting::Place isHostilePlace      ("oCNpc::IsHostile",      "npc");
 static Scripting::Place canSensePlace       ("oCNpc::CanSense",       "npc");
 static Scripting::Place freeLineOfSightPlace("oCNpc::FreeLineOfSight","npc");
+static Scripting::Place canSeePlace         ("oCNpc::CanSee",         "npc");
 static Scripting::Place isMonsterPlace      ("oCNpc::IsMonster",      "");
 static Scripting::Place canDrawWeaponPlace  ("oCNpc::CanDrawWeapon",  "");
 // a character dies (the killer, or none), a character picks up an item from the ground
@@ -7068,7 +7069,7 @@ void Npc::drawVobRay(DbgPainter& p, const Npc& oth) const {
 bool Npc::canSeeNpc(const Npc &oth, bool freeLos) const {
   if(freeLos)
     return freeLineOfSightPlace(const_cast<Npc&>(*this),{const_cast<Npc*>(&oth)},[&] { return int32_t(implCanSeeNpc(oth,true)); })!=0;
-  return implCanSeeNpc(oth,false);
+  return canSeePlace(const_cast<Npc&>(*this),{const_cast<Npc*>(&oth)},[&] { return int32_t(implCanSeeNpc(oth,false)); })!=0;
   }
 
 bool Npc::implCanSeeNpc(const Npc &oth, bool freeLos) const {

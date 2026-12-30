@@ -4,6 +4,14 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.164: niskie zwierzęta widzą bohatera, panel edytora przycisków da się przesunąć
+**Potrzebny nowy APK.** Sprawdzona kompilacja i testy na komputerze, w grze jeszcze nie.
+- **Kretoszczur atakował dopiero po ciosie, bo nie widział bohatera.** W Kronikach potwór wybiera tylko wroga, którego widzi, sam węch nie wystarcza. Oryginał liczy wzrok od czubka ciała, OpenGothic od kości głowy, a kretoszczur ma ją tuż przy ziemi, więc zasłaniała mu ją byle nierówność.
+- Teraz niskie zwierzęta (do 150 cm) patrzą jak w oryginale (`lib/sight.js`). Przez ścianę i za siebie dalej nie widzą, zasięg jest ten sam. Kto podejdzie w Kronikach od tyłu, dalej nie będzie zauważony: tak chcą ich skrypty.
+- Log ma linie `[sight]`: kto zauważył bohatera, a jeśli nie, to czy stał tyłem, czy coś zasłaniało.
+- W C++ doszło tylko miejsce `oCNpc::CanSee`. Bez Uniona potwory widzą jak dotąd.
+- **Edytor przycisków:** panel (DONE, układ, RESET, widoczność) ma na górze pasek „Przeciągnij tu, by przesunąć panel”. Panel nie zasłania już miejsca na przyciski (`common/ui/mobilecontrolsmodel.cpp`). Działa też bez Uniona.
+
 ### 0.9.163: QuickLoot zbiera wszystko dookoła, a nie jedną rzecz
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - Oryginalna wtyczka sprawdza klawisz w każdej klatce, bierze jedną rzecz i od razu szuka następnej, więc przytrzymane V zbiera wszystko przed bohaterem. U nas jedno naciśnięcie brało jedną rzecz.

@@ -52,6 +52,7 @@ const { createMovers } = require("./lib/movers.js");
 const { createEngineWays } = require("./lib/engineways.js");
 const { createGuides } = require("./lib/guides.js");
 const { createHitRules } = require("./lib/hitrules.js");
+const { createSight } = require("./lib/sight.js");
 const { createSummonedWisp } = require("./lib/summonedwisp.js");
 const { createSummons, summonScript } = require("./lib/summons.js");
 const { createBlasts } = require("./lib/blasts.js");
@@ -595,6 +596,8 @@ const guides = createGuides({
     npcs: typeof npcs === "undefined" ? null : npcs, world: typeof world === "undefined" ? null : world, first: atPlace.first, hero, call: ruleCall, ready: () => pluginsRun() && !lego.has(), log: t => console.log(t)
 });
 createHitRules({ around: atPlace.around, own: atPlace.own, number: name => number(name), call: ruleCall, ready: pluginsRun, log: t => console.log(t) });
+// a low animal sees the hero from the top of its body, not from the head at the ground (lib/sight.js)
+createSight({ around: atPlace.around, first: atPlace.first, ray: typeof world === "undefined" || typeof world.ray !== "function" ? null : (...a) => world.ray(...a), log: t => console.log(t) });
 /// a character in a fight that gets another enemy begins its state again (lib/newtarget.js); not where the scripts have hooks of their own (LeGo)
 const newTarget = createNewTarget({ watch: watchScripts, symbol: i => scripts.symbol(i), call: ruleCall, on: () => pluginsRun() && !lego.has(), log: t => console.log(t) });
 events.on("world:change", newTarget.newGame);

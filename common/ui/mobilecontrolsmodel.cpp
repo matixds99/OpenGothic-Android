@@ -17,6 +17,8 @@ constexpr uint64_t RepeatInterval = 120;
 constexpr float    TapSlop        = 22.f;
 constexpr uint64_t HoldTime       = 600;   // ms: a button of the HUD held in the editor is hidden or shown
 constexpr float    SwipeDistance  = 42.f;
+constexpr float    PanelWidth     = 462.f; // the panel of the editor of the HUD
+constexpr float    PanelHeight    = 156.f;
 
 constexpr float    CameraYawSpan   = 180.f;
 constexpr float    CameraPitchSpan = 100.f;
@@ -624,19 +626,41 @@ void Controls::buildGame(const Anchor&) {
   applyAvailability();
   }
 
+/// The panel of the editor: the strip to drag it by, three buttons, the slider and the line of the help
+Rect Controls::editorPanel() const {
+  const float w = PanelWidth*scale, h = PanelHeight*scale;
+  const float x = panelX<0 ? 0.5f : panelX;
+  return {x*std::max(0.f,width-w),panelY*std::max(0.f,height-h),w,h};
+  }
+
 /// The game screen in which the buttons are dragged. DONE goes back to the settings.
 void Controls::buildHudEditor() {
   buildGame({});
   const float s = scale;
-  auto add2 = [&](float x, float y, const char* label, int special) {
-    auto& b = add(x,y,150,44,label,Key::Enter);
-    b.special = special;
+  const Rect  r = editorPanel();
+  auto add2 = [&](float x, float y, float w, float h, const char* label, int special) {
+    add(r.x+x*s,r.y+y*s,w,h,label,Key::Enter).special = special;
     };
-  const float y = 31*s;
-  add2(width/2-231*s,y,"DONE",Special::HudDone);
-  add2(width/2-75*s,y,Mobile::text(lang,editCombat ? "Combat layout" : "Exploration layout"),Special::HudProfile);
-  add2(width/2+81*s,y,"RESET",Special::HudReset);
-  add(width/2-150*s,y+50*s,300,48,Mobile::text(lang,"Button opacity"),Key::Enter).special = Special::HudOpacity;
+  add2(0,  0, PanelWidth,28,Mobile::text(lang,"Drag here to move the panel"),Special::HudPanel);
+  add2(0,  34,150,44,"DONE",Special::HudDone);
+  add2(156,34,150,44,Mobile::text(lang,editCombat ? "Combat layout" : "Exploration layout"),Special::HudProfile);
+  add2(312,34,150,44,"RESET",Special::HudReset);
+  add2(81, 84,300,48,Mobile::text(lang,"Button opacity"),Special::HudOpacity);
+  }
+
+/// The panel goes where the finger holds it and stays on the screen, its buttons go with it
+void Controls::movePanel(float x, float y) {
+  const Rect  was  = editorPanel();
+  const float maxX = width-was.w, maxY = height-was.h;
+  panelX = maxX>0 ? std::clamp(x/maxX,0.f,1.f) : 0.f;
+  panelY = maxY>0 ? std::clamp(y/maxY,0.f,1.f) : 0.f;
+  const Rect  now  = editorPanel();
+  for(auto& b:layout)
+    if(b.special==Special::HudPanel || b.special==Special::HudDone || b.special==Special::HudProfile ||
+       b.special==Special::HudReset || b.special==Special::HudOpacity) {
+      b.rect.x += now.x-was.x;
+      b.rect.y += now.y-was.y;
+      }
   }
 
 void Controls::buildMenu(const Anchor&) {
@@ -806,6 +830,10 @@ void Controls::move(int id, float x, float y) {
     updateOpacity(layout[size_t(f.button)].rect,x,false);
     return;
     }
+  if(editing && f.button>=0 && layout[size_t(f.button)].special==Special::HudPanel) {
+    movePanel(x-f.grabX,y-f.grabY);
+    return;
+    }
   if(f.drag) {
     moveEditor(f,x,y);
     return;
@@ -968,6 +996,8 @@ void Controls::up(int id, float x, float y) {
     updateOpacity(layout[size_t(f.button)].rect,x,true);
     return;
     }
+  if(editing && f.button>=0 && layout[size_t(f.button)].special==Special::HudPanel)
+    return;
   if(f.drag) {
     upEditor(f);
     return;
@@ -1149,6 +1179,10 @@ void Controls::downEditor(int id, float x, float y, uint64_t now) {
     f.button = int(i);
     if(layout[i].special==Special::HudOpacity)
       updateOpacity(layout[i].rect,x,false);
+    if(layout[i].special==Special::HudPanel) {
+      f.grabX = x-layout[i].rect.x;
+      f.grabY = y-layout[i].rect.y;
+      }
     if(!layout[i].id.empty()) {
       f.drag  = true;
       f.grabX = x-(layout[i].rect.x+layout[i].rect.w/2);

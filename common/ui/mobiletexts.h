@@ -16,6 +16,7 @@ inline const char* text(int lang, const char* en) {
     {"G1 magic barrier", "Magiczna bariera G1", "Магический барьер G1"},
     {"Dialogue text size", "Rozmiar tekstu dialogów", "Размер текста диалогов"},
     {"Drag to move, tap to resize, hold to hide", "Przesuń, dotknij by skalować, przytrzymaj by ukryć", "Перетащите, нажмите для размера, удерживайте для скрытия"},
+    {"Drag here to move the panel", "Przeciągnij tu, by przesunąć panel", "Потяните здесь, чтобы сдвинуть панель"},
     {"Exploration layout", "Układ eksploracji", "Раскладка исследования"},
     {"Combat layout", "Układ walki", "Боевая раскладка"},
     {"Button opacity", "Widoczność przycisków", "Прозрачность кнопок"},
