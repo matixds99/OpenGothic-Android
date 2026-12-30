@@ -164,7 +164,15 @@ JSValue open(JSContext* ctx, JSValueConst, int, JSValueConst*) {
         }
       auto& h = ModHost::inst(); return h.unionFile && h.unionFile(n,f);
       };
-    vm->exists = [](const std::vector<std::string>& p) { auto& h = ModHost::inst(); return h.unionExists ? h.unionExists(p) : 0; };
+    vm->exists = [st = &s](const std::vector<std::string>& p) {
+      // a file of union.file is there for a plugin that looks first (_access)
+      std::string n;
+      for(auto& i:p)
+        n += (n.empty() ? "" : "\\")+upperName(i);
+      if(st->files.find(n)!=st->files.end())
+        return 1;
+      auto& h = ModHost::inst(); return h.unionExists ? h.unionExists(p) : 0;
+      };
     vm->resource = [](const std::string& n) { auto& h = ModHost::inst(); return h.unionResource && h.unionResource(n); };
     vm->clock = ModHost::inst().unionClock;
     vm->loadExe(exe);

@@ -228,6 +228,9 @@ class Npc final {
     /// the skeleton may be updated less often: not the player, no weapon drawn, alive and not in a fight (the bones of the
     /// hands and of the head are read for the spells and the items)
     bool       allowsAnimationLod() const;
+    /// too far for world.setDrawDistance: may it be left out, and it is drawn or not
+    bool       mayBeHidden() const;
+    void       setDrawn(bool d);
     void       updateTransform();
 
     std::string_view displayName() const;

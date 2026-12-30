@@ -524,6 +524,19 @@ void MdlVisual::setFatness(float fatness) {
     i.view.setFatness(fatness);
   }
 
+void MdlVisual::setVisible(bool v) {
+  if(v && !hidden)
+    return;
+  // hidden: again in every frame, a character far away may take another weapon or armor
+  hidden = !v;
+  view.setVisible(v);
+  for(auto* i:{&head,&sword,&bow,&shield,&ammunition,&stateItm})
+    i->view.setVisible(v);
+  for(auto* a:{&item,&decor,&attach})
+    for(auto& i:*a)
+      i.view.setVisible(v);
+  }
+
 void MdlVisual::emitBlockEffect(Npc& dest, Npc& source) {
   auto& world = source.world();
 

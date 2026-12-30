@@ -7263,6 +7263,15 @@ bool Npc::allowsAnimationLod() const {
   return true;
   }
 
+// a fight is seen at any distance, also the one who shoots at the player
+bool Npc::mayBeHidden() const {
+  return !isPlayer() && (isDead() || allowsAnimationLod());
+  }
+
+void Npc::setDrawn(bool d) {
+  visual.setVisible(d);
+  }
+
 void Npc::updateAnimation(uint64_t dt, bool force, uint64_t lod) {
   tickModelSpeed();
   const auto camera = Gothic::inst().camera();

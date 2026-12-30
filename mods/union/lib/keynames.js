@@ -69,4 +69,7 @@ function defineKeyNames({ union, answer, text, makeText, touch = false }) {
     });
 }
 
-module.exports = { defineKeyNames, combinationOf };
+/// for the log
+const nameOfKey = key => NAMES.get(key) || FREE_NAMES.get(key) || `0x${key.toString(16)}`;
+
+module.exports = { defineKeyNames, combinationOf, nameOfKey };

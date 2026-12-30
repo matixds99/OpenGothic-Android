@@ -100,4 +100,4 @@ function createHelpWindow({ text, press, setting, phone = false, ready = () => t
     };
 }
 
-module.exports = { createHelpWindow };
+module.exports = { createHelpWindow, NORMAL: { KEY_SHOW_HELP: "H" } };

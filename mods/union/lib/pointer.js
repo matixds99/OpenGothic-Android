@@ -57,9 +57,11 @@ function createPointer({ union, display, views, busy = () => false, opened = () 
             const main = key === combination[combination.length - 1];
             if (!looping || inside.length > 0) { if (main) { const who = inside[inside.length - 1] || "a hook of the engine"; report.hidden.set(who, (report.hidden.get(who) || 0) + 1); } return false; }
             const is = answer(key);
+            report.keys.add(key);
             if (main) { ++report.asked; if (is) ++report.seen; }
             return is;
         }
+        if (alone !== null && looping && inside.length === 0) report.keys.add(key);
         return answer(key);
     }
     function answer(key) {
@@ -135,7 +137,7 @@ function createPointer({ union, display, views, busy = () => false, opened = () 
             const key = keys[keys.length - 1];
             combination = keys;
             alone = only ? new Set(keys) : null;
-            if (only) report = { asked: 0, seen: 0, used: false, hidden: new Map() };
+            if (only) report = { asked: 0, seen: 0, used: false, hidden: new Map(), keys: new Set() };
             for (const k of keys) { if (told.delete(k) && state !== null) state(k, 0); down.add(k); }
             event(key);
             return told.has(key);
@@ -144,7 +146,7 @@ function createPointer({ union, display, views, busy = () => false, opened = () 
         loop(fn) { looping = true; try { return fn(); } finally { looping = false; } },
         script(name, fn) { inside.push(name); try { return fn(); } finally { inside.pop(); } },
         /// for the log: who has asked for the key that was pressed for the loop alone, null: it was never pressed so
-        report: () => report === null ? null : { ...report, hidden: [...report.hidden].map(([name, n]) => `${name} ${n} times`) },
+        report: () => report === null ? null : { ...report, keys: [...report.keys], hidden: [...report.hidden].map(([name, n]) => `${name} ${n} times`) },
         /// a plugin has asked for the key while it was down
         isAsked: key => told.has(key),
         isOn: () => on,

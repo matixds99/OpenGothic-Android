@@ -255,7 +255,7 @@ test("the key of SnC is for the loop of the plugins alone: a script or a hook th
     p.press(keys, () => { }, true);
     assert.deepEqual([p.script("RX_KEYPRESSED", ask), ask(), p.loop(() => p.script("RX_KEYPRESSED", ask)), p.loop(ask), p.loop(ask)], [false, false, false, true, false]);
     p.next();
-    assert.deepEqual(p.report(), { asked: 2, seen: 1, used: true, hidden: ["RX_KEYPRESSED 2 times", "a hook of the engine 1 times"] });
+    assert.deepEqual(p.report(), { asked: 2, seen: 1, used: true, hidden: ["RX_KEYPRESSED 2 times", "a hook of the engine 1 times"], keys: [key, shift, 0x1D] });
     assert.equal(p.loop(ask), false, "one frame only");
     // the other buttons are as before
     p.press(keys, () => { }); assert.equal(p.script("RX_KEYPRESSED", ask), true);

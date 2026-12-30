@@ -7,15 +7,18 @@
 
 namespace RenderDistance {
 
+// world.setDrawDistance of a mod: the part of the distances of the settings that is drawn (1: all of it, as without mods)
+inline float part = 1.f;
+
 // Engine distances in Gothic world units (100 units per metre).
 inline float landscape(int sightValue) {
-  return 25000.f*(float(std::clamp(sightValue,0,14))+1.f)*0.2f;
+  return 25000.f*(float(std::clamp(sightValue,0,14))+1.f)*0.2f*part;
   }
 
 inline float objects(float scale, float landscapeDistance) {
   if(!std::isfinite(scale))
     scale = 1.f;
-  return std::min(10000.f*std::clamp(scale,0.2f,10.f),landscapeDistance);
+  return std::min(10000.f*std::clamp(scale,0.2f,10.f)*part,landscapeDistance);
   }
 
 inline bool sphereVisible(float distanceSquared, float radius, float range) {

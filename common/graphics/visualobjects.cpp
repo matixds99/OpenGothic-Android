@@ -77,6 +77,13 @@ void VisualObjects::Item::setFatness(float f) {
     }
   }
 
+void VisualObjects::Item::setVisible(bool v) {
+  if(owner==nullptr || owner->objects[id].isHidden==!v)
+    return;
+  owner->objects[id].isHidden = !v;
+  owner->updateInstance(id);
+  }
+
 void VisualObjects::Item::setWind(zenkit::AnimationType m, float intensity) {
   if(owner==nullptr)
     return;
@@ -184,7 +191,9 @@ void VisualObjects::updateInstance(size_t id, Matrix4x4* pos) {
     // Wind adds up to 0.1 to the matrix's Y column, independently of
     // object scale. Add its norm bound so downscaled vegetation is safe.
     const float windShear = obj.wind==zenkit::AnimationType::NONE ? 0.f : 0.1f;
-    const float worldRadius = (radius+std::abs(d.fatness))*(RenderDistance::maxScale(obj.pos)+windShear) + bucket.mat.waveMaxAmplitude;
+    // a cluster without a size is not drawn (visibility_pass.comp)
+    const float worldRadius = obj.isHidden ? 0.f :
+                              (radius+std::abs(d.fatness))*(RenderDistance::maxScale(obj.pos)+windShear) + bucket.mat.waveMaxAmplitude;
     changed = (cluster.r!=worldRadius);
     cluster.r = worldRadius;
     }

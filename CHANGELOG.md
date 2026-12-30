@@ -4,6 +4,13 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.150: przycisk SnC i suwaki zasięgu rysowania
+**Potrzebny nowy APK i zip.** Sam zip daje poprawkę SnC, jeśli w folderze System jest plik `Gothic_Keys.ini`. Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Okno SnC:** wtyczka czyta klawisze z własnego pliku `Gothic_Keys.ini`. Gdy był tam inny klawisz niż ten, który wciska przycisk, okno się nie otwierało. Na telefonie wtyczka dostaje teraz te same klawisze co przyciski na ekranie, plik na dysku się nie zmienia (`lib/keysfile.js`). Log wypisuje też klawisze, o które wtyczka pyta.
+- **Nowa strona ustawień „Zasięg rysowania”:** suwak świata (od 20% do 100% zasięgu z ustawień gry) i suwak postaci (od 10 m do „tak daleko jak świat”). Działa od razu, w każdej grze, także w Kronikach (`lib/drawdistance.js`).
+- Postacie dalej niż na suwaku nie są rysowane, ale dalej żyją i chodzą. Ktoś, kto walczy, jest widoczny zawsze.
+- Bez ruszania suwaków gra rysuje jak wcześniej. W C++ są tylko mostki: `world.setDrawDistance` i plik z `union.file`, który wtyczka widzi też wtedy, gdy nie ma go na dysku.
+
 ### 0.9.149: ogłuszenie zamiast śmierci (New Balance)
 **Wystarczy zip**, jeśli masz APK 0.9.148. Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Bohater z gildii spoza oryginału (czarny mag, numer 19) ginął od razu, zamiast stracić przytomność.** Tak samo ginął każdy, kogo pokonał: strażnik, służka. Reguła liczyła tylko gildie ludzi z Gothica 2 (do 16), a New Balance ma ich więcej. Granica jest teraz brana ze skryptów moda.

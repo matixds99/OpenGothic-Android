@@ -75,6 +75,11 @@ void MeshObjects::Mesh::setFatness(float f) {
     sub[i].setFatness(f);
   }
 
+void MeshObjects::Mesh::setVisible(bool v) {
+  for(size_t i=0;i<subCount;++i)
+    sub[i].setVisible(v);
+  }
+
 void MeshObjects::Mesh::setWind(zenkit::AnimationType m, float intensity) {
   for(size_t i=0;i<subCount;++i)
     sub[i].setWind(m,intensity);

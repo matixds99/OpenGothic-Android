@@ -64,6 +64,11 @@ static void distances() {
   assert(landscape(14)==75000.f);
   assert(landscape(-100)==landscape(0));
   assert(landscape(100)==landscape(14));
+  // world.setDrawDistance of a mod: a part of both distances
+  part = 0.5f;
+  assert(landscape(4)==12500.f);
+  assert(objects(1.f,landscape(4))==5000.f);
+  part = 1.f;
   const auto choices = percentChoices("20%|40%|60%|80%|100%|120%|140%|160%|180%|200%");
   assert(choices.size()==10);
   assert(objects(choiceScale(4,choices),landscape(4))==10000.f);

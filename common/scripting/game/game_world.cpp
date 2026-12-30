@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "game/gametime.h"
+#include "graphics/renderdistance.h"
 #include "gothic.h"
 #include "scripting/modjs.h"
 #include "scripting/modutil.h"
@@ -411,6 +412,19 @@ JSValue setFarTicks(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) 
   return JS_UNDEFINED;
   }
 
+/// world.setDrawDistance(part, characters): the world is drawn to `part` (0.1 to 1) of the distance of the settings of the game, the characters
+/// to `characters` cm from the camera (0: as far as the world; a fight always). 1, 0: as without mods
+JSValue setDrawDistance(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  double part = 1, npcs = 0;
+  if(argc>=1)
+    JS_ToFloat64(ctx,&part,argv[0]);
+  if(argc>=2)
+    JS_ToFloat64(ctx,&npcs,argv[1]);
+  RenderDistance::part        = std::isfinite(part) ? float(std::clamp(part,0.1,1.0)) : 1.f;
+  WorldObjects::npcDrawRange  = npcs>0 ? float(std::clamp(npcs,500.0,100000.0)) : 0.f;
+  return JS_UNDEFINED;
+  }
+
 /// world.setLoopTime(ms): the loop of the state (ZS_..._Loop) of a character near the player runs so often while the character has nothing
 /// else to do, the original engine runs it in every frame. 0: as without mods (at the time of its perceptions, a second and more).
 /// Returns the time that is used now; an APK that returns nothing keeps a new state (a talk) waiting behind the quick loops
@@ -513,6 +527,7 @@ void game::installWorld(JSContext* ctx) {
   js::fn(ctx,world,"collision",collision,2);
   js::fn(ctx,world,"rain",    rain,1);
   js::fn(ctx,world,"setFarTicks",setFarTicks,2);
+  js::fn(ctx,world,"setDrawDistance",setDrawDistance,2);
   js::fn(ctx,world,"setLoopTime",setLoopTime,1);
   JS_SetPropertyStr(ctx,global,"world",world);
   JS_FreeValue(ctx,global);

@@ -40,6 +40,7 @@ class VisualObjects final {
       void     setObjMatrix(const Tempest::Matrix4x4& mt);
       void     setAsGhost  (bool g);
       void     setFatness  (float f);
+      void     setVisible  (bool v);
       void     setWind     (zenkit::AnimationType m, float intensity);
       void     startMMAnim (std::string_view anim, float intensity, uint64_t timeUntil);
       void     setMMAnim   (std::string_view anim, bool on);
@@ -124,6 +125,7 @@ class VisualObjects final {
       float               windIntensity = 0;
       float               fatness       = 0;
       bool                isGhost       = false;
+      bool                isHidden      = false;
       };
 
     void     preFrameUpdateWind();

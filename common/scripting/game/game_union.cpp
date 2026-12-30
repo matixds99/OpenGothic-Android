@@ -172,7 +172,8 @@ void game::setupUnion(ModHost& host) {
   host.unionText = [locate](const std::string& path, std::string& out) {
     std::string n = upper(path);
     std::replace(n.begin(),n.end(),'\\','/');
-    const bool patch = n.ends_with(".PATCH");
+    // the settings beside Gothic.ini that a plugin reads itself (unionFile gives it the same ones)
+    const bool patch = n.ends_with(".PATCH") || n.ends_with(".INI");
     if(!(n.ends_with(".D") || n.ends_with(".SRC") || patch))
       return false;
     if(!(n.starts_with("SYSTEM/AUTORUN/") || n.starts_with("NINJA/") || (patch && n.starts_with("SYSTEM/"))))

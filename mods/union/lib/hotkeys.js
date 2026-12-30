@@ -317,4 +317,4 @@ function createHotkeys({ setting, press, quiet = press, bound = () => [], hasWin
     };
 }
 
-module.exports = { createHotkeys };
+module.exports = { createHotkeys, NORMAL };

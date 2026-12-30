@@ -63,6 +63,7 @@ WorldObjects::SearchOpt::SearchOpt(float rangeMin, float rangeMax, float azi, Ta
 
 float    WorldObjects::farRange = 0.f;
 uint64_t WorldObjects::farStep  = 0;
+float    WorldObjects::npcDrawRange = 0.f;
 uint64_t WorldObjects::loopStep = 0;
 
 WorldObjects::WorldObjects(World& owner):owner(owner){
@@ -658,7 +659,11 @@ void WorldObjects::updateAnimation(uint64_t dt) {
   const auto  vp     = lodOn ? camera->viewProj() : Tempest::Matrix4x4::mkIdentity();
   const auto  cpos   = lodOn ? camera->originLwc() : Tempest::Vec3();
   Workers::parallelTasks(npcArr,[dt,lodOn,&vp,cpos](std::unique_ptr<Npc>& i){
-    uint64_t lod = 0;
+    uint64_t lod   = 0;
+    bool     drawn = true;
+    if(lodOn && npcDrawRange>0.f && i->mayBeHidden())
+      drawn = (i->position()-cpos).quadLength()<=npcDrawRange*npcDrawRange;
+    i->setDrawn(drawn);
     if(lodOn && i->allowsAnimationLod()) {
       const auto  p  = i->position();
       const float d2 = (p-cpos).quadLength();
@@ -668,7 +673,7 @@ void WorldObjects::updateAnimation(uint64_t dt) {
         // in the view, with a margin for the size of the character and the turn of the camera
         const float m       = v.w*1.3f+300.f;
         const bool  visible = v.w>-300.f && std::abs(v.x)<=m && std::abs(v.y)<=m;
-        if(!visible)
+        if(!visible || !drawn)
           lod = 500;
         else if(d2>60.f*100.f*60.f*100.f)
           lod = 100;

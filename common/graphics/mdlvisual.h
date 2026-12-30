@@ -73,6 +73,8 @@ class MdlVisual final {
     void                           restoreLightSpell(World& world, Npc& npc, int32_t spell, uint64_t remaining);
     void                           setNpcEffect(World& owner, Npc& npc, std::string_view s, zenkit::NpcFlag flags);
     void                           setFatness  (float f);
+    /// a character farther than world.setDrawDistance: its meshes are not drawn, everything else goes on
+    void                           setVisible  (bool v);
     void                           emitBlockEffect(Npc& dst, Npc& src);
 
     bool                           setToFightMode(const WeaponState ws);
@@ -191,6 +193,8 @@ class MdlVisual final {
     Effect                         swordFx, bowFx; // the effects of the items in the hands and on the back
 
     TorchSlot                      torch;
+
+    bool                           hidden = false;
 
     std::string                    hnpcVisualName;
     bool                           hnpcFlagGhost = false;

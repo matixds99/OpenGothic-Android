@@ -55,21 +55,23 @@ const { createLego } = require("./lib/lego.js");
 const { createCamera } = require("./lib/camera.js");
 const { quickLoops } = require("./lib/looptime.js");
 const { createFarNpcs } = require("./lib/farnpcs.js");
+const { createDrawDistance } = require("./lib/drawdistance.js");
+const { giveKeys } = require("./lib/keysfile.js");
 const { createScriptHooks } = require("./lib/scripthooks.js");
 const { createSureHits } = require("./lib/surehits.js");
 const { createUnread } = require("./lib/unread.js");
-const { createHotkeys } = require("./lib/hotkeys.js");
+const { createHotkeys, NORMAL: HOTKEY_KEYS } = require("./lib/hotkeys.js");
 const { createWheel, wheelScript } = require("./lib/wheel.js");
 const { createBarPlaces } = require("./lib/barplace.js");
-const { createLocks, lockScript } = require("./lib/locks.js");
+const { createLocks, lockScript, NORMAL: LOCK_KEYS } = require("./lib/locks.js");
 const { createMobStates } = require("./lib/mobstates.js");
 const { createRhythm, SHORTEST } = require("./lib/rhythm.js");
 const { createInventorySize } = require("./lib/inventorysize.js");
 const { createStatWindow } = require("./lib/statwindow.js");
 const { placeButtons } = require("./lib/buttons.js");
-const { combinationOf } = require("./lib/keynames.js");
-const { createWindows } = require("./lib/windows.js");
-const { createHelpWindow } = require("./lib/helpwindow.js");
+const { combinationOf, nameOfKey } = require("./lib/keynames.js");
+const { createWindows, WINDOWS } = require("./lib/windows.js");
+const { createHelpWindow, NORMAL: HELP_KEYS } = require("./lib/helpwindow.js");
 const { createMenuPage } = require("./lib/menupage.js");
 const { createSaveSymbols } = require("./lib/savesymbols.js");
 const ADDONS = ["rules", "hackchest", "quickloot", "markitems", "miscutils", "torch", "speech", "bassmusic"].flatMap(n => require(`./lib/addons/${n}.js`));
@@ -612,6 +614,9 @@ if (typeof hud !== "undefined" && typeof world !== "undefined") {
     events.on("player:use", unread.used);
     events.on("world:change", unread.newGame);
 }
+/// how far the world and the characters are drawn (lib/drawdistance.js), in every game
+const drawDistance = createDrawDistance({ world: typeof world === "undefined" ? null : world, value: settingOf, set: (id, v) => setSetting(id, v), log: t => console.log(t) });
+drawDistance.apply();
 events.on("net:connect", () => farNpcs.player(1));
 events.on("net:disconnect", () => farNpcs.player(-1));
 
@@ -625,7 +630,7 @@ const scriptJournal = createScriptJournal({ scripts: typeof scripts === "undefin
 /// for the log: what the plugins look at before they open a window with a key, and who has asked for the key
 function whyClosed() {
     const r = runtime === null ? null : runtime.pointer.report(), h = hero();
-    const key = r === null ? "" : `the loop asked for it ${r.asked} times and got it ${r.seen} times${r.used ? ", it was used up" : ""}${r.hidden.length > 0 ? `; kept from ${r.hidden.join(", ")}` : ""}`;
+    const key = r === null ? "" : `the loop asked for it ${r.asked} times and got it ${r.seen} times${r.used ? ", it was used up" : ""}${r.hidden.length > 0 ? `; kept from ${r.hidden.join(", ")}` : ""}; the loop asked for ${r.keys.length === 0 ? "no key" : r.keys.map(nameOfKey).join(", ")}`;
     const game = runtime === null || !runtime.gameState ? "" : runtime.gameState();
     return [key, ["RX_FMODE", "ISOLDSNC", "ISFULLSNC"].map(n => `${n} ${number(n)}`).join(", "), game, h === null ? "no hero" : `${h.instance}${h.talking ? ", talks" : ""}, state ${h.state}, ${(h.animation ? h.animation() || [] : []).map(a => a[0]).join(" + ")}`].filter(t => t !== "").join("; ");
 }
@@ -868,6 +873,12 @@ function start() {
     let last = begin;
     const time = what => { const now = Date.now(); times.push(`${what} ${now - last} ms`); last = now; };
     try {
+        // the buttons on the screen and the plugins have to mean the same keys
+        if (GothicJS.platform === "android") {
+            const keys = { ...HOTKEY_KEYS, ...LOCK_KEYS, ...HELP_KEYS, ...Object.fromEntries(WINDOWS.map(w => [w.key, w.normal])) };
+            for (const name of Object.keys(keys)) { const id = sameId(settings(), `${HOTKEYS}.${name}`), own = id !== undefined ? settings()[id] : union.setting ? union.setting(HOTKEYS, name) : null; if (own !== null && own !== undefined) keys[name] = String(own); }
+            giveKeys({ union, keys, log: t => console.log(t) });
+        }
         if (!union.open()) {
             message = GothicJS.game === "G1" ? "GothicMod.exe is missing in the System folder." : "Gothic2.exe is missing in the System folder.";
             return;
@@ -1321,6 +1332,7 @@ if (typeof menu !== "undefined") {
         restart: () => GothicJS.restart(),
         log: t => console.warn(t)
     });
+    if (drawDistance.able) menu.page("drawing", drawDistance.title(language), { view: drawDistance.view, change: drawDistance.change });
     menu.page("plugins", "Pluginy", { view: l => { if (l !== language) { language = l; if (bags !== null) bags.apply(); } return pages.view(l); }, change: pages.change });
 
     // the size of the inventory on a touch screen (lib/inventorysize.js), a game without inventory.layout has no such page. It is one of the

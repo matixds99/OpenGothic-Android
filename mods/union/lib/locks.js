@@ -90,4 +90,4 @@ function createLocks({ setting, press, isAsked, keysOf, focus, hero, call, has, 
     };
 }
 
-module.exports = { createLocks, lockScript };
+module.exports = { createLocks, lockScript, NORMAL };
