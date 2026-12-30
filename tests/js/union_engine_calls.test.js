@@ -47,13 +47,13 @@ test("a function that fails or is not there is not called again", () => {
     assert.equal(log.length, 1);
 });
 
-function world(gothic) {
+function world(gothic, numbers = {}) {
     const words = new Map(), texts = new Map(), at = new Map(), calls = [], spawned = [], log = [];
     let next = 0x20000000;
     const u32 = (a, v) => v === undefined ? words.get(a) || 0 : void words.set(a, v >>> 0);
     const f = new DataView(new ArrayBuffer(4)), f32 = (a, v) => { if (v === undefined) { f.setUint32(0, u32(a)); return f.getFloat32(0); } f.setFloat32(0, v); u32(a, f.getUint32(0)); };
     const union = { version: 5, u32, i32: a => u32(a) | 0, ints: (a, n) => Array.from({ length: n }, (_, i) => u32(a + i * 4) | 0), f32, alloc(n) { const a = next; next += (n + 15) & ~15; return a; }, free() { }, define: (a, how, fn) => at.set(a, fn), call: () => 0, allow() { } };
-    const objects = createObjects({ union, gothic, engine: engines[gothic], game: {}, makeText: (p, t) => texts.set(p, t), textOf: p => texts.get(p) || "", symbol: () => null, weaponMode: () => 0, faint: c => { c.fainted = (c.fainted || 0) + 1; c.unconscious = true; c.health = 1; return true; }, log: t => log.push(t), sound: null,
+    const objects = createObjects({ union, gothic, engine: engines[gothic], game: {}, makeText: (p, t) => texts.set(p, t), textOf: p => texts.get(p) || "", symbol: n => n in numbers ? { value: numbers[n] } : null, weaponMode: () => 0, faint: c => { c.fainted = (c.fainted || 0) + 1; c.unconscious = true; c.health = 1; return true; }, log: t => log.push(t), sound: null,
         nameOf: i => i === 70 ? "SKELETON" : "", script: (...a) => { calls.push(a); return a[0] === "UNION_CAN_SEE" ? 0 : 1; },
         spawn: (name, x, y, z) => { if (name !== "SKELETON") return null; const c = person({ id: 50 + spawned.length, instance: name, x, y, z }); spawned.push(c); return c; } });
     objects.define();
@@ -148,6 +148,17 @@ for (const gothic of ["G2", "G1"]) test(`a plugin knocks out and kills with its 
     assert.equal(wolf.killer, hero);
     assert.equal(u32(w + N.attribute), 0);
     assert.equal(objects.isFalling(wolf), false);
+});
+
+test("a man of a guild that only the scripts know is knocked out like the others, a monster of the same number is not", () => {
+    for (const [border, guild, falls] of [[21, 19, true], [21, 20, true], [21, 21, false], [21, 40, false], [undefined, 19, false], [undefined, 16, true]]) {
+        const { fn, objects } = world("G2", border === undefined ? {} : { GIL_SEPERATOR_HUM: border }), change = fn("oCNpc::ChangeAttribute");
+        const fighter = o => { const c = person({ health: 100, maxHealth: 100, mana: 0, maxMana: 0, ...o }); c.setHealth = v => { c.health = v; }; c.kill = by => { c.killer = by; c.dead = true; c.health = 0; }; c.attitude = () => 1; return c; };
+        const hero = fighter({ id: 1, isPlayer: true, guild }), guard = fighter({ id: 2, guild: 2 });
+        const beat = (victim, by) => { const p = objects.paint(victim, false); objects.hit({ victim, by, spares: true }); change(p, 0, -400); objects.collectOf(p); objects.hit(null); };
+        beat(guard, hero); beat(hero, fighter({ id: 3, guild: 2 }));
+        for (const c of [guard, hero]) assert.deepEqual([c.fainted === 1, c.dead === true], [falls, !falls], `guild ${guild}, border ${border}`);
+    }
 });
 
 test("the direction of a character is the one of the game, a plugin turns a monster and not the hero", () => {

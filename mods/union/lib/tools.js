@@ -350,7 +350,7 @@ function createTools({ game, gothic, value, seen, language }) {
         sinceBugs = 0;
         const from = step, bug = constant("GIL_MEATBUG");
         step = { x: hero.x, y: hero.y, z: hero.z };
-        if (!on("TrampleMeatbugs") || bug === null || from === null || hero.guild > 16 || Math.hypot(step.x - from.x, step.z - from.z) < 5) return;
+        if (!on("TrampleMeatbugs") || bug === null || from === null || hero.guild > Math.max(16, (constant("GIL_SEPERATOR_HUM") || 0) - 1) || Math.hypot(step.x - from.x, step.z - from.z) < 5) return;
         for (const n of game.npcs.nearby(90)) {
             if (n.guild !== bug || n.dead || (n.flags() & 2) !== 0 || Math.hypot(n.x - hero.x, n.z - hero.z) > 65 || Math.abs(n.y - hero.y) > 60) continue;
             n.kill(hero);

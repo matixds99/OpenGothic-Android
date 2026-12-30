@@ -504,6 +504,10 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         falls.set(ptr, { dies: dies || (before !== undefined && before.dies), by: by || (before === undefined ? 0 : before.by) });
         return 0;
     }
+    // the border of the human guilds is the one of the scripts, when they have more of them than the engine (lib/humans.js): the guardian of
+    // New Balance has the guild 19, and everybody who beat him, or whom he beat, was dead at once and not knocked out
+    const lastHuman = () => { const s = symbol("GIL_SEPERATOR_HUM"); return s !== null && s !== undefined && s.value > 16 ? s.value : 16; };
+    const isHumanGuild = g => g <= 16 || g < lastHuman();
     function settle(ptr) {
         low.delete(ptr);
         const c = who.get(ptr);
@@ -512,7 +516,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         // oCNpc::OnDamage_Condition of the original comes after the hit: no health is a death, or a knock-out when a man beats a man who is
         // not his enemy
         if (blow !== null && !falls.has(ptr) && sameOne(blow.victim, c) && written.has(ptr)) {
-            const left = union.i32(ptr + N.attribute), human = v => v && (v.guild || 0) <= 16;
+            const left = union.i32(ptr + N.attribute), human = v => v && isHumanGuild(v.guild || 0);
             const spares = blow.spares && human(c) && human(blow.by) && c.attitude && c.attitude(blow.by) !== 0;
             if (left <= (spares ? 1 : 0)) fall(ptr, !spares, npcObject(blow.by));
         }
@@ -1136,8 +1140,6 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCNpc::BeamTo", "", (self, point) => { const c = character(self); return bool(c && c.teleport && ++acts && c.teleport(textOf(point))); });
         answer("oCNpc::IsHostile", "", (self, other) => bool(character(self) && character(other) && character(self).attitude(character(other)) === 0));
         answer("oCNpc::GetPermAttitude", "", (self, other) => { const a = character(self), b = character(other); return a && b && a.permAttitude ? a.permAttitude(b) : 2; });
-        // the border of the human guilds is the one of the scripts, when they have more of them than the engine (lib/humans.js)
-        const lastHuman = () => { const s = symbol("GIL_SEPERATOR_HUM"); return s !== null && s !== undefined && s.value > 16 ? s.value : 16; };
         answer("oCNpc::IsMonster", "", self => bool(character(self) && character(self).guild > lastHuman()));
         answer("oCNpc::IsDead", "", self => bool(character(self) && character(self).dead));
         answer("oCNpc::IsUnconscious", "", self => bool(character(self) && character(self).unconscious));

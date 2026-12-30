@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.148** (30.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.149** (30.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,6 +514,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 30.12.2026 | 0.9.149 (zip) | Ogłuszenie zamiast śmierci: `settle` w `lib/objects.js` miało na sztywno 16 gildii ludzi, a czarny mag New Balance ma 19; granica z `GIL_SEPERATOR_HUM` skryptów (tak samo rozdeptywanie w `lib/tools.js`) | na telefonie: walka ze strażnikiem, w logu „is knocked out by a plugin” |
 | 30.12.2026 | 0.9.148 (APK + zip) | Fabuła New Balance: łódź Fregyala (`lib/movers.js`: kto stoi na ruchomym obiekcie, towarzysze na pokładzie; osłona `NB_MAT_*` włączana przez `RX_SetMaterialCollision`), elementy świata `RX_InsertVobTree` / `RX_RemoveVobTree` razem z zapisem, kryształy miasta orków, Hoshkar, miejsca do kopania, punkt przybycia (`lib/engineways.js`), zdarzenie 10 wtyczek jeszcze w starym świecie, przycisk POMIŃ. Mostki: `world.insert/remove/collision/entering`, `world.vob` (`box`, `mover`, `riders`, `{trigger}`), `npc.leavePoint`, sześć nowych miejsc | na telefonie: rejs z Fregyalem, kryształy, Hoshkar, Exodus |
 | 30.12.2026 | 0.9.147 (APK + zip) | Zapis sprzed aktualizacji modyfikacji („Cannot init USE_GOLDGOODS_STR: not an instance”): numery symboli z zapisu są przeliczane na nowe skrypty (`lib/savesymbols.js`, po nazwach zmiennych, parametrach funkcji i miejscu między znanymi symbolami; zgubione po wyglądzie). Mostki: `save:symbols`, `save:lost`, wpis `game/symtab` z nazwami w nowych zapisach, `worlds/<świat>.symmap` dla odwiedzonych światów | na telefonie: stary zapis New Balance (linie `[save]` w logu) |
 | 30.12.2026 | 0.9.146 (APK + zip) | Kowale Khorinis (New Balance): okna `RX_Form_Harad_SellWeapons` i `RX_Form_Bosper_SellBows` czytają wprost `oCItemContainer::contents` ekwipunku, było 0, teraz wskazuje na listę (`lib/objects.js`). `AI_UseMob` ze stanem, którego obiekt nie ma: reguła oryginału `oCMobInter::AI_UseMobToState` (`min(stan, state_num)`) w `lib/mobstates.js`, w C++ nowe miejsce o tej nazwie | na telefonie: sprzedaż u Harada i Bospera; nauka ostrzenia u Briana (linia `[mob] Brian at ...` w logu) |

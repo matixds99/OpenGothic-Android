@@ -4,6 +4,12 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.149: ogłuszenie zamiast śmierci (New Balance)
+**Wystarczy zip**, jeśli masz APK 0.9.148. Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Bohater z gildii spoza oryginału (czarny mag, numer 19) ginął od razu, zamiast stracić przytomność.** Tak samo ginął każdy, kogo pokonał: strażnik, służka. Reguła liczyła tylko gildie ludzi z Gothica 2 (do 16), a New Balance ma ich więcej. Granica jest teraz brana ze skryptów moda.
+- Nadal zabija ktoś, kto jest wrogiem, a także potwór. Tak jest w oryginale.
+- Ta sama granica przy rozdeptywaniu chrząszczy.
+
 ### 0.9.148: łódź Fregyala, kryształy, Hoshkar i elementy świata (New Balance)
 **Potrzebny nowy APK i zip.** Reguły sprawdzone testami na komputerze, w grze jeszcze nic.
 - **Łódź Fregyala:** jest opcja „Pora odpływać”, bohater i Fregyal płyną z łodzią, a u celu wczytuje się Zachodnie Wybrzeże. Tak samo jadą windy i platformy. Towarzysze wsiadają razem z bohaterem.
