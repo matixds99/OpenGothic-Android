@@ -4,6 +4,12 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.166: koniec skakania kamery w miastach Kronik
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Kamera skakała**, bo kilka razy na sekundę jedna klatka trwała dwa razy dłużej (około 50 ms zamiast 22 ms). Tyle czasu zabierała postać, która chce usiąść, położyć się albo pracować, a w jej miejscu coś stoi. Gra szukała wtedy wolnego miejsca dookoła, prawie tysiąc prób po kilka promieni, i powtarzała to w każdej klatce.
+- Teraz taka postać próbuje ponownie po 1, 2, 4 i 8 sekundach (`lib/mobtries.js`). Log pisze raz, kto i gdzie nie ma miejsca: linia `[mob] … has no room at …`. Dotyczy każdej gry z włączonym Unionem.
+- Log ma nowe linie (`lib/slowlog.js`): `[slow]` mówi, które miejsce w grze zajęło ponad 8 ms, a `[memory]` mówi, kiedy silnik JavaScript sprzątał pamięć.
+
 ### 0.9.165: zwierzęta atakują częściej, Kroniki i New Balance ładują się szybciej
 **Wystarczy zip.** Sprawdzone testami i pomiarami na komputerze, w grze jeszcze nie.
 - **Kretoszczur atakował za rzadko.** Skrypty każą zwierzęciu między ciosami poczekać albo się obrócić. W oryginale stoi wtedy w miejscu, a odskakuje tylko wtedy, gdy prawie wchodzi w bohatera. OpenGothic zamieniał każde czekanie i każdy obrót blisko wroga w odskok, a po każdym trafieniu kazał zwierzęciu najpierw iść w bok.

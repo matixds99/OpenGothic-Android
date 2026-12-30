@@ -51,6 +51,8 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/engineways.js` | a few ways of the original engine that a story waits for: triggers with the focus only, a character that is addressed stops its own line, points outside the net, dig places, the arrival in another world |
 | `mods/union/lib/sight.js` | the sight of a low animal as in the original (`oCNpc::CanSee`): from the top of its body, not from the bone of the head at the ground; the lines `[sight]` of the log: who notices the hero, or why it does not see him |
 | `mods/union/lib/fightmoves.js` | the small moves of a fight as in the original of Gothic 2: a wait or a turn near the enemy is no jump back, a blow does not send the character to the side first; the lines `[moves]` of the log |
+| `mods/union/lib/mobtries.js` | a character without room at its bench, bed or tool tries again after 1, 2, 4 and 8 s and not in every frame: the search for a free place took 13 ms each time |
+| `mods/union/lib/slowlog.js` | lines of the log: `[slow]` a place of the game that took more than 8 ms, `[memory]` the memory of the mods has been cleaned |
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
 | `mods/union/lib/focusinfo.js` | what `oCGame::UpdatePlayerStatus` of the original shows (OpenGothic has no such function): the color and the signs of the name in the focus, the health over it and as a number, the bar of the stagger, the frame of the bar of a rare enemy (AIVAR 94), the bars of the hero, and with which weapons the game does not turn him to the enemy. Only for settings that a plugin has asked for (`options.current`) |
@@ -149,6 +151,7 @@ in the program and leave the function as it is, `Hook_CallPatch`, see `lib/calls
 | `oCNpc::EV_EquipItem` | `AI_EquipArmor`: the message `oCMsgManipulate` with the name of the armor |
 | `oCMobInter::InterruptInteraction` | a character is taken off a mob at once (a hit, a teleport, a cutscene); the mob is `this` as for the other hooks of the mobs, the game does it after the hooks (`must`) |
 | `oCMobInter::AI_UseMobToState` | not a hook of a plugin, a rule of the original (`lib/mobstates.js`): `AI_UseMob` with a state that the mob does not have ends at its last state. OpenGothic waits for that state for ever |
+| `oCMobInter::StartInteraction` | also a rule of the mod (`lib/mobtries.js`), before the hooks: a character (not the hero) that is asked again within 0.6 s at the same mob had no room there; 0 until its next try is due |
 | `zCMover::StartMovingToKey` | a rule of the original (`lib/movers.js`): who stands on a boat or a lift goes with it. When it starts with the hero, his companions go on board too |
 | `oCAniCtrl_Human::ShowWeaponTrail` | every frame of a blow with a weapon in the hand (`lib/trails.js`): where its handle and its tip are |
 | `oCAIArrowBase::CreateTrail` | an arrow or a bolt leaves the bow (`lib/trails.js`): the number of an effect that flies with it |

@@ -46,6 +46,7 @@ const { createSideSteps } = require("./lib/sidesteps.js");
 const { createItemSigns } = require("./lib/itemsigns.js");
 const { createBars } = require("./lib/bars.js");
 const { createPlaces, PLAIN } = require("./lib/places.js");
+const { createSlowLog, watchMemory } = require("./lib/slowlog.js");
 const { createWorn } = require("./lib/worn.js");
 const { hookLines } = require("./lib/hooklist.js");
 const { createWorldVobs } = require("./lib/worldvobs.js");
@@ -79,6 +80,7 @@ const { createWheel, wheelScript } = require("./lib/wheel.js");
 const { createBarPlaces } = require("./lib/barplace.js");
 const { createLocks, lockScript, NORMAL: LOCK_KEYS } = require("./lib/locks.js");
 const { createMobStates } = require("./lib/mobstates.js");
+const { createMobTries } = require("./lib/mobtries.js");
 const { createDoors } = require("./lib/doors.js");
 const { createRhythm, SHORTEST } = require("./lib/rhythm.js");
 const { createInventorySize } = require("./lib/inventorysize.js");
@@ -174,7 +176,8 @@ const hex = v => "0x" + v.toString(16).toUpperCase();
 const watchScripts = (name, fn) => typeof scripts !== "undefined" && typeof scripts.watch === "function" ? (scripts.watch(name, fn), true) : false;
 /// places.wrap(name, fn): the game asks around a place of the original engine (an older APK has none, or not this one: false)
 /// The hooks of the plugins and what the mod itself has to say there share a place (lib/places.js)
-const atPlace = createPlaces(typeof places === "undefined" ? null : places);
+const atPlace = createPlaces(typeof places === "undefined" ? null : places, { told: createSlowLog({ log: t => console.log(t) }) });
+globalThis.unionMemory = watchMemory({ Registry: typeof FinalizationRegistry === "undefined" ? undefined : FinalizationRegistry, log: t => console.log(t) });
 /// the name of a function of the engine at the address, for the log
 const placeName = address => (runtime !== null && runtime.nameOf(address)) || hex(address);
 
@@ -714,6 +717,8 @@ const locks = typeof focus === "undefined" || typeof scripts === "undefined" ? n
 if (locks !== null) atPlace.own("oCMobLockable::Interact", () => runtime !== null && inWorld !== "" && locks.action() ? 1 : undefined);
 /// AI_UseMob with a state that the mob does not have (lib/mobstates.js)
 createMobStates({ around: atPlace.around, log: t => console.log(t) });
+/// a character without room at its bench or bed does not try it in every frame (lib/mobtries.js)
+createMobTries({ first: atPlace.first, log: t => console.log(t) });
 /// a door that the hero tries: the log tells every step of it (lib/doors.js)
 const doors = typeof world === "undefined" || typeof world.vob !== "function" || typeof focus === "undefined" ? null : createDoors({
     around: atPlace.around, own: atPlace.own, ray: typeof world.ray === "function" ? (...a) => world.ray(...a) : null, hero, door: (x, y, z, radius) => world.vob({ x, y, z, radius }), focus: () => focus.get(), mobOf: h => h.compatibilityState.mob || "", count: (h, thing) => h.itemCount(thing),

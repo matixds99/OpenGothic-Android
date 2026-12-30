@@ -5,8 +5,8 @@
 /// given by a function of `first`: the game does its work without the hooks
 const PLAIN = Symbol("the game alone");
 
-/// `places`: the object of the game, null in an older APK
-function createPlaces(places) {
+/// `places`: the object of the game, null in an older APK. `told(name, self, args, ms)`: how long a place took (lib/slowlog.js)
+function createPlaces(places, { told = null, clock = () => Date.now() } = {}) {
     let names = null;
     const hooks = new Map(), own = new Map(), first = new Map(), around = new Map();
     const able = places !== null && typeof places.wrap === "function";
@@ -18,7 +18,7 @@ function createPlaces(places) {
     function put(name) {
         const key = name.toLowerCase(), h = hooks.get(key), o = own.get(key), f = first.get(key), a = around.get(key);
         if (o === undefined && f === undefined && a === undefined) { places.wrap(name, h === undefined ? null : h); return true; }
-        places.wrap(name, (self, args, engine) => {
+        const work = (self, args, engine) => {
             // the numbers that a hook has changed are the ones of the next
             const changed = values => Array.isArray(values) ? args.map((x, i) => typeof x === "object" || values[i] === undefined ? x : values[i]) : args;
             let done = false, result;
@@ -39,6 +39,11 @@ function createPlaces(places) {
             }
             const mine = o === undefined ? undefined : o(self, args);
             return mine === undefined ? game() : mine;
+        };
+        places.wrap(name, told === null ? work : (self, args, engine) => {
+            const begin = clock(), r = work(self, args, engine);
+            told(name, self, args, clock() - begin);
+            return r;
         });
         return true;
     }
