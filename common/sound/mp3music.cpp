@@ -103,8 +103,8 @@ float Mp3Music::Ramp::step() {
   return now;
   }
 
-Mp3Music::Mp3Music(Track t, Reader r, Failed f)
-  :FadingSound(uint16_t(RATE),2), track(std::move(t)), read(std::move(r)), failed(std::move(f)) {
+Mp3Music::Mp3Music(Track t, Reader r, Failed f, Opened o)
+  :FadingSound(uint16_t(RATE),2), track(std::move(t)), read(std::move(r)), failed(std::move(f)), opened(std::move(o)) {
   fade.to(1.f,track.fadeIn);
   level.to(track.volume,0);
   wanted.store(track.volume);
@@ -118,11 +118,13 @@ Mp3Music::Mp3Music(Track t, Reader r, Failed f)
 
 Mp3Music::~Mp3Music() = default;
 
-std::unique_ptr<Mp3Music::Song> Mp3Music::load(const std::string& name, uint32_t time, const Reader& read, const Failed& failed) {
+std::unique_ptr<Mp3Music::Song> Mp3Music::load(const std::string& name, uint32_t time, const Reader& read, const Failed& failed, const Opened& opened) {
   std::string why;
   try {
     auto s = std::make_unique<Song>();
     if(read(name,s->bytes) && s->open()) {
+      if(s->wav && opened)
+        opened(name+": "+WavFile::kind(s->bytes)+", "+s->wav->sound());
       s->step = double(s->rate)/double(RATE);
       if(time>0) {
         s->frames = uint64_t(time)*s->rate/1000;
@@ -153,8 +155,8 @@ void Mp3Music::begin(size_t i, uint32_t time) {
   atIndex.store(i);
   atTime.store(time);
   try {
-    // `track`, `read` and `failed` do not change, and the future waits for the thread before they go
-    next = std::async(std::launch::async,[this,i,time] { return load(track.files[i],time,read,failed); });
+    // `track`, `read`, `failed` and `opened` do not change, and the future waits for the thread before they go
+    next = std::async(std::launch::async,[this,i,time] { return load(track.files[i],time,read,failed,opened); });
     }
   catch(const std::exception&) {
     ended();

@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.138** (29.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.139** (30.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,6 +514,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 30.12.2026 | 0.9.139 (APK + zip) | Zgłoszenie: szum w głośniku po 0.9.137/0.9.138, przyczyna nieznana (podejrzany `GAMESTART.WAV`). Muzyka menu New Balance jest domyślnie wyłączona, przełącznik `menuMusic`. Naprawiony odczyt WAV 24 bity w polach 32-bitowych (dawał szum). Do logu idzie format, długość i szorstkość pliku: muzyka poniżej 0,5, szum około 1,4 | na telefonie: czy szum znikł; log z włączoną muzyką menu |
 | 29.12.2026 | 0.9.138 (APK + zip) | Na telefonie nie ma stron klawiszy „Sterowanie podstawowe” (`MENU_OPT_CONTROLS`) i „Sterowanie dodatkowe” (`MENU_OPT_CONTROLS_EXTKEYS`): wybiera je `lib/categories.js`, C++ tylko pyta zdarzeniem `menu:categories` | testy, czeka na telefon |
 | 29.12.2026 | 0.9.137 (APK + zip) | Muzyka menu New Balance. Według kodu `BASSMUSICCONTROLLER.DLL` wtyczka gra `SYS_MENU` raz po starcie gry, od razu z pełną głośnością (0,85), a gdy nie może, zostaje motyw `Music.dat`. Robi to `lib/addons/bassmusic.js` (start programu i powrót do menu głównego, zdarzenie `menu:open`). C++ tylko czyta pliki WAV (`common/sound/wavfile.h`: PCM, ułamkowe, ADPCM gry, MP3 w WAV) i podaje `music.formats` | testy, czeka na telefon |
 | 29.12.2026 | 0.9.136 (zip) | Klawisz przycisku SnC widzi tylko pętla wtyczki (`press(…, only)`, `loop`, `script` w `lib/pointer.js`): 0.9.135 omijała `HandleEvent`, ale skrypt pytający przez `RX_KeyPressed` albo hak silnika nadal mógł zużyć klawisz przed pętlą. „Absolutne SnC” ma w `UNION_ABI` drugie okno, bez myszki (`isOldSnc`): rozpoznawane po samym oknie (`hasGrown`), „wstecz” je zamyka. Gdy okno się nie otworzy, log podaje przyczynę (`whyClosed`). Muzyka menu: skrypt BassMusicController daje `SYS_MENU` = `GAMESTART.WAV`, głośność 0,85; do logu trafia, czy gra ma ten plik | na telefonie: okno SnC w trybie absolutnym |

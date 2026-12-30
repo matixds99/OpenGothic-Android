@@ -3,6 +3,13 @@
 Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu JavaScript, na Androidzie.
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
+## 30.12.2026
+### 0.9.139: szum w głośniku
+**Wystarczy zip, żeby wyłączyć muzykę menu New Balance. Poprawka odczytu WAV wymaga nowego APK.** Sprawdzone testami na komputerze, na telefonie jeszcze nie.
+- Muzyka menu z New Balance jest teraz domyślnie wyłączona i gra zwykły motyw Gothica. Włączysz ją w Ustawienia → Pluginy → BASSMUSICCONTROLLER: „Muzyka menu z moda”.
+- Naprawiony odczyt jednego rodzaju plików WAV (24 bity w polach 32-bitowych), który dawał szum. Nie wiadomo jeszcze, czy to on był przyczyną.
+- Log podaje rodzaj pliku WAV, jego długość i to, czy brzmi jak muzyka, czy jak szum.
+
 ## 29.12.2026
 
 ### 0.9.138: bez stron klawiszy na telefonie

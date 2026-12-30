@@ -1,6 +1,7 @@
 // The MP3 and WAV files of the music (common/sound/mp3music.cpp) without the game and without a device of the sound:
 //   g++ -std=c++20 -Icommon -Ilib/dr_libs -Ilib/Tempest/Engine/include tests/mp3music_test.cpp common/sound/mp3music.cpp -pthread -o mp3music_test
 #include "sound/mp3music.h"
+#include "sound/wavfile.h"
 
 #include <chrono>
 #include <cmath>
@@ -198,6 +199,14 @@ static bool readFile(const std::string& name, std::vector<uint8_t>& data) {
     data = wav(1,2,48000,16,pcmTone());
   else if(name=="MP3.WAV")
     data = wav(0x55,1,22050,0,std::vector<uint8_t>(monoTone,monoTone+sizeof(monoTone)));
+  else if(name=="PADDED.WAV") {
+    // 24 bits in fields of 32 bits
+    std::vector<uint8_t> body, pcm = pcmTone();
+    for(size_t i=0; i<pcm.size(); i+=2)
+      body.insert(body.end(),{0,uint8_t(i),pcm[i],pcm[i+1]});
+    data = wav(1,2,48000,24,body);
+    data[32] = 8;
+    }
   else if(name=="ODD.WAV")
     data = wav(2,2,22050,4,std::vector<uint8_t>(500));
   else if(name=="BROKEN.MP3")
@@ -327,6 +336,21 @@ int main() {
     check(waitFor(*m) && !m->state().over,"and again from its beginning");
     }
   {
+    auto m = make({{"PADDED.WAV"}});
+    check(waitFor(*m),"24 bits in fields of 32 bits");
+    hear(*m,1000);
+    const auto w = hear(*m,4410);
+    check(std::abs(w.tone()-882.f)<8.f && std::abs(w.peak()-8000)<100,"no noise in it");
+    std::vector<uint8_t> a, b;
+    readFile("PADDED.WAV",a);
+    b = a;
+    b[32] = 6;                                         // the noise of the wrong size, the log tells it
+    const std::string good = WavFile::open(a)->sound(), bad = WavFile::open(b)->sound();
+    check(good=="48000 Hz, 0 s, peak 0.24, roughness 0.11","what the log says about a tone");
+    check(std::atof(bad.c_str()+bad.rfind(' '))>0.9,"and about a noise");
+    std::printf("%s | %s\n",good.c_str(),bad.c_str());
+    }
+  {
     auto m = make({{"ADPCM.WAV"}});
     check(waitFor(*m),"the ADPCM of the game");
     hear(*m,500);
@@ -346,7 +370,7 @@ int main() {
       std::this_thread::sleep_for(std::chrono::milliseconds(1));
       }
     std::lock_guard<std::mutex> g(failedSync);
-    check(failed.size()==1 && failed[0]=="ODD.WAV (format 2, 4 bits, 2 channels)","the log says which kind is not known");
+    check(failed.size()==1 && failed[0]=="ODD.WAV (format 2, 4 bits, 2 channels, a frame of 1 bytes)","the log says which kind is not known");
     }
   {
     auto m = make({{}});

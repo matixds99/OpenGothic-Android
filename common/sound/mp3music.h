@@ -24,6 +24,7 @@ class Mp3Music final : public FadingSound {
     /// the bytes of a file, false: there is none
     using Reader = std::function<bool(const std::string& name, std::vector<uint8_t>& data)>;
     using Failed = std::function<void(const std::string& name)>;
+    using Opened = std::function<void(const std::string& what)>;   // a WAV file, for the log
 
     struct Track {
       std::vector<std::string> files;
@@ -40,7 +41,7 @@ class Mp3Music final : public FadingSound {
       bool     over  = false;                    // the last file has ended, or none of them can be played
       };
 
-    Mp3Music(Track track, Reader read, Failed failed);
+    Mp3Music(Track track, Reader read, Failed failed, Opened opened = nullptr);
     ~Mp3Music() override;
 
     void  renderSound(int16_t* out, size_t frames) override;
@@ -56,7 +57,7 @@ class Mp3Music final : public FadingSound {
       float    step();
       };
 
-    static std::unique_ptr<Song> load(const std::string& name, uint32_t time, const Reader& read, const Failed& failed);
+    static std::unique_ptr<Song> load(const std::string& name, uint32_t time, const Reader& read, const Failed& failed, const Opened& opened);
     void     begin(size_t index, uint32_t time);
     bool     prepare();                          // whether there is a file to play now
     void     ended();
@@ -64,6 +65,7 @@ class Mp3Music final : public FadingSound {
     const Track           track;
     const Reader          read;
     const Failed          failed;
+    const Opened          opened;
 
     // the thread of the sound
     std::unique_ptr<Song>              song;

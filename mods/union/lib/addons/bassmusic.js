@@ -2,7 +2,7 @@
 // the names that the zones ask for: OWD_DAY_STD, OWD_NGT_FGT... The game asks here for each theme (the place zCMusicSystem::PlayThemeByScript), the
 // files are played by it (`music`). A theme without a file, and all of them without this plugin, is the one of Music.dat.
 // The theme of the main menu (SYS_MENU) is not asked for: the plugin plays it when the game has started, loud at once, and leaves the theme of
-// Music.dat when it cannot. Here it plays also when the player comes back to the main menu.
+// Music.dat when it cannot. Here it plays also when the player comes back to the main menu, and only when the player has turned it on (menuMusic).
 "use strict";
 
 const { readMeta } = require("../compiler.js");
@@ -13,6 +13,8 @@ const QUIET = [1, 0.75, 0.5, 0.25];            // fadeMusicInDialog: off, weak, 
 const QUIET_IN = 700, LOOK = 200;              // ms
 
 // the menu comes with the plugin. What is not here has nothing to do in OpenGothic
+const TABLE = [{ section: SECTION, key: "menuMusic", pl: ["Muzyka menu z moda", "utwór GAMESTART.WAV w menu głównym zamiast motywu Gothica"],
+    en: ["Music of the menu of the mod", "GAMESTART.WAV in the main menu in place of the theme of Gothic"] }];
 const NAMES = {
     showDebugInfo: null, reverbActive: null, cleanSounds: null,
     restoreMusicAfterFight: { label: "Po walce graj dalej", hint: "utwór wraca do miejsca, w którym przerwała go walka" },
@@ -104,15 +106,23 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
     if (themes.size > 0) game.around(PLACE, (self, args) => asked(String(args[0]).toUpperCase()));
 
     /// the main menu, there is no world
-    function inMenu() { if (themes.has(MENU) && !!game.world && game.world.name() === "") asked(MENU); }
+    let wanted = settings.on(SECTION, "menuMusic");
+    function inMenu() { if (settings.on(SECTION, "menuMusic") && themes.has(MENU) && !!game.world && game.world.name() === "") asked(MENU); }
     inMenu();
 
     const talks = () => { const c = game.camera === null ? null : game.camera.state(); return !!c && (c.mode === "Dialog" || !!c.talk); };
     return {
         tick(dt) {
             wait -= dt;
-            if (wait > 0 || now === null) return [];
+            if (wait > 0) return [];
             wait = LOOK;
+            // the player has turned the music of the menu on or off
+            if (settings.on(SECTION, "menuMusic") !== wanted) {
+                wanted = !wanted;
+                if (wanted) inMenu();
+                else if (now !== null && now.name === MENU && current() !== null) { now = null; music.stop(); }
+            }
+            if (now === null) return [];
             // nobody asks again in the menu: a file that cannot be played leaves it to the game
             if (now.name === MENU) {
                 const s = current();
@@ -129,8 +139,8 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
 }
 
 module.exports = [{
-    file: FILE, needs: "music", translate, table: [],
-    defaults: { [SECTION]: { restoreMusicAfterFight: 0, forbidFightTheme: 0, playVariations: 1, fadeMusicInDialog: 0, fadeOutCurrent: 3000, fadeInFgt: 1000, fadeInThr: 1500, fadeInStd: 4000 } },
+    file: FILE, needs: "music", translate, table: TABLE,
+    defaults: { [SECTION]: { menuMusic: 0, restoreMusicAfterFight: 0, forbidFightTheme: 0, playVariations: 1, fadeMusicInDialog: 0, fadeOutCurrent: 3000, fadeInFgt: 1000, fadeInThr: 1500, fadeInStd: 4000 } },
     /// the game does not list a DLL with this beginning of the name (they are libraries): the plugin is known by its scripts
     found: scripts => scripts.find(s => /(^|\/)BASSMUSICCONTROLLER(?!MENU)[^/]*\.D$/i.test(s.name)),
     readThemes, create: createBassMusic

@@ -67,7 +67,7 @@ test("music: a zone with files, the next one with the same goes on, one without 
 });
 
 test("music: the main menu has its WAV file at the start and after a game, the menu in a game has not", () => {
-    const g = make({ files: ["GAMESTART.WAV"], world: "" });
+    const g = make({ set: { menuMusic: 1 }, files: ["GAMESTART.WAV"], world: "" });
     assert.deepEqual(g.played, [[["GAMESTART.WAV"], { volume: 0.85, fadeIn: 0, fadeOut: 3000 }]]);
     g.run.menu(); g.run.tick(250);
     assert.equal(g.played.length, 1, "another page of the menu: it goes on");
@@ -82,9 +82,23 @@ test("music: the main menu has its WAV file at the start and after a game, the m
     assert.ok(g.log.some(t => /SYS_MENU cannot be played/.test(t)));
 });
 
+test("music: the menu of the mod is off until the player turns it on, and it changes at once", () => {
+    const set = {}, g = make({ set, files: ["GAMESTART.WAV"], world: "" });
+    g.run.menu(); g.run.tick(250);
+    assert.equal(g.played.length, 0);
+    set.menuMusic = 1; g.run.tick(250);
+    assert.equal(g.played.length, 1);
+    set.menuMusic = 0; g.run.tick(250);
+    assert.deepEqual([g.stops, g.theme], [1, "MUSIC.DAT"]);
+    // in a game the switch does not touch the music of the zone
+    g.world = "NEWWORLD.ZEN"; g.zone("DSP_DAY_STD"); set.menuMusic = 1; g.run.tick(250); set.menuMusic = 0; g.run.tick(250);
+    assert.deepEqual([g.stops, g.played.length], [1, 2]);
+    assert.deepEqual(def.table.map(r => r.key), ["menuMusic"]);
+});
+
 test("music: an older program and a game without the file keep the menu of the game", () => {
     for (const [set, why] of [[{ formats: null, files: ["GAMESTART.WAV"] }, /a new APK is needed/], [{}, /is not in the game/]]) {
-        const g = make({ ...set, world: "" }); g.run.menu(); g.run.tick(250);
+        const g = make({ ...set, set: { menuMusic: 1 }, world: "" }); g.run.menu(); g.run.tick(250);
         assert.equal(g.played.length, 0);
         assert.match(g.log[1], why);
     }

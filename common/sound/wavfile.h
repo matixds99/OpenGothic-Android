@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <optional>
@@ -30,7 +31,11 @@ class WavFile final {
         const size_t rest = f.size%f.align, head = 4u*f.channels;
         f.frames = uint64_t(f.size/f.align)*f.perBlock + (rest>=head ? 1+(rest-head)/head*8 : 0);
         } else {
-        f.align  = uint32_t(f.bits/8)*f.channels;
+        // 24 bits may stand in fields of 32 bits: the field is what the header says, the sample is at its end
+        const uint32_t whole = uint32_t(f.bits/8)*f.channels;
+        if(f.align<whole || f.align%f.channels!=0)
+          f.align = whole;
+        f.field  = f.align/f.channels;
         f.frames = f.size/f.align;
         }
       return f.frames>0 ? std::optional<WavFile>(std::move(f)) : std::nullopt;
@@ -46,11 +51,34 @@ class WavFile final {
     static std::string kind(const std::vector<uint8_t>& b) {
       WavFile f;
       f.parse(b);
-      return "format "+std::to_string(f.tag)+", "+std::to_string(f.bits)+" bits, "+std::to_string(f.channels)+" channels";
+      return "format "+std::to_string(f.tag)+", "+std::to_string(f.bits)+" bits, "+std::to_string(f.channels)+" channels, a frame of "+std::to_string(f.align)+" bytes";
       }
 
     uint32_t channelCount() const { return channels; }
     uint32_t sampleRate()   const { return rate; }
+
+    /// For the log: how long it is, how loud (0..1) and how rough. Music is below 0.5, a noise is about 1.4: then the bytes are read wrong
+    std::string sound() {
+      std::vector<int16_t> t(2048u*channels);
+      double step = 0, sum = 0;
+      int    peak = 0;
+      seek(frames/3);                                 // the beginning may be silent
+      for(int i=0; i<100; ++i) {
+        const size_t n = read(t.data(),2048);
+        for(size_t k=1; k<n; ++k) {
+          const int a = t[(k-1)*channels], b = t[k*channels];
+          step += double(b-a)*double(b-a);
+          sum  += double(b)*double(b);
+          peak  = std::max(peak,b<0 ? -b : b);
+          }
+        if(n==0)
+          break;
+        }
+      seek(0);
+      const int rough = sum>0 ? int(100*std::sqrt(step/sum)) : 0, loud = peak*100/32768;
+      auto num = [](int v) { return std::to_string(v/100)+"."+(v%100<10 ? "0" : "")+std::to_string(v%100); };
+      return std::to_string(rate)+" Hz, "+std::to_string(frames/rate)+" s, peak "+num(loud)+", roughness "+num(rough);
+      }
 
     /// how many frames were written to `out`, 0: the end
     size_t read(int16_t* out, size_t count) {
@@ -68,7 +96,7 @@ class WavFile final {
           }
         const uint8_t* s = data+size_t(at)*align;
         for(uint32_t c=0; c<channels; ++c)
-          out[n*channels+c] = sample(s+c*(bits/8u));
+          out[n*channels+c] = sample(s+c*field+(field-bits/8u));
         ++n;
         ++at;
         }
@@ -159,6 +187,7 @@ class WavFile final {
     const uint8_t*       data = nullptr;
     size_t               size = 0;
     uint32_t             tag = 0, channels = 0, rate = 0, align = 0, bits = 0;
+    uint32_t             field = 0;                    // bytes of one sample of PCM
     uint32_t             perBlock = 0;                 // frames of a block of ADPCM
     uint64_t             frames = 0, at = 0;
     uint64_t             block = uint64_t(-1);         // the one in `pcm`
