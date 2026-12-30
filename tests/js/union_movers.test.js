@@ -6,7 +6,7 @@ const { createMovers, standsOn } = require("../../mods/union/lib/movers.js");
 const { createEngineWays } = require("../../mods/union/lib/engineways.js");
 const { createPlaces } = require("../../mods/union/lib/places.js");
 
-const NAMES = ["zCMover::StartMovingToKey", "oCNpc::BeamTo", "zCTrigger::OnTouch", "oCNpc::GetDistToWP", "oCNpc::CollectFocusVob", "oCGame::ChangeLevel", "oCGame::EnterWorld"];
+const NAMES = ["zCMover::StartMovingToKey", "oCNpc::BeamTo", "zCTrigger::OnTouch", "oCNpc::GetDistToWP", "oCNpc::CollectFocusVob", "oCGame::ChangeLevel", "oCGame::EnterWorld", "oCNpc::CanBeTalkedTo"];
 function placesOf(names = NAMES) {
     const wrapped = {};
     const at = createPlaces({ list: () => names.map(name => ({ name })), wrap: (n, f) => { wrapped[n] = f; } });
@@ -157,4 +157,18 @@ test("the point of the arrival: one that the scripts have made, and the one of t
     assert.equal(to.length, 1, "the pirates have come already");
     enter("WP_LATE");
     assert.deepEqual(to, ["WP_AD_WC_ENTER_000", "WP_LATE"]);
+});
+
+test("the one that the hero addresses stops its sermon, not in a talk and not when it does not talk to him", () => {
+    const p = placesOf(), log = [];
+    createEngineWays({ around: p.at.around, world: null, number: () => null, log: t => log.push(t) });
+    const vatras = person(3, 0, 0, 0, { name: "Vatras", state: "ZS_PREACH_VATRAS", stops: 0, stopSpeaking() { return ++this.stops < 3; } });
+    const talk = (self, answer = 1) => p.ask("oCNpc::CanBeTalkedTo", self, [], () => answer);
+    assert.equal(talk(vatras), 1);
+    assert.equal(vatras.stops, 1);
+    assert.match(log[0], /Vatras stops speaking, the hero talks to it/);
+    assert.equal(talk(vatras, 0), 0);
+    vatras.state = "ZS_TALK"; assert.equal(talk(vatras), 1);
+    assert.equal(vatras.stops, 1);
+    assert.equal(talk(person(4, 0, 0, 0)), 1, "an older program");
 });

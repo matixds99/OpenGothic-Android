@@ -1054,7 +1054,9 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
             let r;
             try {
                 const own = () => { if (!call.ran) { call.ran = true; call.result = run(all) >>> 0; } return call.result; };
-                r = s.life === true ? life.around(s.name, self, selfPtr, args, own, () => callOf(s, thisPtr, values), thisPtr) : s.moves === true ? objects.posting(selfPtr, posted, () => callOf(s, thisPtr, values)) : s.hands === true && objects.holding ? objects.holding(thisPtr, () => callOf(s, thisPtr, values), () => call.ran) : s.this === "anictrl" ? objects.animated([selfPtr, ...values.filter((v, i) => kinds[i][0] === "npc")], () => callOf(s, thisPtr, values)) : s.often === true && objects.inMessage ? objects.inMessage(() => callOf(s, thisPtr, values)) : callOf(s, thisPtr, values);
+                // in a hook of a mob or of a hit the game takes the character off the mob and stops its animations itself
+                const atWork = (s.this === "mob" || s.name === "oCNpc::Interrupt") && objects.atWork ? objects.atWork : fn => fn();
+                r = atWork(() => s.life === true ? life.around(s.name, self, selfPtr, args, own, () => callOf(s, thisPtr, values), thisPtr) : s.moves === true ? objects.posting(selfPtr, posted, () => callOf(s, thisPtr, values)) : s.hands === true && objects.holding ? objects.holding(thisPtr, () => callOf(s, thisPtr, values), () => call.ran) : s.this === "anictrl" ? objects.animated([selfPtr, ...values.filter((v, i) => kinds[i][0] === "npc")], () => callOf(s, thisPtr, values)) : s.often === true && objects.inMessage ? objects.inMessage(() => callOf(s, thisPtr, values)) : callOf(s, thisPtr, values));
             } finally {
                 hit = outerHit;
                 pending = before;

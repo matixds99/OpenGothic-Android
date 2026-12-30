@@ -515,6 +515,12 @@ JSValue stopSounds(JSContext* ctx, JSValueConst obj, int, JSValueConst*) {
   return JS_UNDEFINED;
   }
 
+/// npc.stopSpeaking(): the line that it says outside of a dialog ends now, and its next command does not wait for it -> was there one
+JSValue stopSpeaking(JSContext* ctx, JSValueConst obj, int, JSValueConst*) {
+  auto* npc = game::resolveNpc(ctx,obj);
+  return JS_NewBool(ctx,npc!=nullptr && npc->stopSpeaking());
+  }
+
 /// play(name): the character plays an animation once ("T_DONTKNOW"), false when it does not know it or is busy
 JSValue play(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   Npc* npc = self(ctx,obj);
@@ -977,6 +983,7 @@ void game::installNpc(JSContext* ctx) {
   js::fn(ctx,proto,"play",      play,1);
   js::fn(ctx,proto,"stopAnimation",stopAnimation,1);
   js::fn(ctx,proto,"stopSounds",stopSounds,0);
+  js::fn(ctx,proto,"stopSpeaking",stopSpeaking,0);
   js::fn(ctx,proto,"setMoveScale",setMoveScale,1);
   js::fn(ctx,proto,"setModelSpeed",setModelSpeed,1);
   js::fn(ctx,proto,"setTalent",    setTalent,2);

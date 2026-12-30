@@ -49,6 +49,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     let gift = null;                                         // the last item that a plugin has put into a bag: {self, item, n}
     let wornMelee = () => 0, wornRanged = () => 0;           // the weapon that a character has on the back, 0: none, or in the hand
     let onlyCounts = false, plays = null;                    // a hook runs for its numbers alone (byGame); the only animation that the hero has for it, null: his own ones
+    let atWork = false;                                      // a hook of a mob, of a hit or of a blow that lands runs: the game does that work itself
     let inMessage = false;                                   // a hook of a message of the AI runs (message(), lib/hooks.js)
     let animated = (ptrs, fn) => fn(), playing = () => [], listAround = () => [];
     let posted = 0;                                          // the animations that the plugins have asked for with a message
@@ -1343,6 +1344,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCRtnManager::SetDailyRoutinePos", "", () => 0);
         // the game does these by itself, or there is no such thing here (the effect, the collision, the sprite of a body)
         for (const n of ["oCNpcInventory::Close", "zCVob::SetCollDet", "zCVob::SetCollDetStat", "zCVob::SetCollDetDyn", "zCWorld::TraceRayNearestHit", "oCAniCtrl_Human::InitAnimations", "oCAniCtrl_Human::Reset", "oCAniCtrl_Human::StopTurnAnis", "oCNpc::CheckModelOverlays",
+            // (a hit stops the blow, a mob is new in a new world, the spells of the hero end with his world)
+            "oCAniCtrl_Human::HitInterrupt", "oCMobInter::Reset", "oCNpc::KillActiveSpells",
             "oCNpc::ClearFocusVob", "oCNpc::SetBodyState", "oCNpc::RemoveEffect", "oCNpcMessage::SetHighPriority", "zCParticleFX::SearchParticleEmitter"]) answer(n, "", () => 0);
         // an effect on a character: the game plays it. The plugin gets no object of it (0, as when there is no such effect)
         answer("oCVisualFX::CreateAndPlay", "", () => 0);
@@ -1400,6 +1403,23 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             const c = character(self), now = Date.now();
             if (!c || c.dead === true || c.unconscious === true || stands(c) || usesMob(c) || now - (stoodUp.get(self) || 0) < 1000) return 0;
             stoodUp.set(self, now);
+            ++acts;
+            script("UNION_STAND_UP", c);
+            return 0;
+        });
+        // the line of a character ends: a plugin has hit it, frozen it, a cutscene is over (an older APK cannot do it)
+        for (const n of ["oCNpc::StopAllVoices", "oCNpc::StopRunningOU"]) answer(n, "", self => {
+            const c = character(self);
+            if (c && c.valid !== false && typeof c.stopSpeaking === "function" && c.stopSpeaking()) ++acts;
+            return 0;
+        });
+        // The character leaves the mob (0): a plugin has done its work at a shrine or at a pedestal. In a hook of a mob or of a hit the game
+        // does it itself (atWork)
+        const left = new Map();
+        answer("oCNpc::SetInteractMob", "", (self, mob) => {
+            const c = character(self), now = Date.now();
+            if (mob !== 0 || atWork || onlyCounts || !c || c.dead === true || c.unconscious === true || !usesMob(c) || now - (left.get(self) || 0) < 1000) return 0;
+            left.set(self, now);
             ++acts;
             script("UNION_STAND_UP", c);
             return 0;
@@ -1505,6 +1525,23 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         const byItself = () => { if (inMessage) ++begun; return inMessage; };
         answer("zCModel::StartAni", "(int,", (self, number, how) => byItself() ? 0 : startAni(self, names[(number | 0) - 1], how));
         answer("zCModel::StartAni", "(zCModelAni *,", (self, ani, how) => byItself() ? 0 : startAni(self, aniNames.get(ani), how));
+        // An animation ends: the pain of a spell, the step before a dodge. Not in a hook of a blow, of a message, of a hit or of a mob: there the
+        // game ends its own, and a blow would be cut short. The dead and the ones on the ground keep theirs
+        const stopAni = (self, name) => {
+            const c = character(owners.get(self)), n = String(name || "").toUpperCase();
+            if (!c || !c.stopAnimation || n === "" || onlyCounts || inMessage || atWork || c.dead === true || c.unconscious === true) return 0;
+            if (!(c.animation ? c.animation() || [] : []).some(a => String(a[0]).toUpperCase() === n)) return 0;
+            ++acts;
+            c.stopAnimation(n);
+            if (ended.size < 60 && !ended.has(n)) { ended.add(n); log(`[ani] a plugin ends ${n} of ${c.isPlayer === true ? "the hero" : c.name || c.instance}`); }
+            layered.delete(owners.get(self));
+            return 0;
+        };
+        const ended = new Set();
+        for (const n of ["zCModel::StopAni", "zCModel::FadeOutAni"]) {
+            answer(n, "(int)", (self, number) => stopAni(self, names[(number | 0) - 1]));
+            answer(n, "(zCModelAni *)", (self, ani) => stopAni(self, aniNames.get(ani)));
+        }
         // (the animation, the victim): a blow begins, the game makes it
         answer("oCAniCtrl_Human::StartHitCombo", "", () => { ++begun; return 0; });
         if (engine.npc.create) union.define(engine.npc.create, {}, asNpc);
@@ -1645,6 +1682,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             onlyCounts = inMessage = true; plays = ani;
             try { return fn(); } finally { [onlyCounts, plays, inMessage, begun] = before; }
         },
+        atWork: fn => { const outer = atWork; atWork = true; try { return fn(); } finally { atWork = outer; } },
         inMessage: fn => { const outer = inMessage; inMessage = true; try { return fn(); } finally { inMessage = outer; } }, trafo: N.trafoObjToWorld,
         /// the item as it was made, for another thing of the same kind: the fields that the class of a plugin adds after the ones of the
         /// engine (New Balance: this arrow has exploded already)

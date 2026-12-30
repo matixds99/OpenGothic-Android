@@ -9,7 +9,7 @@ const engines = require("../../mods/union/lib/engines.js");
 
 const STATES = { ZS_ATTACK: 77, ZS_MM_ATTACK: 78 };
 
-function world(gothic) {
+function world(gothic, script = () => undefined) {
     const N = tables[gothic].fields.oCNpc, words = new Map(), texts = new Map(), at = new Map(), log = [];
     let next = 0x20000000, name = 0x7000;
     const u32 = (a, v) => v === undefined ? words.get(a) || 0 : void words.set(a, v >>> 0), i32 = a => u32(a) | 0;
@@ -17,7 +17,7 @@ function world(gothic) {
     const union = { version: 6, u32, i32, f32, u16: () => 0, str: () => "", ints: (a, n) => Array.from({ length: n }, (_, i) => i32(a + i * 4)), alloc(n) { const a = next; next += (n + 15) & ~15; return a; }, free() { }, allow() { },
         define: (a, how, fn) => at.set(a, fn), isPatched: () => false, call: () => 0 };
     const objects = createObjects({ union, gothic, engine: engines[gothic], game: {}, makeText: (p, t) => texts.set(p, t), textOf: p => texts.get(p) || "", setText: (p, t) => texts.set(p, t),
-        symbol: n => STATES[n] === undefined ? null : { index: STATES[n] }, weaponMode: () => 0, log: t => log.push(t), sound() { }, nameOf: () => "", script: () => undefined, particles: () => 1 });
+        symbol: n => STATES[n] === undefined ? null : { index: STATES[n] }, weaponMode: () => 0, log: t => log.push(t), sound() { }, nameOf: () => "", script, particles: () => 1 });
     objects.define();
     const fn = (n, part = "") => at.get(tables[gothic].functions[n].find(e => e[2].includes(part))[0]);
     const text = t => { name += 0x20; texts.set(name, t); return name; };
@@ -82,3 +82,32 @@ for (const gothic of ["G2", "G1"]) {
         assert.deepEqual(c.done, ["-humans_1hST1.mds"]);
     });
 }
+
+for (const gothic of ["G2", "G1"]) test(`a plugin ends an animation, a line, and the work at a mob, ${gothic}`, () => {
+    const g = world(gothic), ended = [], c = person(1, { now: [["S_FIRE_VICTIM", 0], ["T_1HATTACKL", 0]], stopAnimation: n => ended.push(n), quiet: 0, stopSpeaking() { ++c.quiet; return true; } });
+    const ptr = g.objects.npcObject(c), model = g.fn("oCNpc::GetModel")(ptr), end = (n, how = "(int)", what = "zCModel::StopAni") => {
+        const number = g.fn("zCModel::GetAniIDFromAniName")(model, g.text(n));
+        return g.fn(what, how)(model, how === "(int)" ? number : g.fn("zCModel::GetAniFromAniID")(model, number));
+    };
+    end("S_FIRE_VICTIM"); end("T_1HATTACKL", "(zCModelAni *)", "zCModel::FadeOutAni"); end("S_RUN");
+    assert.deepEqual(ended.splice(0), ["S_FIRE_VICTIM", "T_1HATTACKL"], "what it does not play is left");
+    g.objects.inMessage(() => end("T_1HATTACKL")); g.objects.atWork(() => end("T_1HATTACKL")); g.objects.byGame(null, () => end("T_1HATTACKL"));
+    c.dead = true; end("S_FIRE_VICTIM"); c.dead = false;
+    assert.deepEqual(ended, [], "the game ends its own blow, the dead stay as they are");
+    g.fn("oCNpc::StopAllVoices")(ptr); g.objects.atWork(() => g.fn("oCNpc::StopRunningOU")(ptr));
+    assert.equal(c.quiet, 2, "a hit ends a line too");
+    delete c.stopSpeaking; assert.equal(g.fn("oCNpc::StopAllVoices")(ptr), 0);
+});
+
+test("a plugin takes the hero off a shrine, not in a hook of the mob", () => {
+    const calls = [], c = person(1, { compatibilityState: { mob: "SHRINE" } });
+    const g = world("G2", (...a) => { calls.push(a); }), ptr = g.objects.npcObject(c), leave = mob => g.fn("oCNpc::SetInteractMob")(ptr, mob);
+    leave(0x500); g.objects.atWork(() => leave(0));
+    assert.deepEqual(calls, []);
+    leave(0); leave(0);
+    assert.deepEqual(calls, [["UNION_STAND_UP", c]], "once");
+    c.compatibilityState.mob = ""; leave(0);
+    assert.equal(calls.length, 1);
+    for (const n of ["oCNpc::KillActiveSpells", "oCMobInter::Reset", "oCAniCtrl_Human::HitInterrupt"]) assert.equal(g.fn(n)(ptr), 0);
+    assert.ok(!g.log.some(t => /not done here/.test(t)));
+});

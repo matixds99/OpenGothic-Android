@@ -1832,7 +1832,7 @@ bool GameScript::aiOutput(Npc &npc, std::string_view outputname, bool overlay) {
   string_frm name(outputname,".WAV");
   uint64_t   dt = 0;
 
-  world().addDlgSound(name, npc.mapHeadBone(), WorldSound::talkRange, dt);
+  world().addDlgSound(name, npc.mapHeadBone(), WorldSound::talkRange, dt, npc.speechSource());
   npc.setAiOutputBarrier(messageTime(outputname),overlay);
 
   return true;

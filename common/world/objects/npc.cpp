@@ -4891,6 +4891,17 @@ void Npc::setAiOutputBarrier(uint64_t dt, bool overlay) {
     outWaitTime = aiOutputBarrier;
   }
 
+bool Npc::stopSpeaking() {
+  // the lines of a dialog belong to its window, which skips them itself
+  if(aiOutputBarrier<=owner.tickCount() || outputPipe!=owner.script().openAiOuput())
+    return false;
+  owner.sound()->stopSoundsOf(speechSource());
+  aiOutputBarrier = 0;
+  outWaitTime     = 0;
+  stopDlgAnim();
+  return true;
+  }
+
 void Npc::emitSoundEffect(std::string_view sound, float range, bool freeSlot) {
   auto sfx = ::Sound(owner,::Sound::T_Regular,sound,centerPosition(),range,freeSlot);
   sfx.setSource(this);

@@ -1,5 +1,5 @@
 // Small things that the original engine does another way than OpenGothic, and a story of a modification that waits for them (New Balance):
-// a trigger that only has the focus, a point that is not in the net of the ways, a place in the ground, the point of the arrival in another world.
+// a trigger that only has the focus, the one that speaks and is addressed, a point that is not in the net of the ways, a place in the ground, the point of the arrival in another world.
 "use strict";
 
 const SCRIPT_TRIGGER = 32;              // oCTriggerScript, the kind of a vob in the files of a world
@@ -7,6 +7,7 @@ const SCRIPT_TRIGGER = 32;              // oCTriggerScript, the kind of a vob in
 // hero came near. The mob fires it, when the crystal is put into it
 const ONLY_EVENT = "FOCUSTRIGGER";
 const IN_GROUND = new Set(["HIDDENFIND"]);      // the function of the state of a dig place
+const IN_TALK = "ZS_TALK";
 const NOTHING = 0x7FFFFFFF;
 /// the worlds with a point of the arrival that the scripts give: [variable, its value at the last world, its value here, the point]
 const ARRIVALS = [["RX_AD_WC_HEROARRIVED", 1, 2, "WP_AD_WC_ENTER_000"]];
@@ -31,6 +32,14 @@ function createEngineWays({ around, world, number, log = () => { } }) {
         const d = Math.min(NOTHING, Math.trunc(Math.hypot(self.x - to.x, self.y - to.y, self.z - to.z)));
         note(`${name} is not in the net of the ways, but it is there: ${nameOf(self)} is ${d} cm from it`);
         return d;
+    });
+
+    // the one that the hero addresses says no more of its own line (the sermon of Vatras) and turns to him: CanBeTalkedTo of the original engine
+    // calls StopRunningOU. Here its next command waited for the end of the line. A line of the talk itself goes on
+    around("oCNpc::CanBeTalkedTo", (self, args, original) => {
+        const r = original();
+        if (r !== 0 && self && typeof self.stopSpeaking === "function" && String(self.state).toUpperCase() !== IN_TALK && self.stopSpeaking()) note(`${nameOf(self)} stops speaking, the hero talks to it`);
+        return r;
     });
 
     // a place to dig lies in the ground: nobody sees it, and it was never in the focus

@@ -32,7 +32,7 @@ function createHitFrame({ union, objects, layout, log = () => { } }) {
             u32(ctrl + layout.hitTarget, other);
             for (const [name, v] of [["hitFrame", 0], ["endFrame", NEVER], ["from", NEVER], ["to", NEVER]]) u32(ctrl + row + COMBO[name], v);
             for (const at of spot) f32(at, f32(at) + AWAY);
-            try { call(ctrl, 0); } finally {
+            try { (objects.atWork || (fn => fn()))(() => call(ctrl, 0)); } finally {
                 places.forEach((at, i) => u32(at, before[i]));
                 spot.forEach((at, i) => u32(at, stood[i]));
             }

@@ -4,6 +4,15 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.156: zagadany przestaje mówić swoje, brakujące funkcje silnika
+**Potrzebny nowy APK i zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Kazanie Vatrasa:** gdy bohater zagada do kogoś, kto akurat coś mówi, ta osoba milknie od razu i odwraca się do bohatera. Wcześniej kończyła najpierw całą kwestię. Dotyczy każdej postaci, tak jak w oryginale (`lib/engineways.js`). Kwestie w samej rozmowie zostają bez zmian.
+- **Trafiony milknie** (`StopAllVoices`): cios albo zamrożenie ucina kwestię, gdy robi to wtyczka. Okrzyki bólu zostają.
+- **Wtyczka kończy animację** (`StopAni`, `FadeOutAni`): na przykład ból po błyskawicy albo ruch przed unikiem bossa. Ciosów, które prowadzi gra, to nie skraca.
+- **Bohater odchodzi od kapliczki lub postumentu** (`SetInteractMob`), gdy wtyczka skończy tam swoją pracę.
+- `KillActiveSpells`, `oCMobInter::Reset` i `HitInterrupt` nie potrzebują niczego nowego, bo gra robi to sama. Znikają z logu jako braki.
+- C++: tylko mostek `npc.stopSpeaking()`. Bez Uniona gra działa jak wcześniej.
+
 ### 0.9.155: punkty nauki za bossów w starych zapisach
 **Wystarczy zip.** Sprawdzone testami i częściowo na prawdziwej bibliotece w emulatorze, w grze jeszcze nie.
 - **Punkty nauki za bossa:** skrypty podają je wtyczce tylko raz, gdy tworzą postać. Zapisy sprzed 0.9.153 tych liczb nie mają, więc boss był wart 0 punktów. Teraz funkcja tworząca postać jest przeliczana bez ruszania gry (`lib/dryrun.js`), a żywe postacie dostają to, czego im brakuje, raz dla każdego świata (`lib/instancevars.js`). Tak samo wracają inne wartości, które skrypty podają tylko wtedy.

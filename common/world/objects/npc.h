@@ -577,6 +577,10 @@ class Npc final {
     bool      hasPendingDialogClose() const { return aiQueue.hasAction(AI_StopProcessInfo); }
     bool      haveOutput() const;
     void      setAiOutputBarrier(uint64_t dt, bool overlay);
+    /// the line that it says outside of a dialog ends now (oCNpc::StopRunningOU of the original engine), false when it says none
+    bool      stopSpeaking();
+    /// the source of the sounds of these lines, the other sounds of the character have the character itself
+    const void* speechSource() const { return &aiOutputBarrier; }
 
     bool      doAttack(Anim anim, BodyState bs);
     void      commitSpell();
