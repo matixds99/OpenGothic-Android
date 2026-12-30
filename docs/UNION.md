@@ -47,7 +47,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/places.js` | one function for a place of the game (`places.wrap`): the hooks of the plugins and what the mod itself does there |
 | `mods/union/lib/hotkeys.js` | buttons on the screen that press the keys of the plugins: the sprint, the summoned creatures, the arrows; the combo; the one that leaves out a scene (`RX_IsCutsceneActive`, `Script_Use_Button_Cutscene`) |
 | `mods/union/lib/movers.js` | who goes with a boat, a lift or a platform |
-| `mods/union/lib/doors.js` | the log of a door that the hero tries (`[door]`): the focus, the key, the lockpick, the condition, the room at its handle, the animation. It changes nothing |
+| `mods/union/lib/doors.js` | the log of a door that the hero tries (`[door]`): the focus, the key, the lockpick, the condition, the room at its handle, the animation. And the rule of the original for the focus: the door is to be seen, the place at its handle (`ZS_POS`) does not matter |
 | `mods/union/lib/engineways.js` | a few ways of the original engine that a story waits for: triggers with the focus only, a character that is addressed stops its own line, points outside the net, dig places, the arrival in another world |
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |

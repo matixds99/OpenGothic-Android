@@ -4,6 +4,12 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.159: drzwi wchodzą w cel tak jak w oryginale
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Przy drzwiach w Kronikach Myrtany nie było przycisku interakcji.** Oryginał sprawdza tylko, czy między bohaterem a środkiem drzwi nic nie stoi. OpenGothic chce jeszcze widzieć punkt przy klamce, w którym staje bohater. Gdy ten punkt leży w progu albo w ścianie, drzwi nigdy nie wchodzą w cel.
+- Teraz dla drzwi obowiązuje reguła oryginału (`lib/doors.js`). Drzwi za ścianą, na innym piętrze i z boku bohatera dalej nie wchodzą w cel.
+- Jeśli drzwi mimo to nie są w celu, log mówi dlaczego: jaki jest kąt, różnica wysokości i co stoi na drodze.
+
 ### 0.9.158: zapis w logu, co się dzieje przy drzwiach
 **Wystarczy zip.** To narzędzie do znalezienia przyczyny, samych drzwi jeszcze nie naprawia. Sprawdzone testami na komputerze.
 - Log z telefonu nie mówił nic o drzwiach, które się nie otwierają (Kroniki Myrtany). Gra odmawia czasem po cichu: drzwi nie wchodzą w cel, przy klamce brakuje miejsca albo postać nie ma do nich animacji.

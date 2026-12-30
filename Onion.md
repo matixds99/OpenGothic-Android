@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.158** (30.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.159** (30.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,7 +514,8 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
-| 30.12.2026 | 0.9.158 (zip) | Kroniki: „nie da się otworzyć drzwi". W logu ani w kodzie nie było śladu przyczyny, więc `lib/doors.js` zapisuje każdy krok: cel, klucz, wytrych, warunek, odmowę gry, brak miejsca przy klamce, brak animacji (linie `[door]`) | czeka na log z telefonu z próby otwarcia drzwi |
+| 30.12.2026 | 0.9.159 (zip) | drzwi w celu jak w oryginale (`oCNpc::CollectFocusVob` 0x733A10, `oCNpc::FocusCheck` 0x7331C0: promień z piersi do 95% drogi do środka obiektu, sam obiekt pominięty, punktów `ZS_POS` nie sprawdza). `Interactive::canSeeNpc` chce też widzieć `ZS_POS`; `lib/doors.js` odpowiada w miejscu `oCNpc::CollectFocusVob`. Oryginał liczy kąt do środka pudełka obiektu, OpenGothic do jego początku (zawias): tego JS nie zmieni | czeka na sprawdzenie w wiosce Kronik; gdy nie pomoże, linia `[door] ... not in the focus` poda kąt i przeszkodę |
+| 30.12.2026 | 0.9.158 (zip) | Kroniki: „nie da się otworzyć drzwi". W logu ani w kodzie nie było śladu przyczyny, więc `lib/doors.js` zapisuje każdy krok: cel, klucz, wytrych, warunek, odmowę gry, brak miejsca przy klamce, brak animacji (linie `[door]`) | gracz: przy drzwiach nie ma w ogóle przycisku interakcji, czyli nie wchodzą w cel (0.9.159) |
 | 30.12.2026 | 0.9.157 (APK + zip) | muzyka Kronik 2.0.1: pliki `.OGA` zamiast `.OGG` (`KmLib.dll`), w menu `ME1` = `02A` raz, potem `ME2` = `02` w pętli (`lib/recordings.js`, mostek `music.recorded`); klasy `MUSICTRACK` i `MUSICZONE` czytane bez stałej budowy, bo 2.0.1 ma nowe pola; wracają też strefy i utwory skryptów; próba na prawdziwych skryptach (66 utworów, 153 tematy) i zastępczych plikach | **działa** (gracz): muzyka gra; log: pliki to Vorbis stereo 48000 Hz, menu `02A` i `02`, utwory świata `41`, `12`, `10` |
 | 30.12.2026 | 0.9.156 (APK + zip) | zagadany przestaje mówić swoje (kazanie Vatrasa): `StopRunningOU` jak w `oCNpc::CanBeTalkedTo` oryginału (`lib/engineways.js`), mostek `npc.stopSpeaking()`; odpowiedzi dla `oCNpc::StopAllVoices`, `StopRunningOU`, `SetInteractMob(0)`, `zCModel::StopAni`, `FadeOutAni` (`lib/objects.js`); `KillActiveSpells`, `oCMobInter::Reset`, `HitInterrupt` robi sama gra; testy na komputerze | **kazanie Vatrasa działa w grze** (30.12.2026): kwestia zostaje przerwana; reszta czeka |
 | 30.12.2026 | 0.9.155 (zip) | PN bossów w starych zapisach: funkcja instancji postaci liczona na sucho z bajtkodu (`lib/dryrun.js`), brakujące `RX_SetNpcVar` / `RX_SetNpcVarMaskTrue` / `RX_IncNpcVar` oddawane żywym postaciom raz na świat (`lib/instancevars.js`, klucz zapisu `people born`); w logu `[death] … its instance … gives`, a gdy boss dalej ma 0 PN, lista funkcji skryptów, które je ustawiają | **działa w grze** (30.12.2026): Karthus 2 PN, Onyks 1 PN, zgodnie ze spisem bossów New Balance z Discorda; 629 postaci w NEWWORLD.ZEN odzyskało wartości |
@@ -773,7 +774,7 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/deathtalk.js` | w logu: o co skrypty pytały wtyczkę po śmierci zabitego przez bohatera |
 | `mods/union/lib/picture.js` | jasność obrazu i wyłącznik smug w zakładce Grafika |
 | `mods/union/lib/partialfocus.js` | swobodne kroki w bok w walce |
-| `mods/union/lib/doors.js` | zapis w logu, co się dzieje, gdy bohater próbuje otworzyć drzwi (linie `[door]`), gry nie zmienia |
+| `mods/union/lib/doors.js` | drzwi w celu bohatera jak w oryginale i zapis w logu, co się dzieje, gdy próbuje je otworzyć (linie `[door]`) |
 | `mods/union/lib/engineways.js` | drobne reguły oryginału, na które czeka fabuła: kryształy, punkty spoza sieci dróg, miejsca do kopania, punkt przybycia do świata |
 | `mods/union/lib/hooklist.js` | pełna lista haków wtyczki w logu, dla `tools/union/missing.py` |
 | `mods/union/lib/dialogs.js` | `oCInfoManager::GetInformation` i `oCInfo::AddChoice`: opcje rozmowy, które dokłada wtyczka |

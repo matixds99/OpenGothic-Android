@@ -707,7 +707,7 @@ if (locks !== null) atPlace.own("oCMobLockable::Interact", () => runtime !== nul
 createMobStates({ around: atPlace.around, log: t => console.log(t) });
 /// a door that the hero tries: the log tells every step of it (lib/doors.js)
 const doors = typeof world === "undefined" || typeof world.vob !== "function" || typeof focus === "undefined" ? null : createDoors({
-    around: atPlace.around, hero, door: (x, y, z, radius) => world.vob({ x, y, z, radius }), focus: () => focus.get(), mobOf: h => h.compatibilityState.mob || "", count: (h, thing) => h.itemCount(thing),
+    around: atPlace.around, own: atPlace.own, ray: typeof world.ray === "function" ? (...a) => world.ray(...a) : null, hero, door: (x, y, z, radius) => world.vob({ x, y, z, radius }), focus: () => focus.get(), mobOf: h => h.compatibilityState.mob || "", count: (h, thing) => h.itemCount(thing),
     picks: h => ({ talent: h.talent(number("NPC_TALENT_PICKLOCK") || 5), tools: h.itemCount("ITKE_LOCKPICK") + h.itemCount("ITKELOCKPICK") }), log: t => console.log(t)
 });
 /// the windows of the plugins that a key opens: the button of the game "character" opens the one of a mod (the statistics of New Balance)

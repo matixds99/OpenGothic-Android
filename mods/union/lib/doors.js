@@ -1,8 +1,16 @@
 // What happens when the hero tries a door. The game says no in many ways, and some of them are silent: the door is not in the focus, there is no room
 // at its handle, the characters have no animation for it. Every step is a line of the log: which door, what it wants and where it stopped.
-// Nothing of the game changes here.
+//
+// And the rule of the original for the focus (oCNpc::CollectFocusVob, oCNpc::FocusCheck): one ray from the breast to the middle of the door, the door
+// itself does not count. OpenGothic also wants to see the place at its handle where the hero stands then: a door whose place is in the threshold or in
+// the wall never came into the focus (the houses of The Chronicles of Myrtana).
 "use strict";
 
+const FOCUS_PLACE = "oCNpc::CollectFocusVob", DOOR_SCHEME = "DOOR";
+const REACH = 400, LEVEL = 200, BREAST = 120, PART = 0.95;      // cm: how far a door may be, how much higher or lower, where the ray begins and its part of the way
+const AROUND = 80;                                              // cm: a hit so near to the door is the door, its frame or the wall that it is in
+const VIEW = 30;                                                // degrees: the focus of the scripts for a mob
+const KEEP = 150;                                               // ms: the answer for a door is good for so long
 const DOOR = "oCMobDoor", LINES = 80, LOOK = 500, NEAR = 200, WAIT = 3000;
 /// the order of the values of a mob at the places of the game (Interactive::MOB_ARGS)
 const NAME = 0, SCHEME = 1, STATE = 2, STATES = 3, CONDITION = 5, WITH = 6, FOCUS = 8, KEY = 9, CODE = 10, CLASS = 11;
@@ -19,13 +27,37 @@ function wantsOf(args, count, picks) {
 
 const titleOf = (name, scheme, focus) => `"${name || "without a name"}" (${scheme || "no scheme"}${focus ? `, ${focus}` : ""})`;
 
-/// `around` of lib/places.js, `hero()`: the hero or null, `door(x, y, z, radius)`: the nearest door or null, `focus()`: what is in the focus or null,
-/// `mobOf(hero)`: the scheme of the mob that he uses, "" without one, `count(hero, instance)`, `picks(hero)`
-function createDoors({ around, hero, door, focus, mobOf, count, picks, log = () => { } }) {
-    let lines = 0, last = "", wait = 0, tried = null, near = null;
-    const told = new Set();
+const angleTo = (h, d) => { const a = Math.abs(h.rotation - Math.atan2(d.z - h.z, d.x - h.x) * 180 / Math.PI) % 360; return a > 180 ? 360 - a : a; };
+
+/// what is between the breast of the hero and the door: null when he sees it, or {far (cm from the door), object}. `ray(x, y, z, x, y, z)` of the world
+function between(h, d, ray) {
+    const y = h.y + BREAST, x = h.x + (d.x - h.x) * PART, z = h.z + (d.z - h.z) * PART, hit = ray(h.x, y, h.z, x, y, z);
+    if (hit === null || hit === undefined) return null;
+    const far = Math.hypot(hit.x - d.x, hit.z - d.z);
+    return far <= AROUND ? null : { far, object: hit.object === true };
+}
+
+/// `around` and `own` of lib/places.js, `hero()`: the hero or null, `door(x, y, z, radius)`: the nearest door or null, `focus()`: what is in the focus or null,
+/// `mobOf(hero)`: the scheme of the mob that he uses, "" without one, `count(hero, instance)`, `picks(hero)`, `ray`: world.ray or null
+function createDoors({ around, own, ray = null, hero, door, focus, mobOf, count, picks, log = () => { } }) {
+    let lines = 0, last = "", wait = 0, tried = null, near = null, seen = null;
+    const told = new Set(), helped = new Set();
     const note = text => { if (lines < LINES && text !== last) { ++lines; last = text; log(`[door] ${text}`); } };
     const isDoor = (self, args) => self && self.isPlayer && args[CLASS] === DOOR;
+
+    /// the hero stands in front of a door and nothing is between them
+    function sees(h) {
+        const d = door(h.x, h.y, h.z, REACH);
+        if (!d || Math.abs(d.y - h.y) > LEVEL || angleTo(h, d) > VIEW || between(h, d, ray) !== null) return false;
+        const id = `${d.name} ${Math.round(d.x)} ${Math.round(d.y)} ${Math.round(d.z)}`;
+        if (!helped.has(id)) { helped.add(id); note(`${titleOf(d.name, d.scheme)} at ${Math.round(d.x)} ${Math.round(d.y)} ${Math.round(d.z)}: the place at its handle is not to be seen, the door is: it comes into the focus as in the original`); }
+        return true;
+    }
+    if (ray !== null) own(FOCUS_PLACE, (self, [, scheme]) => {
+        if (!self || !self.isPlayer || String(scheme).toUpperCase() !== DOOR_SCHEME) return undefined;
+        if (seen === null) seen = { left: KEEP, yes: sees(self) };
+        return seen.yes ? 1 : undefined;
+    });
 
     around("oCMobInter::CanInteractWith", (self, args, original) => {
         if (!isDoor(self, args)) return undefined;
@@ -47,8 +79,15 @@ function createDoors({ around, hero, door, focus, mobOf, count, picks, log = () 
         return undefined;
     });
 
+    const wayOf = (h, d) => {
+        if (ray === null) return "";
+        const b = between(h, d, ray);
+        return `, ${Math.round(angleTo(h, d))} degrees from where he looks, ${Math.round(d.y - h.y)} cm higher, ${b === null ? "nothing is between them" : `${b.object ? "an object" : "the world"} is between them, ${Math.round(b.far)} cm from the door`}`;
+    };
+
     /// the frame after a try: the hero is at the door or there was no room for him; twice in a second: a door beside him that the focus does not take
     function look(dt) {
+        if (seen !== null && (seen.left -= dt) <= 0) seen = null;
         const h = hero();
         if (h === null) { tried = near = null; return; }
         if (tried !== null && tried.at === 0) {
@@ -65,7 +104,7 @@ function createDoors({ around, hero, door, focus, mobOf, count, picks, log = () 
         const f = focus() || null, taken = f !== null && f.kind === "mob" && f.door;
         if (!taken && (near.left -= LOOK) > 0) return;
         told.add(id);
-        note(`${titleOf(d.name, d.scheme)} at ${Math.round(d.x)} ${Math.round(d.y)} ${Math.round(d.z)}, ${Math.round(Math.hypot(d.x - h.x, d.y - h.y, d.z - h.z))} cm from the hero, ${d.locked ? "locked" : "not locked"}${d.key ? `, the key ${d.key}` : ""}: ${taken ? "in the focus" : `not in the focus for ${WAIT / 1000} s (there: ${f === null ? "nothing" : `${f.kind} ${f.name || f.scheme || ""}`})`}`);
+        note(`${titleOf(d.name, d.scheme)} at ${Math.round(d.x)} ${Math.round(d.y)} ${Math.round(d.z)}, ${Math.round(Math.hypot(d.x - h.x, d.y - h.y, d.z - h.z))} cm from the hero, ${d.locked ? "locked" : "not locked"}${d.key ? `, the key ${d.key}` : ""}: ${taken ? "in the focus" : `not in the focus for ${WAIT / 1000} s (there: ${f === null ? "nothing" : `${f.kind} ${f.name || f.scheme || ""}`})${wayOf(h, d)}`}`);
     }
     let broken = false;
     return {

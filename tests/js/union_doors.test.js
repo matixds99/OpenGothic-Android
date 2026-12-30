@@ -5,15 +5,15 @@ const assert = require("node:assert");
 const { createDoors, wantsOf } = require("../../mods/union/lib/doors.js");
 const { createPlaces } = require("../../mods/union/lib/places.js");
 
-const CAN = "oCMobInter::CanInteractWith", START = "oCMobInter::StartInteraction", STOP = "oCMobInter::StopInteraction";
+const CAN = "oCMobInter::CanInteractWith", START = "oCMobInter::StartInteraction", STOP = "oCMobInter::StopInteraction", FOCUS = "oCNpc::CollectFocusVob";
 /// vobName, scheme, state, stateNum, onStateFunc, conditionFunc, useWithItem, triggerTarget, focName, keyInstance, pickLockStr, class
 const mob = more => Object.values({ name: "HOUSE", scheme: "DOOR", state: 0, states: 1, fn: "", condition: "", with: "", target: "", focus: "MOBNAME_DOOR", key: "", code: "", cls: "oCMobDoor", ...more });
 
-function game({ bag = {}, focus = null, door = null } = {}) {
-    const wrapped = {}, log = [], g = { log, focus, door, mob: "", hero: { isPlayer: true, x: 0, y: 0, z: 0, weaponState: 0 } };
-    const places = createPlaces({ list: () => [CAN, START, STOP].map(name => ({ name })), wrap: (n, f) => { wrapped[n] = f; } });
-    const doors = createDoors({ around: places.around, hero: () => g.hero, door: () => g.door, focus: () => g.focus, mobOf: () => g.mob, count: (h, n) => bag[n] || 0, picks: () => ({ talent: 0, tools: 2 }), log: t => log.push(t) });
-    g.ask = (place, args, result, self = g.hero) => wrapped[place](self, args, () => result);
+function game({ bag = {}, focus = null, door = null, ray = null } = {}) {
+    const wrapped = {}, log = [], g = { log, focus, door, mob: "", hero: { isPlayer: true, x: 0, y: 0, z: 0, weaponState: 0, rotation: 0 } };
+    const places = createPlaces({ list: () => [CAN, START, STOP, FOCUS].map(name => ({ name })), wrap: (n, f) => { wrapped[n] = f; } });
+    const doors = createDoors({ around: places.around, own: places.own, ray, hero: () => g.hero, door: () => g.door, focus: () => g.focus, mobOf: () => g.mob, count: (h, n) => bag[n] || 0, picks: () => ({ talent: 0, tools: 2 }), log: t => log.push(t) });
+    g.ask = (place, args, result, self = g.hero) => wrapped[place](self, args, () => result) ?? result;     // undefined: the game itself
     g.tick = (dt = 16) => doors.tick(dt);
     return g;
 }
@@ -74,4 +74,33 @@ test("an error of the log does not stop the game", () => {
     const log = [], doors = createDoors({ around: () => true, hero: () => { throw new Error("gone"); }, door: () => null, focus: () => null, mobOf: () => "", count: () => 0, picks: () => ({}), log: t => log.push(t) });
     doors.tick(500); doors.tick(500);
     assert.deepEqual(log, ["[door] the log of the doors ends: gone"]);
+});
+
+test("the rule of the original for the focus: the door is to be seen, the place at its handle does not matter", () => {
+    const door = { name: "HOUSE", scheme: "DOOR", x: 200, y: 0, z: 0, locked: false, key: "" };
+    let hit = null; const rays = [];
+    const g = game({ door, ray: (...a) => { rays.push(a); return hit; } });
+    const ask = (scheme = "DOOR", self = g.hero) => g.ask(FOCUS, ["", scheme], 0, self);
+    assert.equal(ask(), 1);
+    assert.equal(ask(), 1);
+    assert.deepEqual(rays, [[0, 120, 0, 190, 120, 0]], "one ray for a while, to 95% of the way");
+    assert.match(g.log[0], /it comes into the focus as in the original$/);
+    assert.equal(ask("CHESTBIG"), 0, "only doors");
+    assert.equal(ask("DOOR", { ...g.hero, isPlayer: false }), 0);
+    const again = (want, why) => { g.tick(200); assert.equal(ask(), want, why); };
+    hit = { x: 150, y: 120, z: 0, object: true }; again(1, "the door itself or its frame");
+    hit = { x: 60, y: 120, z: 0, object: false }; again(0, "a wall in the way");
+    hit = null;
+    g.hero.rotation = 50; again(0, "he looks aside");
+    g.hero.rotation = 350; again(1, "over the zero");
+    g.door = { ...door, y: 300 }; again(0, "on another floor");
+    g.door = null; again(0, "no door");
+    assert.equal(g.log.filter(t => t.includes("as in the original")).length, 1);
+});
+
+test("why a door is not in the focus: the angle and what is between", () => {
+    const door = { name: "HOUSE", scheme: "DOOR", x: 0, y: 40, z: 190, locked: false, key: "" };
+    const g = game({ door, ray: () => ({ x: 0, y: 120, z: 50, object: false }) });
+    for (let i = 0; i < 6; ++i) g.tick(500);
+    assert.match(g.log[0], /\(there: nothing\), 90 degrees from where he looks, 40 cm higher, the world is between them, 140 cm from the door$/);
 });
