@@ -98,9 +98,22 @@ test("the rule of the original for the focus: the door is to be seen, the place 
     assert.equal(g.log.filter(t => t.includes("as in the original")).length, 1);
 });
 
+test("the hero stands and nothing is in the focus: what is before him and where the next door is", () => {
+    const g = game({ ray: () => ({ x: 90, y: 120, z: 0, object: true }) });
+    const stand = () => { for (let i = 0; i < 12; ++i) { g.ask(FOCUS, ["USE_X", "BENCH"], 0); g.tick(500); } };
+    stand();
+    assert.deepEqual(g.log, ["[door] the hero stands at 0 0 0, nothing is in the focus: an object is 90 cm before him, there is no door that can be used within 10 m; before him, but not to be seen: BENCH USE_X"], "once for a place");
+    g.hero.x = 300; stand();
+    assert.equal(g.log.length, 2, "another place");
+    g.hero.rotation = 90; stand();
+    assert.equal(g.log.length, 3, "another way to look");
+    g.focus = { kind: "npc", name: "Viktor" }; g.hero.x = 900; stand();
+    assert.equal(g.log.length, 3, "somebody is in the focus");
+});
+
 test("why a door is not in the focus: the angle and what is between", () => {
     const door = { name: "HOUSE", scheme: "DOOR", x: 0, y: 40, z: 190, locked: false, key: "" };
     const g = game({ door, ray: () => ({ x: 0, y: 120, z: 50, object: false }) });
     for (let i = 0; i < 6; ++i) g.tick(500);
-    assert.match(g.log[0], /\(there: nothing\), 90 degrees from where he looks, 40 cm higher, the world is between them, 140 cm from the door$/);
+    assert.match(g.log.find(t => t.includes("not in the focus for")), /\(there: nothing\), 90 degrees from where he looks, 40 cm higher, the world is between them, 140 cm from the door$/);
 });

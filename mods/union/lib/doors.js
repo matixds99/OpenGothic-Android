@@ -11,6 +11,7 @@ const REACH = 400, LEVEL = 200, BREAST = 120, PART = 0.95;      // cm: how far a
 const AROUND = 80;                                              // cm: a hit so near to the door is the door, its frame or the wall that it is in
 const VIEW = 30;                                                // degrees: the focus of the scripts for a mob
 const KEEP = 150;                                               // ms: the answer for a door is good for so long
+const STILL = 2500, SPOT = 100, FAR = 1000, AHEAD = 250, SPOTS = 40;     // ms, cm: the hero stands with nothing in the focus, how far around him and before him the log looks
 const DOOR = "oCMobDoor", LINES = 80, LOOK = 500, NEAR = 200, WAIT = 3000;
 /// the order of the values of a mob at the places of the game (Interactive::MOB_ARGS)
 const NAME = 0, SCHEME = 1, STATE = 2, STATES = 3, CONDITION = 5, WITH = 6, FOCUS = 8, KEY = 9, CODE = 10, CLASS = 11;
@@ -40,8 +41,8 @@ function between(h, d, ray) {
 /// `around` and `own` of lib/places.js, `hero()`: the hero or null, `door(x, y, z, radius)`: the nearest door or null, `focus()`: what is in the focus or null,
 /// `mobOf(hero)`: the scheme of the mob that he uses, "" without one, `count(hero, instance)`, `picks(hero)`, `ray`: world.ray or null
 function createDoors({ around, own, ray = null, hero, door, focus, mobOf, count, picks, log = () => { } }) {
-    let lines = 0, last = "", wait = 0, tried = null, near = null, seen = null;
-    const told = new Set(), helped = new Set();
+    let lines = 0, last = "", wait = 0, tried = null, near = null, seen = null, stands = null, spots = 0;
+    const told = new Set(), helped = new Set(), unseen = new Set();
     const note = text => { if (lines < LINES && text !== last) { ++lines; last = text; log(`[door] ${text}`); } };
     const isDoor = (self, args) => self && self.isPlayer && args[CLASS] === DOOR;
 
@@ -53,7 +54,8 @@ function createDoors({ around, own, ray = null, hero, door, focus, mobOf, count,
         if (!helped.has(id)) { helped.add(id); note(`${titleOf(d.name, d.scheme)} at ${Math.round(d.x)} ${Math.round(d.y)} ${Math.round(d.z)}: the place at its handle is not to be seen, the door is: it comes into the focus as in the original`); }
         return true;
     }
-    if (ray !== null) own(FOCUS_PLACE, (self, [, scheme]) => {
+    if (ray !== null) own(FOCUS_PLACE, (self, [what, scheme]) => {
+        if (self && self.isPlayer && unseen.size < 20) unseen.add(`${String(scheme) || "no scheme"}${what ? ` ${what}` : ""}`);
         if (!self || !self.isPlayer || String(scheme).toUpperCase() !== DOOR_SCHEME) return undefined;
         if (seen === null) seen = { left: KEEP, yes: sees(self) };
         return seen.yes ? 1 : undefined;
@@ -85,6 +87,22 @@ function createDoors({ around, own, ray = null, hero, door, focus, mobOf, count,
         return `, ${Math.round(angleTo(h, d))} degrees from where he looks, ${Math.round(d.y - h.y)} cm higher, ${b === null ? "nothing is between them" : `${b.object ? "an object" : "the world"} is between them, ${Math.round(b.far)} cm from the door`}`;
     };
 
+    /// the hero stands and nothing is in the focus: what is before him and where the next door is that the game can use
+    function spot(h, f) {
+        const moved = stands === null || Math.hypot(h.x - stands.x, h.z - stands.z) > SPOT || Math.abs(angleTo(h, { x: h.x + stands.dx, z: h.z + stands.dz })) > VIEW;
+        if (moved || f !== null) {
+            unseen.clear();
+            stands = { x: h.x, z: h.z, dx: Math.cos(h.rotation * Math.PI / 180) * 100, dz: Math.sin(h.rotation * Math.PI / 180) * 100, left: STILL };
+            return;
+        }
+        if (stands.left <= 0 || (stands.left -= LOOK) > 0 || ray === null || spots >= SPOTS) return;
+        ++spots;
+        const y = h.y + BREAST, hit = ray(h.x, y, h.z, h.x + stands.dx / 100 * AHEAD, y, h.z + stands.dz / 100 * AHEAD), d = door(h.x, h.y, h.z, FAR);
+        const ahead = hit ? `${hit.object ? "an object" : "the world"} is ${Math.round(Math.hypot(hit.x - h.x, hit.z - h.z))} cm before him` : `nothing is before him for ${AHEAD} cm`;
+        const next = d ? `the next door is ${titleOf(d.name, d.scheme)}, ${Math.round(Math.hypot(d.x - h.x, d.y - h.y, d.z - h.z))} cm away${wayOf(h, d)}` : `there is no door that can be used within ${FAR / 100} m`;
+        log(`[door] the hero stands at ${Math.round(h.x)} ${Math.round(h.y)} ${Math.round(h.z)}, nothing is in the focus: ${ahead}, ${next}${unseen.size > 0 ? `; before him, but not to be seen: ${[...unseen].join(", ")}` : ""}`);
+    }
+
     /// the frame after a try: the hero is at the door or there was no room for him; twice in a second: a door beside him that the focus does not take
     function look(dt) {
         if (seen !== null && (seen.left -= dt) <= 0) seen = null;
@@ -96,6 +114,7 @@ function createDoors({ around, own, ray = null, hero, door, focus, mobOf, count,
         }
         if ((wait -= dt) > 0) return;
         wait = LOOK;
+        if (mobOf(h) === "" && h.weaponState === 0) spot(h, focus() || null); else stands = null;
         const d = lines < LINES ? door(h.x, h.y, h.z, NEAR) : null;
         if (d === null || d === undefined) { near = null; return; }
         const id = `${d.name} ${Math.round(d.x)} ${Math.round(d.y)} ${Math.round(d.z)}`;

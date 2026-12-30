@@ -4,6 +4,11 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.160: log mówi, co stoi przed bohaterem, gdy nie ma przycisku interakcji
+**Wystarczy zip.** Zmienia tylko zapis w logu. Sprawdzone testami na komputerze.
+- Log z wioski Silbach pokazał jedne drzwi (`SQ105_DOOR_01`): weszły w cel, a gra odmówiła, bo są zamknięte na klucz. To kaplica, klucz daje w zadaniu Lokvar, więc jest dobrze.
+- Teraz, gdy bohater stoi około 3 sekund i nic nie jest w celu, log zapisuje, co ma przed sobą (ściana, obiekt, nic) i gdzie są najbliższe drzwi, których gra potrafi użyć (`lib/doors.js`).
+
 ### 0.9.159: drzwi wchodzą w cel tak jak w oryginale
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Przy drzwiach w Kronikach Myrtany nie było przycisku interakcji.** Oryginał sprawdza tylko, czy między bohaterem a środkiem drzwi nic nie stoi. OpenGothic chce jeszcze widzieć punkt przy klamce, w którym staje bohater. Gdy ten punkt leży w progu albo w ścianie, drzwi nigdy nie wchodzą w cel.

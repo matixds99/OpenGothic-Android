@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.159** (30.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.160** (30.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,7 +514,8 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
-| 30.12.2026 | 0.9.159 (zip) | drzwi w celu jak w oryginale (`oCNpc::CollectFocusVob` 0x733A10, `oCNpc::FocusCheck` 0x7331C0: promień z piersi do 95% drogi do środka obiektu, sam obiekt pominięty, punktów `ZS_POS` nie sprawdza). `Interactive::canSeeNpc` chce też widzieć `ZS_POS`; `lib/doors.js` odpowiada w miejscu `oCNpc::CollectFocusVob`. Oryginał liczy kąt do środka pudełka obiektu, OpenGothic do jego początku (zawias): tego JS nie zmieni | czeka na sprawdzenie w wiosce Kronik; gdy nie pomoże, linia `[door] ... not in the focus` poda kąt i przeszkodę |
+| 30.12.2026 | 0.9.160 (zip) | log: bohater stoi, nic nie jest w celu: co ma przed sobą i gdzie są najbliższe używalne drzwi (`lib/doors.js`), żeby odróżnić drzwi-dekoracje od błędu | czeka na log spod drzwi bez przycisku |
+| 30.12.2026 | 0.9.159 (zip) | drzwi w celu jak w oryginale (`oCNpc::CollectFocusVob` 0x733A10, `oCNpc::FocusCheck` 0x7331C0: promień z piersi do 95% drogi do środka obiektu, sam obiekt pominięty, punktów `ZS_POS` nie sprawdza). `Interactive::canSeeNpc` chce też widzieć `ZS_POS`; `lib/doors.js` odpowiada w miejscu `oCNpc::CollectFocusVob`. Oryginał liczy kąt do środka pudełka obiektu, OpenGothic do jego początku (zawias): tego JS nie zmieni | w logu tylko drzwi kaplicy Silbach (`SQ105_DOOR_01`): w celu, odmowa z braku klucza `ITKE_VILLAGE_03` (daje go Lokvar, SQ105), czyli dobrze; o innych drzwiach nic; gdy są inne, linia `[door] ... not in the focus` poda kąt i przeszkodę |
 | 30.12.2026 | 0.9.158 (zip) | Kroniki: „nie da się otworzyć drzwi". W logu ani w kodzie nie było śladu przyczyny, więc `lib/doors.js` zapisuje każdy krok: cel, klucz, wytrych, warunek, odmowę gry, brak miejsca przy klamce, brak animacji (linie `[door]`) | gracz: przy drzwiach nie ma w ogóle przycisku interakcji, czyli nie wchodzą w cel (0.9.159) |
 | 30.12.2026 | 0.9.157 (APK + zip) | muzyka Kronik 2.0.1: pliki `.OGA` zamiast `.OGG` (`KmLib.dll`), w menu `ME1` = `02A` raz, potem `ME2` = `02` w pętli (`lib/recordings.js`, mostek `music.recorded`); klasy `MUSICTRACK` i `MUSICZONE` czytane bez stałej budowy, bo 2.0.1 ma nowe pola; wracają też strefy i utwory skryptów; próba na prawdziwych skryptach (66 utworów, 153 tematy) i zastępczych plikach | **działa** (gracz): muzyka gra; log: pliki to Vorbis stereo 48000 Hz, menu `02A` i `02`, utwory świata `41`, `12`, `10` |
 | 30.12.2026 | 0.9.156 (APK + zip) | zagadany przestaje mówić swoje (kazanie Vatrasa): `StopRunningOU` jak w `oCNpc::CanBeTalkedTo` oryginału (`lib/engineways.js`), mostek `npc.stopSpeaking()`; odpowiedzi dla `oCNpc::StopAllVoices`, `StopRunningOU`, `SetInteractMob(0)`, `zCModel::StopAni`, `FadeOutAni` (`lib/objects.js`); `KillActiveSpells`, `oCMobInter::Reset`, `HitInterrupt` robi sama gra; testy na komputerze | **kazanie Vatrasa działa w grze** (30.12.2026): kwestia zostaje przerwana; reszta czeka |
