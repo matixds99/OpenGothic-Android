@@ -23,6 +23,7 @@ const { createInventory, translate: translateInventory, FILE: INVENTORY } = requ
 const { createTools, translate, FILE: TOOLS, SECTION: TOOLS_SECTION } = require("./lib/tools.js");
 const { createSettings, rowsOf, valueOf } = require("./lib/addons/common.js");
 const { createCategories } = require("./lib/categories.js");
+const { createLanguage } = require("./lib/language.js");
 const { createAutorun } = require("./lib/autorun.js");
 const { itemScript } = require("./lib/itemdata.js");
 const { effectScript } = require("./lib/scriptfx.js");
@@ -1295,6 +1296,10 @@ events.on("menu:open", e => {
     menuSeen = true;
 });
 
+// what language the options speak (lib/language.js)
+const spoken = createLanguage({ log: t => console.log(t) });
+events.on("menu:categories", e => spoken.hear(e));
+
 // the pages of the keys of a keyboard are not on a phone (lib/categories.js)
 const categories = createCategories({ phone: GothicJS.platform === "android", log: t => console.log(t) });
 events.on("menu:categories", e => { if (runtime !== null) categories.choose(e); });
@@ -1373,6 +1378,8 @@ const addonOptions = file => addons.filter(a => a.file === file).flatMap(a => Ob
 
 // the page in the options of the game (Ustawienia -> Pluginy)
 if (typeof menu !== "undefined") {
+    /// a page of the options in the language that they speak
+    const page = (id, title, def) => menu.page(id, title, { ...def, view: l => def.view(spoken.of(l)) });
     const pages = createPages({
         plugins: () => plugins,
         sources,
@@ -1403,11 +1410,11 @@ if (typeof menu !== "undefined") {
         restart: () => GothicJS.restart(),
         log: t => console.warn(t)
     });
-    if (drawDistance.able) menu.page("drawing", drawDistance.title(language), {
+    if (drawDistance.able) page("drawing", drawDistance.title(language), {
         view: l => { const v = drawDistance.view(l); return { ...v, rows: [...v.rows, ...look.rows(l)] }; }, change: (id, now) => { drawDistance.change(id, now); look.change(id, now); },
         in: ["MENU_OPT_GRAPHICS", "MENU_OPT_VIDEO"]
     });
-    menu.page("plugins", "Pluginy", { view: l => { if (l !== language) { language = l; if (bags !== null) bags.apply(); } return pages.view(l); }, change: pages.change });
+    page("plugins", "Pluginy", { view: l => { if (l !== language) { language = l; if (bags !== null) bags.apply(); } return pages.view(l); }, change: pages.change });
 
     // the size of the inventory on a touch screen (lib/inventorysize.js), a game without inventory.layout has no such page. It is one of the
     // categories of "Ustawienia gry" of the plugin below, in a game without them it is a page of its own
@@ -1439,12 +1446,12 @@ if (typeof menu !== "undefined") {
     })).find(s => s !== null);
     if (drawer !== undefined) {
         gameSettings = drawer;
-        menu.page("game settings", "Ustawienia moda", { view: drawer.view, change: drawer.change, replaces: drawer.page });
+        page("game settings", "Ustawienia moda", { view: drawer.view, change: drawer.change, replaces: drawer.page });
         events.on("world:change", drawer.learn);
     } else {
-        if (sized) menu.page("inventory", "Ekwipunek", { view: bagSize.view, change: bagSize.change });
+        if (sized) page("inventory", "Ekwipunek", { view: bagSize.view, change: bagSize.change });
         // no such plugin (another modification, the game itself): among the settings of the game
-        if (partialFocus.able) menu.page("fight", partialFocus.label(language)[0], {
+        if (partialFocus.able) page("fight", partialFocus.label(language)[0], {
             view: l => ({ title: partialFocus.label(l)[0], rows: [{ id: "steps", type: "switch", label: partialFocus.label(l)[0], hint: partialFocus.label(l)[1], value: partialFocus.isOn() }] }),
             change: (id, now) => { if (id === "steps") partialFocus.turn(!!now); }, in: ["MENU_OPT_GAME"]
         });

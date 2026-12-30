@@ -4,6 +4,12 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.161: strony Uniona w ustawieniach Kronik są po polsku
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- Suwaki w zakładce Grafika, Ekwipunek i Pluginy były w Kronikach po angielsku. Gra rozpoznaje polski po słowach w otwartym menu, a w ustawieniach Kronik ich nie ma.
+- Teraz Union sam poznaje język po nazwach zakładek („Dźwięk”, „Klawiatura”, „Mysz”), `lib/language.js`. Ustawiony inny język zostaje.
+- Napis „CUSTOMIZE YOUR ADVENTURE” rysuje sama gra, więc zip go nie zmienia.
+
 ### 0.9.160: log mówi, co stoi przed bohaterem, gdy nie ma przycisku interakcji
 **Wystarczy zip.** Zmienia tylko zapis w logu. Sprawdzone testami na komputerze.
 - Log z wioski Silbach pokazał jedne drzwi (`SQ105_DOOR_01`): weszły w cel, a gra odmówiła, bo są zamknięte na klucz. To kaplica, klucz daje w zadaniu Lokvar, więc jest dobrze.
