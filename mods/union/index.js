@@ -51,6 +51,7 @@ const { createWorn } = require("./lib/worn.js");
 const { hookLines } = require("./lib/hooklist.js");
 const { createWorldVobs } = require("./lib/worldvobs.js");
 const { createMovers } = require("./lib/movers.js");
+const { createMoverParts } = require("./lib/moverparts.js");
 const { createEngineWays } = require("./lib/engineways.js");
 const { createGuides } = require("./lib/guides.js");
 const { createHitRules } = require("./lib/hitrules.js");
@@ -719,6 +720,8 @@ if (locks !== null) atPlace.own("oCMobLockable::Interact", () => runtime !== nul
 createMobStates({ around: atPlace.around, log: t => console.log(t) });
 /// a character without room at its bench or bed does not try it in every frame (lib/mobtries.js)
 createMobTries({ first: atPlace.first, log: t => console.log(t) });
+// the parts of a mover are where it is after a savegame was loaded (lib/moverparts.js)
+createMoverParts({ around: atPlace.around, log: t => console.log(t) });
 /// a door that the hero tries: the log tells every step of it (lib/doors.js)
 const doors = typeof world === "undefined" || typeof world.vob !== "function" || typeof focus === "undefined" ? null : createDoors({
     around: atPlace.around, own: atPlace.own, ray: typeof world.ray === "function" ? (...a) => world.ray(...a) : null, hero, door: (x, y, z, radius) => world.vob({ x, y, z, radius }), focus: () => focus.get(), mobOf: h => h.compatibilityState.mob || "", count: (h, thing) => h.itemCount(thing),

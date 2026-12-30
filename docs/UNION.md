@@ -52,6 +52,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/sight.js` | the sight of a low animal as in the original (`oCNpc::CanSee`): from the top of its body, not from the bone of the head at the ground; the lines `[sight]` of the log: who notices the hero, or why it does not see him |
 | `mods/union/lib/fightmoves.js` | the small moves of a fight as in the original of Gothic 2: a wait or a turn near the enemy is no jump back, a blow does not send the character to the side first; the lines `[moves]` of the log |
 | `mods/union/lib/mobtries.js` | a character without room at its bench, bed or tool tries again after 1, 2, 4 and 8 s and not in every frame: the search for a free place took 13 ms each time |
+| `mods/union/lib/moverparts.js` | after a savegame was loaded the parts of a mover are where the mover is |
 | `mods/union/lib/slowlog.js` | lines of the log: `[slow]` a place of the game that took more than 8 ms, `[memory]` the memory of the mods has been cleaned |
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
@@ -153,6 +154,7 @@ in the program and leave the function as it is, `Hook_CallPatch`, see `lib/calls
 | `oCMobInter::AI_UseMobToState` | not a hook of a plugin, a rule of the original (`lib/mobstates.js`): `AI_UseMob` with a state that the mob does not have ends at its last state. OpenGothic waits for that state for ever |
 | `oCMobInter::StartInteraction` | also a rule of the mod (`lib/mobtries.js`), before the hooks: a character (not the hero) that is asked again within 0.6 s at the same mob had no room there; 0 until its next try is due |
 | `zCMover::StartMovingToKey` | a rule of the original (`lib/movers.js`): who stands on a boat or a lift goes with it. When it starts with the hero, his companions go on board too |
+| `zCMover::Unarchive` | a rule of the original (`lib/moverparts.js`): a mover that is not at its first key in the savegame has its parts with it. The savegame of OpenGothic has no place for a plain `zCVob`, so the wood and the flames of a camp fire stayed under the ground |
 | `oCAniCtrl_Human::ShowWeaponTrail` | every frame of a blow with a weapon in the hand (`lib/trails.js`): where its handle and its tip are |
 | `oCAIArrowBase::CreateTrail` | an arrow or a bolt leaves the bow (`lib/trails.js`): the number of an effect that flies with it |
 | `zCTouchDamage::FireDamageMessage` | a zone hurts a character (`lib/hitrules.js`): the hero loses at least `NPC_MINIMAL_DAMAGE` of the scripts, as in the original; the ones that hit in every frame with an edge or a weight (spikes, falling ceilings) kill everyone who is not immune |

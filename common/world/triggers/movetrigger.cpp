@@ -12,6 +12,9 @@ using namespace Tempest;
 
 // a mover begins to move, or a savegame has one that moves: its name, its number for world.vob({trigger}), whether it goes on in a circle
 static Scripting::Place startMovingPlace("zCMover::StartMovingToKey","text,int,int");
+// a mover has its state from a savegame: its name, its number, its keyframe. Not 0: its children go to where it is. The savegame does
+// not have the place of a child that is a plain zCVob, it stays where the ZEN file has it
+static Scripting::Place unarchivePlace("zCMover::Unarchive","text,int,int");
 
 // zCMover.moveSpeed of a turn on the spot under this value is not taken as turns per second, see scaleRotSpeed
 static const float lowRotSpeed   = 0.006f;
@@ -126,6 +129,9 @@ void MoveTrigger::load(Serialize& fin) {
     enableTicks();
     emitStart();
     }
+  if(frame!=0 && unarchivePlace.isWrapped() &&
+     unarchivePlace(nullptr,{vobName,int32_t(world.triggerId(*this)),int32_t(frame)},[] { return 0; })!=0)
+    setLocalTransform(localTransform());
   }
 
 void MoveTrigger::emitStart() {

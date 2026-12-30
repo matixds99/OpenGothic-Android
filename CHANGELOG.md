@@ -4,6 +4,12 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.167: ognisko goblinów w Kronikach znowu ma drewno i płomienie
+**Potrzebny nowy APK** (mały mostek w C++). Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Po ognisku zostawało samo światło** (wzgórze z Jornem i goblinami). Skrypty wysuwają to ognisko spod ziemi razem ze skrzynią. Zapis gry pamiętał miejsce skrzyni i światła, ale nie zwykłych części, czyli drewna i płomieni. Po wczytaniu były z powrotem pod ziemią.
+- Teraz po wczytaniu części trafiają tam, gdzie stoi ruchomy obiekt, do którego należą (`lib/moverparts.js`). Dotyczy każdego takiego obiektu w każdej grze z włączonym Unionem. Stare zapisy też się naprawią, zaczynać od nowa nie trzeba.
+- Mostek: miejsce `zCMover::Unarchive`. Bez Uniona gra działa jak wcześniej.
+
 ### 0.9.166: koniec skakania kamery w miastach Kronik
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Kamera skakała**, bo kilka razy na sekundę jedna klatka trwała dwa razy dłużej (około 50 ms zamiast 22 ms). Tyle czasu zabierała postać, która chce usiąść, położyć się albo pracować, a w jej miejscu coś stoi. Gra szukała wtedy wolnego miejsca dookoła, prawie tysiąc prób po kilka promieni, i powtarzała to w każdej klatce.
