@@ -605,7 +605,7 @@ const pluginsRun = () => runtime !== null && inWorld !== "", ruleCall = typeof s
 const guides = createGuides({
     npcs: typeof npcs === "undefined" ? null : npcs, world: typeof world === "undefined" ? null : world, first: atPlace.first, hero, call: ruleCall, ready: () => pluginsRun() && !lego.has(), log: t => console.log(t)
 });
-createHitRules({ around: atPlace.around, own: atPlace.own, number: name => number(name), call: ruleCall, ready: pluginsRun, log: t => console.log(t) });
+createHitRules({ around: atPlace.around, own: atPlace.own, number: name => number(name), call: ruleCall, ready: pluginsRun, gothic: GothicJS.game, log: t => console.log(t) });
 // a low animal sees the hero from the top of its body, not from the head at the ground (lib/sight.js)
 createSight({ around: atPlace.around, first: atPlace.first, ray: typeof world === "undefined" || typeof world.ray !== "function" ? null : (...a) => world.ray(...a), log: t => console.log(t) });
 // a blow reaches the body of the other one, as in the original (lib/fightreach.js); the hooks of the plugins have their own answer

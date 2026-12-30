@@ -4,6 +4,14 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.173: zwierzę, które odskakuje, dostaje cios
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Ciosy sięgały ścierwojada, ale nie zadawały obrażeń.** Z logu 0.9.172: 25 z 66 trafień gra uznała za unik, bo ścierwojad odskakiwał do tyłu nawet 11 razy w 10 sekund.
+- W oryginale odskok chroni tylko tego, kto trzyma broń jednoręczną albo dwuręczną. Zwierzę bez broni dostaje cios normalnie i teraz tak jest też tutaj (`lib/hitrules.js`).
+- Dotyczy Gothica 2, Kronik i New Balance. W Gothicu 1 oryginał nie ma tego warunku, więc tam bez zmian.
+- Ta sama zasada działa dla bohatera: odskok z gołymi pięściami nie chroni.
+- W logu jest linia `[hit] … is hit while jumping back`.
+
 ### 0.9.172: ciosy z bliska trafiają w zwierzęta
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Kroniki: miecz nie trafiał w ścierwojada, który stał tuż przed bohaterem.** OpenGothic mierzy odległość do punktu z pliku modelu, a u ścierwojada ten punkt leży około metra za jego ciałem. W logu było 274 cm przy zasięgu 240, choć do ciała było około 140 cm.

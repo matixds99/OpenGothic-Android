@@ -4,10 +4,10 @@ const test = require("node:test"), assert = require("node:assert");
 const { createHitRules } = require("../../mods/union/lib/hitrules.js");
 const { createPlaces } = require("../../mods/union/lib/places.js");
 
-const ANIM = "oCNpc::OnDamage_Anim", ZONE = "zCTouchDamage::FireDamageMessage", REACH = "oCNpc::IsInFightRange";
-function game({ least = 20, runs = true } = {}) {
-    const wraps = {}, places = createPlaces({ list: () => [ANIM, ZONE, REACH].map(name => ({ name })), wrap(name, fn) { wraps[name] = fn; } });
-    createHitRules({ around: places.around, own: places.own, number: n => n === "NPC_MINIMAL_DAMAGE" ? least : null, call: (name, c) => name === "UNION_HOLDS" ? c.holds : undefined, ready: () => runs });
+const ANIM = "oCNpc::OnDamage_Anim", ZONE = "zCTouchDamage::FireDamageMessage", REACH = "oCNpc::IsInFightRange", PARADE = "oCAniCtrl_Human::CanParade";
+function game({ least = 20, runs = true, gothic } = {}) {
+    const wraps = {}, places = createPlaces({ list: () => [ANIM, ZONE, REACH, PARADE].map(name => ({ name })), wrap(name, fn) { wraps[name] = fn; } });
+    createHitRules({ around: places.around, own: places.own, number: n => n === "NPC_MINIMAL_DAMAGE" ? least : null, call: (name, c) => name === "UNION_HOLDS" ? c.holds : undefined, ready: () => runs, gothic });
     /// what the game does then: undefined is its own work
     const zone = (who, damage, kinds, always = 0) => wraps[ZONE](who, [damage, kinds, always], a => a ? a[0] : damage);
     const blow = (who, kinds) => { let thrown = false; wraps[ANIM](who, [{ name: "golem" }, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, kinds], () => { thrown = true; return 0; }); return thrown; };
@@ -18,6 +18,19 @@ test("a blow that throws: not the one that no blow stops, and the hero as before
     const g = game();
     assert.deepEqual([g.blow({ holds: 1 }, 18), g.blow({ holds: 0 }, 18), g.blow({ holds: 1 }, 2), g.blow({ holds: 1, isPlayer: true }, 18)], [false, true, true, true]);
     assert.equal(game({ runs: false }).blow({ holds: 1 }, 18), true, "without a plugin the game alone");
+});
+
+test("a jump back saves the one with a weapon in the hands, not an animal, with and without plugins", () => {
+    const who = (weaponState, ...names) => ({ weaponState, name: "Bird", animation: () => names.map(n => [n, 0, 0, 0]) }), hero = { isPlayer: true };
+    for (const runs of [true, false]) {
+        const g = game({ runs }), stops = (c, now = 1) => g.wraps[PARADE](c, [hero], () => now);
+        assert.deepEqual([stops(who(1, "S_FISTRUN", "T_FISTPARADEJUMPB")), stops(who(0, "T_FISTPARADEJUMPB"))], [0, 0]);
+        assert.deepEqual([stops(who(2, "T_1HPARADEJUMPB")), stops(who(3, "T_2HPARADEJUMPB"))], [1, 1]);
+        assert.equal(stops(who(1, "T_FISTPARADE_0")), 1, "a parade with the fists");
+        assert.equal(stops(who(1, "T_FISTPARADEJUMPB"), 0), 0, "the game says no");
+        assert.equal(stops({ weaponState: 1 }), 1, "an older program");
+    }
+    assert.equal(game({ gothic: "G1" }).wraps[PARADE], undefined, "Gothic 1 has no such rule");
 });
 
 test("a zone hurts the hero at least as much as the scripts say, the armor is not whole", () => {
