@@ -317,6 +317,8 @@ GameMenu::GameMenu(MenuRoot &owner, KeyCodec& keyCodec, zenkit::DaedalusVm& vm, 
 
   initItems();
 #ifdef OPENGOTHIC_TOUCH_UI
+  // every menu is looked at once: the main menu has the words, the options and the saves of CoM do not and were English
+  scanPolish();
   if(savesKind>=0)
     saves.reset(new SaveScreen(savesKind==0 ? SaveScreen::Load : SaveScreen::Save,scanPolish()));
 #endif

@@ -4,6 +4,11 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.162: polski w ustawieniach i na ekranie zapisów Kronik
+**Potrzebny nowy APK.** Sprawdzona kompilacja i testy na komputerze, w grze jeszcze nie.
+- Napis nad „Ustawienia” i ekran zapisów były w Kronikach po angielsku. Gra szukała polskich słów tylko w tym menu, które akurat rysowała, a one są w menu głównym („Nowa gra”). Teraz sprawdza każde menu przy otwarciu (`common/ui/gamemenu.cpp`).
+- Dotyczy też gry bez Uniona: polska wersja z takim samym menu dostanie polskie napisy. W innych językach nic się nie zmienia.
+
 ### 0.9.161: strony Uniona w ustawieniach Kronik są po polsku
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - Suwaki w zakładce Grafika, Ekwipunek i Pluginy były w Kronikach po angielsku. Gra rozpoznaje polski po słowach w otwartym menu, a w ustawieniach Kronik ich nie ma.

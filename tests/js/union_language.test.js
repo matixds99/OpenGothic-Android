@@ -31,3 +31,9 @@ test("every page of the mod is asked in this language", () => {
     assert.match(text, /events\.on\("menu:categories", e => spoken\.hear\(e\)\)/);
     assert.deepEqual(text.match(/menu\.page\([^)]*/g), ["menu.page(id, title, { ...def, view: l => def.view(spoken.of(l"], "one call for all of them");
 });
+
+test("the game looks for Polish words in every menu that opens, the main menu has them", () => {
+    const text = fs.readFileSync(path.join(__dirname, "..", "..", "common/ui/gamemenu.cpp"), "utf8");
+    const init = text.indexOf("  initItems();\n#ifdef OPENGOTHIC_TOUCH_UI"), scan = text.indexOf("  scanPolish();", init), saves = text.indexOf("saves.reset(new SaveScreen", init);
+    assert.ok(init > 0 && init < scan && scan < saves);
+});

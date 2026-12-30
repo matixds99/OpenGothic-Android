@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.161** (30.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.162** (30.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,6 +514,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 30.12.2026 | 0.9.162 (APK) | napis nad „Ustawienia” i ekran zapisów Kronik po polsku: `GameMenu` woła `scanPolish()` przy otwarciu każdego menu, bo słowa („Nowa gra”) są tylko w menu głównym (za zgodą gracza, jedna linia w C++) | czeka na nowy APK |
 | 30.12.2026 | 0.9.161 (zip) | strony Uniona w opcjach Kronik po polsku: `GameMenu::scanPolish` szuka słów menu głównego, w opcjach Kronik ich nie ma i gra podaje `en`; `lib/language.js` poznaje język po nazwach zakładek (`menu:categories`). Napis „CUSTOMIZE YOUR ADVENTURE” i ekran zapisów rysuje C++, bez zmian. Jorn po rozmowie z Kurtem (Q108): scenka `Q108_MEETING` rusza dopiero przy karczmie, potem `Q108_ENDKURTJORNTRIALOG` daje mu rutynę `MEETINGWITHKURT` (krzesło `VILLAGE_PUB_ROOM01_CHAIR`), więc odchodzi zgodnie ze skryptem | czeka na sprawdzenie języka |
 | 30.12.2026 | 0.9.160 (zip) | log: bohater stoi, nic nie jest w celu: co ma przed sobą i gdzie są najbliższe używalne drzwi (`lib/doors.js`), żeby odróżnić drzwi-dekoracje od błędu | to nie błąd, tylko fabuła: 21 drzwi domów w Silbach (`VILLAGE_DOOR_01`-`21`) to ruchome elementy, a nie drzwi z klamką. `Q102_BLOCKSILBACH` zamyka je po skoku ze statku, `Q103_UNLOCKVILLAGE` otwiera przy pierwszym śnie w karczmie (łóżko `VILLAGE_PUB_ROOM02_BED01`). W logu 8ab9b4b5 bohater mówi `DIA_Marvin_Q102_VillageTooFar`, co gra puszcza tylko przed tym snem. Gracz: po śnie drzwi działają |
 | 30.12.2026 | 0.9.159 (zip) | drzwi w celu jak w oryginale (`oCNpc::CollectFocusVob` 0x733A10, `oCNpc::FocusCheck` 0x7331C0: promień z piersi do 95% drogi do środka obiektu, sam obiekt pominięty, punktów `ZS_POS` nie sprawdza). `Interactive::canSeeNpc` chce też widzieć `ZS_POS`; `lib/doors.js` odpowiada w miejscu `oCNpc::CollectFocusVob`. Oryginał liczy kąt do środka pudełka obiektu, OpenGothic do jego początku (zawias): tego JS nie zmieni | w logu tylko drzwi kaplicy Silbach (`SQ105_DOOR_01`): w celu, odmowa z braku klucza `ITKE_VILLAGE_03` (daje go Lokvar, SQ105), czyli dobrze; o innych drzwiach nic; gdy są inne, linia `[door] ... not in the focus` poda kąt i przeszkodę |
