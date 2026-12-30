@@ -67,7 +67,7 @@ test("music: a zone with files, the next one with the same goes on, one without 
 });
 
 test("music: the file of the main menu plays once after the start, then the theme of the game", () => {
-    const g = make({ files: ["GAMESTART.WAV"], world: "" });
+    const g = make({ set: { menuMusic: 1 }, files: ["GAMESTART.WAV"], world: "" });
     assert.deepEqual(g.played, [[["GAMESTART.WAV"], { volume: 0.85, fadeIn: 0, fadeOut: 3000, loop: false }]]);
     g.state.time = 9000; g.run.tick(250);
     assert.equal(g.stops, 0, "it plays");
@@ -105,17 +105,17 @@ test("music: the log says whether the themes of the game are in its files", () =
 });
 
 test("music: a file of the main menu that cannot be played, and a game that is loaded over it", () => {
-    const g = make({ files: ["GAMESTART.WAV"], world: "" });
+    const g = make({ set: { menuMusic: 1 }, files: ["GAMESTART.WAV"], world: "" });
     g.state = { index: 0, time: 0, over: true }; g.run.tick(250); g.run.tick(250);
     assert.deepEqual([g.stops, g.theme, g.played.length], [1, "MUSIC.DAT", 1]);
     assert.ok(g.log.some(t => /SYS_MENU cannot be played/.test(t)));
-    const h = make({ files: ["GAMESTART.WAV"], world: "" });
+    const h = make({ set: { menuMusic: 1 }, files: ["GAMESTART.WAV"], world: "" });
     h.state = null; h.run.tick(250); h.run.tick(250);
     assert.equal(h.stops, 0, "the loading screen has put its theme over it");
 });
 
 test("music: the menu of the mod can be turned off, and it changes at once", () => {
-    assert.equal(make({ files: ["GAMESTART.WAV"], world: "" }).played.length, 1, "on without a choice of the player");
+    assert.equal(make({ files: ["GAMESTART.WAV"], world: "" }).played.length, 0, "off without a choice of the player");
     const set = { menuMusic: 0 }, g = make({ set, files: ["GAMESTART.WAV"], world: "" });
     g.run.tick(250);
     assert.equal(g.played.length, 0);

@@ -2,7 +2,8 @@
 // the names that the zones ask for: OWD_DAY_STD, OWD_NGT_FGT... The game asks here for each theme (the place zCMusicSystem::PlayThemeByScript), the
 // files are played by it (`music`). A theme without a file, and all of them without this plugin, is the one of Music.dat.
 // The theme of the main menu (SYS_MENU) is not asked for: the plugin plays it one time when the game has started, loud at once, as the game its sound GAMESTART,
-// then comes the theme of Music.dat, or at once when the file cannot be played. The player can turn it off (menuMusic).
+// then comes the theme of Music.dat, or at once when the file cannot be played. It is off until the player turns it on (menuMusic): New Balance
+// of today does not play it, as its player has seen.
 // A file of the player SYS_MENU.MP3 (OGG, WAV) in _work/Data/Music is the music of the main menu in place of both.
 "use strict";
 
@@ -167,7 +168,7 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
 
 module.exports = [{
     file: FILE, needs: "music", translate, table: TABLE,
-    defaults: { [SECTION]: { menuMusic: 1, restoreMusicAfterFight: 0, forbidFightTheme: 0, playVariations: 1, fadeMusicInDialog: 0, fadeOutCurrent: 3000, fadeInFgt: 1000, fadeInThr: 1500, fadeInStd: 4000 } },
+    defaults: { [SECTION]: { menuMusic: 0, restoreMusicAfterFight: 0, forbidFightTheme: 0, playVariations: 1, fadeMusicInDialog: 0, fadeOutCurrent: 3000, fadeInFgt: 1000, fadeInThr: 1500, fadeInStd: 4000 } },
     /// the game does not list a DLL with this beginning of the name (they are libraries): the plugin is known by its scripts
     found: scripts => scripts.find(s => /(^|\/)BASSMUSICCONTROLLER(?!MENU)[^/]*\.D$/i.test(s.name)),
     readThemes, create: createBassMusic

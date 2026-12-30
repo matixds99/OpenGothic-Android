@@ -4,6 +4,11 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.144: menu główne ze zwykłym motywem gry
+**Wystarczy zip.** Sprawdzone testami na komputerze, na telefonie jeszcze nie.
+- Wstęp `GAMESTART.WAV` jest domyślnie wyłączony, bo obecny New Balance go nie gra (sprawdzone w Winlatorze). Kto go chce, włączy „Wstęp w menu głównym” w Ustawienia → Pluginy → BASSMUSICCONTROLLER.
+- Własny plik `SYS_MENU.MP3` w `_work/Data/Music` działa jak wcześniej.
+
 ### 0.9.143: własna muzyka w menu głównym
 **Wystarczy zip** (na APK z 0.9.141). Sprawdzone testami na komputerze, na telefonie jeszcze nie.
 - Plik `SYS_MENU.MP3` w folderze gry `_work/Data/Music` jest muzyką menu głównego: gra w kółko, także po powrocie z gry, zamiast wstępu i motywu Gothica. Bez tego pliku nic się nie zmienia.

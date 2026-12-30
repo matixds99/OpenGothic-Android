@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.143** (30.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.144** (30.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,6 +514,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 30.12.2026 | 0.9.144 (zip) | Sprawdzone przez gracza w Winlatorze: obecny New Balance nie gra tej muzyki w menu. Wstęp `GAMESTART.WAV` jest domyślnie wyłączony, w menu gra motyw gry; przełącznik i własny `SYS_MENU.MP3` zostają | na telefonie: samo menu z motywem gry |
 | 30.12.2026 | 0.9.143 (zip) | Motyw menu Returninga to nie `GAMESTART.WAV` (inne nagranie, gra ponad 30 s). Silnik czyta `.sgt` tylko z kilku folderów `_work/Data/Music`, nie z archiwów, więc gra motyw Gothica. Własny plik `SYS_MENU.MP3` w `_work/Data/Music` jest muzyką menu; log mówi, czy `SYS_MENU.SGT` i `EGE_DAY_STD.SGT` są w plikach gry | na telefonie: własny plik w menu; linia `in the files of the game` z logu |
 | 30.12.2026 | 0.9.142 (zip) | `GAMESTART` to wstęp, nie muzyka menu: `zCMenu::Enter` puszcza go raz po starcie gry. Mod grał go w kółko i wyciszał motyw menu. Teraz gra raz, potem wraca motyw z Music.dat; w logu długość wstępu | na telefonie: wstęp cichnie, potem motyw menu, bez nakładania |
 | 30.12.2026 | 0.9.141 (APK + zip) | Przyczyna szumu z logu: `GAMESTART.WAV` z New Balance to w środku OGG Vorbis (`4f 67 67 53`), a program czytał go jako MP3. Plik jest rozpoznawany po zawartości, OGG czyta minivorbis, który już jest w Tempest (`common/sound/oggfile.h`). `menuMusic` znów domyślnie włączone | na telefonie: muzyka menu New Balance bez szumu |
