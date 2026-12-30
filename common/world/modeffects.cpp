@@ -87,6 +87,17 @@ bool ModEffects::move(const std::string& mod, uint32_t id, const Vec3& pos) {
   return true;
   }
 
+void ModEffects::carry(uint32_t id, const Vec3& pos) {
+  for(auto& i:items)
+    if(i.id==id) {
+      i.pfx.setPosition(pos);
+      i.light.setPosition(pos);
+      i.loop = false;
+      i.left = 300;
+      return;
+      }
+  }
+
 bool ModEffects::remove(const std::string& mod, uint32_t id) {
   auto it = find(mod,id);
   if(it==items.end())

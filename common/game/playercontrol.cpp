@@ -792,7 +792,11 @@ void PlayerControl::implMove(uint64_t dt) {
 
   // The lock holds the hero turned to the target all the time (not only while the action key is held): turning by hand would only
   // fight it, so the turn input of the stick is the step to the side instead and goes around the target.
-  const bool lockFace = lockedNpc!=nullptr && ws!=WeaponState::NoWeapon && pl.isRotationAllowed();
+  // A mod with the partial focus: only while he stands, a step and a turn go where the stick points and the target stays marked.
+  const bool partial   = Scripting::ModHost::inst().gameRules().partialFocus;
+  const bool moveInput = wantsToMoveForward() || wantsToMoveBackward() || wantsToStrafeLeft() || wantsToStrafeRight() ||
+                         wantsToTurnLeft() || wantsToTurnRight() || std::fabs(padSide)>PadStepAt;
+  const bool lockFace  = lockedNpc!=nullptr && ws!=WeaponState::NoWeapon && pl.isRotationAllowed() && !(partial && moveInput);
 
   int rotation = 0;
   if(allowRot) {
@@ -1107,7 +1111,8 @@ void PlayerControl::implMove(uint64_t dt) {
   // a mod: a jump back and side steps go straight, they do not turn the hero to the enemy (zMiscUtils)
   const bool straight = Scripting::ModHost::inst().gameRules().stepsFree && !pl.isFinishingMove() &&
                         (ani==Npc::Anim::MoveL || ani==Npc::Anim::MoveR || ani==Npc::Anim::MoveBack);
-  if(!straight && !freeAim && !(noTurn && !pl.isFinishingMove()) && (actrl[ActGeneric] || ani==Npc::Anim::MoveL || ani==Npc::Anim::MoveR || pl.isFinishingMove())) {
+  const bool sideTurn = (ani==Npc::Anim::MoveL || ani==Npc::Anim::MoveR) && !partial;
+  if(!straight && !freeAim && !(noTurn && !pl.isFinishingMove()) && (actrl[ActGeneric] || sideTurn || pl.isFinishingMove())) {
     processAutoRotate(pl,rot,dt);
     }
 

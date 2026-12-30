@@ -555,6 +555,32 @@ void MdlVisual::emitBlockEffect(Npc& dest, Npc& source) {
   s.play();
   }
 
+bool MdlVisual::weaponLine(Vec3& handle, Vec3& tip) const {
+  const auto* proto = sword.view.protoMesh();
+  if(hidden || proto==nullptr || sword.boneId>=skInst->boneCount())
+    return false;
+  // the longest side of its box, the tip is at the end of it
+  const Vec3 mn  = proto->bbox()[0], mx = proto->bbox()[1], ext = mx-mn;
+  handle = (mn+mx)*0.5f;
+  tip    = handle;
+  if(ext.x>=ext.y && ext.x>=ext.z) {
+    handle.x = mn.x;
+    tip   .x = mx.x;
+    }
+  else if(ext.y>=ext.z) {
+    handle.y = mn.y;
+    tip   .y = mx.y;
+    }
+  else {
+    handle.z = mn.z;
+    tip   .z = mx.z;
+    }
+  const auto& at = skInst->bone(sword.boneId);
+  at.project(handle);
+  at.project(tip);
+  return true;
+  }
+
 bool MdlVisual::setToFightMode(const WeaponState f) {
   if(f==fgtMode)
     return false;

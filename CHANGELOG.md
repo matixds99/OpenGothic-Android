@@ -4,6 +4,13 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.152: smugi za bronią i strzałą, swobodne kroki w bok, jasność obrazu
+**Potrzebny nowy APK i zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Smugi:** ostrze zostawia przy ciosie cienką, bladą smugę przy czubku, a strzała i bełt jasną kreskę, tak jak w oryginale (tam: `zShowWeaponTrails`, domyślnie włączone). Strzały z własnym efektem (ogniste, magiczne) zostają bez zmian. Wygląd jest ten sam, który był dobrany w starym porcie. Wyłącznik „Smugi broni i strzał” jest w zakładce Grafika (`lib/trails.js`).
+- **Swobodne kroki w bok** (domyślnie wyłączone, zakładka Rozgrywka w ustawieniach moda): krok w bok nie okrąża zaznaczonego wroga. Cios i czar nadal obracają do niego. Blokada celu trzyma bohatera przodem tylko, gdy stoi (`lib/partialfocus.js`).
+- **Jasność obrazu:** suwak w zakładce Grafika, od „jak w grze” do x4. Rozjaśnia razem świat i niebo (`lib/picture.js`).
+- Układ i wygląd smug są w JavaScript. W C++ są mostki: `effects.texture`, `world.setBrightness`, reguła `partialFocus` oraz miejsca `oCAniCtrl_Human::ShowWeaponTrail` i `oCAIArrowBase::CreateTrail`. Bez modułu gra wygląda i działa jak wcześniej.
+
 ### 0.9.151: suwaki w zakładce Grafika, przewodnicy, bossowie, kolce, smoki i skrzynie
 **Potrzebny nowy APK i zip.** Sam zip daje przewodników i bossów. Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Suwaki zasięgu rysowania są w zakładce Grafika**, pod ustawieniami gry („Rysowanie świata”, „Rysowanie postaci”). Osobnej strony już nie ma. Na starszym APK zostaje osobna strona.

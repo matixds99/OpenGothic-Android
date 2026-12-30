@@ -112,6 +112,8 @@ static Scripting::Place fightingPlace        ("oCNpc::Fighting",        "npc");
 // an event of an animation that the game does not know (*eventTag with the name of a plugin)
 static Scripting::Place aniEventPlace        ("zCModel::DoAniEvents",   "text");
 // a hit stops what the character does
+// every frame of a blow with a weapon in the hand: the weapon from its handle to its tip
+static Scripting::Place weaponTrailPlace     ("oCAniCtrl_Human::ShowWeaponTrail","float,float,float,float,float,float");
 static Scripting::Place interruptPlace       ("oCNpc::Interrupt",       "int,int");
 // a dead body when the world is set up again: 0 = it stays (the first place), 0 = it stays where it lies (the second one)
 static Scripting::Place checkInsertNpcPlace  ("oCSpawnManager::CheckInsertNpc","");
@@ -3669,6 +3671,13 @@ void Npc::tick(uint64_t dt) {
     return;
 
   assert(go2.flag!=GoToHint::GT_Enemy && go2.flag!=GoToHint::GT_EnemyG);
+
+  if(weaponTrailPlace.isWrapped() && isAttackAnim()) {
+    const auto    ws = weaponState();
+    Tempest::Vec3 a, b;
+    if((ws==WeaponState::W1H || ws==WeaponState::W2H) && visual.weaponLine(a,b))
+      weaponTrailPlace(*this,{a.x,a.y,a.z,b.x,b.y,b.z},[] { return 0; });
+    }
 
   tickAnimationTags();
 

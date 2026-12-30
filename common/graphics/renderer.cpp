@@ -7,6 +7,7 @@
 #include <cassert>
 
 #include "ui/inventorymenu.h"
+#include "graphics/exposure.h"
 #include "graphics/inventoryrenderer.h"
 #include "ui/videowidget.h"
 #include "camera.h"
@@ -911,6 +912,7 @@ void Renderer::drawTonemapping(Attachment& result, Encoder<CommandBuffer>& cmd, 
   p.contrast   = std::max(1.5f - settings.zVidContrast, 0.01f);
   p.gamma      = p.gamma/std::max(2.0f*settings.zVidGamma,  0.01f);
 
+  p.mul = Exposure::scale;
   static float mul = 0.f;
   if(mul>0)
     p.mul = mul;
@@ -966,6 +968,7 @@ void Renderer::drawCMAA2(Tempest::Attachment& result, Tempest::Encoder<Tempest::
   p.contrast   = std::max(1.5f - settings.zVidContrast, 0.01f);
   p.gamma      = p.gamma/std::max(2.0f*settings.zVidGamma,  0.01f);
 
+  p.mul = Exposure::scale;
   static float mul = 0.f;
   if(mul>0)
     p.mul = mul;

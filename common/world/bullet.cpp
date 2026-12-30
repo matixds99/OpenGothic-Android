@@ -128,6 +128,11 @@ ItemMaterial Bullet::itemMaterial() const {
   return ItemMaterial(material);
   }
 
+void Bullet::setTrail(uint32_t id) {
+  trail = id;
+  updateMatrix();
+  }
+
 bool Bullet::isFinished() const {
   if((flags()&Bullet::Stopped)!=Bullet::Stopped)
     return false;
@@ -222,6 +227,8 @@ void Bullet::updateMatrix() {
     return;
   auto mat = obj->matrix();
   view.setObjMatrix(mat);
+  if(trail!=0 && !isFinished())
+    wrld->modEffects().carry(trail,obj->position());
   if(!isSpell()) {
     // the effect of the ammunition sits on its mesh: the same matrix
     vfx.setObjMatrix(mat);

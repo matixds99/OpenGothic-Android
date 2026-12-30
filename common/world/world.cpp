@@ -1,6 +1,7 @@
 #include "world.h"
 
 #include "scripting/engineplace.h"
+#include "scripting/gameapi.h"
 #include "scripting/modhost.h"
 #include "world/objects/vob.h"
 
@@ -893,6 +894,9 @@ Bullet& World::shootSpell(const Item &itm, const Npc &npc, const Npc *target, co
 // whether it falls: a mod gives other numbers to `original([...])`
 static Scripting::Place setupArrowPlace("oCAIArrow::SetupAIVob","item,npc,float,float,float,int");
 
+// An arrow leaves the bow: its name, whether it has an effect of its own, its place. The number of an effect of a mod that flies with it, or 0
+static Scripting::Place createTrailPlace("oCAIArrowBase::CreateTrail","text,int,float,float,float");
+
 Bullet& World::shootBullet(const Item &itm, const Npc &npc, const Npc *target, const Interactive* inter, const Tempest::Vec3* aim) {
   Tempest::Vec3 dir = {1.f,0.f,0.f};
   auto          pos = npc.mapWeaponBone();
@@ -938,6 +942,10 @@ Bullet& World::shootBullet(const Item &itm, const Npc &npc, const Npc *target, c
       b.setWeightless(P::intOf(a,5,1)==0);
       return 1;
       });
+    }
+  if(createTrailPlace.isWrapped()) {
+    const auto name = Scripting::game::instanceName(*this,itm.clsId());
+    b.setTrail(uint32_t(createTrailPlace(const_cast<Npc&>(npc),{name,int32_t(itm.handle().effect.empty() ? 0 : 1),pos.x,pos.y,pos.z},[] { return 0; })));
     }
   return b;
   }

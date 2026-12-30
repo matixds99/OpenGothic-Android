@@ -58,6 +58,9 @@ const { createCamera } = require("./lib/camera.js");
 const { quickLoops } = require("./lib/looptime.js");
 const { createFarNpcs } = require("./lib/farnpcs.js");
 const { createDrawDistance } = require("./lib/drawdistance.js");
+const { createPicture } = require("./lib/picture.js");
+const { createTrails } = require("./lib/trails.js");
+const { createPartialFocus } = require("./lib/partialfocus.js");
 const { giveKeys } = require("./lib/keysfile.js");
 const { createScriptHooks } = require("./lib/scripthooks.js");
 const { createSureHits } = require("./lib/surehits.js");
@@ -625,6 +628,16 @@ if (typeof hud !== "undefined" && typeof world !== "undefined") {
 /// how far the world and the characters are drawn (lib/drawdistance.js), in every game
 const drawDistance = createDrawDistance({ world: typeof world === "undefined" ? null : world, value: settingOf, set: (id, v) => setSetting(id, v), log: t => console.log(t) });
 drawDistance.apply();
+/// the brightness of the picture (lib/picture.js), the trails of the weapons (lib/trails.js) and the steps in a fight (lib/partialfocus.js)
+const look = createPicture({ world: typeof world === "undefined" ? null : world, value: settingOf, set: (id, v) => setSetting(id, v), trails: () => trails.able });
+look.apply();
+const trails = createTrails({
+    effects: typeof effects === "undefined" ? null : effects, own: atPlace.own, hero, wanted: look.hasTrails, ready: () => inWorld !== "" && (runtime !== null || lego.has()), log: t => console.log(t)
+});
+const partialFocus = createPartialFocus({
+    rules: typeof rules === "undefined" ? null : rules, value: settingOf, set: (id, v) => setSetting(id, v), able: typeof world !== "undefined" && typeof world.setBrightness === "function"
+});
+partialFocus.apply();
 events.on("net:connect", () => farNpcs.player(1));
 events.on("net:disconnect", () => farNpcs.player(-1));
 
@@ -1183,6 +1196,7 @@ events.on("tick", e => {
     scriptHooks.tick();
     movers.tick();
     guides.tick();
+    trails.tick();
     scriptWorld.tick();
     companions.tick();
     farNpcs.want(runtime !== null || lego.has());
@@ -1282,6 +1296,7 @@ events.on("game:loading", e => {
     // the other world has its own movers, and its materials are as in the data
     movers.leave();
     guides.newGame();
+    trails.enter();
     worldVobs.reset();
 });
 
@@ -1342,7 +1357,10 @@ if (typeof menu !== "undefined") {
         restart: () => GothicJS.restart(),
         log: t => console.warn(t)
     });
-    if (drawDistance.able) menu.page("drawing", drawDistance.title(language), { view: drawDistance.view, change: drawDistance.change, in: ["MENU_OPT_GRAPHICS", "MENU_OPT_VIDEO"] });
+    if (drawDistance.able) menu.page("drawing", drawDistance.title(language), {
+        view: l => { const v = drawDistance.view(l); return { ...v, rows: [...v.rows, ...look.rows(l)] }; }, change: (id, now) => { drawDistance.change(id, now); look.change(id, now); },
+        in: ["MENU_OPT_GRAPHICS", "MENU_OPT_VIDEO"]
+    });
     menu.page("plugins", "Pluginy", { view: l => { if (l !== language) { language = l; if (bags !== null) bags.apply(); } return pages.view(l); }, change: pages.change });
 
     // the size of the inventory on a touch screen (lib/inventorysize.js), a game without inventory.layout has no such page. It is one of the
@@ -1368,6 +1386,7 @@ if (typeof menu !== "undefined") {
         set: (section, key, value) => setSetting(`${section}.${key}`, value),
         restart: () => GothicJS.restart(), own: ownPages,
         switches: [...(hasCombo ? [{ in: "2", id: "combo button", label: l => (HOTKEY_LABELS[l] || HOTKEY_LABELS.en).combo, value: () => hotkeyWanted("combo"), set: on => setSetting(`UNION.${HOTKEY_SETTINGS.combo}`, on ? 1 : 0) }] : []),
+            ...(partialFocus.able ? [{ in: "2", id: "partial focus", label: partialFocus.label, value: partialFocus.isOn, set: partialFocus.turn }] : []),
             ...(wheel !== null ? [{ in: "2", id: "wheel button", label: l => WHEEL_TITLE[l] || WHEEL_TITLE.en, value: wheelWanted, set: turnWheel }] : [])],
         buttons: typeof touch !== "undefined" && typeof touch.pointer === "function" ? [{ in: "0", id: "bars", label: barPlaces.row, press: barPlaces.ask }, { in: "0", id: "help", label: helpWindow.row, press: helpWindow.ask, when: helpWindow.exists }] : [],
         keep: { get: () => storage.get("game settings texts", {}), set: texts => { storage.set("game settings texts", texts); storage.save(); } }
@@ -1376,7 +1395,14 @@ if (typeof menu !== "undefined") {
         gameSettings = drawer;
         menu.page("game settings", "Ustawienia moda", { view: drawer.view, change: drawer.change, replaces: drawer.page });
         events.on("world:change", drawer.learn);
-    } else if (sized) menu.page("inventory", "Ekwipunek", { view: bagSize.view, change: bagSize.change });
+    } else {
+        if (sized) menu.page("inventory", "Ekwipunek", { view: bagSize.view, change: bagSize.change });
+        // no such plugin (another modification, the game itself): among the settings of the game
+        if (partialFocus.able) menu.page("fight", partialFocus.label(language)[0], {
+            view: l => ({ title: partialFocus.label(l)[0], rows: [{ id: "steps", type: "switch", label: partialFocus.label(l)[0], hint: partialFocus.label(l)[1], value: partialFocus.isOn() }] }),
+            change: (id, now) => { if (id === "steps") partialFocus.turn(!!now); }, in: ["MENU_OPT_GAME"]
+        });
+    }
 }
 
 if (typeof ui !== "undefined") {

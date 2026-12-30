@@ -1423,6 +1423,16 @@ std::vector<const Texture2d*> Resources::loadTextureAnim(std::string_view name) 
     }
   }
 
+bool Resources::defineTexture(std::string_view name, const Pixmap& pm) {
+  if(name.empty() || pm.isEmpty() || hasTexture(name))
+    return false;
+  std::lock_guard<std::recursive_mutex> g(inst->sync);
+  auto& at = inst->worldTexCache[std::string(name)];
+  if(at==nullptr)
+    at = std::make_unique<Texture2d>(inst->dev.texture(pm));   // the materials keep its address: the first one stays
+  return true;
+  }
+
 Texture2d Resources::loadTexturePm(const Pixmap &pm) {
   if(pm.isEmpty()) {
     Pixmap p2(1,1,TextureFormat::R8);

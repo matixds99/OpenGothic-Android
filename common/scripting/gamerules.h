@@ -31,6 +31,8 @@ struct GameRules {
   bool        sureShots      = false;   // an arrow that has met a character hurts it, the skill and the way do not decide
   // the walk
   bool        stepsFree      = false;   // a jump back and the steps to the side do not turn the hero to the enemy
+  // the side steps do not turn the hero to the enemy, only the action key does. The lock of a target turns him to it only while he stands
+  bool        partialFocus   = false;
   // the rest
   float       talkVolume     = 1.f;     // the sounds around while the hero talks
   bool        skipTalk       = false;   // Shift, or a finger held on the screen, skips the whole talk up to the next choice

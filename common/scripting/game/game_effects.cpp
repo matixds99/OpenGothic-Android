@@ -1,7 +1,10 @@
 #include "scripting/gameapi.h"
 
+#include <algorithm>
 #include <cmath>
 #include <variant>
+
+#include <Tempest/Pixmap>
 
 #include "game/constants.h"
 #include "game/gamesession.h"
@@ -10,6 +13,7 @@
 #include "graphics/effect.h"
 #include "graphics/pfx/particlefx.h"
 #include "graphics/visualfx.h"
+#include "resources.h"
 #include "scripting/modjs.h"
 #include "scripting/modutil.h"
 #include "sound/soundfx.h"
@@ -129,6 +133,26 @@ JSValue particles(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   decl.lsp_part_avg = std::min(decl.lsp_part_avg,10000.f);
   Gothic::inst().defineParticleFx(name,decl);
   return JS_TRUE;
+  }
+
+/// effects.texture(name, width, height, pixels): a texture for the particles of a mod, 4 numbers of 0 to 255 for a pixel (red, green, blue,
+/// alpha). false: it is not a picture, or the game has a texture of this name. The name keeps the first picture that it got
+JSValue texture(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  int32_t w = 0, h = 0;
+  if(argc<4 || JS_ToInt32(ctx,&w,argv[1])<0 || JS_ToInt32(ctx,&h,argv[2])<0 || w<1 || h<1 || w>256 || h>256 || !JS_IsObject(argv[3]))
+    return JS_FALSE;
+  Tempest::Pixmap pm(uint32_t(w),uint32_t(h),Tempest::TextureFormat::RGBA8);
+  auto*           px = reinterpret_cast<uint8_t*>(pm.data());
+  for(int i=0; i<w*h*4; ++i) {
+    JSValue v  = JS_GetPropertyUint32(ctx,argv[3],uint32_t(i));
+    double  d  = 0;
+    bool    ok = JS_ToFloat64(ctx,&d,v)==0 && std::isfinite(d);
+    JS_FreeValue(ctx,v);
+    if(!ok)
+      return JS_FALSE;
+    px[i] = uint8_t(std::clamp(d,0.0,255.0));
+    }
+  return JS_NewBool(ctx,Resources::defineTexture(js::str(ctx,argv[0]),pm));
   }
 
 /// effects.add(particles, x, y, z, {loop: true, light: 0, color: "#ffffff"}): particles in the world, with a light of a radius
@@ -295,6 +319,7 @@ void game::installEffects(JSContext* ctx) {
   JSValue global  = JS_GetGlobalObject(ctx);
   JSValue effects = JS_NewObject(ctx);
   js::fn(ctx,effects,"particles",particles,2);
+  js::fn(ctx,effects,"texture",  texture,  4);
   js::fn(ctx,effects,"add",      add,      5);
   js::fn(ctx,effects,"move",     move,     4);
   js::fn(ctx,effects,"mesh",     mesh,     2);

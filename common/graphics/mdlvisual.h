@@ -76,6 +76,8 @@ class MdlVisual final {
     /// a character farther than world.setDrawDistance: its meshes are not drawn, everything else goes on
     void                           setVisible  (bool v);
     void                           emitBlockEffect(Npc& dst, Npc& src);
+    /// the weapon in the hand from its handle to its tip, in the world. false: there is none to see
+    bool                           weaponLine  (Tempest::Vec3& handle, Tempest::Vec3& tip) const;
 
     bool                           setToFightMode(const WeaponState ws);
     void                           updateWeaponSkeleton(const Item *sword, const Item *bow);

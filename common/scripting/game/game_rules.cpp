@@ -97,7 +97,7 @@ void topics(JSContext* ctx, JSValueConst o, std::vector<JournalList>& out) {
     out = std::move(lists);
   }
 
-/// rules.configure({freeAim, turnFree, stepsFree, sureShots, talkVolume, hourSeconds, newTopicFirst, skipTalk, lastOverlays,
+/// rules.configure({freeAim, turnFree, stepsFree, partialFocus, sureShots, talkVolume, hourSeconds, newTopicFirst, skipTalk, lastOverlays,
 /// journalLists, journalTopics, active}): what is given is changed, the rest stays. The first mod counts, see GameRules
 JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto& r = js::mod(ctx).rules;
@@ -108,6 +108,7 @@ JSValue configure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   js::getBool(ctx,o,"active",       r.active);
   js::getBool(ctx,o,"freeAim",      r.freeAim);
   js::getBool(ctx,o,"stepsFree",    r.stepsFree);
+  js::getBool(ctx,o,"partialFocus", r.partialFocus);
   js::getBool(ctx,o,"sureShots",    r.sureShots);
   js::getInt (ctx,o,"turnFree",     r.turnFree);
   js::getBool(ctx,o,"newTopicFirst",r.newTopicFirst);

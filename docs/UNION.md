@@ -55,6 +55,9 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/hitrules.js` | rules of the hits: the bosses are not thrown, the traps and the zones that hurt, the focus of a fight |
 | `mods/union/lib/keysfile.js` | `System/Gothic_Keys.ini`, the keys that New Balance reads itself: on a phone the plugin gets it with the keys of the buttons (`union.file`), other work on the same keys is `DISABLED` |
 | `mods/union/lib/drawdistance.js` | two sliders among the graphics of the game, the world and the characters (`world.setDrawDistance`) |
+| `mods/union/lib/picture.js` | the brightness of the picture (`world.setBrightness`) and the switch of the trails, under these sliders |
+| `mods/union/lib/trails.js` | the trail of a weapon in a blow and the streak behind an arrow, ribbons of the particles of the game |
+| `mods/union/lib/partialfocus.js` | the free side steps in a fight, off until the player wants them (`rules.configure`, `partialFocus`) |
 | `mods/union/lib/helpwindow.js` | the help of New Balance (`KEY_SHOW_HELP`) with a finger |
 | `mods/union/lib/gamesettings.js` | the settings that a plugin draws itself over an empty page of the options (New Balance: *Ustawienia gry*), as a page of the mod |
 | `mods/union/lib/itemdata.js` | the fields of an item from the scripts, for the items that a plugin makes from the number of an instance |
@@ -135,6 +138,8 @@ in the program and leave the function as it is, `Hook_CallPatch`, see `lib/calls
 | `oCMobInter::InterruptInteraction` | a character is taken off a mob at once (a hit, a teleport, a cutscene); the mob is `this` as for the other hooks of the mobs, the game does it after the hooks (`must`) |
 | `oCMobInter::AI_UseMobToState` | not a hook of a plugin, a rule of the original (`lib/mobstates.js`): `AI_UseMob` with a state that the mob does not have ends at its last state. OpenGothic waits for that state for ever |
 | `zCMover::StartMovingToKey` | a rule of the original (`lib/movers.js`): who stands on a boat or a lift goes with it. When it starts with the hero, his companions go on board too |
+| `oCAniCtrl_Human::ShowWeaponTrail` | every frame of a blow with a weapon in the hand (`lib/trails.js`): where its handle and its tip are |
+| `oCAIArrowBase::CreateTrail` | an arrow or a bolt leaves the bow (`lib/trails.js`): the number of an effect that flies with it |
 | `zCTouchDamage::FireDamageMessage` | a zone hurts a character (`lib/hitrules.js`): the hero loses at least `NPC_MINIMAL_DAMAGE` of the scripts, as in the original; the ones that hit in every frame with an edge or a weight (spikes, falling ceilings) kill everyone who is not immune |
 | `oCNpc::IsInFightRange` | a character is farther away than the focus of a fight goes (`lib/hitrules.js`): the hero has it in the focus all the same when his blow reaches it (a dragon) |
 | `zCTrigger::OnTouch`, `oCNpc::GetDistToWP`, `oCNpc::CollectFocusVob`, `oCGame::EnterWorld` | rules of the original (`lib/engineways.js`): the pedestals of the crystals, a point outside the net of the ways, the dig places in the ground, the point of the arrival that the scripts of the enter make |

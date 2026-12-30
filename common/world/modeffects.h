@@ -33,6 +33,8 @@ class ModEffects final {
     bool     place (const std::string& mod, uint32_t id, const Tempest::Matrix4x4& at);
     bool     move  (const std::string& mod, uint32_t id, const Tempest::Vec3& pos);
     bool     remove(const std::string& mod, uint32_t id);
+    /// a thing of the game takes an effect with it (the trail of an arrow). Nobody has carried it for a moment: it is over
+    void     carry (uint32_t id, const Tempest::Vec3& pos);
     /// a thing on a bone of the model of a character (Npc::setDecor), an empty mesh takes it away. false: there is none to take away
     bool     decor (const std::string& mod, Npc& npc, std::string_view bone, MeshObjects::Mesh&& view);
     /// the mod has stopped: its effects are gone, and what it has put on the characters

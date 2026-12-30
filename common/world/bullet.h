@@ -65,6 +65,9 @@ class Bullet final : public DynamicWorld::BulletCallback {
     int32_t  hitRoll() const { return roll; }
     void     setHitRoll(int32_t v) const { roll=v; }
 
+    /// an effect of a mod that flies with it (ModEffects), 0: none
+    void     setTrail(uint32_t id);
+
     bool     isFinished() const;
     float    pathLength() const;
     size_t   itemClass() const { return itmCls; }         // what flies: the instance of the arrow
@@ -91,6 +94,7 @@ class Bullet final : public DynamicWorld::BulletCallback {
     int32_t                   level      = 1;
     mutable int32_t           roll       = -1;
 
+    uint32_t                  trail      = 0;
     MeshObjects::Mesh         view;
     Effect                    vfx;
 

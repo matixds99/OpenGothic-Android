@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "game/gametime.h"
+#include "graphics/exposure.h"
 #include "graphics/renderdistance.h"
 #include "gothic.h"
 #include "scripting/modjs.h"
@@ -451,6 +452,15 @@ JSValue setDrawDistance(JSContext* ctx, JSValueConst, int argc, JSValueConst* ar
   return JS_UNDEFINED;
   }
 
+/// world.setBrightness(scale): the light of the whole picture of the world is multiplied by it (0.25 to 8), 1: as without mods
+JSValue setBrightness(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  double scale = 1;
+  if(argc>=1)
+    JS_ToFloat64(ctx,&scale,argv[0]);
+  Exposure::scale = std::isfinite(scale) ? float(std::clamp(scale,0.25,8.0)) : 1.f;
+  return JS_UNDEFINED;
+  }
+
 /// world.setLoopTime(ms): the loop of the state (ZS_..._Loop) of a character near the player runs so often while the character has nothing
 /// else to do, the original engine runs it in every frame. 0: as without mods (at the time of its perceptions, a second and more).
 /// Returns the time that is used now; an APK that returns nothing keeps a new state (a talk) waiting behind the quick loops
@@ -555,6 +565,7 @@ void game::installWorld(JSContext* ctx) {
   js::fn(ctx,world,"rain",    rain,1);
   js::fn(ctx,world,"setFarTicks",setFarTicks,2);
   js::fn(ctx,world,"setDrawDistance",setDrawDistance,2);
+  js::fn(ctx,world,"setBrightness",setBrightness,1);
   js::fn(ctx,world,"setLoopTime",setLoopTime,1);
   JS_SetPropertyStr(ctx,global,"world",world);
   JS_FreeValue(ctx,global);
