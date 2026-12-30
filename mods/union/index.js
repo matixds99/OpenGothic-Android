@@ -17,6 +17,7 @@ const { createStatusBars } = require("./lib/statusbars.js");
 const { createGameSettings } = require("./lib/gamesettings.js");
 const { createGains } = require("./lib/gains.js");
 const { createDeathTalk } = require("./lib/deathtalk.js");
+const { createInstanceVars } = require("./lib/instancevars.js");
 const { createNewTarget } = require("./lib/newtarget.js");
 const { createInventory, translate: translateInventory, FILE: INVENTORY } = require("./lib/inventory.js");
 const { createTools, translate, FILE: TOOLS, SECTION: TOOLS_SECTION } = require("./lib/tools.js");
@@ -327,7 +328,7 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => patchRules.scan(e, sc), own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return [...archolosScripts(sc), ...attackScripts(sc), ...weaponScripts(sc), ...journalScripts(sc), ...scriptWorld.scripts(sc), wheelScript(sc)]; watchAttitudes(); return [wheelScript(sc), ...attackScripts(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), falls === null ? "" : falls.script(sc)]; } });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return [...archolosScripts(sc), ...attackScripts(sc), ...weaponScripts(sc), ...journalScripts(sc), ...scriptWorld.scripts(sc), wheelScript(sc)]; watchAttitudes(); return [wheelScript(sc), ...attackScripts(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), falls === null ? "" : falls.script(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) autorun = null;
     if (autorun !== null) plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
@@ -591,6 +592,11 @@ createHitRules({ around: atPlace.around, own: atPlace.own, number: name => numbe
 /// a character in a fight that gets another enemy begins its state again (lib/newtarget.js); not where the scripts have hooks of their own (LeGo)
 const newTarget = createNewTarget({ watch: watchScripts, symbol: i => scripts.symbol(i), call: ruleCall, on: () => pluginsRun() && !lego.has(), log: t => console.log(t) });
 events.on("world:change", newTarget.newGame);
+/// what the instance functions tell the plugins, for the characters of a savegame that does not have it (lib/instancevars.js)
+const instanceVars = createInstanceVars({
+    symbol: i => scripts.symbol(i), value: (s, at) => { if (s.type === 3) return scripts.text(s.index, at); const v = world.symbol(s.name, at); return v === null ? 0 : v.value; },
+    run: (name, args) => runtime.externals.run(name, args), savegame: typeof savegame === "undefined" ? { get: (k, normal) => normal, set() { } } : savegame, everyone: () => npcs.nearby(1e9), worldName: () => world.name(), log: t => console.log(t)
+});
 /// The hero goes to another world, the old one is there for the last time: the plugins tell their scripts so (RX_OnChangeLevel_Begin of New Balance
 /// takes the pirates out of the West Coast here). An older program does not say it, then they get it when the new world is there
 let toldLeave = false;
@@ -748,7 +754,12 @@ const gains = typeof screen === "undefined" ? null : createGains({
     more: () => { const bar = runtime === null ? null : statusBars.first(); return { stamina: bar === null ? null : bar.max, intellect: number("ATR_INTELLECT") }; }
 });
 /// what the scripts ask about one that the hero has killed (lib/deathtalk.js)
-const deathTalk = createDeathTalk({ kept: c => runtime === null ? null : runtime.remembered.about(c), log: t => console.log(t) });
+const LEARNING_POINTS = 53;                                  // the number of the value of New Balance (AIVRX_NPC_LP)
+const deathTalk = createDeathTalk({ kept: c => runtime === null ? null : runtime.remembered.about(c), born: c => instanceVars.about(c), log: t => console.log(t), reward: c => {
+    const t = instanceVars.told(c.instance);
+    if (t === null || t.values.get(LEARNING_POINTS) > 0 || !(ruleCall("RX_ISBOSS", c) > 0)) return "";
+    return `the scripts give the learning points in ${instanceVars.places(LEARNING_POINTS) || "no function"}`;
+} });
 events.on("combat:damage", deathTalk.hit);
 events.on("world:change", deathTalk.newGame);
 if (gains !== null) {
@@ -1158,6 +1169,7 @@ function frame(dt) {
             if (!refresh(0)) return [];
             begin();
             runtime.remembered.enter();
+            instanceVars.enter();
             // the first one is for what the plugins remember of the game before
             const [before, after] = !another ? [LEVEL_BEGIN, LEVEL_END] : session.loaded ? [LOAD_GAME_BEGIN, LOAD_GAME_END] : [NEW_GAME_BEGIN, NEW_GAME_END];
             if (!first && !(toldLeave && !another)) send(before);
@@ -1168,6 +1180,7 @@ function frame(dt) {
         }
     }
     if (name === "") { lastPicture = []; return []; }
+    instanceVars.tick();
     { const still = !!(world.isPaused && world.isPaused()); if (worn !== null && !still) worn.tick(dt); if (summons !== null) summons.tick(dt, !still); if (summonedWisp !== null) summonedWisp.tick(dt, !still); if (locks !== null) locks.tick(dt, !still); }
     // The plugins are made for about 60 frames in a second. A phone with 90 or 120 would run them twice as often for nothing: the frames between
     // show the same picture again. A big plugin on a slow phone gets a third of the time and not all of it

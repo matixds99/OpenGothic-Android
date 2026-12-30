@@ -5,7 +5,9 @@
 const WAIT = 3000, KILLS = 25, ASKED = 60, LINE = 2000;       // ms after the first question; characters, questions of one, letters of a line
 
 /// `kept(c)` what the plugins keep with a character (lib/remembered.js) or null
-function createDeathTalk({ kept, log }) {
+/// `born(c)`: what its instance function tells the plugins, `reward(c)` more for the log about one that should have given learning points (once)
+function createDeathTalk({ kept, log, born = () => "", reward = () => "" }) {
+    let rewards = 0;
     const mine = new Set(), dead = new Map(), done = new Set();   // numbers: whom the hero has hit; number -> {c, left, asked}; told already
     const key = c => c.serial === undefined ? c.id : c.serial;
     const short = v => typeof v === "string" ? JSON.stringify(v) : v !== null && typeof v === "object" ? (v.isPlayer === true ? "hero" : v.instance || "?") : String(v);
@@ -34,6 +36,11 @@ function createDeathTalk({ kept, log }) {
                 try { own = d.c.valid === false ? null : kept(d.c); } catch (e) { }
                 log(`[death] ${d.c.name || d.c.instance}: the scripts have asked ${[...d.asked].join(" ")}`.slice(0, LINE));
                 log(`[death] ${d.c.name || d.c.instance}: the plugins keep ${own === null ? "nothing" : JSON.stringify(own)}`.slice(0, LINE));
+                try {
+                    const first = born(d.c), more = rewards > 0 ? "" : reward(d.c);
+                    if (first !== "") log(`[death] ${d.c.name || d.c.instance}: its instance ${d.c.instance} gives ${first}`.slice(0, LINE));
+                    if (more !== "") { ++rewards; log(`[death] ${more}`); }
+                } catch (e) { log(`[death] ${e.message}`); }
             }
         },
         newGame() { mine.clear(); dead.clear(); done.clear(); }

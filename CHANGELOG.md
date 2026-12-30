@@ -4,6 +4,12 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.155: punkty nauki za bossów w starych zapisach
+**Wystarczy zip.** Sprawdzone testami i częściowo na prawdziwej bibliotece w emulatorze, w grze jeszcze nie.
+- **Punkty nauki za bossa:** skrypty podają je wtyczce tylko raz, gdy tworzą postać. Zapisy sprzed 0.9.153 tych liczb nie mają, więc boss był wart 0 punktów. Teraz funkcja tworząca postać jest przeliczana bez ruszania gry (`lib/dryrun.js`), a żywe postacie dostają to, czego im brakuje, raz dla każdego świata (`lib/instancevars.js`). Tak samo wracają inne wartości, które skrypty podają tylko wtedy.
+- Boss zabity przed tą wersją punktów już nie odda: trzeba wczytać zapis sprzed jego śmierci.
+- Log pokazuje, kto co odzyskał, a po śmierci bossa także, ile punktów podają skrypty.
+
 ### 0.9.154: przeciwnik zmienia cel, zapis nagrody za bossa w logu
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Agro:** gdy skrypty dawały walczącemu nowego wroga, wyłączały mu „zmysły” i zaczynały stan walki od nowa. OpenGothic zostawał w starym stanie, więc zmysły były wyłączone do końca walki i postać nie czuła kolejnych ciosów (Ognisty golem trafiony przez Im'Arah nie reagował potem na bohatera). Teraz stan zaczyna się od początku, tak jak w oryginale (`lib/newtarget.js`). O tym, po ilu ciosach cel się zmienia, decydują skrypty gry.

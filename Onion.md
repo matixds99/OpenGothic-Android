@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.154** (30.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.155** (30.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,7 +514,8 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
-| 30.12.2026 | 0.9.154 (zip) | agro: `AI_StartState(postać, ZS_Attack albo ZS_MM_Attack, 0, "")` w tym samym stanie zaczyna go od nowa, bo skrypty wyłączyły percepcje (`lib/newtarget.js`; w starym porcie poprawka 252); `oCNpc::SetEnemy` wtyczki zmienia cel w grze (`UNION_SET_TARGET`); linie `[death]` w logu (`lib/deathtalk.js`): PN bossa to zmienna 53 postaci, ustawiają ją i czytają tylko skrypty NB | testy, w grze jeszcze nie; PN za Im'Arah wciąż do wyjaśnienia z logu |
+| 30.12.2026 | 0.9.155 (zip) | PN bossów w starych zapisach: funkcja instancji postaci liczona na sucho z bajtkodu (`lib/dryrun.js`), brakujące `RX_SetNpcVar` / `RX_SetNpcVarMaskTrue` / `RX_IncNpcVar` oddawane żywym postaciom raz na świat (`lib/instancevars.js`, klucz zapisu `people born`); w logu `[death] … its instance … gives`, a gdy boss dalej ma 0 PN, lista funkcji skryptów, które je ustawiają | testy i emulator (zapis i odczyt zmiennych), w grze jeszcze nie |
+| 30.12.2026 | 0.9.154 (zip) | agro: `AI_StartState(postać, ZS_Attack albo ZS_MM_Attack, 0, "")` w tym samym stanie zaczyna go od nowa, bo skrypty wyłączyły percepcje (`lib/newtarget.js`; w starym porcie poprawka 252); `oCNpc::SetEnemy` wtyczki zmienia cel w grze (`UNION_SET_TARGET`); linie `[death]` w logu (`lib/deathtalk.js`): PN bossa to zmienna 53 postaci, ustawiają ją i czytają tylko skrypty NB | log z telefonu: Karthus i Onyks mają zmienną 53 = 0, a zapis jest sprzed 0.9.153 (brak danych wtyczki przy wczytaniu); agro jeszcze niepotwierdzone |
 | 30.12.2026 | 0.9.153 (zip) | Im'Arah: stopery Uniona (`Timer::ClearUnused` w Shw32.dll) kasowały odliczanie między turami postaci (`lib/stopwatches.js`), walczący co 50 ms i w każdej klatce; `OnLevelFullLoaded` przerywane przez `GetInstanceName` stworzenia z poprzedniego świata; własne pola postaci wtyczki (`Archive`/`Unarchive` jej klasy, np. `m_pVARS`) w zapisie gry (`lib/remembered.js`); w logu doświadczenie i PN | w grze: czary Im'Arah lepsze, doświadczenie jest (5000), punktów nauki brak |
 | 30.12.2026 | 0.9.152 (APK + zip) | Braki 10–12 ze starego portu: smugi broni i strzał z wstęg cząsteczek gry (`lib/trails.js`, tekstura z JS przez `effects.texture`), swobodne kroki w bok (`lib/partialfocus.js`, reguła `partialFocus`, domyślnie wyłączone), jasność obrazu do x4 (`lib/picture.js`, `world.setBrightness`) | jasność działa na telefonie, smugi i kroki w bok czekają |
 | 30.12.2026 | 0.9.151 (APK + zip) | Suwaki zasięgu w kategorii Grafika (`menu.page` z `in`); braki 5–9 ze starego portu: przewodnik czeka (`lib/guides.js`), bossowie nieodrzucani, pułapki i strefy obrażeń, celownik na smoku w zasięgu ciosu (`lib/hitrules.js`), `Mob_RemoveAllItems`, `Mob_ScrambleContainers`. Zasięg samego ciosu w smoka jest już liczony jak w oryginale, więc +4 m ze starego portu nie przeniesiono | suwaki świata i postaci działają na telefonie, reszta czeka |
@@ -764,6 +765,7 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/stopwatches.js` | stopery Uniona (`Common::Timer`) postaci, których tura nie wypada w każdej klatce |
 | `mods/union/lib/remembered.js` | własne wartości wtyczek przy postaciach w zapisie gry |
 | `mods/union/lib/newtarget.js` | postać w walce dostaje innego wroga: jej stan zaczyna się od nowa |
+| `mods/union/lib/instancevars.js`, `dryrun.js` | co funkcja instancji mówi wtyczkom o postaci; brakujące wartości dla postaci ze starych zapisów |
 | `mods/union/lib/deathtalk.js` | w logu: o co skrypty pytały wtyczkę po śmierci zabitego przez bohatera |
 | `mods/union/lib/picture.js` | jasność obrazu i wyłącznik smug w zakładce Grafika |
 | `mods/union/lib/partialfocus.js` | swobodne kroki w bok w walce |
