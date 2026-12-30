@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.152** (30.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.153** (30.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -514,9 +514,10 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
-| 30.12.2026 | 0.9.152 (APK + zip) | Braki 10–12 ze starego portu: smugi broni i strzał z wstęg cząsteczek gry (`lib/trails.js`, tekstura z JS przez `effects.texture`), swobodne kroki w bok (`lib/partialfocus.js`, reguła `partialFocus`, domyślnie wyłączone), jasność obrazu do x4 (`lib/picture.js`, `world.setBrightness`) | testy, w grze jeszcze nie |
-| 30.12.2026 | 0.9.151 (APK + zip) | Suwaki zasięgu w kategorii Grafika (`menu.page` z `in`); braki 5–9 ze starego portu: przewodnik czeka (`lib/guides.js`), bossowie nieodrzucani, pułapki i strefy obrażeń, celownik na smoku w zasięgu ciosu (`lib/hitrules.js`), `Mob_RemoveAllItems`, `Mob_ScrambleContainers`. Zasięg samego ciosu w smoka jest już liczony jak w oryginale, więc +4 m ze starego portu nie przeniesiono | testy, w grze jeszcze nie |
-| 30.12.2026 | 0.9.150 (APK) | SnC: w logu pętla wtyczki pytała o klawisz 0 razy; ten sam objaw daje na komputerze inny `KEY_SHOW_SNC` w `System/Gothic_Keys.ini`, więc na telefonie wtyczka dostaje plik z klawiszami przycisków (`lib/keysfile.js`), a raport w logu ma listę klawiszy, o które pyta. Suwaki zasięgu świata i postaci (`lib/drawdistance.js`, `world.setDrawDistance`) | okno SnC się otwiera (potwierdzone w grze), reszta trybu SnC i suwaki czekają na wynik |
+| 30.12.2026 | 0.9.153 (zip) | Im'Arah: stopery Uniona (`Timer::ClearUnused` w Shw32.dll) kasowały odliczanie między turami postaci (`lib/stopwatches.js`), walczący co 50 ms i w każdej klatce; `OnLevelFullLoaded` przerywane przez `GetInstanceName` stworzenia z poprzedniego świata; własne pola postaci wtyczki (`Archive`/`Unarchive` jej klasy, np. `m_pVARS`) w zapisie gry (`lib/remembered.js`); w logu doświadczenie i PN | testy i emulator, w grze jeszcze nie; czy to był powód braku PN i doświadczenia, pokaże gra |
+| 30.12.2026 | 0.9.152 (APK + zip) | Braki 10–12 ze starego portu: smugi broni i strzał z wstęg cząsteczek gry (`lib/trails.js`, tekstura z JS przez `effects.texture`), swobodne kroki w bok (`lib/partialfocus.js`, reguła `partialFocus`, domyślnie wyłączone), jasność obrazu do x4 (`lib/picture.js`, `world.setBrightness`) | jasność działa na telefonie, smugi i kroki w bok czekają |
+| 30.12.2026 | 0.9.151 (APK + zip) | Suwaki zasięgu w kategorii Grafika (`menu.page` z `in`); braki 5–9 ze starego portu: przewodnik czeka (`lib/guides.js`), bossowie nieodrzucani, pułapki i strefy obrażeń, celownik na smoku w zasięgu ciosu (`lib/hitrules.js`), `Mob_RemoveAllItems`, `Mob_ScrambleContainers`. Zasięg samego ciosu w smoka jest już liczony jak w oryginale, więc +4 m ze starego portu nie przeniesiono | suwaki świata i postaci działają na telefonie, reszta czeka |
+| 30.12.2026 | 0.9.150 (APK) | SnC: w logu pętla wtyczki pytała o klawisz 0 razy; ten sam objaw daje na komputerze inny `KEY_SHOW_SNC` w `System/Gothic_Keys.ini`, więc na telefonie wtyczka dostaje plik z klawiszami przycisków (`lib/keysfile.js`), a raport w logu ma listę klawiszy, o które pyta. Suwaki zasięgu świata i postaci (`lib/drawdistance.js`, `world.setDrawDistance`) | okno SnC i suwaki działają (potwierdzone w grze) |
 | 30.12.2026 | 0.9.149 (zip) | Ogłuszenie zamiast śmierci: `settle` w `lib/objects.js` miało na sztywno 16 gildii ludzi, a czarny mag New Balance ma 19; granica z `GIL_SEPERATOR_HUM` skryptów (tak samo rozdeptywanie w `lib/tools.js`) | działa na telefonie |
 | 30.12.2026 | 0.9.148 (APK + zip) | Fabuła New Balance: łódź Fregyala (`lib/movers.js`: kto stoi na ruchomym obiekcie, towarzysze na pokładzie; osłona `NB_MAT_*` włączana przez `RX_SetMaterialCollision`), elementy świata `RX_InsertVobTree` / `RX_RemoveVobTree` razem z zapisem, kryształy miasta orków, Hoshkar, miejsca do kopania, punkt przybycia (`lib/engineways.js`), zdarzenie 10 wtyczek jeszcze w starym świecie, przycisk POMIŃ. Mostki: `world.insert/remove/collision/entering`, `world.vob` (`box`, `mover`, `riders`, `{trigger}`), `npc.leavePoint`, sześć nowych miejsc | na telefonie: rejs z Fregyalem, kryształy, Hoshkar, Exodus |
 | 30.12.2026 | 0.9.147 (APK + zip) | Zapis sprzed aktualizacji modyfikacji („Cannot init USE_GOLDGOODS_STR: not an instance”): numery symboli z zapisu są przeliczane na nowe skrypty (`lib/savesymbols.js`, po nazwach zmiennych, parametrach funkcji i miejscu między znanymi symbolami; zgubione po wyglądzie). Mostki: `save:symbols`, `save:lost`, wpis `game/symtab` z nazwami w nowych zapisach, `worlds/<świat>.symmap` dla odwiedzonych światów | działa na telefonie: stary zapis New Balance się wczytuje |
@@ -759,6 +760,8 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/guides.js` | przewodnik czeka na bohatera, który został z tyłu |
 | `mods/union/lib/hitrules.js` | bossowie nieodrzucani ciosem, pułapki i strefy obrażeń, celownik w zasięgu ciosu |
 | `mods/union/lib/trails.js` | smugi za bronią przy ciosie i za strzałą |
+| `mods/union/lib/stopwatches.js` | stopery Uniona (`Common::Timer`) postaci, których tura nie wypada w każdej klatce |
+| `mods/union/lib/remembered.js` | własne wartości wtyczek przy postaciach w zapisie gry |
 | `mods/union/lib/picture.js` | jasność obrazu i wyłącznik smug w zakładce Grafika |
 | `mods/union/lib/partialfocus.js` | swobodne kroki w bok w walce |
 | `mods/union/lib/engineways.js` | drobne reguły oryginału, na które czeka fabuła: kryształy, punkty spoza sieci dróg, miejsca do kopania, punkt przybycia do świata |

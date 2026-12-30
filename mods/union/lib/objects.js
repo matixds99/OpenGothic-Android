@@ -16,7 +16,7 @@ const MOB_CLASS = m => m.container ? "oCMobContainer" : m.door ? "oCMobDoor" : "
 const DEXTERITY = 5, BOW_DRAWN = 4, CROSSBOW_DRAWN = 5;             // npc.weaponState
 const WEAPONS = ["", "FIST", "1H", "1H", "2H", "BOW", "CBOW", "MAG", "", ""];   // the kinds of oCNpc::fmode in the names of the animations
 const BODY = { mask: 0x1F, unconscious: 22, dead: 23 };      // BS_* without the flags
-const NEAR = 3000, SOME = 4, EVERY = 500;                    // cm around the hero; characters in a frame; ms between two looks around
+const NEAR = 3000, SOME = 4, EVERY = 500, FIGHTERS = 3;      // cm around the hero; characters in a frame; ms between two looks around; these are there in every frame
 
 /// oCGame::TriggerChangeLevel, not in the tables (no plugin calls it by its address)
 const CHANGE_LEVEL = { G1: 0x63D480, G2: 0x6C7AF0 };
@@ -285,6 +285,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
                 u32(o + fields[cls].npc, ptr);
                 u32(ptr + at, o);
             }
+            if (settingsOf.born) settingsOf.born(ptr, c);
         }
         who.set(ptr, c);
         bind(c, ptr);
@@ -536,8 +537,10 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         // the health that the game has left it (1 after a knock-out) is the right one for the plugin too
         const known = written.get(ptr);
         if ((c.dead === true || c.unconscious === true) && known !== undefined) { known[0] = c.health; u32(ptr + N.attribute, c.health); }
-        if (falls.told === undefined) falls.told = 0;
-        if (falls.told++ < 40) log(`${c.isPlayer === true ? "the hero" : c.name || c.instance} ${f.dies ? "is killed" : "is knocked out"} by a plugin${other ? ` (${other.isPlayer === true ? "the hero" : other.name || other.instance})` : ""}: ${c.dead === true ? "dead" : c.unconscious === true ? "unconscious" : "the game did not do it"}, health ${c.health}`);
+        // each line once: a hero who cannot die is killed again and again
+        if (falls.told === undefined) falls.told = new Set();
+        const fallen = `${c.isPlayer === true ? "the hero" : c.name || c.instance} ${f.dies ? "is killed" : "is knocked out"} by a plugin${other ? ` (${other.isPlayer === true ? "the hero" : other.name || other.instance})` : ""}: ${c.dead === true ? "dead" : c.unconscious === true ? "unconscious" : "the game did not do it"}, health ${c.health}`;
+        if (falls.told.size < 200 && !falls.told.has(fallen)) { falls.told.add(fallen); log(fallen); }
         // the witnesses are told by the plugin itself (oCNpc::AssessDefeat_S)
         if (f.tell && c.unconscious === true && other) script("UNION_SEND_PERC", c, PERC_DEFEAT, other, c);
     }
@@ -635,7 +638,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         log(`the hero goes to another world: ${level}, ${place || "its start"}`);
         return game.world.changeLevel(level, place);
     }
-    let heroPtr = 0, around = [], next = 0, since = EVERY;
+    let heroPtr = 0, around = [], fighters = [], next = 0, since = EVERY;
+    const attacks = c => { const t = c.weaponState > 0 ? c.target : null; return t !== null && t !== undefined && t.isPlayer === true; };
     const collectLater = new Set();
     function refresh(dt, world) {
         ++frameNo;
@@ -650,14 +654,19 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         look();
         put(heroPtr, shadowOf(heroPtr), N.focus_vob, focused);
         since += dt;
+        // one of them is gone (a companion that was sent away): the plugins must not find it in the list of the world
+        if (around.some(c => c.valid === false)) since = EVERY;
         if (since >= EVERY && game.npcs) {
             since = 0;
             next = 0;
             around = game.npcs.nearby(NEAR);
             fillList(worldLists.npcs, [heroPtr, ...around.map(npcObject)]);
+            fighters = around.filter(attacks).slice(0, FIGHTERS);
         }
+        // the ones that attack the hero first: what a plugin does to a boss follows its animation
+        for (const c of fighters) if (c.valid !== false) collectLater.add(paint(c, true));
         // the others in turns
-        for (let i = 0; i < SOME && next < around.length; ++i, ++next) if (around[next].valid !== false) { const p = paint(around[next], true); collectLater.add(p); }
+        for (let i = 0; i < SOME && next < around.length; ++i, ++next) if (around[next].valid !== false && !fighters.includes(around[next])) { const p = paint(around[next], true); collectLater.add(p); }
     }
 
     // --- the answers
@@ -675,7 +684,10 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     const character = ptr => who.get(ptr);
     const bool = v => v ? 1 : 0;
     /// a text that is given back: the plugin has made a place for it
-    const give = (at, text) => { makeText(at, text); return at; };
+    /// a plugin may ask an object whose creature is gone (a companion that stayed in the other world): the game has no text for it any more
+    const give = (at, text) => { makeText(at, typeof text === "string" ? text : ""); return at; };
+    /// ...then it is the name that the object has kept
+    const instanceOf = self => { const c = character(self), t = c ? c.instance : ""; return typeof t === "string" ? t : textOf(self + N.objectName); };
 
     /// ztimer: how long the last frame has taken. Everything that a plugin lets go on or fade away counts with it
     let ticks = 0, total = 0, frameTime = 16.7;
@@ -1151,7 +1163,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         });
         answer("oCNpc::HasTorch", "", self => bool(character(self) && character(self).torch));
         answer("oCNpc::IsSelfPlayer", "", self => bool(isHero(self)));
-        answer("oCNpc::GetInstanceName", "", (self, at) => give(at, character(self) ? character(self).instance : ""));
+        answer("oCNpc::GetInstanceName", "", (self, at) => give(at, instanceOf(self)));
         answer("oCNpc::GetName", "", (self, at) => give(at, character(self) ? character(self).name : ""));
         // what is near and in the focus is seen; the game itself looks for the focus with the walls
         answer("oCNpc::FreeLineOfSight", "", () => 1);
@@ -1594,6 +1606,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         heroUsesMob: () => usesMob(game.player),
         wears: (who, instance) => wears(typeof who === "number" ? character(who) : who, instance),
         ITM_CAT_ARMOR,
+        /// for lib/remembered.js: a new character of the plugin without anyone, 0: it has no class of its own
+        newborn: () => born(), everyone: () => [...who], isPainted: ptr => paintedAt.has(ptr), objectOf: c => people.get(c.serial === undefined ? c.id : c.serial),
         define, answer, countFrame, settings: settingsOf, textures, fonts, makeBars, refresh, animated: (ptrs, fn) => animated(ptrs, fn), playing: ptr => playing(ptr), begun: () => begun, speedOf: self => speedOf(self),
         /// the hooks have stopped: the normal speed for everybody
         normalSpeeds() { for (const ptr of speeds.keys()) { const c = who.get(ptr); try { if (c !== undefined && c.valid !== false) c.setModelSpeed(1); } catch (e) { } } speeds.clear(); },
@@ -1678,6 +1692,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         renewed: () => { const now = madeBy(), other = now !== lastMade; lastMade = now; return other; }, acts: () => acts, posted: () => posted, lastFrame: () => lastDt, modelOf: ptr => modelAt(ptr),
         /// the characters that the plugins have whole in this frame, the hero first: [address]
         inFrame: () => [...collectLater],
+        /// does this character attack the hero now (the nearest few)
+        fights: ptr => { const c = who.get(ptr); return c !== undefined && fighters.includes(c); },
         character, hasHero: () => heroPtr !== 0, gamePtr: () => gamePtr,
         /// for the log: what the plugins take for a game that stands still
         gameState: () => `singleStep ${u32(gamePtr + G.singleStep)}, game_testmode ${u32(gamePtr + G.game_testmode)}`,
@@ -1699,7 +1715,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         /// Another world: what was around is gone. The characters stay that are there (`there`), the scripts have worked with them already
         leave(there) {
             speeds.clear();                                  // the characters of the game may be new objects with the normal speed
-            mobs.clear(); around = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear();
+            mobs.clear(); around = []; fighters = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear();
             if (!there) return;
             for (const [key, ptr] of [...people]) {
                 const c = who.get(ptr);
@@ -1711,7 +1727,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             }
         },
         /// all of them are made again
-        forget() { for (const ptr of [...bound.keys()]) unbind(ptr); people.clear(); who.clear(); speeds.clear(); written.clear(); fights.clear(); chances.clear(); paintedAt.clear(); vars.clear(); mobs.clear(); around = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear(); }
+        forget() { for (const ptr of [...bound.keys()]) unbind(ptr); people.clear(); who.clear(); speeds.clear(); written.clear(); fights.clear(); chances.clear(); paintedAt.clear(); vars.clear(); mobs.clear(); around = []; fighters = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear(); }
     };
 }
 

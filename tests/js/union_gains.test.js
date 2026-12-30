@@ -41,3 +41,13 @@ test("nothing without a use, after a loss, for another hero, or when the scripts
     assert.deepEqual(s.said, ["+5 Siła"], "another number is another thing");
     s.gains.newGame(); s.hero = null; s.ticks(2); s.gains.used();
 });
+
+test("the log shows the experience and the learning points that the hero gets", () => {
+    const log = [], h = { serial: 1, strength: 1, dexterity: 1, maxMana: 1, maxHealth: 1, experience: 100, learningPoints: 5 };
+    const gains = createGains({ hero: () => h, more: () => ({}), watch: () => true, say() { }, language: () => "pl", log: t => log.push(t) }), ticks = () => { for (let i = 0; i < 30; ++i) gains.tick(16); };
+    ticks();
+    h.experience += 2500; h.learningPoints += 3; ticks();
+    h.learningPoints -= 5; ticks();
+    h.serial = 2; h.experience += 100; ticks();
+    assert.deepEqual(log, ["the hero gets 2500 experience (2600) and 3 learning points (8)"]);
+});

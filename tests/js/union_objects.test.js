@@ -80,3 +80,19 @@ test("a plugin that has just written an attribute of a character reads its own n
     assert.strictEqual(objects.changedAttribute(ptr, 1), undefined, "the others are of the game");
     assert.strictEqual(objects.changedAttribute(ptr, 9), undefined);
 });
+
+test("a plugin asks a companion that is gone for its name: the one that its object has kept, not an error (OnLevelFullLoaded of New Balance)", () => {
+    const union = memory(), defined = new Map(), texts = new Map(), N = require("../../mods/union/lib/tables.js").G2;
+    union.i32 = a => union.u32(a) | 0; union.u16 = union.u8 = union.u32; union.ints = (a, n) => Array.from({ length: n }, (_, i) => union.i32(a + i * 4));
+    union.define = (a, how, fn) => defined.set(a, fn); union.version = 6; union.isPatched = () => false; union.allow = () => { };
+    const objects = createObjects({ union, gothic: "G2", engine: { npc: { size: 0x9B0, aiVarCount: 100 } }, game: {}, makeText: (a, t) => { if (typeof t !== "string") throw new Error("no text"); texts.set(a, t); },
+        textOf: a => texts.get(a) || "", symbol: () => null, weaponMode: () => 0, log() { }, sound: null, nameOf: () => "" });
+    objects.define();
+    const wolf = Object.assign(character(2), { instance: "SUMMONED_WOLF", name: "Wilk", health: 80, maxHealth: 100, mana: 0, maxMana: 0, strength: 30, dexterity: 10 });
+    const ptr = objects.npcObject(wolf), ask = name => { defined.get(N.functions[name][0][0])(ptr, 0x99); return texts.get(0x99); };
+    objects.paint(wolf);
+    assert.strictEqual(ask("oCNpc::GetInstanceName"), "SUMMONED_WOLF");
+    wolf.valid = false; wolf.instance = wolf.name = undefined;
+    assert.strictEqual(ask("oCNpc::GetInstanceName"), "SUMMONED_WOLF");
+    assert.strictEqual(ask("oCNpc::GetName"), "");
+});

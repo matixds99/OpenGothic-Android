@@ -25,6 +25,8 @@ exports.G2 = {
     // oCNpc::OnDamage_Hit: the damage of a weapon gets the strength (the first piece) or the dexterity (the second one, for
     // points) of the attacker. `descriptor` is the register with the oSDamageDescriptor.
     attributes: { descriptor: "edi", begin: 0x66AE50, strength: 0x66AE65, dexterity: 0x66AE81, calls: [0x66AE60, 0x66AE7C] },
+    // zCArchiverBinSafe; oCNpc::Archive, Unarchive; the same of oCItemContainer (lib/remembered.js)
+    archive: { vtable: 0x8316D4, npc: [0x746470, 0x747230], others: [0x70A270, 0x70A460] },
     // zCOption
     option: {
         // the functions of the second line take the name as a zSTRING

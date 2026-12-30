@@ -179,12 +179,14 @@ test("a blow that a plugin gives itself: the hooks of the hit take it, without t
 
 test("the music of a plugin: its length, it is heard everywhere, all the sounds end, the music of the zones comes back", () => {
     const m = memory(), did = [], E = G2.effects, at = (cls, name) => m.union.answers.get(Object.entries(E[cls]).find(([k]) => k.startsWith(`${name}(`))[1][0]);
-    const effects = { exists: () => false, play: () => false, playAt: () => false, stop() { }, sound: () => true, length: n => ({ LOUD: 95000, CLICK: 300 })[n] || 0, everywhere: n => did.push(n) > 0, silence: () => { did.push("silence"); }, zones: on => { did.push(on); } };
+    const effects = { exists: () => false, play: () => false, playAt: () => false, stop() { }, sound: () => true, length: n => ({ LOUD: 95000, CLICK: 300, WRONG: 418293516383000 })[n] || 0, everywhere: n => did.push(n) > 0, silence: () => { did.push("silence"); }, zones: on => { did.push(on); } };
     const s = createShots({ union: m.union, gothic: "G2", objects: { trafo: TRAFO, character: () => undefined, inBox: () => [] }, makeText: m.makeText, textOf: m.textOf, log() { }, effects });
     s.define();
     const sound = at("zCSndSys_MSS", "LoadSoundFX")(0, m.makeText(m.union.alloc(0x14), "Loud"));
     assert.equal(m.union.u32(sound), L.zCSndFX_MSS.vtable);
     assert.equal(at("zCSndFX_MSS", "GetPlayingTimeMSEC")(sound), 95000);
+    // the program has counted it wrong
+    assert.equal(at("zCSndFX_MSS", "GetPlayingTimeMSEC")(at("zCSndSys_MSS", "LoadSoundFX")(0, m.makeText(m.union.alloc(0x14), "Wrong"))), 180000);
     assert.equal(s.playEverywhere("Loud"), true);
     at("zCSndSys_MSS", "StopAllSounds")(0);
     assert.deepEqual(did, ["LOUD", "silence"]);

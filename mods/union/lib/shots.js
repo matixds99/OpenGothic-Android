@@ -10,7 +10,7 @@ const BITS = 0x100, FALLS = 1, BODY_SIZE = 0x104;
 const FLAGS = { G2: 0x104, G1: 0xE4 }, PHYSICS = 8;           // zCVob: showVisual, drawBBox3D, visualAlphaEnabled, physicsEnabled
 const PLACE = [0x0C, 0x1C, 0x2C];                            // of a matrix
 const LASTS = 15000;                                         // ms: an effect is over for the plugins by then (lib/scriptfx.js stops it)
-const LONG = 180000, MUSIC = 20000;                          // ms: a sound whose length the game does not tell; one that is so long is a music
+const LONG = 180000, MUSIC = 20000, ENDLESS = 3600000;                          // ms: a sound whose length the game does not tell; one that is so long is a music
 const SOUND_MS = 80;                                         // the same sound is not begun more often
 
 function createShots({ union, gothic, objects, makeText, setText = makeText, textOf, log, effects = null }) {
@@ -180,7 +180,11 @@ function createShots({ union, gothic, objects, makeText, setText = makeText, tex
     const lengths = new Map();
     function lengthOf(name) {
         if (typeof name !== "string" || name === "") return 0;
-        if (!lengths.has(name)) lengths.set(name, effects !== null && effects.length ? effects.length(name) : undefined);
+        if (!lengths.has(name)) {
+            // the program counts the length of a long one (more than 48 s) wrong, it may come out as thousands of years
+            const ms = effects !== null && effects.length ? effects.length(name) : undefined;
+            lengths.set(name, ms > ENDLESS ? LONG : ms);
+        }
         return lengths.get(name) || LONG;
     }
     /// Game_PlaySound: a sound that is heard everywhere, the music of a boss

@@ -14,12 +14,12 @@ const SITES = require("../../mods/union/lib/sites.js");
 const engines = require("../../mods/union/lib/engines.js");
 
 /// hooks with characters: `run(ptr)` is what the hook of the plugin does. `now.t` is the clock
-function game(list, run, patched = true) {
+function game(list, run, patched = true, fights = () => false) {
     const now = { t: 1000 }, off = new Set(), log = [], address = SITES.G2.functions["oCNpc::ProcessNpc"][0], defined = new Map(), called = [];
     const people = new Map(list.map((c, i) => [0x1000 + i, c]));
     const union = { version: 6, isPatched: a => patched && a === address, alloc: () => 0x5000, free() { }, u32: () => 0, i32: () => 0, str: () => "", ints: () => [], define: (a, how, fn) => defined.set(a, fn),
         call(a, ptr) { assert.equal(a, address); called.push(people.get(ptr).id); defined.get(a)(ptr); return run ? run(people.get(ptr), now) || 0 : 0; } };
-    const hooks = createHooks({ union, gothic: "G2", objects: { inFrame: () => [...people.keys()], character: p => people.get(p), hasHero: () => true }, views: { hasWindow: () => false }, makeText() { }, answers: new Map(), watch: () => true, wrap: () => true,
+    const hooks = createHooks({ union, gothic: "G2", objects: { inFrame: () => [...people.keys()], character: p => people.get(p), hasHero: () => true, fights: p => fights(people.get(p)) }, views: { hasWindow: () => false }, makeText() { }, answers: new Map(), watch: () => true, wrap: () => true,
         guarded(place, value, fn) { if (off.has(place)) return value; try { return fn(); } catch (e) { off.add(place); log.push(`off: ${e.message}`); return value; } }, log: t => log.push(t) });
     hooks.define(); hooks.refresh();
     return { hooks, now, log, called, off, turns(every) { const real = Date.now; Date.now = () => now.t; try { hooks.turns(every); } finally { Date.now = real; } } };
@@ -173,4 +173,19 @@ for (const gothic of ["G2", "G1"]) test(`a mob has no model for the plugins, ${g
     const at = new Map(), union = { version: 5, u32: () => 0, i32: () => 0, f32() { }, alloc: () => 0x5000, free() { }, define: (a, how, fn) => at.set(a, fn), call: () => 0, allow() { } };
     createObjects({ union, gothic, engine: engines[gothic], game: {}, makeText() { }, textOf: () => "", symbol: () => null, weaponMode: () => 0, log() { }, sound: null, nameOf: () => "" }).define();
     for (const name of ["oCMOB::GetModel", "oCAniCtrl_Human::StopTurnAnis"]) assert.equal(at.get(tables[gothic].functions[name][0][0])(0x7000), 0, name);
+});
+
+test("one who fights the hero has a turn every 50 ms", () => {
+    const g = game([hero, wolf], null, true, c => c === wolf);
+    for (let i = 0; i < 24; ++i) { g.turns(); g.now.t += 25; }
+    assert.equal(g.called.filter(i => i === 0).length, 6);
+    assert.equal(g.called.filter(i => i === 7).length, 12);
+});
+
+test("one very long turn does not stop the others for seconds", () => {
+    let first = true;
+    const g = game([hero, wolf], (c, now) => { if (first) { first = false; now.t += 400; } });
+    let frames = 0;
+    while (!g.called.includes(7) && frames < 100) { g.turns(); g.now.t += 16; ++frames; }
+    assert.ok(frames <= 12, `${frames} frames`);
 });

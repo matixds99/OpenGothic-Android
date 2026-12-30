@@ -55,6 +55,8 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/hitrules.js` | rules of the hits: the bosses are not thrown, the traps and the zones that hurt, the focus of a fight |
 | `mods/union/lib/keysfile.js` | `System/Gothic_Keys.ini`, the keys that New Balance reads itself: on a phone the plugin gets it with the keys of the buttons (`union.file`), other work on the same keys is `DISABLED` |
 | `mods/union/lib/drawdistance.js` | two sliders among the graphics of the game, the world and the characters (`world.setDrawDistance`) |
+| `mods/union/lib/stopwatches.js` | the stopwatches of Union (`Common::Timer` of Shw32.dll) of the characters whose turn does not come in every frame: they are not thrown away in between |
+| `mods/union/lib/remembered.js` | what a plugin keeps with a character goes into the savegame of the mod: `Archive` and `Unarchive` of the class of the plugin are called with an archiver of this file |
 | `mods/union/lib/picture.js` | the brightness of the picture (`world.setBrightness`) and the switch of the trails, under these sliders |
 | `mods/union/lib/trails.js` | the trail of a weapon in a blow and the streak behind an arrow, ribbons of the particles of the game |
 | `mods/union/lib/partialfocus.js` | the free side steps in a fight, off until the player wants them (`rules.configure`, `partialFocus`) |
@@ -80,7 +82,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/barplace.js` | the bars of the life, the mana (the air), the stamina and the experience with their texts where the player wants them, and the window in which a finger moves them |
 | `mods/union/lib/savesymbols.js` | a savegame from before an update of the modification: the numbers of the symbols of its scripts become the ones of the scripts now |
 | `mods/union/lib/maps.js` | where on the screen a map of the scripts is (`Doc_CreateMap`) and the shape of its land |
-| `mods/union/lib/gains.js` | "+2 Siła" on the screen after a potion, a book or a plant that raises an attribute for good, when the scripts say nothing themselves |
+| `mods/union/lib/gains.js` | "+2 Siła" on the screen after a potion, a book or a plant that raises an attribute for good, when the scripts say nothing themselves; the experience and the learning points go to the log |
 | `mods/union/lib/wheel.js` | the quick wheel: nine things of the bag that the player has chosen, with a button of its own |
 | `mods/union/lib/statwindow.js` | the page *Okno statystyk* among the categories of `lib/gamesettings.js`: the window of the statistics (`ASTMENU.TGA`) as high as the screen, larger letters (`[Union] bStatsFullHeight`, `iStatsLetters`). `lib/views.js` enlarges it while it draws (`enlarge`), the plugin does not know of it |
 | `mods/union/lib/inventorysize.js` | the page *Rozmiar ekwipunku* (size of the inventory on a touch screen) among the categories of `lib/gamesettings.js`, or a page of its own in a game without them: columns, rows, slots, description, texts (`[Union] iInventoryColumns`, `iInventoryRows`, `iInventorySlot`, `iInventoryInfoWidth`, `iInventoryInfoHeight`, `iInventoryText`) |

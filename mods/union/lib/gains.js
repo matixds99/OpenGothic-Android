@@ -4,6 +4,7 @@
 
 const AFTER = 700;                      // ms after the use: a plugin may do it a little later than the script
 const EVERY = 200;                      // ms: how often the attributes are looked at without it
+const REWARDS = 150;                    // lines in the log
 const NAMES = {
     pl: { strength: "Siła", dexterity: "Zręczność", mana: "Mana", health: "Zdrowie", stamina: "Wytrzymałość", intellect: "Inteligencja" },
     en: { strength: "Strength", dexterity: "Dexterity", mana: "Mana", health: "Health", stamina: "Stamina", intellect: "Intelligence" }
@@ -11,7 +12,15 @@ const NAMES = {
 const MESSAGES = ["PrintScreen", "AI_PrintScreen", "Print"];
 
 /// `hero()` the player or null, `more()` {stamina, intellect}: what a mod counts itself, a number or null. `watch(name, fn)` is scripts.watch, `say(text)` a message
-function createGains({ hero, more, watch, say, language }) {
+/// `log(text)`: the experience and the learning points that the hero gets, so that a log shows what a boss has given
+function createGains({ hero, more, watch, say, language, log = () => { } }) {
+    let before = null, lines = 0;
+    function rewards(h) {
+        const now = { serial: h.serial, experience: h.experience, points: h.learningPoints };
+        if (before !== null && before.serial === now.serial && (now.experience > before.experience || now.points > before.points) && lines++ < REWARDS)
+            log(`the hero gets ${now.experience - before.experience} experience (${now.experience}) and ${now.points - before.points} learning points (${now.points})`);
+        before = now;
+    }
     let known = null, who = null, open = null, since = 0;
     const heard = [];                                        // {text, at}: what the scripts have written, `time` runs with the frames
     let time = 0;
@@ -51,9 +60,10 @@ function createGains({ hero, more, watch, say, language }) {
             }
             if ((since += dt) < EVERY) return;
             since = 0;
+            rewards(h);
             known = look(h);
         },
-        newGame() { known = open = null; since = EVERY; heard.length = 0; }
+        newGame() { known = open = before = null; since = EVERY; heard.length = 0; }
     };
 }
 

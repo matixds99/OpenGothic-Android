@@ -5,6 +5,7 @@ const { createViews } = require("./views.js");
 const { createOptions } = require("./options.js");
 const { createPointer, LEFT } = require("./pointer.js");
 const { createObjects } = require("./objects.js");
+const { createRemembered } = require("./remembered.js");
 const { createItemData } = require("./itemdata.js");
 const { createExternals } = require("./externals.js");
 const { createSymbols } = require("./symbols.js");
@@ -88,6 +89,11 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
     };
     const scriptCall = createScriptCalls({ scripts, log });
     const objects = createObjects({ faint: c => typeof debug !== "undefined" && typeof debug.faint === "function" && debug.faint(c, true), effect: played.play, effectAt: played.playAt, particles: (name, x, y, z) => typeof effects !== "undefined" && typeof effects.add === "function" ? effects.add(name, x, y, z, { loop: false }) : 0, script: scriptCall, spawn: (...a) => typeof npcs !== "undefined" && typeof npcs.spawn === "function" ? npcs.spawn(...a) : null, itemData, setText, union, gothic, engine, game: world, makeText, textOf: zstring, symbol, weaponMode, log, nameOf: index => { const s = scripts.symbol(index); return s === null ? "" : s.name; }, sound });
+    /// what the plugins keep with the characters is in the savegame
+    const remembered = createRemembered({ union, archive: engine.archive, objects, savegame: typeof savegame === "undefined" ? null : savegame, textOf: zstring, setText, log,
+        worldName: () => globalThis.world && typeof globalThis.world.name === "function" ? globalThis.world.name() : "",
+        everyone: () => [...(world.npcs && world.npcs.nearby ? world.npcs.nearby(1e9) : []), ...(world.player ? [world.player] : [])] });
+    objects.settings.born = remembered.born;
     const characters = { get: ptr => objects.character(ptr), has: ptr => objects.character(ptr) !== undefined };
     const shots = createShots({ union, gothic, objects, makeText, setText, textOf: zstring, log, effects: {
         exists: played.exists, play: played.play, playAt: played.playAt, stop: played.stop, sound: (...a) => sound !== null && sound(...a) !== false,
@@ -165,6 +171,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         for (const address of engine.zstring.methods) union.allow(address);
         for (const [begin, end] of engine.ranges) union.allow(begin, end);
         objects.define();
+        remembered.define();
         // after the objects: the makers of the files are answered there as not done
         files.define();
 
@@ -268,6 +275,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         objects.refresh(dt);
         things.frame();
         flights.frame();
+        remembered.frame();
     }
 
     /// a world is there or not: the plugins look at the pointer of the game
@@ -363,7 +371,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         });
     }
 
-    return { tellSettings, isBusy: () => flights.count() > 0, savesPower: () => every("bSavePower", 1) !== 0, itemData, wears: w => { objects.settings.worn = w; }, apart: fn => { objects.settings.apart = fn; }, pointer, countFrame, turns, define, matches, isServed, attributeBonus, isHitAllowed, leave, hooks, beasts, nameOf, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, gameState: objects.gameState, setGame, views, options, externals, symbols };
+    return { remembered, tellSettings, isBusy: () => flights.count() > 0, savesPower: () => every("bSavePower", 1) !== 0, itemData, wears: w => { objects.settings.worn = w; }, apart: fn => { objects.settings.apart = fn; }, pointer, countFrame, turns, define, matches, isServed, attributeBonus, isHitAllowed, leave, hooks, beasts, nameOf, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, gameState: objects.gameState, setGame, views, options, externals, symbols };
 }
 
 exports.createRuntime = createRuntime;

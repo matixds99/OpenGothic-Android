@@ -1159,9 +1159,9 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
     }
 
     /// In every frame of the plugins, after they have run: the hooks of oCNpc::ProcessNpc for the hero and the characters around him. The
-    /// original does it for each of them in every frame; here one of them has its turn after HERO_MS or OTHER_MS, and no more begin when
-    /// TICK_MS of the frame are over (the hero is always the first). `every` ms for the hero, 0: not at all
-    const HERO_MS = 100, OTHER_MS = 300, TICK_MS = 4, FAULTS = 3, TURN_MOST = 1000;
+    /// original does it for each of them in every frame; here one of them has its turn after HERO_MS or OTHER_MS (FIGHT_MS for the
+    /// ones that attack the hero: the special attacks of a boss follow its animation), and no more begin when TICK_MS of the frame are over (the hero is always the first). `every` ms for the hero, 0: not at all
+    const HERO_MS = 100, OTHER_MS = 300, FIGHT_MS = 50, TICK_MS = 4, OWED_MOST = 40, FAULTS = 3, TURN_MOST = 1000;
     const turnAt = new Map();                                // a character -> its last turn
     let faults = 0, tickOwed = 0, hadTurns = false;
     function turns(every = HERO_MS) {
@@ -1172,13 +1172,14 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
         }
         hadTurns = true;
         const begin = clock();
-        // a turn that has taken long is paid back in the next frames
+        // a turn that has taken long is paid back in the next frames, but the others do not wait for seconds
         if (tickOwed > 0) { tickOwed -= TICK_MS; return; }
         for (const ptr of objects.inFrame()) {
             const c = objects.character(ptr);
             if (!isCharacter(c) || c.dead === true || c.health <= 0) continue;
             const key = c.serial === undefined ? c.id : c.serial, last = turnAt.get(key), hero = c.isPlayer === true;
-            if (last !== undefined && begin - last < (hero ? every : Math.max(OTHER_MS, every))) continue;
+            const pause = hero ? every : objects.fights && objects.fights(ptr) ? FIGHT_MS : Math.max(OTHER_MS, every);
+            if (last !== undefined && begin - last < pause) continue;
             if (clock() - begin >= TICK_MS) break;
             turnAt.set(key, begin);
             const at = clock();
@@ -1198,7 +1199,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
             s.calls = (s.calls || 0) + 1;
             s.ms = (s.ms || 0) + clock() - at;
         }
-        tickOwed = Math.max(0, clock() - begin - TICK_MS);
+        tickOwed = Math.min(OWED_MOST, Math.max(0, clock() - begin - TICK_MS));
         if (turnAt.size > 300) for (const [k, t] of turnAt) if (begin - t > 5000) turnAt.delete(k);
     }
 

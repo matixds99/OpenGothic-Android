@@ -29,4 +29,23 @@ function plainTypes(union, { base, size }) {
     return n;
 }
 
+/// Where the functions of a DLL are that a loaded plugin has taken from it: `names` → Map(name → address), read from its table of imports
+function importsOf(union, { base, size }, dll, names) {
+    const found = new Map();
+    if (!base || !size || union.u16(base) !== 0x5A4D) return found;
+    const inside = v => v > 0 && v < size, table = union.u32(base + union.u32(base + 0x3C) + 24 + 96 + 8);
+    for (let d = table; inside(d) && inside(union.u32(base + d + 12)); d += 20) {
+        if (union.str(base + union.u32(base + d + 12)).toUpperCase() !== dll) continue;
+        const look = union.u32(base + d), at = union.u32(base + d + 16);
+        for (let i = 0; inside(look) && union.u32(base + look + i * 4) !== 0; ++i) {
+            const n = union.u32(base + look + i * 4);
+            if (n >= 0x80000000 || !inside(n)) continue;  // by its number
+            const name = union.str(base + n + 2);
+            if (names.includes(name)) found.set(name, union.u32(base + at + i * 4));
+        }
+    }
+    return found;
+}
+
 exports.plainTypes = plainTypes;
+exports.importsOf = importsOf;

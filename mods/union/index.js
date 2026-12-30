@@ -5,6 +5,7 @@ const engines = require("./lib/engines.js");
 const { createRuntime } = require("./lib/runtime.js");
 const { dikOf } = require("./lib/pointer.js");
 const { plainTypes } = require("./lib/types.js");
+const { createStopwatches } = require("./lib/stopwatches.js");
 
 const engine = engines[GothicJS.game];
 const { createPages } = require("./lib/pages.js");
@@ -215,6 +216,9 @@ function lookForFailures() {
         judge(p);
     }
 }
+
+// what the plugins count for the characters (the attacks of the bosses) goes on between their turns, see lib/stopwatches.js
+const stopwatches = createStopwatches({ union: typeof union === "undefined" ? null : union, log: t => console.warn(t) });
 
 /// an event for all plugins; the ones without a function for it are not asked again
 function send(id, people = true) {
@@ -590,8 +594,11 @@ atPlace.own("oCGame::ChangeLevel", (self, [zen, point]) => {
     toldLeave = true;
     console.log(`${inWorld} -> ${zen} ${point}: the plugins are told`);
     send(LEVEL_BEGIN);
+    runtime.remembered.keep();
     return undefined;
 });
+/// what the plugins keep with the characters (lib/remembered.js) goes into the savegame with the rest of the mod
+atPlace.first("CGameManager::Write_Savegame", () => { if (runtime !== null && inWorld !== "" && initialised) runtime.remembered.keep(); return undefined; });
 
 /// how large the window of the statistics is (lib/statwindow.js)
 const statWindow = createStatWindow({ value: settingOf, set: values => { for (const [key, v] of Object.entries(values)) setSetting(`UNION.${key}`, v); } });
@@ -732,7 +739,7 @@ if (typeof touch !== "undefined" && touch.buttons) events.on("touch:button", e =
 
 /// "+2 Siła" after a potion or a book (lib/gains.js)
 const gains = typeof screen === "undefined" ? null : createGains({
-    hero, watch: watchScripts, say: t => screen.print(t), language: () => language,
+    hero, watch: watchScripts, say: t => screen.print(t), language: () => language, log: t => console.log(t),
     more: () => { const bar = runtime === null ? null : statusBars.first(); return { stamina: bar === null ? null : bar.max, intellect: number("ATR_INTELLECT") }; }
 });
 if (gains !== null) {
@@ -938,6 +945,7 @@ function start() {
             const loaded = union.load(p.name);
             p.patches = loaded.patches;
             const types = plainTypes(union, loaded);
+            stopwatches.find(loaded);
             if (types > 0) console.log(`${p.name}: ${types} types of the engine for dynamic_cast`);
             p.loaded = true;
             judge(p);
@@ -1137,6 +1145,7 @@ function frame(dt) {
         if (name !== "") {
             if (!refresh(0)) return [];
             begin();
+            runtime.remembered.enter();
             // the first one is for what the plugins remember of the game before
             const [before, after] = !another ? [LEVEL_BEGIN, LEVEL_END] : session.loaded ? [LOAD_GAME_BEGIN, LOAD_GAME_END] : [NEW_GAME_BEGIN, NEW_GAME_END];
             if (!first && !(toldLeave && !another)) send(before);
@@ -1163,7 +1172,7 @@ function frame(dt) {
     helpWindow.before();
     if (optionsChanged) { optionsChanged = false; const n = runtime.tellSettings(); if (n > 0) console.log(`${n} settings with a function of a plugin have changed`); send(APPLY_OPTIONS); for (const m of Object.values(made)) if (m.apply) m.apply(); }
     // nothing of the game runs between the three: who SELF, OTHER... are is looked up for the first one
-    runtime.pointer.loop(() => { send(PRE_LOOP); send(GAME_LOOP, false); send(POST_LOOP, false); });
+    stopwatches.frame(passed, () => runtime.pointer.loop(() => { send(PRE_LOOP); send(GAME_LOOP, false); send(POST_LOOP, false); }));
     runtime.options.keep();
     if (!world.isPaused || !world.isPaused()) runtime.turns();
     const acts = runtime.acts();

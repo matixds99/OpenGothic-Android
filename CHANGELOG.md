@@ -4,6 +4,15 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.153: Im'Arah i inni bossowie, wejście do świata, wartości wtyczek w zapisie gry
+**Wystarczy zip.** Sprawdzone testami i na prawdziwej bibliotece w emulatorze na komputerze, w grze jeszcze nie.
+- **Specjalne ataki bossów:** wtyczka odlicza czas do nich stoperem Uniona, a ten był kasowany między turami postaci, więc odliczanie zaczynało się w kółko od nowa. Teraz stoper postaci żyje dalej (`lib/stopwatches.js`). Im'Arah robi wszystkie trzy: wachlarz ognistych pocisków, burzę z piorunami i pociski dookoła siebie.
+- **Przeciwnicy bohatera mają turę co 50 ms** zamiast co 300 ms, a jedna długa tura nie zatrzymuje już pozostałych postaci na kilka sekund.
+- **Wejście do nowego świata z przyzwańcem:** wtyczka pytała o imię stworzenia, które zostało w poprzednim świecie, dostawała błąd i przerywała przygotowanie całej lokacji (`OnLevelFullLoaded`, skrypty `RX_OnEnterLoc…`). Teraz robi je do końca.
+- **To, co wtyczki trzymają przy postaciach, jest w zapisie gry** (`lib/remembered.js`): punkty nauki za bossa, zgoda na specjalne ataki, liczniki. Wcześniej znikało po wczytaniu gry i po powrocie do świata. Zapisy sprzed tej wersji już tych danych nie mają.
+- Log pokazuje, ile doświadczenia i punktów nauki dostał bohater.
+- Długie dźwięki (ponad 48 s), których długość gra podaje błędnie jako tysiące lat, liczą się jako 3 minuty.
+
 ### 0.9.152: smugi za bronią i strzałą, swobodne kroki w bok, jasność obrazu
 **Potrzebny nowy APK i zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Smugi:** ostrze zostawia przy ciosie cienką, bladą smugę przy czubku, a strzała i bełt jasną kreskę, tak jak w oryginale (tam: `zShowWeaponTrails`, domyślnie włączone). Strzały z własnym efektem (ogniste, magiczne) zostają bez zmian. Wygląd jest ten sam, który był dobrany w starym porcie. Wyłącznik „Smugi broni i strzał” jest w zakładce Grafika (`lib/trails.js`).
