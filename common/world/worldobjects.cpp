@@ -1477,6 +1477,22 @@ static bool checkFocus(Npc& n, const Npc& pl) {
   return focusCheckPlace(const_cast<Npc&>(pl),{&n},[] { return 1; })!=0;
   }
 
+/// a character that is farther away than the focus of a fight goes (its range in cm): 1, the hero may have it in the focus all the same
+static Scripting::Place focusReachPlace("oCNpc::IsInFightRange","npc,int");
+static constexpr float  FocusReach = 1500.f;       // cm: nobody strikes farther than this
+
+template<class T>
+static bool isInReach(T&, const Npc&, float, float) { return false; }
+
+static bool isInReach(Npc& n, const Npc& pl, float dist2, float range) {
+  if(dist2>FocusReach*FocusReach || !focusReachPlace.isWrapped() || !pl.isPlayer() || n.isDown())
+    return false;
+  const auto ws = pl.weaponState();
+  if(ws!=WeaponState::Fist && ws!=WeaponState::W1H && ws!=WeaponState::W2H)
+    return false;
+  return focusReachPlace(const_cast<Npc&>(pl),{&n,int32_t(range)},[] { return 0; })!=0;
+  }
+
 template<class T>
 static bool checkTargetType(T&, TargetType, World&) { return true; }
 
@@ -1555,7 +1571,7 @@ bool WorldObjects::testObj(T &src, const Npc &pl, const WorldObjects::SearchOpt 
     return false;
 
   float l = pl.qDistTo(npc);
-  if(l>qmax || l<qmin)
+  if(l<qmin || (l>qmax && !isInReach(npc,pl,l,opt.rangeMax)))
     return false;
 
   auto pos   = npc.position();

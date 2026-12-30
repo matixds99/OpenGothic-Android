@@ -19,6 +19,11 @@ class ScriptPage : public Tempest::Widget {
     void mobileTap(float x, float y);
     void mobileScroll(float dy);
 
+    /// The rows stand under `rows` other ones, in the panel of a menu of the game that draws the rest and scrolls (`offset`)
+    void standUnder(int rows, int offset);
+    int  rowCount() const { return int(page.rows.size()); }
+    bool isHeld()   const { return slider>=0 || consumed; }
+
   protected:
     void paintEvent(Tempest::PaintEvent& event) override;
 
@@ -33,6 +38,7 @@ class ScriptPage : public Tempest::Widget {
     uint64_t               revision = 0;
     int                    offset   = 0;
     int                    selected = 0;
+    int                    above    = -1;      // the rows of the game above these ones, -1: the page has a panel of its own
 
     int                    slider   = -1;      // the row of the slider under the finger
     float                  preview  = 0;

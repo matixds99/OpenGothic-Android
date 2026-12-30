@@ -5,6 +5,10 @@
 #include "world/objects/npc.h"
 #include "world/world.h"
 #include "game/serialize.h"
+#include "scripting/engineplace.h"
+
+/// the zone hurts this one: its damage, the bits of the kinds, 1 when it does so in every frame -> the health that it takes
+static Scripting::Place touchDamagePlace("zCTouchDamage::FireDamageMessage","int,int,int");
 
 TouchDamage::TouchDamage(Vob* parent, World &world, const zenkit::VTouchDamage& dmg, Flags flags)
   :AbstractTrigger(parent,world,dmg,flags) {
@@ -61,12 +65,22 @@ void TouchDamage::tick(uint64_t dt) {
                       " damage=", damage, " pos=", p.x, " ", p.y, " ", p.z);
       }
 
-    auto& hnpc = npc->handle();
-    for(size_t i=0; i<zenkit::DamageType::NUM; ++i) {
-      if(!mask[i])
-        continue;
-      takeDamage(*npc,int32_t(damage),hnpc.protection[i]);
-      }
+    int32_t kinds = 0;
+    for(size_t i=0; i<zenkit::DamageType::NUM; ++i)
+      if(mask[i])
+        kinds |= int32_t(1u<<i);
+
+    touchDamagePlace(*npc,{int32_t(damage),kinds,int32_t(repeatDelaySec<=0.f)},[&](const std::vector<Scripting::Place::Arg>& a) {
+      const int32_t value  = Scripting::Place::intOf(a,0,int32_t(damage));
+      const int32_t before = npc->attribute(ATR_HITPOINTS);
+      auto&         hnpc   = npc->handle();
+      for(size_t i=0; i<zenkit::DamageType::NUM; ++i) {
+        if(!mask[i])
+          continue;
+        takeDamage(*npc,value,hnpc.protection[i]);
+        }
+      return before-npc->attribute(ATR_HITPOINTS);
+      });
     }
 
   repeatTimeout = world.tickCount() + uint64_t(repeatDelaySec*1000);

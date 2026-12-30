@@ -4,6 +4,16 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.151: suwaki w zakładce Grafika, przewodnicy, bossowie, kolce, smoki i skrzynie
+**Potrzebny nowy APK i zip.** Sam zip daje przewodników i bossów. Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Suwaki zasięgu rysowania są w zakładce Grafika**, pod ustawieniami gry („Rysowanie świata”, „Rysowanie postaci”). Osobnej strony już nie ma. Na starszym APK zostaje osobna strona.
+- **Przewodnik czeka na bohatera.** Gdy bohater zostanie ponad 10 m z tyłu, przewodnik staje i patrzy na niego. Rusza dalej, gdy bohater podejdzie na 6 m albo go wyprzedzi (`lib/guides.js`).
+- **Bossowie nie padają od ciosów, które odrzucają** (na przykład kamiennych golemów). Obrażenia liczą się jak wcześniej.
+- **Kolce i spadające sufity zabijają każdego**, kto nie jest na nie odporny. Lawa i inne strefy zabierają bohaterowi co najmniej tyle, ile mówi skrypt moda, nawet w mocnym pancerzu.
+- **Smoki:** celownik łapie cel, gdy sięga go cios bronią białą, także z większej odległości niż zwykły zasięg celownika (`lib/hitrules.js`).
+- **Skrzynie:** działają `Mob_RemoveAllItems` (opróżnia skrzynię) i `Mob_ScrambleContainers` (nowe kombinacje zamków po wczytaniu gry).
+- Reguły są w JavaScript i działają tylko z włączonymi wtyczkami. W C++ są mostki: miejsca `zCTouchDamage::FireDamageMessage` i `oCNpc::IsInFightRange`, `world.locks`, `empty` w `world.vob`, `in` w `menu.page`.
+
 ### 0.9.150: przycisk SnC i suwaki zasięgu rysowania
 **Potrzebny nowy APK i zip.** Sam zip daje poprawkę SnC, jeśli w folderze System jest plik `Gothic_Keys.ini`. Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Okno SnC:** wtyczka czyta klawisze z własnego pliku `Gothic_Keys.ini`. Gdy był tam inny klawisz niż ten, który wciska przycisk, okno się nie otwierało. Na telefonie wtyczka dostaje teraz te same klawisze co przyciski na ekranie, plik na dysku się nie zmienia (`lib/keysfile.js`). Log wypisuje też klawisze, o które wtyczka pyta.

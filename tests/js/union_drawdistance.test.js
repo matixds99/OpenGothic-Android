@@ -26,8 +26,9 @@ test("the sliders: at once, in steps, kept for the next start", () => {
     assert.equal(g.given.length, 2, "the same step");
     const next = game(g.settings); next.draw.apply();
     assert.deepEqual(next.given, [[0.2, 3000]]);
-    next.draw.change("reset");
+    next.draw.change("world", 1); next.draw.change("npcs", 1);
     assert.deepEqual(next.given.at(-1), [1, 0]);
+    assert.deepEqual(next.draw.view("pl").rows.map(r => r.type), ["slider", "slider"], "they stand among the rows of the graphics of the game");
 });
 
 test("a broken setting and an older program", () => {

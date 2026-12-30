@@ -218,7 +218,7 @@ JSValue collision(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
 
 /// world.vob(who[, changes]): an object of the world, null without one. `who`: its name (all the ones that have it are changed, the first one is
 /// told), a character (what he uses now), {trigger} (the number of a trigger) or {x, y, z, radius} (the nearest door). changes: {shown, locked, key,
-/// name, enabled, riders}
+/// name, enabled, riders, empty}
 JSValue vob(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto* world = game::world();
   if(world==nullptr || argc<1)
@@ -239,7 +239,8 @@ JSValue vob(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     return JS_NULL;
 
   if(argc>1 && JS_IsObject(argv[1])) {
-    bool        shown = false, locked = false, enabled = false;
+    bool        shown = false, locked = false, enabled = false, empty = false;
+    js::getBool(ctx,argv[1],"empty",empty);
     const bool  hasShown  = js::getBool(ctx,argv[1],"shown",shown), hasLocked = js::getBool(ctx,argv[1],"locked",locked),
                 hasEnable = js::getBool(ctx,argv[1],"enabled",enabled);
     const auto  key = word(ctx,argv[1],"key"), name = word(ctx,argv[1],"name");
@@ -271,6 +272,8 @@ JSValue vob(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
         continue;
       if(hasLocked)
         m->setLocked(locked);
+      if(empty && m->isContainer())
+        m->inventory().clear(world->script(),*m,true);
       if(key.has_value())
         m->setKeyName(*key);
       }
@@ -310,6 +313,29 @@ JSValue vob(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     JS_SetPropertyStr(ctx,o,"locked",   JS_NewBool(ctx,m->isLocked()));
     }
   return o;
+  }
+
+/// world.locks([codes]): the combinations of the locks of all the chests of the world ("LRRL", "" without one), always in the same order; with a list
+/// they are the ones of it
+JSValue locks(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  JSValue arr   = JS_NewArray(ctx);
+  auto*   world = game::world();
+  if(world==nullptr)
+    return arr;
+  const bool change = argc>0 && JS_IsArray(argv[0]);
+  uint32_t   n      = 0;
+  for(uint32_t i=0; auto* mob=world->mobsiById(i); ++i) {
+    if(!mob->isContainer())
+      continue;
+    if(change) {
+      JSValue s = JS_GetPropertyUint32(ctx,argv[0],n);
+      if(JS_IsString(s))
+        mob->setPickLockCode(js::str(ctx,s));
+      JS_FreeValue(ctx,s);
+      }
+    JS_SetPropertyUint32(ctx,arr,n++,JS_NewString(ctx,std::string(mob->pickLockCode()).c_str()));
+    }
+  return arr;
   }
 
 /// world.rain(strength): how strong it rains (0..1), null: the weather of the day comes back -> is it raining
@@ -521,6 +547,7 @@ void game::installWorld(JSContext* ctx) {
   js::fn(ctx,world,"visuals", visuals,2);
   js::fn(ctx,world,"ray",     ray,6);
   js::fn(ctx,world,"vob",     vob,1);
+  js::fn(ctx,world,"locks",   locks,1);
   js::fn(ctx,world,"entering",entering,0);
   js::fn(ctx,world,"insert",  insert,1);
   js::fn(ctx,world,"remove",  remove,1);

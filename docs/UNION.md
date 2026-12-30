@@ -51,8 +51,10 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
 | `mods/union/lib/focusinfo.js` | what `oCGame::UpdatePlayerStatus` of the original shows (OpenGothic has no such function): the color and the signs of the name in the focus, the health over it and as a number, the bar of the stagger, the frame of the bar of a rare enemy (AIVAR 94), the bars of the hero, and with which weapons the game does not turn him to the enemy. Only for settings that a plugin has asked for (`options.current`) |
+| `mods/union/lib/guides.js` | a guide of the scripts (`ZS_Guide_Player`) waits for the hero who stays behind |
+| `mods/union/lib/hitrules.js` | rules of the hits: the bosses are not thrown, the traps and the zones that hurt, the focus of a fight |
 | `mods/union/lib/keysfile.js` | `System/Gothic_Keys.ini`, the keys that New Balance reads itself: on a phone the plugin gets it with the keys of the buttons (`union.file`), other work on the same keys is `DISABLED` |
-| `mods/union/lib/drawdistance.js` | the page "Zasięg rysowania": two sliders, the world and the characters (`world.setDrawDistance`) |
+| `mods/union/lib/drawdistance.js` | two sliders among the graphics of the game, the world and the characters (`world.setDrawDistance`) |
 | `mods/union/lib/helpwindow.js` | the help of New Balance (`KEY_SHOW_HELP`) with a finger |
 | `mods/union/lib/gamesettings.js` | the settings that a plugin draws itself over an empty page of the options (New Balance: *Ustawienia gry*), as a page of the mod |
 | `mods/union/lib/itemdata.js` | the fields of an item from the scripts, for the items that a plugin makes from the number of an instance |
@@ -133,6 +135,8 @@ in the program and leave the function as it is, `Hook_CallPatch`, see `lib/calls
 | `oCMobInter::InterruptInteraction` | a character is taken off a mob at once (a hit, a teleport, a cutscene); the mob is `this` as for the other hooks of the mobs, the game does it after the hooks (`must`) |
 | `oCMobInter::AI_UseMobToState` | not a hook of a plugin, a rule of the original (`lib/mobstates.js`): `AI_UseMob` with a state that the mob does not have ends at its last state. OpenGothic waits for that state for ever |
 | `zCMover::StartMovingToKey` | a rule of the original (`lib/movers.js`): who stands on a boat or a lift goes with it. When it starts with the hero, his companions go on board too |
+| `zCTouchDamage::FireDamageMessage` | a zone hurts a character (`lib/hitrules.js`): the hero loses at least `NPC_MINIMAL_DAMAGE` of the scripts, as in the original; the ones that hit in every frame with an edge or a weight (spikes, falling ceilings) kill everyone who is not immune |
+| `oCNpc::IsInFightRange` | a character is farther away than the focus of a fight goes (`lib/hitrules.js`): the hero has it in the focus all the same when his blow reaches it (a dragon) |
 | `zCTrigger::OnTouch`, `oCNpc::GetDistToWP`, `oCNpc::CollectFocusVob`, `oCGame::EnterWorld` | rules of the original (`lib/engineways.js`): the pedestals of the crystals, a point outside the net of the ways, the dig places in the ground, the point of the arrival that the scripts of the enter make |
 | `oCGame::ChangeLevel` | the plugins get "the level changes" (event 10) while the old world is still there, and not when the new one is loaded |
 | `oCSpawnManager::DeleteNpc` | a character goes away from the world (`Wld_RemoveNpc`...); the game takes it away after the hooks (`must`) |
@@ -482,7 +486,7 @@ that are not for the menu (zUnionTrigger.d and zUnionVob.d have no META, so they
 
 The functions of a plugin that change the objects of the world by their names are answered by the world of OpenGothic (`lib/worldvobs.js`, since
 0.9.103, with `world.vob`): the ore of a vein (`RX_InteractMobOre`, it is kept in the name of the vein as the plugin does it), the locks
-(`RX_LockChest`, `RX_LockDoor`, `Mob_SetLockedByName`, `RX_SetDoorKeyByCoords`), `RX_EnableTrigger`, `RX_ToggleVobVisible`, `RX_VobExists`; and
+(`RX_LockChest`, `RX_LockDoor`, `Mob_SetLockedByName`, `RX_SetDoorKeyByCoords`, `Mob_RemoveAllItems`, `Mob_ScrambleContainers`), `RX_EnableTrigger`, `RX_ToggleVobVisible`, `RX_VobExists`; and
 `RX_SetDialogNpc`, `RX_IsWaiting`, `RX_IsCastingSpell`; since 0.9.148 `RX_InsertVobTree`, `RX_InsertVobTreeParent` (the parent is not used), `RX_RemoveVobTree`,
 `RX_CheckNpcStandsOnVob`, `RX_MoverIsActive`, `RX_SetMaterialCollision` (materials `NB_MAT*`) and `Vob_GetDistToVob`. A name that the world does not have is asked in the plugin. The answers that a plugin puts
 into a dialog come with `oCInfoManager::GetInformation(int)` (G2 `0x702910`, G1 `0x664A00`), `oCInfo::AddChoice` (`0x703B20`, `0x665A50`) and

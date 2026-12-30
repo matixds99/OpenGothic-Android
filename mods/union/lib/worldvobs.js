@@ -135,6 +135,14 @@ function createWorldVobs({ world, scripts, savegame, hero, number = () => null, 
             return 0;
         }
     });
+    /// every letter of a combination is thrown anew, as in the plugin
+    function scramble() {
+        const codes = world.locks(), now = codes.map(c => c.length > 1 ? Array.from(c, () => random() <= 0.5 ? "R" : "L").join("") : c), many = now.filter(c => c.length > 1).length;
+        if (many > 0) world.locks(now);
+        note(`the locks of ${many} chests have new combinations`);
+        return 0;
+    }
+    if (able && typeof world.locks === "function") Object.assign(externals, { MOB_SCRAMBLECONTAINERS: scramble, MOB_REMOVEALLITEMS: name => change(v => v.container === true, () => ({ empty: true }), false)(name, 1) });
     if (able) Object.assign(externals, {
         RX_LOCKCHEST: lock(v => v.container === true), RX_LOCKDOOR: lock(v => v.door === true), MOB_SETLOCKEDBYNAME: lock(v => v.container === true || v.door === true),
         RX_SETDOORKEYBYCOORDS: doorKey,

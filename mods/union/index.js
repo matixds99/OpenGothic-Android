@@ -44,6 +44,8 @@ const { hookLines } = require("./lib/hooklist.js");
 const { createWorldVobs } = require("./lib/worldvobs.js");
 const { createMovers } = require("./lib/movers.js");
 const { createEngineWays } = require("./lib/engineways.js");
+const { createGuides } = require("./lib/guides.js");
+const { createHitRules } = require("./lib/hitrules.js");
 const { createSummonedWisp } = require("./lib/summonedwisp.js");
 const { createSummons, summonScript } = require("./lib/summons.js");
 const { createBlasts } = require("./lib/blasts.js");
@@ -571,6 +573,12 @@ const movers = createMovers({
     world: typeof world === "undefined" ? null : world, npcs: typeof npcs === "undefined" ? null : npcs, around: atPlace.around, hero, number: name => number(name), log: t => console.log(t)
 });
 createEngineWays({ around: atPlace.around, world: typeof world === "undefined" ? null : world, number: name => number(name), log: t => console.log(t) });
+// a guide that waits for the hero (lib/guides.js), the bosses that no blow throws, the traps and the focus of a fight (lib/hitrules.js)
+const pluginsRun = () => runtime !== null && inWorld !== "", ruleCall = typeof scripts === "undefined" ? () => undefined : createScriptCalls({ scripts, log: t => console.warn(t) });
+const guides = createGuides({
+    npcs: typeof npcs === "undefined" ? null : npcs, world: typeof world === "undefined" ? null : world, first: atPlace.first, hero, call: ruleCall, ready: () => pluginsRun() && !lego.has(), log: t => console.log(t)
+});
+createHitRules({ around: atPlace.around, own: atPlace.own, number: name => number(name), call: ruleCall, ready: pluginsRun, log: t => console.log(t) });
 /// The hero goes to another world, the old one is there for the last time: the plugins tell their scripts so (RX_OnChangeLevel_Begin of New Balance
 /// takes the pirates out of the West Coast here). An older program does not say it, then they get it when the new world is there
 let toldLeave = false;
@@ -1174,6 +1182,7 @@ events.on("tick", e => {
     const picture = frame(e && e.dt || 0), ofPlugins = picture.slice();
     scriptHooks.tick();
     movers.tick();
+    guides.tick();
     scriptWorld.tick();
     companions.tick();
     farNpcs.want(runtime !== null || lego.has());
@@ -1272,6 +1281,7 @@ events.on("game:loading", e => {
     if (runtime !== null) runtime.hooks.loading(e);
     // the other world has its own movers, and its materials are as in the data
     movers.leave();
+    guides.newGame();
     worldVobs.reset();
 });
 
@@ -1332,7 +1342,7 @@ if (typeof menu !== "undefined") {
         restart: () => GothicJS.restart(),
         log: t => console.warn(t)
     });
-    if (drawDistance.able) menu.page("drawing", drawDistance.title(language), { view: drawDistance.view, change: drawDistance.change });
+    if (drawDistance.able) menu.page("drawing", drawDistance.title(language), { view: drawDistance.view, change: drawDistance.change, in: ["MENU_OPT_GRAPHICS", "MENU_OPT_VIDEO"] });
     menu.page("plugins", "Pluginy", { view: l => { if (l !== language) { language = l; if (bags !== null) bags.apply(); } return pages.view(l); }, change: pages.change });
 
     // the size of the inventory on a touch screen (lib/inventorysize.js), a game without inventory.layout has no such page. It is one of the

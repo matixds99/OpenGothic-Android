@@ -11,6 +11,7 @@ using namespace Scripting;
 ///     view:   language => ({ title: "Plugins", back: false, rows: [{ id: "a", type: "switch", label: "A", value: true }] }),
 ///     change: (id, value) => { ... },
 ///     replaces: "MENU_OPT_X"   // optional: the page comes in place of this menu of the game, not as a new category
+///     in: ["MENU_OPT_X"]       // optional: the rows stand under the ones of the first of these menus that the game has, without it a category
 ///   });
 ///
 /// `view` is asked when the page is opened and after every change, so the mod keeps the state itself.
@@ -21,6 +22,24 @@ std::string text(JSContext* ctx, JSValueConst obj, const char* key) {
   std::string s = JS_IsUndefined(v) || JS_IsNull(v) ? std::string() : js::str(ctx,v);
   JS_FreeValue(ctx,v);
   return s;
+  }
+
+/// a text or a list of them
+std::vector<std::string> texts(JSContext* ctx, JSValueConst obj, const char* key) {
+  std::vector<std::string> ret;
+  JSValue                  v    = JS_GetPropertyStr(ctx,obj,key);
+  int64_t                  size = 0;
+  if(JS_IsString(v))
+    ret.push_back(js::str(ctx,v)); else
+  if(JS_IsArray(v) && JS_GetLength(ctx,v,&size)==0) {
+    for(int64_t i=0; i<std::min<int64_t>(size,16); ++i) {
+      JSValue e = JS_GetPropertyInt64(ctx,v,i);
+      ret.push_back(js::str(ctx,e));
+      JS_FreeValue(ctx,e);
+      }
+    }
+  JS_FreeValue(ctx,v);
+  return ret;
   }
 
 /// a true or a false is 1 or 0, -1: there is no value
@@ -76,6 +95,7 @@ JSValue page(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   it->id     = id;
   it->label  = js::str(ctx,argv[1]);
   it->replaces = text(ctx,argv[2],"replaces");
+  it->into   = texts(ctx,argv[2],"in");
   it->view   = view;
   it->change = change;
   ModHost::inst().refreshMenu();
@@ -137,7 +157,7 @@ std::vector<MenuPageRef> ModHost::menuPages() const {
   for(auto& m:list)
     if(m->isRunning())
       for(auto& p:m->pages)
-        ret.push_back({m->manifest.id,p.id,p.label,p.replaces});
+        ret.push_back({m->manifest.id,p.id,p.label,p.replaces,p.into});
   return ret;
   }
 

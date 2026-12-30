@@ -202,3 +202,17 @@ test("a plugin puts an answer of the hero into a dialog, in both games", () => {
         assert.equal(defineDialogs({ union, gothic, layout, scripts: {} }), false, "an older program");
     }
 });
+
+test("a chest is emptied, and the locks of all the chests get other combinations", () => {
+    const g = game();
+    assert.equal(g.e.MOB_SCRAMBLECONTAINERS, undefined, "an older program: the plugin is asked");
+    const codes = ["LRLR", "", "L", "RR"], given = [];
+    g.world.locks = list => { if (list) given.push(list); return codes; };
+    let n = 0;
+    const e = createWorldVobs({ world: g.world, scripts: null, savegame: { get: (k, d) => d, set() { } }, hero: () => null, random: () => n++ % 2 ? 0.9 : 0.1 }).externals;
+    assert.equal(e.MOB_SCRAMBLECONTAINERS(), 0);
+    assert.deepEqual(given, [["RLRL", "", "L", "RL"]], "the ones without a combination stay");
+    assert.equal(e.MOB_REMOVEALLITEMS("CHEST_A"), 0);
+    assert.deepEqual(g.asked.at(-1), ["CHEST_A", { empty: true }]);
+    assert.equal(e.MOB_REMOVEALLITEMS("DOOR_A"), undefined, "no chest");
+});

@@ -26,12 +26,19 @@ void ScriptPage::load() {
   host.viewMenu(ref,language,page);
   revision = host.menuRevision();
   // another page of the mod begins at its top
-  if(title!=page.title) {
+  if(title!=page.title && above<0) {
     offset   = 0;
     selected = 0;
     }
   slider = -1;
   update();
+  }
+
+void ScriptPage::standUnder(int rows, int offs) {
+  if(above<0)
+    selected = -1;
+  above  = rows;
+  offset = offs-rows;
   }
 
 void ScriptPage::onTick() {
@@ -57,7 +64,7 @@ int ScriptPage::rowAt(float x, float y) const {
   if(x<0 || x>float(w()) || y<float(g.rowsTop) || y>=float(g.rowsTop+g.rowH*g.visible))
     return -1;
   const int n = offset+int((y-float(g.rowsTop))/float(g.rowH));
-  return size_t(n)<page.rows.size() ? n : -1;
+  return n>=0 && size_t(n)<page.rows.size() ? n : -1;
   }
 
 void ScriptPage::mobileTouch(float x, float y, int phase) {
@@ -136,7 +143,7 @@ void ScriptPage::mobileTap(float x, float y) {
   }
 
 void ScriptPage::mobileScroll(float dy) {
-  if(slider>=0 || consumed)
+  if(slider>=0 || consumed || above>=0)
     return;
   const PanelGeom g(w(),h());
   offset = std::clamp(offset+(dy<0 ? 2 : -2),0,std::max(0,int(page.rows.size())-g.visible));
@@ -153,20 +160,22 @@ void ScriptPage::paintEvent(PaintEvent& e) {
 
   const int W = w();
   const int H = h();
-  frame(p,Rect(0,0,W,H),1,PanelLine,PanelFill);
-
   const PanelGeom g(W,H);
-  offset = std::clamp(offset,0,std::max(0,int(page.rows.size())-g.visible));
+  if(above<0) {
+    frame(p,Rect(0,0,W,H),1,PanelLine,PanelFill);
+    offset = std::clamp(offset,0,std::max(0,int(page.rows.size())-g.visible));
+    }
 
   const auto text = [](const std::string& s) { return Scripting::utf8ToGame(s); };
-  panelTitle(p,g,W,H,text(page.title.empty() ? ref.label : page.title));
+  if(above<0)
+    panelTitle(p,g,W,H,text(page.title.empty() ? ref.label : page.title));
 
   auto fLabel = fontOf(true, int(float(H)*0.058f),Cream);
   auto fText  = fontOf(true, int(float(H)*0.050f),Grey);
   auto fHint  = fontOf(false,int(float(H)*0.030f),Grey);
   auto fValue = fontOf(false,int(float(H)*0.036f),Gold);
 
-  for(int i=0; i<g.visible && size_t(offset+i)<page.rows.size(); ++i) {
+  for(int i=std::max(0,-offset); i<g.visible && size_t(offset+i)<page.rows.size(); ++i) {
     const int   index = offset+i;
     const auto& row   = page.rows[size_t(index)];
     const int   top   = g.rowsTop+i*g.rowH;
@@ -195,7 +204,8 @@ void ScriptPage::paintEvent(PaintEvent& e) {
       }
     bar(p,g.padX,top+g.rowH-1,W-2*g.padX,1,Hairline);
     }
-  panelScroll(p,g,W,int(page.rows.size()),offset);
+  if(above<0)
+    panelScroll(p,g,W,int(page.rows.size()),offset);
   }
 
 #endif

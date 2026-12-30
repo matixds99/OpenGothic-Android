@@ -111,14 +111,29 @@ void GameMenu::optionsUpdate() {
     // the pages of the mods stand under the categories of the game
     optView.pages.clear();
     optView.instead.clear();
+    optView.under.clear();
     for(auto& page:Scripting::ModHost::inst().menuPages()) {
       // a page that comes in place of a menu of the game has the category of that menu
-      const auto cat = std::find_if(optView.cats.begin(),optView.cats.end(),[&](uint32_t i) {
-        return sameMenu(page.replaces,targetOf(*hItems[i].handle));
-        });
-      if(cat==optView.cats.end())
-        optView.pages.push_back(page); else
-        optView.instead[size_t(cat-optView.cats.begin())] = page;
+      const auto find = [&](std::string_view menu) {
+        return std::find_if(optView.cats.begin(),optView.cats.end(),[&](uint32_t i) { return sameMenu(menu,targetOf(*hItems[i].handle)); });
+        };
+      const auto cat  = find(page.replaces);
+      auto       into = optView.cats.end();
+      for(size_t i=0; i<page.into.size() && into==optView.cats.end(); ++i)
+        into = find(page.into[i]);
+      if(cat!=optView.cats.end())
+        optView.instead[size_t(cat-optView.cats.begin())] = page; else
+      if(into==optView.cats.end() || !optView.under.emplace(size_t(into-optView.cats.begin()),page).second)
+        optView.pages.push_back(page);
+      }
+    // a menu that another mod has made anew has no rows of the game any more
+    for(auto i=optView.under.begin(); i!=optView.under.end();) {
+      if(optView.instead.count(i->first)==0) {
+        ++i;
+        continue;
+        }
+      optView.pages.push_back(i->second);
+      i = optView.under.erase(i);
       }
     if(optionsCount()>0)
       optionsSelect(0);
@@ -135,6 +150,27 @@ void GameMenu::optionsUpdate() {
     optView.page->resize(r.w,r.h);
     optView.page->onTick();
     }
+  if(optView.extra!=nullptr) {
+    optView.extra->onTick();
+    optionsExtra();
+    }
+  }
+
+/// the rows of a mod under the ones of the menu: they stand and scroll with them
+void GameMenu::optionsExtra() {
+  if(optView.extra==nullptr || optView.pane==nullptr)
+    return;
+  const auto r = optionsPaneRect();
+  optView.extra->setPosition(r.x,r.y);
+  optView.extra->resize(r.w,r.h);
+  optView.pane->rowsUnder = optView.extra->rowCount();
+  optView.extra->standUnder(int(optView.pane->touchRows().size()),optView.pane->touch.offset);
+  }
+
+static std::string_view optionsLanguage(bool polish) {
+  static const char* names[] = {"en","de","pl","ru","fr","es","it","cs"};
+  const int  lang = Gothic::settingsGetI("GAME","language");
+  return polish ? "pl" : lang>=0 && lang<8 ? names[lang] : "en";
   }
 
 void GameMenu::optionsSelect(int category) {
@@ -147,11 +183,10 @@ void GameMenu::optionsSelect(int category) {
   if(size_t(category)>=optView.cats.size() || instead!=optView.instead.end()) {
     removeAllWidgets();
     optView.pane   = nullptr;
+    optView.extra  = nullptr;
     optView.active = category;
-    static const char* names[] = {"en","de","pl","ru","fr","es","it","cs"};
-    const int  lang = Gothic::settingsGetI("GAME","language");
     optView.page = new ScriptPage(instead!=optView.instead.end() ? instead->second : optView.pages[size_t(category)-optView.cats.size()],
-                                  scanPolish() ? "pl" : lang>=0 && lang<8 ? names[lang] : "en");
+                                  optionsLanguage(scanPolish()));
     addWidget(optView.page);
     const auto r = optionsPaneRect();
     optView.page->setPosition(r.x,r.y);
@@ -168,6 +203,7 @@ void GameMenu::optionsSelect(int category) {
   removeAllWidgets();
   optView.pane   = nullptr;
   optView.page   = nullptr;
+  optView.extra  = nullptr;
   optView.active = category;
 
   auto* g = new GameMenu(owner,keyCodec,*vm,target,kClose);
@@ -179,6 +215,11 @@ void GameMenu::optionsSelect(int category) {
   const auto r = optionsPaneRect();
   g->setPosition(r.x,r.y);
   g->resize(r.w,r.h);
+  if(const auto under = optView.under.find(size_t(category)); under!=optView.under.end()) {
+    optView.extra = new ScriptPage(under->second,optionsLanguage(scanPolish()));
+    addWidget(optView.extra);
+    optionsExtra();
+    }
   update();
   }
 
@@ -194,6 +235,8 @@ void GameMenu::optionsTouch(float x, float y, int phase) {
     optView.page->mobileTouch(x-float(r.x),y-float(r.y),phase);
   else
     optView.pane->mobileTouch(x-float(r.x),y-float(r.y),phase);
+  if(optView.extra!=nullptr)
+    optView.extra->mobileTouch(x-float(r.x),y-float(r.y),phase);
   if(phase>=2)
     optView.drag = false;
   update();
@@ -213,7 +256,9 @@ void GameMenu::optionsTap(float x, float y) {
 
   const auto r = optionsPaneRect();
   if(optView.pane!=nullptr && r.contains(int(x),int(y))) {
-    optView.pane->mobileTap(x-float(r.x),y-float(r.y));
+    if(optView.extra!=nullptr)
+      optView.extra->mobileTap(x-float(r.x),y-float(r.y));
+    optView.pane->mobileTap(x-float(r.x),y-float(r.y));   // the last one: a button may open another menu
     update();
     }
   if(optView.page!=nullptr && r.contains(int(x),int(y))) {
@@ -282,7 +327,7 @@ void GameMenu::paintPanel(Painter& p) {
 
   const auto g    = panelGeom();
   const auto rows = touchRows();
-  touch.offset = std::clamp(touch.offset,0,std::max(0,int(rows.size())-g.visible));
+  touch.offset = std::clamp(touch.offset,0,std::max(0,int(rows.size())+rowsUnder-g.visible));
 
   touchdraw::panelTitle(p,g,W,H,panelTitle);
 
@@ -337,7 +382,7 @@ void GameMenu::paintPanel(Painter& p) {
     bar(p,g.padX,top+g.rowH-1,W-2*g.padX,1,Hairline);
     }
 
-  panelScroll(p,g,W,int(rows.size()),touch.offset);
+  panelScroll(p,g,W,int(rows.size())+rowsUnder,touch.offset);
   }
 
 #endif

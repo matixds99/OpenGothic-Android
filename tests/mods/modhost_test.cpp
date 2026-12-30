@@ -65,6 +65,8 @@ int main() {
         R"({"id":"alpha","name":"Alpha","version":"1.2.3","author":"me","main":"index.js"})");
   write(root/"mods"/"alpha"/"index.js", R"(
     globalThis.shared = 1;
+    menu.page("one", "One", {view: () => ({rows: []}), change() {}, replaces: "MENU_A"});
+    menu.page("two", "Two", {view: () => ({rows: []}), change() {}, in: ["MENU_B", "MENU_C"]});
     const lib = require("./lib/util.js");
     console.log("alpha says " + lib.twice(21));
     events.on("ready", () => console.log("alpha ready " + GothicJS.mod.id));
@@ -125,6 +127,9 @@ int main() {
   CHECK(logged(host,"alpha ready alpha"));
   CHECK(logged(host,"promise ran"));
   CHECK(bound==1);
+  const auto pages = host.menuPages();
+  CHECK(pages.size()==2 && pages[0].replaces=="MENU_A" && pages[0].into.empty());
+  CHECK(pages[1].replaces.empty() && pages[1].into==(std::vector<std::string>{"MENU_B","MENU_C"}));
 
   CHECK(host.start(*host.find("beta")));
   CHECK(logged(host,"module beta-dep undefined"));   // modules do not see each other

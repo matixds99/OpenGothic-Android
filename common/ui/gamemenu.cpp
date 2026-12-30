@@ -696,8 +696,9 @@ void GameMenu::mobileScroll(float dy) {
   if(touch.log || saves!=nullptr)
     return;
   if(optView.host) {
-    if(optView.pane!=nullptr)
+    if(optView.pane!=nullptr && (optView.extra==nullptr || !optView.extra->isHeld()))
       optView.pane->mobileScroll(dy);
+    optionsExtra();
     if(optView.page!=nullptr)
       optView.page->mobileScroll(dy);
     return;
@@ -708,7 +709,7 @@ void GameMenu::mobileScroll(float dy) {
     onKeyboard(dy<0 ? KeyCodec::Back : KeyCodec::Forward);
     return;
     }
-  const int rows = int(touchRows().size());
+  const int rows = int(touchRows().size())+rowsUnder;
   const int vis  = visibleRows();
   touch.offset = std::clamp(touch.offset+(dy<0 ? 2 : -2),0,std::max(0,rows-vis));
   update();

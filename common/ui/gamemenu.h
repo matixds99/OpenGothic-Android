@@ -157,10 +157,13 @@ class GameMenu : public Tempest::Widget {
       std::vector<Scripting::MenuPageRef> pages; // the pages of the mods, under the categories
       std::unordered_map<size_t,Scripting::MenuPageRef> instead; // category -> the page of a mod in place of its menu
       ScriptPage*           page    = nullptr;   // the page of a mod is open, then there is no pane
+      std::unordered_map<size_t,Scripting::MenuPageRef> under;   // category -> the page of a mod with its rows under the ones of the menu
+      ScriptPage*           extra   = nullptr;   // these rows, together with the pane
       };
     OptionsView                           optView;
     bool                                  embedded = false;   // the menu of a category, it is drawn in the panel of the options
     std::string                           panelTitle;
+    int                                   rowsUnder = 0;      // embedded: the rows of a mod under its own ones
 
     /// the menu speaks Polish (the setting of the language is -1 when the game takes the language of the scripts)
     bool                                  scanPolish() const;
@@ -170,6 +173,7 @@ class GameMenu : public Tempest::Widget {
     Tempest::Rect                         optionsSidebar() const;
     Tempest::Rect                         optionsPaneRect() const;
     void                                  optionsUpdate();
+    void                                  optionsExtra();
     void                                  optionsSelect(int category);
     void                                  optionsTouch(float x, float y, int phase);
     void                                  optionsTap(float x, float y);
