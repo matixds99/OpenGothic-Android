@@ -66,6 +66,7 @@ static Scripting::Place evCastSpellPlace    ("oCNpc::EV_CastSpell",     "int,npc
 static Scripting::Place evPlayAniPlace      ("oCNpc::EV_PlayAni",       "int,npc,text,int,int");
 static Scripting::Place evStandUpPlace      ("oCNpc::EV_StandUp",       "int,npc,text,int,int");
 static Scripting::Place evGotoVobPlace      ("oCNpc::EV_GotoVob",       "int,npc,text,int,int");
+static Scripting::Place evAlignToFpPlace    ("oCNpc::EV_AlignToFP",     "int,npc,text,int,int");   // AI_AlignToWP: the point, how far it is (cm, -1: none)
 static Scripting::Place evUseItemToStatePlace("oCNpc::EV_UseItemToState","int,npc,text,int,int");
 static Scripting::Place evEquipItemPlace     ("oCNpc::EV_EquipItem",     "int,npc,text,int,int");
 // the items in the hands of a character in the animations (the flask at the table of alchemy): {the subtype, none, the item, 0, 0,
@@ -122,7 +123,7 @@ static Scripting::Place deadRoutinePosPlace  ("oCSpawnManager::UseDeadNpcRoutine
 
 // the subtypes of the messages of the original (oNpcMessages.h)
 enum : int32_t { EV_DRAWWEAPON=0, EV_REMOVEWEAPON=3, EV_ATTACKFORWARD=0, EV_ATTACKLEFT=1, EV_ATTACKRIGHT=2, EV_ATTACKRUN=3, EV_PARADE=5,
-                 EV_SHOOTAT=7, EV_CAST=4, EV_PLAYANI=1, EV_STANDUP=11, EV_GOTOVOB=2, EV_USEITEMTOSTATE=15, EV_EQUIPITEM=14,
+                 EV_SHOOTAT=7, EV_CAST=4, EV_PLAYANI=1, EV_STANDUP=11, EV_GOTOVOB=2, EV_TURNTOPOS=5, EV_USEITEMTOSTATE=15, EV_EQUIPITEM=14,
                  EV_INSERTINTERACTITEM=6, EV_DESTROYINTERACTITEM=9, EV_EXCHANGEINTERACTITEM=11 };
 
 /// a message of the AI at its place: `work` does it (true: done)
@@ -3802,6 +3803,7 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
     case AI_GoToNpc:        place = &evGotoVobPlace;        subtype = EV_GOTOVOB;        break;
     case AI_UseItemToState: place = &evUseItemToStatePlace; subtype = EV_USEITEMTOSTATE; break;
     case AI_EquipArmor:     place = &evEquipItemPlace;      subtype = EV_EQUIPITEM;      break;
+    case AI_AlignToWp:      place = &evAlignToFpPlace;      subtype = EV_TURNTOPOS;      break;
     default: break;
     }
   if(place==nullptr || !place->isWrapped()) {
@@ -3815,8 +3817,16 @@ void Npc::nextAiAction(AiQueue& queue, uint64_t dt) {
   if(act.act==AI_EquipArmor && act.i0>0)
     if(auto* sym = owner.script().findSymbol(size_t(act.i0)))
       text = sym->name();
-  const int32_t r = (*place)(*this,{subtype,act.target,text,act.i0,act.i1},[&] {
+  int32_t i0 = act.i0;
+  if(act.act==AI_AlignToWp && act.s0.empty()) {
+    text = currentFp!=nullptr ? currentFp->name : "";
+    i0   = currentFp!=nullptr ? int32_t(std::sqrt(qDistTo(currentFp))) : -1;
+    }
+  const int32_t r = (*place)(*this,{subtype,act.target,text,i0,act.i1},[&](const std::vector<Scripting::Place::Arg>& a) {
     ran = true;
+    if(act.act==AI_AlignToWp)
+      if(auto at = Scripting::Place::textOf(a,2,text); at!=text)
+        act.s0 = std::move(at);              // the mod has another way point for it
     implAiAction(queue,std::move(act),dt);
     return int32_t(queue.size()<=before);
     });
@@ -4395,7 +4405,7 @@ void Npc::implAiAction(AiQueue& queue, AiQueue::AiAction&& act, uint64_t dt) {
       break;
     case AI_AlignToWp:
     case AI_AlignToFp:{
-      if(auto fp = currentFp){
+      if(auto fp = act.s0.empty() ? currentFp : owner.findPoint(act.s0,false)){
         if(fp->dir.x!=0.f || fp->dir.z!=0.f){
           if(implTurnTo(fp->dir.x,fp->dir.z,AnimationSolver::TurnType::Std,dt))
             queue.pushFront(std::move(act));

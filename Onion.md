@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.169** (30.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.170** (30.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -265,6 +265,7 @@ oryginał, który hak woła na końcu, oddaje to, co policzyła gra.
 | `oCNpc::EV_DrawWeapon`, `EV_RemoveWeapon` | postać wyciąga i chowa broń, łuk, czar albo pięści (gracz i AI) |
 | `oCNpc::EV_AttackForward`, `EV_AttackLeft`, `EV_AttackRight`, `EV_AttackRun`, `EV_Parade`, `EV_ShootAt` | cios do przodu, w lewo, w prawo, w biegu, parowanie, strzał |
 | `oCNpc::EV_CastSpell`, `oCSpell::Invest`, `oCSpell::Cast` | ładowanie czaru (każde pytanie skryptów o manę) i rzucenie go: wtyczka dostaje obiekt czaru z rzucającym, celem, poziomem i maną |
+| `oCNpc::EV_AlignToFP` | rozkaz `AI_AlignToWP`: według którego punktu trasy postać się obraca (tylko dla reguły w `lib/waypoints.js`, haki wtyczek go nie używają) |
 | `oCNpc::EV_PlayAni`, `EV_StandUp`, `EV_GotoVob`, `EV_UseItemToState` | rozkazy AI `AI_PlayAni`, `AI_StandUp`, `AI_GotoNpc`, `AI_UseItemToState`; hak, który nie woła oryginału i daje 0, każe grze spróbować w następnej klatce |
 | `oCNpc::OnDamage` | cały cios, z częściami poniżej w środku: hak przed oryginałem mówi, kto kogo może zranić, a po nim widzi, co z tego wyszło |
 | `oCNpc::OnDamage_Script`, `OnDamage_Hit`, `OnDamage_Anim`, `OnDamage_Events` | części ciosu: percepcja, same obrażenia, zachwianie, to, co widzą inni. Obrażenia, które hak wpisze przed oryginałem, idą do gry |
@@ -514,7 +515,8 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
-| 30.12.2026 | 0.9.169 (zip) | reguła z 0.9.168 (`lib/guildvalues.js`) wywoływana z „tick”, a nie z `frame()`, która bez wtyczki DLL (`runtime === null`, czyli w Kronikach) od razu się kończy; test całego `index.js` w `union_lego.test.js` | czeka na test |
+| 30.12.2026 | 0.9.170 (APK) | Kroniki: Kurt po nocy (Q106) nie zaczynał rozmowy, bo `implGoTo` stawia postać dalszą niż 60 m na `groundPos` punktu, a punkt pod podłogą domu daje ziemię głęboko pod nim. `lib/waypoints.js` stawia ją na podłodze przy punkcie (działa z samym zipem). Jorn tyłem do Marvina: `AI_AlignToWP` w oryginale (0x6EE3A0) bierze najbliższy punkt trasy, OpenGothic ostatni, do którego postać szła; reguła w tym samym pliku, mostek: miejsce `oCNpc::EV_AlignToFP`. Linie `[routine]` w logu | czeka na test |
+| 30.12.2026 | 0.9.169 (zip) | reguła z 0.9.168 (`lib/guildvalues.js`) wywoływana z „tick”, a nie z `frame()`, która bez wtyczki DLL (`runtime === null`, czyli w Kronikach) od razu się kończy; test całego `index.js` w `union_lego.test.js` | działa: bandyta idzie, scena na moście i dalsze rozmowy przeszły |
 | 30.12.2026 | 0.9.168 (zip) | bandyta z Q105 (Kroniki) stał na moście: gildia `GIL_FRIENDLY_HUMAN` (63) nie ma wiersza w `Gil_Values`, więc `TURN_SPEED` i `SLIDE_ANGLE` były 0 (bez obrotu, każda nierówna podłoga jako stok). `oCAniCtrl_Human::SetScriptValues` pomija zera i zostawia wartości z `zCAIPlayer::SetVob`; to samo robi `lib/guildvalues.js` dla gildii bez żadnych wartości | nie działa: reguła nie była wywoływana w Kronikach (0.9.169) |
 | 30.12.2026 | 0.9.167 (APK) | ognisko goblinów z Q105 (Kroniki): `Q105_MOVER_GOBLINCHEST` wysuwa je spod ziemi, a `Vob::saveVobTree` nie zapisuje zwykłych `zCVob`, więc po wczytaniu drewno i płomienie wracały pod ziemię, a światło i skrzynia zostawały na górze. Miejsce `zCMover::Unarchive` + `lib/moverparts.js`: dzieci ruchomego obiektu (klatka inna niż 0) idą za nim. W logu `[mover] … is at its key …` | mostek działa (linia `[mover]` w logu z Kronik), czy widać płomienie: czeka na test |
 | 30.12.2026 | 0.9.166 (zip) | skakanie kamery w Silbach (Kroniki): `oCMobInter::StartInteraction` postaci bez miejsca przy ławce czy łóżku kosztowało ok. 13 ms (`fixNpcPosition` do końca) i wracało w każdej klatce, u dalekich 4 razy na sekundę. Teraz następna próba po 1, 2, 4 i 8 s (`lib/mobtries.js`). W logu `[slow]` i `[memory]` (`lib/slowlog.js`). Zostają rzadkie klatki 57–100 ms w „the mods”, co 0,5–2 min, są też w logach z 0.9.160 i 0.9.163 | przyczyna potwierdzona w logu (postać przy ławce, 18–23 ms), płynność kamery czeka na test |

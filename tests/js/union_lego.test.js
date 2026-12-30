@@ -223,6 +223,20 @@ test("the place of the bars: a row in the settings of New Balance, the menu goes
     assert.deepStrictEqual(seen.errors.filter(e => !/the loops of the characters/.test(e)), []);
 });
 
+test("the Chronicles: a character under the floor of a house is put at his point, without a plugin", () => {
+    const points = { BED: { x: 0, y: 270, z: 0 } }, kurt = { id: 7, name: "Kurt", state: "ZS_CORPSEPLUNDER", target: null, x: 0, y: -900, z: 0, setPosition(x, y, z) { Object.assign(kurt, { x, y, z }); } };
+    let time = Date.now();
+    class Clock extends Date { static now() { return time; } }          // the module has a clock of its own
+    const seen = run([], [], () => ({
+        Date: Clock, camera: { state: () => null }, npcs: { nearby: () => [kurt] }, player: { valid: true, x: 200, y: 282, z: 0, isPlayer: true },
+        world: { name: () => "ARCHOLOS_MAINLAND.ZEN", waypoint: n => points[n] || null, ray: (x, y, z, x2, y2) => y >= 282 && y2 <= 282 ? { x, y: 282, z } : null },
+        scripts: { symbol: n => /^(LEGO_VERSION|UNION_WP_GOAL)$/.test(n) ? { index: 2, name: n } : null, call: n => n === "UNION_WP_GOAL" ? "BED" : 0 }
+    }));
+    for (let i = 0; i < 600; ++i) { time += 16; for (const f of seen.handlers.tick) f({ dt: 16 }); }
+    assert.deepStrictEqual([kurt.x, kurt.y, kurt.z], [0, 282, 0]);
+    assert.deepStrictEqual(seen.errors, []);
+});
+
 test("the Chronicles run no plugin as DLL: the function for the guilds without values is called all the same, once for a game", () => {
     const called = [];
     let game = 1, name = "";

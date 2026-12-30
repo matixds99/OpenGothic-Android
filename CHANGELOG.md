@@ -4,6 +4,14 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.170: Kurt przychodzi po przebudzeniu, Jorn na moście staje tak jak w oryginale
+**Potrzebny nowy APK** dla ustawienia Jorna (mały mostek w C++). Kurt działa też z samym zipem. Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Po nocy u Kurta nic się nie działo.** Kurt ma wtedy stać przy łóżku Jorna i sam zacząć rozmowę. Daleką postać gra stawia od razu na ziemi pod jej punktem. Jeśli punkt jest trochę pod podłogą domu, postać trafia głęboko pod dom.
+- Teraz, gdy bohater jest blisko, taka postać po około 4 sekundach trafia na podłogę przy swoim punkcie (`lib/waypoints.js`). Dotyczy każdej gry z włączonym Unionem. Stary zapis też się naprawi, zaczynać od nowa nie trzeba.
+- **Jorn stał na moście tyłem do Marvina** podczas rozmowy przy winie. Skrypt każe mu stanąć tak, jak wskazuje punkt trasy. OpenGothic brał ostatni punkt, do którego Jorn szedł, a oryginał bierze najbliższy. Teraz jest jak w oryginale.
+- Mostek: miejsce `oCNpc::EV_AlignToFP`. Bez Uniona gra działa jak wcześniej.
+- Log ma linie `[routine]`: kto został przestawiony albo obrócony i kto ma coś do powiedzenia, ale stoi daleko od swojego miejsca.
+
 ### 0.9.169: poprawka bandyty na moście działa też bez wtyczki DLL
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **0.9.168 nic nie zmieniła w Kronikach.** Nowa reguła była uruchamiana razem z wtyczkami DLL, a w Kronikach żadna wtyczka DLL nie działa. Teraz uruchamia się w każdej grze zaraz po wczytaniu świata.

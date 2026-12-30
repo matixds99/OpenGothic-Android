@@ -40,6 +40,7 @@ const { createAttitudes } = require("./lib/attitudes.js");
 const { createHeroName } = require("./lib/heroname.js");
 const { createHumans } = require("./lib/humans.js");
 const { createGuildValues } = require("./lib/guildvalues.js");
+const { createWayPoints, wayScript } = require("./lib/waypoints.js");
 const { createFalls } = require("./lib/falls.js");
 const { createAimWalk } = require("./lib/aimwalk.js");
 const { createFocusInfo, NPC_VAR } = require("./lib/focusinfo.js");
@@ -340,13 +341,13 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return [...archolosScripts(sc), ...attackScripts(sc), ...weaponScripts(sc), ...journalScripts(sc), ...scriptWorld.scripts(sc), wheelScript(sc), guildScript(sc)]; watchAttitudes(); return [wheelScript(sc), ...attackScripts(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), guildScript(sc), falls === null ? "" : falls.script(sc)]; } });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return [...archolosScripts(sc), ...attackScripts(sc), ...weaponScripts(sc), ...journalScripts(sc), ...scriptWorld.scripts(sc), wheelScript(sc), guildScript(sc), wayScript(sc)]; watchAttitudes(); return [wheelScript(sc), ...attackScripts(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), guildScript(sc), wayScript(sc), falls === null ? "" : falls.script(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) autorun = null;
     if (autorun !== null) plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
     if (autorun !== null) patchFiles(false);
     // the story of The Chronicles of Myrtana does not go on without its part: it is there without plugins too, and with the row Scripts off
-    const story = createAutorun({ union: { scripts: () => [], ninja: () => [], setting: () => null }, log: t => console.log(t), own: (e, sc) => e.name !== "GAME" ? "" : [...(isArcholos(e) ? [...archolosScripts(sc), ...attackScripts(sc), ...weaponScripts(sc), ...journalScripts(sc), ...scriptWorld.scripts(sc), guildScript(sc)] : []), ...(wheelWanted() ? [wheelScript(sc)] : [])] });
+    const story = createAutorun({ union: { scripts: () => [], ninja: () => [], setting: () => null }, log: t => console.log(t), own: (e, sc) => e.name !== "GAME" ? "" : [...(isArcholos(e) ? [...archolosScripts(sc), ...attackScripts(sc), ...weaponScripts(sc), ...journalScripts(sc), ...scriptWorld.scripts(sc), guildScript(sc), wayScript(sc)] : []), ...(wheelWanted() ? [wheelScript(sc)] : [])] });
     events.on("parser", e => {
         if (autorun === null || isOff(SCRIPTS)) {
             try { if (isArcholos(e) || e.name === "GAME" && wheelWanted()) story.onParser(e, parser); }
@@ -606,6 +607,9 @@ const guides = createGuides({
 createHitRules({ around: atPlace.around, own: atPlace.own, number: name => number(name), call: ruleCall, ready: pluginsRun, log: t => console.log(t) });
 // a low animal sees the hero from the top of its body, not from the head at the ground (lib/sight.js)
 createSight({ around: atPlace.around, first: atPlace.first, ray: typeof world === "undefined" || typeof world.ray !== "function" ? null : (...a) => world.ray(...a), log: t => console.log(t) });
+// the characters at their way points (lib/waypoints.js): on the floor of the house, and turned as the point says
+const wayPoints = createWayPoints({ npcs: typeof npcs === "undefined" ? null : npcs, world: typeof world === "undefined" ? null : world, around: atPlace.around, hero, call: ruleCall, log: t => console.log(t) });
+events.on("world:change", wayPoints.newGame);
 // between its blows an animal stands or turns, it does not jump away every time (lib/fightmoves.js)
 createFightMoves({ around: atPlace.around, gothic: GothicJS.game, log: t => console.log(t) });
 /// a character in a fight that gets another enemy begins its state again (lib/newtarget.js); not where the scripts have hooks of their own (LeGo)
@@ -1262,6 +1266,7 @@ events.on("tick", e => {
     }
     // not in frame(): that one ends at once when no plugin runs as DLL, as in The Chronicles of Myrtana
     if (guildValues !== null && typeof world !== "undefined") guildValues.tick(world.name(), typeof savegame.game === "function" ? savegame.game().number : 0);
+    if (gameGoes()) wayPoints.tick();
     ran = false;
     const picture = frame(e && e.dt || 0), ofPlugins = picture.slice();
     scriptHooks.tick();
