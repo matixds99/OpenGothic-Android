@@ -558,8 +558,7 @@ bool GameMusic::playFiles(Files f) {
     t.time   = f.time;
     auto  read     = [](const std::string& name, std::vector<uint8_t>& data) { return Resources::getFileData(name,data); };
     auto  failed   = [](const std::string& name) { Log::e("music: the file cannot be played: ",name); };
-    auto  opened   = [](const std::string& what) { Log::i("music: ",what); };
-    auto  producer = std::make_unique<Mp3Music>(std::move(t),read,failed,opened);
+    auto  producer = std::make_unique<Mp3Music>(std::move(t),read,failed);
     auto* files    = producer.get();
     auto  next     = device.load(std::move(producer));
     outgoingSound = SoundEffect();

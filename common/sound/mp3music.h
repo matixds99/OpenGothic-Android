@@ -17,14 +17,13 @@ class FadingSound : public Tempest::SoundProducer {
     std::atomic<int32_t> fadeOut{-1};   // ms, taken by the thread of the sound
   };
 
-/// MP3 files (dr_mp3), WAV files (wavfile.h) and OGG files (oggfile.h) one after the other. Which files, when and how loud is the work of a mod (`music` of the scripts), here they are
+/// MP3 files one after the other (dr_mp3). Which files, when and how loud is the work of a mod (`music` of the scripts), here they are
 /// only read and decoded: every file in a thread of its own, there is silence until it is ready.
 class Mp3Music final : public FadingSound {
   public:
     /// the bytes of a file, false: there is none
     using Reader = std::function<bool(const std::string& name, std::vector<uint8_t>& data)>;
     using Failed = std::function<void(const std::string& name)>;
-    using Opened = std::function<void(const std::string& what)>;   // what is known of the file, for the log
 
     struct Track {
       std::vector<std::string> files;
@@ -41,7 +40,7 @@ class Mp3Music final : public FadingSound {
       bool     over  = false;                    // the last file has ended, or none of them can be played
       };
 
-    Mp3Music(Track track, Reader read, Failed failed, Opened opened = nullptr);
+    Mp3Music(Track track, Reader read, Failed failed);
     ~Mp3Music() override;
 
     void  renderSound(int16_t* out, size_t frames) override;
@@ -57,7 +56,7 @@ class Mp3Music final : public FadingSound {
       float    step();
       };
 
-    static std::unique_ptr<Song> load(const std::string& name, uint32_t time, const Reader& read, const Failed& failed, const Opened& opened);
+    static std::unique_ptr<Song> load(const std::string& name, uint32_t time, const Reader& read, const Failed& failed);
     void     begin(size_t index, uint32_t time);
     bool     prepare();                          // whether there is a file to play now
     void     ended();
@@ -65,7 +64,6 @@ class Mp3Music final : public FadingSound {
     const Track           track;
     const Reader          read;
     const Failed          failed;
-    const Opened          opened;
 
     // the thread of the sound
     std::unique_ptr<Song>              song;

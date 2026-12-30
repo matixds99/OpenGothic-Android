@@ -44,7 +44,7 @@ class GameMusic final {
     void      overrideTrack(uint32_t instance);
     void      clearTrackOverride();
 
-    /// MP3, WAV and OGG files instead of the theme, until the game plays another theme (the module `music` of the mods)
+    /// MP3 files instead of the theme, until the game plays another theme (the module `music` of the mods)
     struct Files {
       std::vector<std::string> names;
       float                    volume  = 1.f;
