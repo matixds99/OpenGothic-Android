@@ -63,7 +63,7 @@ struct GameMusic::RecordedMusic : FadingSound {
         };
       cb.tell_func = [](void* p) -> long { return long(static_cast<Source*>(p)->offset); };
       if(ov_open_callbacks(this,&file,nullptr,0,cb)!=0)
-        throw std::runtime_error("Invalid OGG music: "+path);
+        throw std::runtime_error("Invalid OGG music: "+path+", "+std::to_string(bytes.size())+" bytes: "+head());
       opened = true;
       const auto* info = ov_info(&file,-1);
       if(info==nullptr) {
@@ -84,15 +84,22 @@ struct GameMusic::RecordedMusic : FadingSound {
       Log::i("CoM music data: ",path," bytes=",bytes.size()," fnv1a32=",fingerprint,
              " rate=",rate," channels=",channels);
       }
+    /// the beginning of the file: its container and the codec
+    std::string head() const {
+      std::string s;
+      for(size_t i=0; i<bytes.size() && i<40; ++i)
+        s += bytes[i]>=' ' && bytes[i]<127 ? char(bytes[i]) : '.';
+      return s;
+      }
     };
-  std::unique_ptr<Source> source;
+  std::unique_ptr<Source> source, next;   // next: plays when `source` is over, and again and again
   double loopStart = 0;
   float gain = 0.f, target = 1.f;
   uint64_t ramp = 0;
 
-  RecordedMusic(std::unique_ptr<Source> input, int loopMs, int fadeMs)
-    : FadingSound(uint16_t(input->rate),2), source(std::move(input)) {
-    const double duration = ov_time_total(&source->file,-1);
+  RecordedMusic(std::unique_ptr<Source> input, int loopMs, int fadeMs, std::unique_ptr<Source> after)
+    : FadingSound(uint16_t(input->rate),2), source(std::move(input)), next(std::move(after)) {
+    const double duration = ov_time_total(&(next!=nullptr ? next : source)->file,-1);
     loopStart = double(loopMs)/1000.0;
     if(loopStart<0 || loopStart>=duration)
       loopStart = 0;
@@ -113,6 +120,10 @@ struct GameMusic::RecordedMusic : FadingSound {
       int section = 0;
       const long bytes = ov_read(&source->file,reinterpret_cast<char*>(buffer),int(wanted*size_t(source->channels)*2),0,2,1,&section);
       if(bytes<=0) {
+        if(next!=nullptr) {
+          source = std::move(next);
+          continue;
+          }
         if(bytes<0 || sought || ov_time_seek(&source->file,loopStart)!=0) {
           std::fill(out+done*2,out+frames*2,int16_t(0));
           return;
@@ -628,7 +639,15 @@ void GameMusic::playCurrent() {
       return;
     try {
       auto input = std::make_unique<RecordedMusic::Source>(theme.file);
-      auto producer = std::make_unique<RecordedMusic>(std::move(input),track->loopStart,track->fadeIn);
+      auto loopMs = track->loopStart;
+      std::unique_ptr<RecordedMusic::Source> after;
+      if(const auto* n = track->next.empty() ? nullptr : Gothic::musicDef().recordedTrack(track->next)) {
+        after = std::make_unique<RecordedMusic::Source>(n->theme.file);
+        if(after->rate==input->rate)
+          loopMs = n->loopStart; else
+          after.reset();
+        }
+      auto producer = std::make_unique<RecordedMusic>(std::move(input),loopMs,track->fadeIn,std::move(after));
       auto* implementation = producer.get();
       auto next = device.load(std::move(producer));
       outgoingSound = SoundEffect();

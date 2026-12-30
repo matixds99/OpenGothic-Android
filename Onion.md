@@ -1,7 +1,7 @@
 # Onion: Union w OpenGothic
 
 Onion to odmiana OpenGothic (gałąź `touch-ui`, do 28.12.2026 `Onion`), która uruchamia wtyczki **Uniona** (pliki DLL z Gothica 1 i 2) na Androidzie, bez Windowsa i bez oryginalnego silnika.
-Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.156** (30.12.2026).
+Ten plik wyjaśnia, jak to działa, i zbiera **postęp prac**. Stan na wersję **Union 0.9.157** (30.12.2026).
 
 - Lista zmian: [CHANGELOG.md](CHANGELOG.md)
 - Szczegóły techniczne i stan każdej wtyczki: [docs/UNION.md](docs/UNION.md)
@@ -104,7 +104,7 @@ wiedza o tym, co robi New Balance.
 **Aktualna lista braków: [docs/union/BRAKI.md](docs/union/BRAKI.md).** Robi ją narzędzie z logu gry (Union 0.9.104 lub nowszy pisze w nim wszystkie haki,
 kilka sekund po wczytaniu świata), z pliku DLL albo z audytu skryptów. Kroniki podpinają się pod te same adresy skryptami (Ikarus i LeGo,
 `common/game/compatibility`). Lista jest z Kronik 2.0.1 (`docs/archolos-audit/2026-12-28`). Ta wersja wczytuje też własną `KmLib.dll`, której gra nie
-uruchamia; muzykę z niej zastępuje kod w C++, a funkcję skryptów `KM_PerFrame` (zdarzenia zadań) woła moduł Union: `lib/archolos.js` dokłada ją do `_FF_Hook` przy wczytywaniu skryptów. W oryginale woła ją coś innego niż `KmLib.dll`, pewnie łatka z `KM_Patches.mod`. `tools/ikarus/analyze.py` robi taki spis z `GOTHIC.DAT`.
+uruchamia; muzykę z niej zastępuje kod w C++ (nazwy plików wydania 2.0 podaje `lib/recordings.js`), a funkcję skryptów `KM_PerFrame` (zdarzenia zadań) woła moduł Union: `lib/archolos.js` dokłada ją do `_FF_Hook` przy wczytywaniu skryptów. W oryginale woła ją coś innego niż `KmLib.dll`, pewnie łatka z `KM_Patches.mod`. `tools/ikarus/analyze.py` robi taki spis z `GOTHIC.DAT`.
 
 ```bash
 python3 -I tools/union/missing.py <gothic-api> <folder na wynik> log.txt UNION_ABI.DLL docs/archolos-audit/2026-12-28/addresses.csv
@@ -514,7 +514,8 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
-| 30.12.2026 | 0.9.156 (APK + zip) | zagadany przestaje mówić swoje (kazanie Vatrasa): `StopRunningOU` jak w `oCNpc::CanBeTalkedTo` oryginału (`lib/engineways.js`), mostek `npc.stopSpeaking()`; odpowiedzi dla `oCNpc::StopAllVoices`, `StopRunningOU`, `SetInteractMob(0)`, `zCModel::StopAni`, `FadeOutAni` (`lib/objects.js`); `KillActiveSpells`, `oCMobInter::Reset`, `HitInterrupt` robi sama gra; testy na komputerze | czeka na sprawdzenie |
+| 30.12.2026 | 0.9.157 (APK + zip) | muzyka Kronik 2.0.1: pliki `.OGA` zamiast `.OGG` (`KmLib.dll`), w menu `ME1` = `02A` raz, potem `ME2` = `02` w pętli (`lib/recordings.js`, mostek `music.recorded`); klasy `MUSICTRACK` i `MUSICZONE` czytane bez stałej budowy, bo 2.0.1 ma nowe pola; wracają też strefy i utwory skryptów; próba na prawdziwych skryptach (66 utworów, 153 tematy) i zastępczych plikach | czeka na sprawdzenie; kodek plików z `KM_Music.mod` nieznany (log pokaże początek pliku, jeśli to nie Vorbis) |
+| 30.12.2026 | 0.9.156 (APK + zip) | zagadany przestaje mówić swoje (kazanie Vatrasa): `StopRunningOU` jak w `oCNpc::CanBeTalkedTo` oryginału (`lib/engineways.js`), mostek `npc.stopSpeaking()`; odpowiedzi dla `oCNpc::StopAllVoices`, `StopRunningOU`, `SetInteractMob(0)`, `zCModel::StopAni`, `FadeOutAni` (`lib/objects.js`); `KillActiveSpells`, `oCMobInter::Reset`, `HitInterrupt` robi sama gra; testy na komputerze | **kazanie Vatrasa działa w grze** (30.12.2026): kwestia zostaje przerwana; reszta czeka |
 | 30.12.2026 | 0.9.155 (zip) | PN bossów w starych zapisach: funkcja instancji postaci liczona na sucho z bajtkodu (`lib/dryrun.js`), brakujące `RX_SetNpcVar` / `RX_SetNpcVarMaskTrue` / `RX_IncNpcVar` oddawane żywym postaciom raz na świat (`lib/instancevars.js`, klucz zapisu `people born`); w logu `[death] … its instance … gives`, a gdy boss dalej ma 0 PN, lista funkcji skryptów, które je ustawiają | **działa w grze** (30.12.2026): Karthus 2 PN, Onyks 1 PN, zgodnie ze spisem bossów New Balance z Discorda; 629 postaci w NEWWORLD.ZEN odzyskało wartości |
 | 30.12.2026 | 0.9.154 (zip) | agro: `AI_StartState(postać, ZS_Attack albo ZS_MM_Attack, 0, "")` w tym samym stanie zaczyna go od nowa, bo skrypty wyłączyły percepcje (`lib/newtarget.js`; w starym porcie poprawka 252); `oCNpc::SetEnemy` wtyczki zmienia cel w grze (`UNION_SET_TARGET`); linie `[death]` w logu (`lib/deathtalk.js`): PN bossa to zmienna 53 postaci, ustawiają ją i czytają tylko skrypty NB | log z telefonu: Karthus i Onyks mają zmienną 53 = 0, a zapis jest sprzed 0.9.153 (brak danych wtyczki przy wczytaniu); agro jeszcze niepotwierdzone |
 | 30.12.2026 | 0.9.153 (zip) | Im'Arah: stopery Uniona (`Timer::ClearUnused` w Shw32.dll) kasowały odliczanie między turami postaci (`lib/stopwatches.js`), walczący co 50 ms i w każdej klatce; `OnLevelFullLoaded` przerywane przez `GetInstanceName` stworzenia z poprzedniego świata; własne pola postaci wtyczki (`Archive`/`Unarchive` jej klasy, np. `m_pVARS`) w zapisie gry (`lib/remembered.js`); w logu doświadczenie i PN | w grze: czary Im'Arah lepsze, doświadczenie jest (5000), punktów nauki brak |
@@ -734,6 +735,7 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/pointer.js` | palec jako mysz |
 | `mods/union/lib/options.js` | ustawienia |
 | `mods/union/lib/symbols.js`, `externals.js` | zmienne skryptów i funkcje z DLL |
+| `mods/union/lib/recordings.js` | nazwy nagrań Kronik Myrtany 2.0 i muzyka ich menu |
 | `mods/union/lib/addons/` i `tools.js`, `inventory.js`, `xpbar.js`, `wisp.js` | wtyczki odtworzone w modzie |
 | `mods/union/lib/tables.js` | adresy i układy pól, plik robiony przez `tools/union/engine_tables.py`, nie edytować ręcznie |
 | `mods/union/LICENSE-gothic-api.txt` | licencja gothic-api (BSD 3-Clause), z której pochodzą dane `tables.js`; jedzie z modułem w APK i w zipie |

@@ -748,6 +748,10 @@ const MusicDefinitions& Gothic::musicDef() {
   return *instance->music;
   }
 
+MusicDefinitions& Gothic::musicDefEdit() {
+  return *instance->music;
+  }
+
 const CameraDefinitions& Gothic::cameraDef() {
   return *instance->camDef;
   }

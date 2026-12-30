@@ -28,6 +28,7 @@ const { itemScript } = require("./lib/itemdata.js");
 const { effectScript } = require("./lib/scriptfx.js");
 const { callScript, createScriptCalls } = require("./lib/scriptcalls.js");
 const { archolosScripts, isArcholos } = require("./lib/archolos.js");
+const { useRecordings } = require("./lib/recordings.js");
 const { attackScripts } = require("./lib/attackstart.js");
 const { weaponScripts } = require("./lib/equipweapon.js");
 const { createCompanions } = require("./lib/companions.js");
@@ -533,6 +534,9 @@ function startInventory() {
 
 /// the objects that came with a newer program than the first ones
 const has = { rules: typeof rules !== "undefined", focus: typeof focus !== "undefined", tts: typeof tts !== "undefined", music: typeof music !== "undefined" && typeof places !== "undefined" };
+
+// before the first picture: the music of the main menu, and no GAMESTART.WAV of Gothic over it
+useRecordings({ music: typeof music === "undefined" ? null : music, log: t => console.log(t) });
 
 function startAddons() {
     for (const def of ADDONS) {

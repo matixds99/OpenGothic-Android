@@ -229,6 +229,7 @@ class Gothic final {
     static const FightAi&                 fai();
     static const SoundDefinitions&        sfx();
     static const MusicDefinitions&        musicDef();
+    static MusicDefinitions&              musicDefEdit();   // for the mods, see music.recorded
     static const CameraDefinitions&       cameraDef();
 
     static bool                           settingsHasSection(std::string_view sec);

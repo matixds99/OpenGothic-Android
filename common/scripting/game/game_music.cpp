@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "game/definitions/musicdefinitions.h"
 #include "gamemusic.h"
+#include "gothic.h"
 #include "resources.h"
 #include "scripting/modjs.h"
 
@@ -83,6 +85,25 @@ JSValue state(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   return o;
   }
 
+/// music.recorded(extension, [menu files]): the recordings of The Chronicles of Myrtana in an edition with other names of the files
+/// than the game looks for. -> the game has them now, and the main menu plays them
+JSValue recorded(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  std::vector<std::string> menu;
+  for(uint32_t i=0; argc>1 && JS_IsArray(argv[1]) && i<2; ++i) {
+    JSValue v = JS_GetPropertyUint32(ctx,argv[1],i);
+    if(JS_IsString(v))
+      menu.push_back(js::str(ctx,v));
+    JS_FreeValue(ctx,v);
+    }
+  if(menu.empty())
+    return JS_ThrowTypeError(ctx,"music.recorded(extension, [files])");
+  if(!Gothic::musicDefEdit().useRecordedMusic(js::str(ctx,argv[0]),menu))
+    return JS_FALSE;
+  if(const auto* theme = Gothic::musicDef()["SYS_MENU"]; theme!=nullptr && !Gothic::inst().isInGame())
+    GameMusic::inst().setMusic(*theme,GameMusic::mkTags(GameMusic::Std,GameMusic::Day));
+  return JS_TRUE;
+  }
+
 }
 
 void game::stopMusic(const std::string& mod) {
@@ -101,6 +122,7 @@ void game::installMusic(JSContext* ctx) {
   js::fn(ctx,music,"volume",volume,2);
   js::fn(ctx,music,"stop",  stop,  0);
   js::fn(ctx,music,"state", state, 0);
+  js::fn(ctx,music,"recorded",recorded,2);
   JS_SetPropertyStr(ctx,global,"music",music);
   JS_FreeValue(ctx,global);
   }

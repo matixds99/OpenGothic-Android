@@ -92,6 +92,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/inventorysize.js` | the page *Rozmiar ekwipunku* (size of the inventory on a touch screen) among the categories of `lib/gamesettings.js`, or a page of its own in a game without them: columns, rows, slots, description, texts (`[Union] iInventoryColumns`, `iInventoryRows`, `iInventorySlot`, `iInventoryInfoWidth`, `iInventoryInfoHeight`, `iInventoryText`) |
 | `mods/union/lib/tools.js` | the rules of `zUtilities`, OpenGothic draws it (`hud`, `screen.draw`) |
 | `mods/union/lib/inventory.js` | the rules of `Union_Adv_Inventory`, OpenGothic draws it (`inventory`) |
+| `mods/union/lib/recordings.js` | the recordings of The Chronicles of Myrtana 2.0 (`.OGA`): which files, and the two of the main menu. The game plays them (`music.recorded`) |
 | `mods/union/lib/addons/*.js` | the small plugins, a file has `{file, defaults, table, create}` for each: the settings, their rows in the page, and the rules. The engine does the work (`rules`, `focus`, `touch.buttons`) |
 | `mods/union/lib/objects.js` | the objects of the engine in the memory of the plugins: characters, things, the world, the game. They are painted before the plugins run in a frame, and what a plugin has changed goes back to the game |
 | `mods/union/lib/tables.js` | addresses and layouts for both games, made by `tools/union/engine_tables.py` |

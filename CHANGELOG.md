@@ -4,6 +4,13 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.157: muzyka Kronik Myrtany
+**Potrzebny nowy APK i zip.** Sprawdzone na komputerze na prawdziwych skryptach 2.0.1 i zastępczych plikach muzyki, w grze jeszcze nie.
+- **Muzyka w menu głównym:** gra wstęp `02A`, a po nim w kółko `02`, tak jak robi to `KmLib.dll`. Wcześniej gra szukała plików starszego wydania (`02.OGG`), a w 2.0.1 nazywają się one `.OGA`, więc nie grało żadne nagranie.
+- **Muzyka w świecie Kronik** wraca z tego samego powodu: strefy (dzień, noc, walka) i utwory, które włączają skrypty.
+- Utwór zapętla się od miejsca zapisanego w skryptach. Oryginał nakłada jeszcze koniec na początek, tutaj koniec gra do końca.
+- Nazwy plików zna moduł (`lib/recordings.js`). C++: mostek `music.recorded()` i wczytywanie utworów, które mają nowe pola. New Balance, Gothic i starsze wydanie Kronik bez zmian.
+
 ### 0.9.156: zagadany przestaje mówić swoje, brakujące funkcje silnika
 **Potrzebny nowy APK i zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Kazanie Vatrasa:** gdy bohater zagada do kogoś, kto akurat coś mówi, ta osoba milknie od razu i odwraca się do bohatera. Wcześniej kończyła najpierw całą kwestię. Dotyczy każdej postaci, tak jak w oryginale (`lib/engineways.js`). Kwestie w samej rozmowie zostają bez zmian.
