@@ -1,8 +1,8 @@
 // BassMusicController: the music of the zones from MP3 files (New Balance). Its scripts (BASSMUSICCONTROLLER*.D, Parser = Music) give themes to
 // the names that the zones ask for: OWD_DAY_STD, OWD_NGT_FGT... The game asks here for each theme (the place zCMusicSystem::PlayThemeByScript), the
 // files are played by it (`music`). A theme without a file, and all of them without this plugin, is the one of Music.dat.
-// The theme of the main menu (SYS_MENU) is not asked for: the plugin plays it when the game has started, loud at once, and leaves the theme of
-// Music.dat when it cannot. Here it plays also when the player comes back to the main menu, unless the player has turned it off (menuMusic).
+// The theme of the main menu (SYS_MENU) is not asked for: the plugin plays it one time when the game has started, loud at once, as the game its sound GAMESTART,
+// then comes the theme of Music.dat, or at once when the file cannot be played. The player can turn it off (menuMusic).
 "use strict";
 
 const { readMeta } = require("../compiler.js");
@@ -13,8 +13,8 @@ const QUIET = [1, 0.75, 0.5, 0.25];            // fadeMusicInDialog: off, weak, 
 const QUIET_IN = 700, LOOK = 200;              // ms
 
 // the menu comes with the plugin. What is not here has nothing to do in OpenGothic
-const TABLE = [{ section: SECTION, key: "menuMusic", pl: ["Muzyka menu z moda", "utwór GAMESTART.WAV w menu głównym zamiast motywu Gothica"],
-    en: ["Music of the menu of the mod", "GAMESTART.WAV in the main menu in place of the theme of Gothic"] }];
+const TABLE = [{ section: SECTION, key: "menuMusic", pl: ["Wstęp w menu głównym", "GAMESTART.WAV raz po starcie gry, potem motyw menu"],
+    en: ["The intro in the main menu", "GAMESTART.WAV once after the start of the game, then the theme of the menu"] }];
 const NAMES = {
     showDebugInfo: null, reverbActive: null, cleanSounds: null,
     restoreMusicAfterFight: { label: "Po walce graj dalej", hint: "utwór wraca do miejsca, w którym przerwała go walka" },
@@ -63,7 +63,7 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
     log(`[music] ${themes.size} themes of BassMusicController${missing.size > 0 ? `, ${missing.size} files are not in the game: ${[...missing].slice(0, 5).join(", ")}` : ""}`);
     if (menuFiles.length > 0 && !themes.has(MENU)) log(`[music] ${MENU}: ${menuFiles.map(f => `${f} ${!plays(f) ? "is not for this program, a new APK is needed" : "is not in the game"}`).join(", ")}; the theme of Music.dat plays`);
 
-    log(`[music] the files that this program plays: ${formats.join(", ")}; the music of the menu of the mod is ${settings.on(SECTION, "menuMusic") ? "on" : "off"}`);
+    log(`[music] the files that this program plays: ${formats.join(", ")}; the intro of the main menu is ${settings.on(SECTION, "menuMusic") ? "on" : "off"}`);
 
     let now = null;                            // what plays: {name, key, kind, list, volume, bad}
     let left = null;                           // what a fight has interrupted: {key, list, index, time}
@@ -101,14 +101,14 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
         if (!there) return undefined;
         const list = back === null ? order(theme.files) : back.list;
         const from = back === null ? {} : { index: back.index, time: back.time };
-        if (!music.play(list, { volume: theme.volume * quiet, fadeIn: name === MENU ? 0 : ms(FADES[kind]), fadeOut: ms("fadeOutCurrent"), ...from })) return undefined;
+        if (!music.play(list, { volume: theme.volume * quiet, fadeIn: name === MENU ? 0 : ms(FADES[kind]), fadeOut: ms("fadeOutCurrent"), ...(name === MENU ? { loop: false } : {}), ...from })) return undefined;
         now = { name, key, kind, list, volume: theme.volume };
         log(`[music] ${name}: ${list.join(", ")}`);
         return 1;
     }
     if (themes.size > 0) game.around(PLACE, (self, args) => asked(String(args[0]).toUpperCase()));
 
-    /// the main menu, there is no world
+    /// the main menu after the start of the program (zCMenu::Enter plays GAMESTART one time only), there is no world
     let wanted = settings.on(SECTION, "menuMusic");
     function inMenu() { if (settings.on(SECTION, "menuMusic") && themes.has(MENU) && !!game.world && game.world.name() === "") asked(MENU); }
     inMenu();
@@ -126,17 +126,20 @@ function createBassMusic({ game, gothic, settings, log = () => { }, random = Mat
                 else if (now !== null && now.name === MENU && current() !== null) { now = null; music.stop(); }
             }
             if (now === null) return [];
-            // nobody asks again in the menu: a file that cannot be played leaves it to the game
+            // it plays once, then the theme of the menu of the game; so it is with a file that cannot be played
             if (now.name === MENU) {
-                const s = current();
-                if (s !== null && s.over) { log(`[music] ${MENU} cannot be played; the theme of Music.dat plays`); music.stop(); }
+                const s = music.state();
+                if (s !== null && s.over) {
+                    log(`[music] ${MENU} ${s.time > 0 ? `has ended after ${Math.round(s.time / 1000)} s` : "cannot be played"}; the theme of Music.dat plays`);
+                    now = null;
+                    music.stop();
+                } else if (s === null) now = null;
                 return [];
             }
             const level = QUIET[get("fadeMusicInDialog")] || 1, want = level < 1 && talks() ? level : 1;
             if (want !== quiet) { quiet = want; music.volume(now.volume * quiet, QUIET_IN); }
             return [];
         },
-        menu: inMenu,
         newGame() { left = null; }
     };
 }

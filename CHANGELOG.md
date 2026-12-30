@@ -4,6 +4,12 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.142: wstęp w menu głównym gra raz
+**Wystarczy zip** (na APK z 0.9.141). Sprawdzone testami na komputerze, na telefonie jeszcze nie.
+- `GAMESTART.WAV` to wstęp po starcie gry, a nie muzyka menu. Gra teraz raz, a gdy się skończy, wchodzi zwykły motyw menu. Wcześniej grał w kółko i wyciszał ten motyw.
+- Przełącznik nazywa się teraz „Wstęp w menu głównym” (Ustawienia → Pluginy → BASSMUSICCONTROLLER).
+- Log podaje, po ilu sekundach wstęp się skończył.
+
 ### 0.9.141: muzyka menu z New Balance bez szumu
 **Potrzebny nowy APK i zip.** Sprawdzone testami na komputerze, na telefonie jeszcze nie.
 - Przyczyna szumu: `GAMESTART.WAV` z New Balance to w środku plik OGG, a gra czytała go jako MP3. Teraz rodzaj pliku poznaje po zawartości, a nie po nazwie, i odtwarza też OGG.
