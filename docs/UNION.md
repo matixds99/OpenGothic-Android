@@ -45,7 +45,9 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/theft.js` | whether somebody who minds a theft sees the hero, for the color of the things of zUtilities |
 | `mods/union/lib/scripthooks.js` | the hooks that the scripts of a modification with LeGo have in the engine (The Chronicles of Myrtana): which place of the game calls them |
 | `mods/union/lib/places.js` | one function for a place of the game (`places.wrap`): the hooks of the plugins and what the mod itself does there |
-| `mods/union/lib/hotkeys.js` | buttons on the screen that press the keys of the plugins: the sprint, the summoned creatures, the arrows; the combo |
+| `mods/union/lib/hotkeys.js` | buttons on the screen that press the keys of the plugins: the sprint, the summoned creatures, the arrows; the combo; the one that leaves out a scene (`RX_IsCutsceneActive`, `Script_Use_Button_Cutscene`) |
+| `mods/union/lib/movers.js` | who goes with a boat, a lift or a platform |
+| `mods/union/lib/engineways.js` | a few ways of the original engine that a story waits for: triggers with the focus only, points outside the net, dig places, the arrival in another world |
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
 | `mods/union/lib/focusinfo.js` | what `oCGame::UpdatePlayerStatus` of the original shows (OpenGothic has no such function): the color and the signs of the name in the focus, the health over it and as a number, the bar of the stagger, the frame of the bar of a rare enemy (AIVAR 94), the bars of the hero, and with which weapons the game does not turn him to the enemy. Only for settings that a plugin has asked for (`options.current`) |
@@ -128,6 +130,9 @@ in the program and leave the function as it is, `Hook_CallPatch`, see `lib/calls
 | `oCNpc::EV_EquipItem` | `AI_EquipArmor`: the message `oCMsgManipulate` with the name of the armor |
 | `oCMobInter::InterruptInteraction` | a character is taken off a mob at once (a hit, a teleport, a cutscene); the mob is `this` as for the other hooks of the mobs, the game does it after the hooks (`must`) |
 | `oCMobInter::AI_UseMobToState` | not a hook of a plugin, a rule of the original (`lib/mobstates.js`): `AI_UseMob` with a state that the mob does not have ends at its last state. OpenGothic waits for that state for ever |
+| `zCMover::StartMovingToKey` | a rule of the original (`lib/movers.js`): who stands on a boat or a lift goes with it. When it starts with the hero, his companions go on board too |
+| `zCTrigger::OnTouch`, `oCNpc::GetDistToWP`, `oCNpc::CollectFocusVob`, `oCGame::EnterWorld` | rules of the original (`lib/engineways.js`): the pedestals of the crystals, a point outside the net of the ways, the dig places in the ground, the point of the arrival that the scripts of the enter make |
+| `oCGame::ChangeLevel` | the plugins get "the level changes" (event 10) while the old world is still there, and not when the new one is loaded |
 | `oCSpawnManager::DeleteNpc` | a character goes away from the world (`Wld_RemoveNpc`...); the game takes it away after the hooks (`must`) |
 | `CGameManager::HandleEvent`, `oCGame::HandleEvent` | a key of the keyboard in a world (`key:down`), as the key of DirectInput (`DIK_*`): first the manager of the game, then the game; a hook that gives 1 has used the key (the mods do not get it then). The game does its own work of the key as before. The plugins ask the keys too: `zCInput::KeyPressed`, `KeyToggled` (pressed in this frame of the plugins) and `GetState` give the keys of the keyboard (lib/pointer.js) |
 | `oCGame::CallScriptStartup` | the scripts `STARTUP_` of a world, the first time (inside `oCGame::CallScriptInit`) |
@@ -221,7 +226,7 @@ A tap while it runs is one more after it. The weapon put away, a window, a menu 
 
 `pointer.press(keys, event)` holds the keys down until the next frame of the plugins is over, with every other modifier up; the hooks of `HandleEvent`
 get the key first. A key that a plugin has used (it clears the byte of the key itself) is up until the next press. Another key: `KEY_SPRINT` and the
-others in `[KEYS]` of `Gothic.ini`; a button is turned off by `bButtonSprint`, `bButtonSummons`, `bButtonAmmo`, `bButtonCombo`, `bButtonSnc` = 0 in `[Union]` or in the page of
+others in `[KEYS]` of `Gothic.ini`; a button is turned off by `bButtonSprint`, `bButtonSummons`, `bButtonAmmo`, `bButtonCombo`, `bButtonSnc`, `bButtonSkip` = 0 in `[Union]` or in the page of
 `UNION_ABI.DLL`. The log has `[button]` lines.
 
 ### Savegames from before an update of the modification
@@ -476,7 +481,8 @@ that are not for the menu (zUnionTrigger.d and zUnionVob.d have no META, so they
 The functions of a plugin that change the objects of the world by their names are answered by the world of OpenGothic (`lib/worldvobs.js`, since
 0.9.103, with `world.vob`): the ore of a vein (`RX_InteractMobOre`, it is kept in the name of the vein as the plugin does it), the locks
 (`RX_LockChest`, `RX_LockDoor`, `Mob_SetLockedByName`, `RX_SetDoorKeyByCoords`), `RX_EnableTrigger`, `RX_ToggleVobVisible`, `RX_VobExists`; and
-`RX_SetDialogNpc`, `RX_IsWaiting`, `RX_IsCastingSpell`. A name that the world does not have is asked in the plugin. The answers that a plugin puts
+`RX_SetDialogNpc`, `RX_IsWaiting`, `RX_IsCastingSpell`; since 0.9.148 `RX_InsertVobTree`, `RX_InsertVobTreeParent` (the parent is not used), `RX_RemoveVobTree`,
+`RX_CheckNpcStandsOnVob`, `RX_MoverIsActive`, `RX_SetMaterialCollision` (materials `NB_MAT*`) and `Vob_GetDistToVob`. A name that the world does not have is asked in the plugin. The answers that a plugin puts
 into a dialog come with `oCInfoManager::GetInformation(int)` (G2 `0x702910`, G1 `0x664A00`), `oCInfo::AddChoice` (`0x703B20`, `0x665A50`) and
 `oCInfo::RemoveAllChoices` (`0x703D70`, `0x665CC0`), see `lib/dialogs.js` and `scripts.info`.
 

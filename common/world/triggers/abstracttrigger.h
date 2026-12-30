@@ -71,6 +71,10 @@ class AbstractTrigger : public Vob {
     /// zCTrigger::isEnabled of a plugin, without an event: it waits for nothing and is not counted. One that is on reacts to a touch too
     void                         setEnabled(bool on);
 
+    /// the box of the zen file, it goes with the position
+    Tempest::Vec3                boxCenter() const { return position()+bboxOrigin; }
+    Tempest::Vec3                boxHalf()   const { return bboxSize; }
+
     /// The state of an original save: how many times it has fired yet and whether it is enabled
     void                         importOriginal(int32_t countLeft, bool enabled);
 
@@ -84,6 +88,7 @@ class AbstractTrigger : public Vob {
     virtual void                 onTrigger(const TriggerEvent& evt) = 0;
     virtual void                 onUntrigger(const TriggerEvent& evt);
     virtual void                 onGotoMsg(const TriggerEvent& evt);
+    void                         onRetire() override;
     void                         moveEvent() override;
 
     bool                         hasTicksEnabled() const;

@@ -23,7 +23,7 @@ PhysicMeshShape* PhysicMeshShape::load(PackedMesh&& packed) {
     }
   uint32_t count = 0;
   for(auto& i : packed.subMeshes)
-    if(!i.material.disable_collision && i.iboLength > 0) {
+    if((!i.material.disable_collision || PhysicVbo::isSwitched(i.material.name)) && i.iboLength > 0) {
       count++;
       }
   if(count == 0)
@@ -33,6 +33,7 @@ PhysicMeshShape* PhysicMeshShape::load(PackedMesh&& packed) {
 
 PhysicMeshShape::PhysicMeshShape(PackedMesh&& sPacked)
   :mesh(std::move(sPacked)), shape(&mesh, mesh.useQuantization(), true) {
+  mesh.shapeIsBuilt();
   for(auto& i:sPacked.subMeshes)
     frict += DynamicWorld::materialFriction(i.material.group);
   frict = frict/float(sPacked.subMeshes.size());

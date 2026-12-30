@@ -686,6 +686,15 @@ JSValue teleport(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv)
   return JS_TRUE;
   }
 
+/// npc.leavePoint(distance): the free point that the character has taken is free again when it is farther away than this (cm) -> was it so
+JSValue leavePoint(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
+  Npc*   npc = self(ctx,obj);
+  double d   = 0;
+  if(npc==nullptr || argc<1 || !JS_IsNumber(argv[0]) || JS_ToFloat64(ctx,&d,argv[0])!=0 || !(d>=0))
+    return JS_FALSE;
+  return JS_NewBool(ctx,npc->leavePoint(float(d)));
+  }
+
 // --- items
 JSValue addItem(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   Npc* npc = self(ctx,obj);
@@ -953,6 +962,7 @@ void game::installNpc(JSContext* ctx) {
   js::fn(ctx,proto,"kill",      kill,1);
   js::fn(ctx,proto,"setPosition",setPosition,3);
   js::fn(ctx,proto,"teleport",  teleport,1);
+  js::fn(ctx,proto,"leavePoint",leavePoint,1);
   js::fn(ctx,proto,"setRotation",setRotation,1);
   js::fn(ctx,proto,"setPuppet", setPuppet,1);
   js::fn(ctx,proto,"takeDamage",takeDamage,0);

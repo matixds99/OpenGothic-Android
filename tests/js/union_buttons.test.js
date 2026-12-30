@@ -327,3 +327,23 @@ test("in the window of SnC a finger that stays buys ten or fifty, in the other w
         assert.deepEqual(hold(1600), [true, false, false]);
     } finally { Date.now = real; }
 });
+
+test("the button that leaves out a scene is alone on the screen, only while the scripts say that there is one", () => {
+    let scene = 0; const calls = [], names = new Set(["RX_ISCUTSCENEACTIVE", "SCRIPT_USE_BUTTON_CUTSCENE"]), off = new Set();
+    // in a scene the hero may be in the middle of a talk
+    const hero = { valid: true, dead: false, unconscious: false, talking: true, rangedItem: "" };
+    const h = createHotkeys({ setting: () => undefined, press: () => false, call: n => { calls.push(n); return n === "RX_ISCUTSCENEACTIVE" ? scene : undefined; }, has: n => names.has(n), variable: () => null, hero: () => hero,
+        around: () => [], focus: () => null, attack() { }, screen: null, language: () => "pl", say() { }, wanted: n => !off.has(n) });
+    h.tick(400, true);
+    assert.deepEqual(h.buttons(), []);
+    h.press("skip");
+    assert.ok(!calls.includes("SCRIPT_USE_BUTTON_CUTSCENE"), "the scene is over already");
+    scene = 1; h.tick(400, true);
+    assert.deepEqual(h.buttons().map(b => [b.id, b.text]), [["skip", "POMIŃ"]]);
+    h.press("skip");
+    assert.equal(calls.filter(c => c === "SCRIPT_USE_BUTTON_CUTSCENE").length, 1);
+    off.add("skip"); h.tick(400, true);
+    assert.deepEqual(h.buttons(), []);
+    off.clear(); names.clear(); calls.length = 0; h.tick(400, true);
+    assert.deepEqual([h.buttons(), calls], [[], []], "another game has no such function");
+});

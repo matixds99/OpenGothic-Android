@@ -5,6 +5,7 @@
 
 #include <zenkit/world/WayNet.hh>
 
+#include <deque>
 #include <vector>
 #include <functional>
 
@@ -57,7 +58,7 @@ class WayMatrix final {
     std::vector<WayEdge>   edges;
 
     std::vector<WayPoint>  wayPoints;
-    std::vector<WayPoint>  freePoints, startPoints;
+    std::deque<WayPoint>   freePoints, startPoints; // a point that is added later leaves the others where they are
     std::vector<WayPoint*> indexPoints;
 
     std::vector<WayPoint*> fpInd;
@@ -71,7 +72,13 @@ class WayMatrix final {
     mutable uint16_t                      pathGen=0;
     mutable std::vector<const WayPoint*>  stk[2];
 
-    void                   adjustWaypoints(std::vector<WayPoint> &wp);
+    bool                   indexed = false;
+
+    void                   adjustWaypoint(WayPoint& w) const;
+    template<class Points>
+    void                   adjustWaypoints(Points& wp);
+    /// a part of the world that a mod has inserted later (World::insertVobTree): the point goes into the indices
+    void                   addLate(std::deque<WayPoint>& points, const Tempest::Vec3& pos, const Tempest::Vec3& dir, std::string_view name);
     void                   calculateLadderPoints();
 
     const FpIndex&         findFpIndex(std::string_view name) const;

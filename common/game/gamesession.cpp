@@ -19,9 +19,15 @@
 #include "gothic.h"
 #include "utils/frameclock.h"
 #include "scripting/engineplace.h"
+#include "scripting/gameapi.h"
 
 // oCGame::CallScriptInit of the original: the scripts STARTUP_ and INIT_ of a world
 static Scripting::Place callScriptInitPlace("oCGame::CallScriptInit","");
+// The hero leaves this world for another one (its file, the point of his arrival): everything is still there
+static Scripting::Place changeLevelPlace("oCGame::ChangeLevel","text,text");
+// The hero is in another world and its scripts of the enter have run (oCGame::EnterWorld): the point of his arrival when the world did not have it
+// before them, otherwise nothing. A mod may give another point to the original
+static Scripting::Place enterWorldPlace("oCGame::EnterWorld","text");
 // oCGame::CallScriptStartup: the scripts STARTUP_ of a world, the first time only
 static Scripting::Place callScriptStartupPlace("oCGame::CallScriptStartup","");
 
@@ -217,6 +223,7 @@ GameSession::GameSession(Serialize &fin) {
   }
 
 GameSession::~GameSession() {
+  Scripting::game::settingUp(wrld.get(),false);
   }
 
 void GameSession::save(Serialize &fout, std::string_view name, const Pixmap& screen) {
@@ -307,6 +314,7 @@ void GameSession::setWorld(std::unique_ptr<World> &&w) {
       visitedWorlds.emplace_back(*wrld);
     }
   wrld = std::move(w);
+  Scripting::game::settingUp(wrld.get());
   }
 
 std::unique_ptr<World> GameSession::clearWorld() {
@@ -315,6 +323,7 @@ std::unique_ptr<World> GameSession::clearWorld() {
       visitedWorlds.emplace_back(*wrld);
       }
     }
+  Scripting::game::settingUp(wrld.get(),false);
   return std::move(wrld);
   }
 
@@ -421,6 +430,8 @@ void GameSession::tick(uint64_t dt) {
     const char *w = (beg!=std::string::npos) ? (chWorld.zen.c_str()+beg+1) : chWorld.zen.c_str();
 
     if(Resources::hasFile(w)) {
+      if(changeLevelPlace.isWrapped())
+        changeLevelPlace(nullptr,{chWorld.zen,chWorld.wp},[] { return 0; });
       string_frm name("LOADING_",wname,".TGA"); // format load-screen name, like "LOADING_OLDWORLD.TGA"
       const std::string banner = Gothic::loadingBannerName(vm.get(),name,chWorld.zen,false);
 
@@ -477,6 +488,7 @@ auto GameSession::implChangeWorld(std::unique_ptr<GameSession>&& game,
     wrld->load(fin);
     }
 
+  const bool arrives = wayPoint.empty() || wrld->findPoint(wayPoint,false)!=nullptr;
   if(1) {
     // put hero to world
     hdata.putToWorld(*game->wrld,wayPoint);
@@ -487,6 +499,17 @@ auto GameSession::implChangeWorld(std::unique_ptr<GameSession>&& game,
   initScripts(wss.isEmpty());
   wrld->triggerOnStart(wss.isEmpty());
   vm->dmaChangeLevel(false);
+  if(auto* hero = wrld->player(); hero!=nullptr && enterWorldPlace.isWrapped())
+    enterWorldPlace(*hero,{arrives ? std::string() : std::string(wayPoint)},[&](const std::vector<Scripting::Place::Arg>& args) {
+      const auto  name  = Scripting::Place::textOf(args,0,"");
+      const auto* point = name.empty() ? nullptr : wrld->findPoint(name,false);
+      if(point==nullptr)
+        return 0;
+      hero->setPosition (point->position());
+      hero->setDirection(point->direction());
+      hero->updateTransform();
+      return 1;
+      });
 
   for(auto& i:visitedWorlds)
     if(i.compareName(wrld->name())){

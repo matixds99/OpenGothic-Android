@@ -116,6 +116,60 @@ test("who waits or casts, and whether an object is there", () => {
     assert.equal(e.RX_VOBEXISTS("FP_A"), undefined, "the plugin finds the free points");
 });
 
+/// a program that can put a part of a world into another one
+function parts(vars = {}) {
+    const files = new Set(["FP_DRUID_CHECKBOAT.ZEN", "VOBTREE_WC_TREASURE_QUEST.ZEN"]), log = [], state = { name: "", loading: "WESTCOAST.ZEN", materials: [], here: [], gone: [] };
+    const vobs = { EVT_DRUIDBOAT: { kind: "trigger", x: 0, y: 0, z: 0, box: [0, 0, 0, 200, 100, 500], mover: 1 } };
+    const world = {
+        name: () => state.name, entering: () => state.loading, vob: n => typeof n === "string" ? vobs[n.toUpperCase()] || null : null, waypoint: n => n === "FP_DRUID_CHECKBOAT" ? { x: 300, y: 0, z: 400 } : null,
+        insert(f) { if (!files.has(f) || state.here.includes(f)) return false; state.here.push(f); return true; }, remove(n) { state.gone.push(n); return n in vobs; },
+        collision(what, on) { state.materials.push(on === undefined ? what : [what, on]); return 1; }
+    };
+    const w = createWorldVobs({ world, scripts: null, savegame: { get: (k, d) => d, set() { } }, hero: () => null, number: n => n in vars ? vars[n] : null, log: t => log.push(t) });
+    return { ...w, e: w.externals, state, log, vobs };
+}
+
+test("a part of the world comes and goes, also while the world is loaded", () => {
+    const g = parts();
+    assert.equal(g.e.RX_INSERTVOBTREE("FP_DRUID_CHECKBOAT.ZEN"), 0);
+    assert.equal(g.e.RX_INSERTVOBTREE("FP_DRUID_CHECKBOAT.ZEN"), 0);
+    assert.equal(g.e.RX_INSERTVOBTREEPARENT("NOTHING.ZEN", "A"), 0);
+    assert.deepEqual(g.state.here, ["FP_DRUID_CHECKBOAT.ZEN"]);
+    g.e.RX_REMOVEVOBTREE("EVT_DRUIDBOAT"); g.e.RX_REMOVEVOBTREE("");
+    assert.deepEqual(g.state.gone, ["EVT_DRUIDBOAT"]);
+    assert.equal(g.log.length, 4);
+});
+
+test("the boat of the druid: who stands on it, whether it moves, how far it is, its shell", () => {
+    const { e, state, vobs, reset } = parts(), hero = { instance: "PC_HERO", x: 100, y: 120, z: 0 }, other = { instance: "NONE_1", x: 100, y: 120, z: 900 };
+    assert.equal(e.RX_CHECKNPCSTANDSONVOB(hero, "evt_druidboat"), 1);
+    assert.equal(e.RX_CHECKNPCSTANDSONVOB(other, "EVT_DRUIDBOAT"), 0);
+    assert.equal(e.RX_CHECKNPCSTANDSONVOB(hero, "NOBODY"), undefined);
+    assert.equal(e.RX_CHECKNPCSTANDSONVOB(null, "EVT_DRUIDBOAT"), undefined);
+    assert.equal(e.RX_MOVERISACTIVE("EVT_DRUIDBOAT"), 1);
+    vobs.EVT_DRUIDBOAT.mover = 2;
+    assert.equal(e.RX_MOVERISACTIVE("EVT_DRUIDBOAT"), 0);
+    assert.equal(e.RX_MOVERISACTIVE("NOBODY"), 0);
+    const h = { x: 0, y: 0, z: 0 };
+    assert.equal(e.VOB_GETDISTTOVOB(h, h, "FP_DRUID_CHECKBOAT"), 500);
+    assert.equal(e.VOB_GETDISTTOVOB(h, h, "FP_NOWHERE"), 0x7FFFFFFF);
+    assert.equal(e.VOB_GETDISTTOVOB(h, { x: 0, y: 7, z: 0 }, ""), 7);
+    assert.deepEqual(state.materials, [["NB_MAT"]], "the ones that can be switched, before the first world");
+    e.RX_SETMATERIALCOLLISION("NB_MAT_WC_BOAT_ALPHA", 1);
+    assert.deepEqual(state.materials[1], ["NB_MAT_WC_BOAT_ALPHA", true]);
+    reset();
+    assert.deepEqual(state.materials[2], ["NB_MAT"]);
+});
+
+test("a savegame that has missed a part of the world gets it once", () => {
+    for (const [value, name, want] of [[2, "WESTCOAST.ZEN", 1], [1, "WESTCOAST.ZEN", 0], [2, "NEWWORLD.ZEN", 0]]) {
+        const g = parts({ RX_WC_DEADPIRATENOTE: value });
+        g.state.name = name; g.enter(); g.enter();
+        assert.equal(g.state.here.length, want);
+        assert.equal(g.log.length, want);
+    }
+});
+
 test("an older program: the plugin is asked as before", () => {
     const w = createWorldVobs({ world: { name: () => "" }, scripts: null, savegame: null, hero: () => null });
     assert.deepEqual(Object.keys(w.externals), []);

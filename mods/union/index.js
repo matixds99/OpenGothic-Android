@@ -42,6 +42,8 @@ const { createPlaces, PLAIN } = require("./lib/places.js");
 const { createWorn } = require("./lib/worn.js");
 const { hookLines } = require("./lib/hooklist.js");
 const { createWorldVobs } = require("./lib/worldvobs.js");
+const { createMovers } = require("./lib/movers.js");
+const { createEngineWays } = require("./lib/engineways.js");
 const { createSummonedWisp } = require("./lib/summonedwisp.js");
 const { createSummons, summonScript } = require("./lib/summons.js");
 const { createBlasts } = require("./lib/blasts.js");
@@ -560,14 +562,29 @@ const gameGoes = () => typeof world !== "undefined" && world.name() !== "" && !(
 // the objects of the world and the dialogs that the functions of a plugin change (lib/worldvobs.js)
 const worldVobs = createWorldVobs({
     world: typeof world === "undefined" ? null : world, scripts: typeof scripts === "undefined" ? null : scripts,
-    savegame: typeof savegame === "undefined" ? { get: (k, normal) => normal, set() { } } : savegame, hero, log: t => console.warn(t)
+    savegame: typeof savegame === "undefined" ? { get: (k, normal) => normal, set() { } } : savegame, hero, number: name => number(name), log: t => console.warn(t)
+});
+// who goes with a boat or a lift (lib/movers.js), and what the original engine does at a trigger, a point and another world (lib/engineways.js)
+const movers = createMovers({
+    world: typeof world === "undefined" ? null : world, npcs: typeof npcs === "undefined" ? null : npcs, around: atPlace.around, hero, number: name => number(name), log: t => console.log(t)
+});
+createEngineWays({ around: atPlace.around, world: typeof world === "undefined" ? null : world, number: name => number(name), log: t => console.log(t) });
+/// The hero goes to another world, the old one is there for the last time: the plugins tell their scripts so (RX_OnChangeLevel_Begin of New Balance
+/// takes the pirates out of the West Coast here). An older program does not say it, then they get it when the new world is there
+let toldLeave = false;
+atPlace.own("oCGame::ChangeLevel", (self, [zen, point]) => {
+    if (runtime === null || inWorld === "" || !initialised || !refresh(0)) return undefined;
+    toldLeave = true;
+    console.log(`${inWorld} -> ${zen} ${point}: the plugins are told`);
+    send(LEVEL_BEGIN);
+    return undefined;
 });
 
 /// how large the window of the statistics is (lib/statwindow.js)
 const statWindow = createStatWindow({ value: settingOf, set: values => { for (const [key, v] of Object.entries(values)) setSetting(`UNION.${key}`, v); } });
 
 /// the buttons for the keys of the plugins (lib/hotkeys.js); the player may turn each of them off
-const HOTKEYS = "KEYS", HOTKEY_SETTINGS = { sprint: "bButtonSprint", summons: "bButtonSummons", ammo: "bButtonAmmo", combo: "bButtonCombo", snc: "bButtonSnc" };
+const HOTKEYS = "KEYS", HOTKEY_SETTINGS = { sprint: "bButtonSprint", summons: "bButtonSummons", ammo: "bButtonAmmo", combo: "bButtonCombo", snc: "bButtonSnc", skip: "bButtonSkip" };
 const wantedKeys = new Map();           // the search goes through all the settings of the plugins: once, until one of them changes
 const hotkeyWanted = name => {
     if (!wantedKeys.has(name)) { const v = settingOf("Union", HOTKEY_SETTINGS[name]); wantedKeys.set(name, v === null || v === undefined || Number(v) !== 0); }
@@ -653,8 +670,8 @@ const helpWindow = createHelpWindow({
 events.on("world:change", () => { windows.newGame(); helpWindow.newGame(); if (locks !== null) locks.newGame(); scriptJournal.newGame(); scriptWorld.newGame(); companions.newGame(); });
 /// their switches are with the plugin that has the keys
 const HOTKEY_LABELS = {
-    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"], snc: ["Przycisk: SnC", "rozwój za zadane obrażenia, jest tylko w tym trybie gry"] },
-    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], summons: ["Button: summons", "commands for the summoned creatures"], ammo: ["Button: arrows and bolts", "choose the kind"], combo: ["Button: combo", "one tap: a step to the left and a blow, with a weapon in the hand"], snc: ["Button: SnC", "growth from the damage you do, only in this mode of the game"] }
+    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"], snc: ["Przycisk: SnC", "rozwój za zadane obrażenia, jest tylko w tym trybie gry"], skip: ["Przycisk: pomiń", "rejs łodzią i inne sceny, które mod pozwala pominąć"] },
+    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], summons: ["Button: summons", "commands for the summoned creatures"], ammo: ["Button: arrows and bolts", "choose the kind"], combo: ["Button: combo", "one tap: a step to the left and a blow, with a weapon in the hand"], snc: ["Button: SnC", "growth from the damage you do, only in this mode of the game"], skip: ["Button: skip", "the voyage and the other scenes that the mod lets you leave out"] }
 };
 const hotkeyRows = name => hotkeys === null || name.toUpperCase() !== "UNION_ABI.DLL" ? [] : Object.entries(HOTKEY_LABELS[language] || HOTKEY_LABELS.en).map(([id, [label, hint]]) => (
     { id: `hotkey ${id}`, type: "switch", label, hint, value: hotkeyWanted(id), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }));
@@ -1079,6 +1096,7 @@ function frame(dt) {
         for (const m of Object.values(made)) { m.enter(); if (m.apply) m.apply(); }
         if (worn !== null) worn.enter();
         worldVobs.enter();
+        movers.enter();
         if (summons !== null) summons.enter();
         if (summonedWisp !== null) { summonedWisp.enter(); showWispTab(); }
         runtime.leave(name !== "");
@@ -1089,7 +1107,8 @@ function frame(dt) {
             begin();
             // the first one is for what the plugins remember of the game before
             const [before, after] = !another ? [LEVEL_BEGIN, LEVEL_END] : session.loaded ? [LOAD_GAME_BEGIN, LOAD_GAME_END] : [NEW_GAME_BEGIN, NEW_GAME_END];
-            if (!first) send(before);
+            if (!first && !(toldLeave && !another)) send(before);
+            toldLeave = false;
             send(after);
             runtime.options.settle();
             inGame = session.number;
@@ -1143,6 +1162,7 @@ events.on("tick", e => {
     ran = false;
     const picture = frame(e && e.dt || 0), ofPlugins = picture.slice();
     scriptHooks.tick();
+    movers.tick();
     scriptWorld.tick();
     companions.tick();
     farNpcs.want(runtime !== null || lego.has());
@@ -1239,6 +1259,9 @@ events.on("combat:attributes", e => {
 // the loading screen opens: the hooks of oCGame::OpenLoadscreen may put another picture into it
 events.on("game:loading", e => {
     if (runtime !== null) runtime.hooks.loading(e);
+    // the other world has its own movers, and its materials are as in the data
+    movers.leave();
+    worldVobs.reset();
 });
 
 // a hit before it hurts: the plugins may stop it (friendly fire)

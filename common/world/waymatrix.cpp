@@ -57,6 +57,7 @@ void WayMatrix::buildIndex() {
     }
 
   calculateLadderPoints();
+  indexed = true;
   }
 
 const WayPoint *WayMatrix::findWayPoint(const Vec3& at, const std::function<bool(const WayPoint&)>& filter) const {
@@ -99,11 +100,31 @@ const WayPoint *WayMatrix::findNextPoint(const Vec3& at) const {
   }
 
 void WayMatrix::addFreePoint(const Vec3& pos, const Vec3& dir, std::string_view name) {
+  if(indexed)
+    return addLate(freePoints,pos,dir,name);
   freePoints.emplace_back(pos,dir,name,true);
   }
 
 void WayMatrix::addStartPoint(const Vec3& pos, const Vec3& dir, std::string_view name) {
+  if(indexed)
+    return addLate(startPoints,pos,dir,name);
   startPoints.emplace_back(pos,dir,name,true);
+  }
+
+void WayMatrix::addLate(std::deque<WayPoint>& points, const Vec3& pos, const Vec3& dir, std::string_view name) {
+  for(auto& p:points)
+    if(p.name==name && p.pos==pos)
+      return; // the same part of the world once more
+  auto& w = points.emplace_back(pos,dir,name,true);
+  adjustWaypoint(w);
+  indexPoints.insert(std::upper_bound(indexPoints.begin(),indexPoints.end(),&w,[](const WayPoint* a,const WayPoint* b){
+    return a->name<b->name;
+    }),&w);
+  if(&points==&freePoints)
+    fpInd.insert(std::upper_bound(fpInd.begin(),fpInd.end(),&w,[](const WayPoint* a,const WayPoint* b){
+      return a->pos.x < b->pos.x;
+      }),&w);
+  fpIndex.clear();
   }
 
 void WayMatrix::forEachPoint(const std::function<void(const WayPoint&)>& f) const {
@@ -181,15 +202,21 @@ void WayMatrix::marchPoints(DbgPainter &p) const {
     return;
   static bool fp = true;
   static bool sp = false;
-  auto *ppoints = &wayPoints;
+  std::vector<const WayPoint*> points;
+  const auto take = [&points](const auto& from) {
+    points.clear();
+    for(auto& i:from)
+      points.push_back(&i);
+    };
+  take(wayPoints);
   if (fp)
-    ppoints = &freePoints;
+    take(freePoints);
   if (sp)
-    ppoints = &startPoints;
+    take(startPoints);
 
-  auto &points = *ppoints;
   int id = 0;
-  for(auto& i:points) {
+  for(auto* pt:points) {
+    auto& i = *pt;
     float x = i.pos.x, y = i.pos.y, z = i.pos.z;
     p.mvp.project(x,y,z);
     if(z<0.f || z>1.f)
@@ -206,16 +233,21 @@ void WayMatrix::marchPoints(DbgPainter &p) const {
     }
   }
 
-void WayMatrix::adjustWaypoints(std::vector<WayPoint> &wp) {
+void WayMatrix::adjustWaypoint(WayPoint& w) const {
+  auto ray = world.physic()->landRay(w.position());
+  if(ray.hasCol) {
+    //NOTE: what about water?
+    w.groundPos = ray.v;
+    } else {
+    // some way-point are underground
+    w.groundPos = w.pos;
+    }
+  }
+
+template<class Points>
+void WayMatrix::adjustWaypoints(Points& wp) {
   for(auto& w:wp) {
-    auto ray = world.physic()->landRay(w.position());
-    if(ray.hasCol) {
-      //NOTE: what about water?
-      w.groundPos = ray.v;
-      } else {
-      // some way-point are underground
-      w.groundPos = w.pos;
-      }
+    adjustWaypoint(w);
     indexPoints.push_back(&w);
     }
   }

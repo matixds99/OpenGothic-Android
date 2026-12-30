@@ -7,6 +7,7 @@
   `Bar_Delete(var int)` of LeGo is called with an instance);
 - `INpc::compat_focus_vob` / `compat_interact_mob` / `compat_trader` - the members of oCNpc that C_NPC does not have.
 - An `*eventTag` with an unknown name keeps the name (`MdsEventTag::slot` of the type `UNKNOWN`): a plugin of Union knows it
+- `zCVobWaypoint:zCVob`, a way point that was written as an object (a part of the world of New Balance), is read as a `zCVobSpot`: a point with a name
   (`zCModel::DoAniEvents`).
 - `DaedalusScript::add_symbol`, `rename_symbol`, `set_symbol_address`, `set_symbol_parent`, `set_symbol_flags`, `code`, `set_code`,
   `truncate_symbols` - new symbols and code in a loaded DAT, for the bridge `parser` of the scripts of the plugins of Union (zParserExtender,

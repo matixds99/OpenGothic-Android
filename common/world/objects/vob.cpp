@@ -1,5 +1,6 @@
 #include "vob.h"
 
+#include <algorithm>
 #include <Tempest/Log>
 #include <Tempest/Vec>
 
@@ -71,6 +72,39 @@ void Vob::setShownTree(bool show) {
   setShown(show);
   for(auto& i:child)
     i->setShownTree(show);
+  }
+
+void Vob::retire() {
+  if(retired)
+    return;
+  retired = true;
+  setVobVisual(false,false);
+  setShown(false);
+  onRetire();
+  if(!registeredName.empty()) {
+    world.unregisterVob(registeredName,this);
+    registeredName.clear();
+    }
+  for(auto& i:child)
+    i->retire();
+  }
+
+void Vob::retiredIds(std::vector<uint32_t>& ids) const {
+  if(retired) {
+    ids.push_back(vobObjectID);
+    return;
+    }
+  for(auto& i:child)
+    i->retiredIds(ids);
+  }
+
+void Vob::retireIds(const std::vector<uint32_t>& ids) {
+  if(vobObjectID!=uint32_t(-1) && std::binary_search(ids.begin(),ids.end(),vobObjectID)) {
+    retire();
+    return;
+    }
+  for(auto& i:child)
+    i->retireIds(ids);
   }
 
 void Vob::filterVisual() {

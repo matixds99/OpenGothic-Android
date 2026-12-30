@@ -15,6 +15,8 @@
 #include "world/objects/item.h"
 #include "world/objects/npc.h"
 #include "physics/dynamicworld.h"
+#include "physics/physicvbo.h"
+#include "world/triggers/movetrigger.h"
 #include "world/triggers/abstracttrigger.h"
 #include "world/waypoint.h"
 #include "world/world.h"
@@ -28,9 +30,16 @@ JSValue name(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   return JS_NewString(ctx,world==nullptr ? "" : std::string(world->name()).c_str());
   }
 
+/// world.entering(): the name of the world that is set up just now, while its scripts of the enter call the mod: name() is "" until it is
+/// ready, but vob, waypoint, insert and remove work in it already. Otherwise the same as name()
+JSValue entering(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  auto* world = game::world();
+  return JS_NewString(ctx,world==nullptr ? "" : std::string(world->name()).c_str());
+  }
+
 /// world.symbol(name): {index, value, text} of a symbol of the scripts of the game, value is a number or null, text is the one of a string or null
 JSValue symbol(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
-  auto* world = Gothic::inst().world();
+  auto* world = game::world();
   if(world==nullptr || argc<1)
     return JS_NULL;
   const auto name = js::str(ctx,argv[0]);
@@ -93,7 +102,7 @@ JSValue changeLevel(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) 
 
 /// world.waypoint("OC2"): {x, y, z} or null
 JSValue waypoint(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
-  auto* world = Gothic::inst().world();
+  auto* world = game::world();
   if(world==nullptr || argc<1)
     return JS_NULL;
   auto* wp = world->findPoint(js::str(ctx,argv[0]),false);
@@ -139,10 +148,78 @@ Interactive* doorNear(World& world, const Tempest::Vec3& at, float radius) {
   return ret;
   }
 
+/// {trigger: number}
+std::optional<uint32_t> triggerOf(JSContext* ctx, JSValueConst o) {
+  if(!JS_IsObject(o))
+    return std::nullopt;
+  uint32_t   id = 0;
+  JSValue    v  = JS_GetPropertyStr(ctx,o,"trigger");
+  const bool ok = JS_IsNumber(v) && JS_ToUint32(ctx,&id,v)==0;
+  JS_FreeValue(ctx,v);
+  return ok ? std::optional<uint32_t>(id) : std::nullopt;
+  }
+
+/// riders: [character, ...], the ones that go with a mover
+std::optional<std::vector<uint32_t>> ridersOf(JSContext* ctx, JSValueConst o) {
+  std::optional<std::vector<uint32_t>> ret;
+  JSValue list = JS_GetPropertyStr(ctx,o,"riders");
+  if(JS_IsArray(list)) {
+    ret.emplace();
+    const auto size = uint32_t(number(ctx,list,"length"));
+    for(uint32_t i=0; i<size && i<64; ++i) {
+      JSValue n = JS_GetPropertyUint32(ctx,list,i);
+      if(JS_IsObject(n))
+        if(auto* npc = game::resolveNpc(ctx,n))
+          ret->push_back(npc->uid());
+      JS_FreeValue(ctx,n);
+      }
+    }
+  JS_FreeValue(ctx,list);
+  return ret;
+  }
+
+/// world.insert(file): a part of the world from a ZEN of its own, its objects, items and points are there from now on and in the savegames
+/// -> true, false: there is no such file or it is there already
+JSValue insert(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto* world = game::world();
+  if(world==nullptr || argc<1 || !JS_IsString(argv[0]))
+    return JS_FALSE;
+  return JS_NewBool(ctx,world->insertVobTree(utf8ToGame(js::str(ctx,argv[0]))));
+  }
+
+/// world.remove(name): takes such a part (its file) or the first object with this name away, with its children -> true, false: there is none
+JSValue remove(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  auto* world = game::world();
+  if(world==nullptr || argc<1 || !JS_IsString(argv[0]))
+    return JS_FALSE;
+  return JS_NewBool(ctx,world->removeVob(utf8ToGame(js::str(ctx,argv[0]))));
+  }
+
+/// world.collision([begin of a name, ...]): the materials that the mod switches, for the meshes that are loaded from now on
+/// world.collision(material, on): a switched material stops the characters or not -> how many meshes have it
+JSValue collision(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  if(argc>0 && JS_IsArray(argv[0])) {
+    std::vector<std::string> list;
+    const auto size = uint32_t(number(ctx,argv[0],"length"));
+    for(uint32_t i=0; i<size && i<64; ++i) {
+      JSValue s = JS_GetPropertyUint32(ctx,argv[0],i);
+      if(JS_IsString(s))
+        list.push_back(utf8ToGame(js::str(ctx,s)));
+      JS_FreeValue(ctx,s);
+      }
+    PhysicVbo::setSwitched(std::move(list));
+    return JS_NewInt32(ctx,0);
+    }
+  if(argc<2 || !JS_IsString(argv[0]))
+    return JS_NewInt32(ctx,0);
+  return JS_NewInt32(ctx,int32_t(PhysicVbo::setCollision(utf8ToGame(js::str(ctx,argv[0])),JS_ToBool(ctx,argv[1])>0)));
+  }
+
 /// world.vob(who[, changes]): an object of the world, null without one. `who`: its name (all the ones that have it are changed, the first one is
-/// told), a character (what he uses now) or {x, y, z, radius} (the nearest door). changes: {shown, locked, key, name, enabled}
+/// told), a character (what he uses now), {trigger} (the number of a trigger) or {x, y, z, radius} (the nearest door). changes: {shown, locked, key,
+/// name, enabled, riders}
 JSValue vob(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
-  auto* world = Gothic::inst().world();
+  auto* world = game::world();
   if(world==nullptr || argc<1)
     return JS_NULL;
   std::vector<Vob*> all;
@@ -150,6 +227,8 @@ JSValue vob(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     all = world->vobsByName(utf8ToGame(js::str(ctx,argv[0]))); else
   if(auto* npc = game::resolveNpc(ctx,argv[0]))
     all.push_back(npc->interactive()); else
+  if(const auto id = triggerOf(ctx,argv[0]))
+    all.push_back(world->triggerById(*id)); else
   if(JS_IsObject(argv[0])) {
     const Tempest::Vec3 at = {number(ctx,argv[0],"x"),number(ctx,argv[0],"y"),number(ctx,argv[0],"z")};
     all.push_back(doorNear(*world,at,number(ctx,argv[0],"radius")));
@@ -165,6 +244,9 @@ JSValue vob(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     const auto  key = word(ctx,argv[1],"key"), name = word(ctx,argv[1],"name");
     const auto  play = word(ctx,argv[1],"play"), stop = word(ctx,argv[1],"stop");
     JSValue     at   = JS_GetPropertyStr(ctx,argv[1],"at");
+    if(auto* t = dynamic_cast<MoveTrigger*>(all.front()))
+      if(auto list = ridersOf(ctx,argv[1]))
+        t->setRiders(std::move(*list));
     for(auto* v:all) {
       if(play.has_value())
         v->setVisualAnim(*play,true);
@@ -205,8 +287,18 @@ JSValue vob(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   JS_SetPropertyStr(ctx,o,"x",JS_NewFloat64(ctx,double(pos.x)));
   JS_SetPropertyStr(ctx,o,"y",JS_NewFloat64(ctx,double(pos.y)));
   JS_SetPropertyStr(ctx,o,"z",JS_NewFloat64(ctx,double(pos.z)));
-  if(t!=nullptr)
+  if(t!=nullptr) {
     JS_SetPropertyStr(ctx,o,"enabled",JS_NewBool(ctx,t->isEnabled()));
+    // the box: [x, y, z of its middle, half of its width, height and depth]
+    const auto  c = t->boxCenter(), h = t->boxHalf();
+    const float v[6] = {c.x,c.y,c.z,h.x,h.y,h.z};
+    JSValue     box = JS_NewArray(ctx);
+    for(uint32_t i=0; i<6; ++i)
+      JS_SetPropertyUint32(ctx,box,i,JS_NewFloat64(ctx,double(v[i])));
+    JS_SetPropertyStr(ctx,o,"box",box);
+    }
+  if(auto* mv = dynamic_cast<MoveTrigger*>(v))
+    JS_SetPropertyStr(ctx,o,"mover",JS_NewInt32(ctx,mv->moverState()));
   if(m!=nullptr) {
     put("name",m->tag());
     put("scheme",m->schemeName());
@@ -372,7 +464,8 @@ JSValue visuals(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return arr;
   }
 
-/// world.ray(x, y, z, x, y, z): what is first between two places, the mesh of the world or a thing: {x, y, z, nx, ny, nz}, or null
+/// world.ray(x, y, z, x, y, z): what is first between two places, the mesh of the world or a thing: {x, y, z, nx, ny, nz, object}, or null.
+/// object: it is a thing (a mover, a mob, a model) and not the mesh of the world
 JSValue ray(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto*  world = Gothic::inst().world();
   double v[6]  = {};
@@ -391,6 +484,7 @@ JSValue ray(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   JS_SetPropertyStr(ctx,r,"nx",JS_NewFloat64(ctx,hit.n.x));
   JS_SetPropertyStr(ctx,r,"ny",JS_NewFloat64(ctx,hit.n.y));
   JS_SetPropertyStr(ctx,r,"nz",JS_NewFloat64(ctx,hit.n.z));
+  JS_SetPropertyStr(ctx,r,"object",JS_NewBool(ctx,hit.object));
   return r;
   }
 
@@ -413,6 +507,10 @@ void game::installWorld(JSContext* ctx) {
   js::fn(ctx,world,"visuals", visuals,2);
   js::fn(ctx,world,"ray",     ray,6);
   js::fn(ctx,world,"vob",     vob,1);
+  js::fn(ctx,world,"entering",entering,0);
+  js::fn(ctx,world,"insert",  insert,1);
+  js::fn(ctx,world,"remove",  remove,1);
+  js::fn(ctx,world,"collision",collision,2);
   js::fn(ctx,world,"rain",    rain,1);
   js::fn(ctx,world,"setFarTicks",setFarTicks,2);
   js::fn(ctx,world,"setLoopTime",setLoopTime,1);

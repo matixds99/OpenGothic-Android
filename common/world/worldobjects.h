@@ -142,6 +142,10 @@ class WorldObjects final {
 
     void           addInteractive(Interactive*         obj);
     void           addStatic     (StaticObj*           obj);
+    uint32_t       triggerId(const AbstractTrigger& t) const;
+    AbstractTrigger* triggerById(uint32_t id) { return id<triggers.size() ? triggers[id] : nullptr; }
+    bool           insertVobTree(std::string_view file, bool startup);
+    bool           removeVob(std::string_view name);
     void           applyVisualFilter();
     void           visitVisuals  (const std::function<void(std::string_view,bool)>& f) const;
     void           addRoot       (const std::shared_ptr<zenkit::VirtualObject>& vob, bool startup);
@@ -201,6 +205,13 @@ class WorldObjects final {
       std::unique_ptr<Vob>  object;
       };
     std::vector<ScriptObject>         scriptObjects;
+    // the parts of the world that a mod has inserted, in their order: the numbers of their objects are made of it. One that is taken away stays here
+    struct VobTree {
+      std::string                       file;
+      bool                              removed = false;
+      std::vector<std::unique_ptr<Vob>> vobs;
+      };
+    std::vector<VobTree>              vobTrees;
 
     SpaceIndex<Interactive>            interactiveObj;
     SpaceIndex<Item>                   items;

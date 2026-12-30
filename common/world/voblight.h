@@ -9,6 +9,7 @@ class VobLight : public Vob {
 
   private:
     void  moveEvent() override;
+    void  onRetire() override { light = LightGroup::Light(); }
 
     LightGroup::Light light;
   };

@@ -6973,6 +6973,13 @@ void Npc::attachToPoint(const WayPoint *p) {
   currentFpLock = FpLock(currentFp);
   }
 
+bool Npc::leavePoint(float distance) {
+  if(currentFp==nullptr || !currentFp->isFreePoint() || qDistTo(currentFp)<=distance*distance)
+    return false;
+  attachToPoint(nullptr);
+  return true;
+  }
+
 void Npc::clearGoTo() {
   if(!go2.empty()) {
     stopWalking();

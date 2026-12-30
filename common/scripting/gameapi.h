@@ -114,6 +114,11 @@ struct MenuPicture {
   };
 bool        menuPaint(MenuPicture& m);
 
+/// The world for a function of a mod: the one of the game, or the one that is set up just now in this thread (its scripts of the enter run
+/// before the game has it). GameSession says which one it is
+World*  world();
+void    settingUp(World* world, bool on = true);
+
 // --- characters
 constexpr uint32_t PlayerId = 0xFFFFFFFEu;
 

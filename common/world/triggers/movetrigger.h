@@ -27,6 +27,9 @@ class MoveTrigger : public AbstractTrigger {
     void    setMoveSpeed(float v);
     bool    setVisualAnim(std::string_view name, bool on) override;
 
+    /// The characters (Npc::uid) that go with it while it moves. A mod says who stands on it: in the original engine the mover carries them
+    void    setRiders(std::vector<uint32_t> uid) { riders = std::move(uid); }
+
     /// The state of an original save (zTMoverState and the active keyframe); a moving mover goes on from its keyframe
     void    importMover(int32_t moverState, int32_t keyframe);
 
@@ -56,6 +59,8 @@ class MoveTrigger : public AbstractTrigger {
     float    calcProgress(uint32_t f1, uint32_t f2) const;
     auto     calcTransform(uint32_t f1, uint32_t f2, float a) const -> Tempest::Matrix4x4;
     void     updateFrame();
+    void     carryRiders(const Tempest::Matrix4x4& before);
+    void     emitStart();
     uint32_t nextFrame(uint32_t i) const;
     uint32_t prevFrame(uint32_t i) const;
     float    scaleRotSpeed(float speed) const;
@@ -88,4 +93,5 @@ class MoveTrigger : public AbstractTrigger {
     uint64_t                             frameTime   = 0;
     uint32_t                             frame       = 0;
     uint32_t                             targetFrame = uint32_t(-1);
+    std::vector<uint32_t>                riders;
   };

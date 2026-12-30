@@ -1,9 +1,11 @@
 #include "scripting/gameapi.h"
 
 #include <algorithm>
+#include <atomic>
 #include <bit>
 #include <cmath>
 #include <exception>
+#include <thread>
 #include <variant>
 #include <vector>
 
@@ -32,7 +34,7 @@ zenkit::DaedalusVm* calling = nullptr;
 zenkit::DaedalusVm* machine() {
   if(calling!=nullptr)
     return calling;
-  auto* world = Gothic::inst().world();
+  auto* world = game::world();
   return world==nullptr ? nullptr : &world->script().getVm();
   }
 
@@ -355,6 +357,24 @@ JSValue hook(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   }
 
 }
+
+static std::atomic<World*>    setUpWorld{nullptr};
+static std::atomic<std::thread::id> setUpThread;
+
+void game::settingUp(World* world, bool on) {
+  if(!on) {
+    setUpWorld.compare_exchange_strong(world,nullptr);
+    return;
+    }
+  setUpThread = std::this_thread::get_id();
+  setUpWorld  = world;
+  }
+
+World* game::world() {
+  if(auto* w = Gothic::inst().world())
+    return w;
+  return setUpThread.load()==std::this_thread::get_id() ? setUpWorld.load() : nullptr;
+  }
 
 /// a number (its 32 bits) of a variable of the scripts, false: there is no such
 bool game::scriptValue(uint32_t index, uint32_t at, uint32_t& bits, bool write) {

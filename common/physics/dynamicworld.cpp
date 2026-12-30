@@ -608,11 +608,14 @@ DynamicWorld::DynamicWorld(World* owner, const zenkit::Mesh& worldMesh) {
 
   for(size_t i=0;i<pkg.subMeshes.size();++i) {
     auto& sm = pkg.subMeshes[i];
-    if(!sm.material.disable_collision && sm.iboLength>0) {
+    if((!sm.material.disable_collision || PhysicVbo::isSwitched(sm.material.name)) && sm.iboLength>0) {
       if(sm.material.group==zenkit::MaterialGroup::WATER) {
+        if(sm.material.disable_collision)
+          continue;
         waterMesh->addIndex(pkg.indices,sm.iboOffset,sm.iboLength,sm.material.group);
         } else {
         landMesh ->addIndex(pkg.indices,sm.iboOffset,sm.iboLength,sm.material.group,sectors[i].c_str());
+        landMesh ->setLastMaterial(sm.material.name,sm.material.disable_collision);
         }
       }
     }
@@ -623,6 +626,7 @@ DynamicWorld::DynamicWorld(World* owner, const zenkit::Mesh& worldMesh) {
     Tempest::Matrix4x4 mt;
     mt.identity();
     landShape.reset(new btMultimaterialTriangleMeshShape(landMesh.get(),landMesh->useQuantization(),true));
+    landMesh->shapeIsBuilt();
     landBody = world->addCollisionBody(*landShape,mt,DynamicWorld::materialFriction(zenkit::MaterialGroup::NONE));
     landBody->setUserIndex(C_Landscape);
 

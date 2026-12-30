@@ -252,7 +252,7 @@ index 4753c0e..4c7b4a2 100644
  		ZKINT void load(ReadArchive& r, GameVersion version);
  		ZKINT void save(WriteArchive& w, GameVersion version) const;
 diff --git a/include/zenkit/addon/daedalus.hh b/include/zenkit/addon/daedalus.hh
-index 0773c39..dfc245f 100644
+index 0773c39..d3d18e8 100644
 --- a/include/zenkit/addon/daedalus.hh
 +++ b/include/zenkit/addon/daedalus.hh
 @@ -215,6 +215,25 @@ namespace zenkit {
@@ -337,10 +337,19 @@ index 325bed2..5dd32e1 100644
  		UNKNOWN = -1,
  		zCVob = 0,           ///< The base type for all VObs.
 diff --git a/src/Archive.cc b/src/Archive.cc
-index 8797a87..62eac80 100644
+index 8797a87..cfaff17 100644
 --- a/src/Archive.cc
 +++ b/src/Archive.cc
-@@ -66,6 +66,8 @@ namespace zenkit {
+@@ -45,6 +45,8 @@ namespace zenkit {
+ 	    {"zCVobLensFlare:zCVob", ObjectType::zCVobLensFlare},
+ 	    {"zCVobLight:zCVob", ObjectType::zCVobLight},
+ 	    {"zCVobSpot:zCVob", ObjectType::zCVobSpot},
++	    // a way point that was written as an object (a part of the world for RX_InsertVobTree): a point with a name, as a spot
++	    {"zCVobWaypoint:zCVob", ObjectType::zCVobSpot},
+ 	    {"zCVobStartpoint:zCVob", ObjectType::zCVobStartpoint},
+ 	    {"zCVobSound:zCVob", ObjectType::zCVobSound},
+ 	    {"zCVobSoundDaytime:zCVobSound:zCVob", ObjectType::zCVobSoundDaytime},
+@@ -66,6 +68,8 @@ namespace zenkit {
  	    {"zCCSCamera:zCVob", ObjectType::zCCSCamera},
  	    {"zCCamTrj_KeyFrame:zCVob", ObjectType::zCCamTrj_KeyFrame},
  	    {"oCTouchDamage:zCTouchDamage:zCVob", ObjectType::oCTouchDamage},
@@ -349,7 +358,7 @@ index 8797a87..62eac80 100644
  	    {"zCEarthquake:zCVob", ObjectType::zCEarthquake},
  	    {"zCMoverControler:zCVob", ObjectType::zCMoverController},
  	    {"zCVobScreenFX:zCVob", ObjectType::zCVobScreenFX},
-@@ -82,6 +84,7 @@ namespace zenkit {
+@@ -82,6 +86,7 @@ namespace zenkit {
  	    {"zCMorphMesh", ObjectType::zCMorphMesh},
  	    {"oCAIHuman:oCAniCtrl_Human:zCAIPlayer", ObjectType::oCAIHuman},
  	    {"oCAIVobMove", ObjectType::oCAIVobMove},
@@ -357,7 +366,7 @@ index 8797a87..62eac80 100644
  	    {"oCCSPlayer:zCCSPlayer", ObjectType::oCCSPlayer},
  	    {"zCSkyControler_Outdoor", ObjectType::zCSkyControler_Outdoor},
  	    {"zCWayNet", ObjectType::zCWayNet},
-@@ -318,6 +321,12 @@ namespace zenkit {
+@@ -318,6 +323,12 @@ namespace zenkit {
  		case ObjectType::oCAIHuman:
  			syn = std::make_shared<AiHuman>();
  			break;
@@ -370,7 +379,7 @@ index 8797a87..62eac80 100644
  		case ObjectType::oCAIVobMove:
  			syn = std::make_shared<AiMove>();
  			break;
-@@ -444,9 +453,12 @@ namespace zenkit {
+@@ -444,9 +455,12 @@ namespace zenkit {
  		case ObjectType::zCTriggerWorldStart:
  			syn = std::make_shared<VTriggerWorldStart>();
  			break;

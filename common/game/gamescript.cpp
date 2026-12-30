@@ -2657,6 +2657,9 @@ bool GameScript::npc_wasinstate(std::shared_ptr<zenkit::INpc> npcRef, int stateF
   return false;
   }
 
+/// the way to a point (its name) that is no way point of the net: a mod may know better
+static Scripting::Place distToWpPlace("oCNpc::GetDistToWP","text");
+
 int GameScript::npc_getdisttowp(std::shared_ptr<zenkit::INpc> npcRef, std::string_view wpname) {
   auto  npc = findNpc(npcRef);
   //NOTE: in CoM, some way-point and free-points share same name - need to be precise
@@ -2670,6 +2673,8 @@ int GameScript::npc_getdisttowp(std::shared_ptr<zenkit::INpc> npcRef, std::strin
     } else {
     if(wp==nullptr)
       Log::d("Npc_GetDistToWP: no way point '",wpname,"'");
+    if(npc!=nullptr && distToWpPlace.isWrapped())
+      return distToWpPlace(*npc,{std::string(wpname)},[] { return std::numeric_limits<int32_t>::max(); });
     return std::numeric_limits<int32_t>::max();
     }
   }

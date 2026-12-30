@@ -81,6 +81,21 @@ void WorldObjects::load(Serialize &fin) {
     throw SaveGameError("the world '"+std::string(fin.worldName())+"' of the save-game has an unsupported version: "+std::to_string(v));
   fin.setVersion(v);
   }
+  // Optional: the parts of the world that a mod has inserted. They come first, the characters know their objects by the number
+  std::vector<bool> taken;
+  if(fin.setEntry("worlds/",fin.worldName(),"/vobtrees")) {
+    uint32_t version = 0, count = 0;
+    fin.read(version);
+    if(version==1)
+      fin.read(count);
+    for(uint32_t i=0; i<count; ++i) {
+      std::string file;
+      uint8_t     removed = 0;
+      fin.read(file,removed);
+      insertVobTree(file,false);
+      taken.push_back(removed!=0);
+      }
+    }
   itemArr.clear();
   items.clear();
 
@@ -113,6 +128,29 @@ void WorldObjects::load(Serialize &fin) {
 
   for(auto& i:rootVobs)
     i->loadVobTree(fin);
+  for(size_t i=0; i<vobTrees.size(); ++i) {
+    vobTrees[i].removed = i<taken.size() && taken[i];
+    for(auto& v:vobTrees[i].vobs) {
+      v->loadVobTree(fin);
+      if(vobTrees[i].removed)
+        v->retire();
+      }
+    }
+  if(fin.setEntry("worlds/",fin.worldName(),"/retired")) {
+    uint32_t              version = 0;
+    std::vector<uint32_t> ids;
+    fin.read(version);
+    if(version==1)
+      fin.read(ids);
+    std::sort(ids.begin(),ids.end());
+    if(!ids.empty()) {
+      for(auto& i:rootVobs)
+        i->retireIds(ids);
+      for(auto& t:vobTrees)
+        for(auto& i:t.vobs)
+          i->retireIds(ids);
+      }
+    }
 
   fin.requireEntry("worlds/",fin.worldName(),"/triggerEvents");
   fin.read(sz);
@@ -166,6 +204,26 @@ void WorldObjects::save(Serialize &fout) {
   fout.setEntry("worlds/",fout.worldName(),"/mobsi");
   for(auto& i:rootVobs)
     i->saveVobTree(fout);
+  for(auto& t:vobTrees)
+    for(auto& i:t.vobs)
+      i->saveVobTree(fout);
+  std::vector<uint32_t> retired;
+  for(auto& i:rootVobs)
+    i->retiredIds(retired);
+  for(auto& t:vobTrees)
+    if(!t.removed)
+      for(auto& i:t.vobs)
+        i->retiredIds(retired);
+  if(!retired.empty()) {
+    fout.setEntry("worlds/",fout.worldName(),"/retired");
+    fout.write(uint32_t(1),retired);
+    }
+  if(!vobTrees.empty()) {
+    fout.setEntry("worlds/",fout.worldName(),"/vobtrees");
+    fout.write(uint32_t(1),uint32_t(vobTrees.size()));
+    for(auto& t:vobTrees)
+      fout.write(t.file,uint8_t(t.removed));
+    }
 
   fout.setEntry("worlds/",fout.worldName(),"/triggerEvents");
   fout.write(uint32_t(triggerEvents.size()));
@@ -254,8 +312,9 @@ void WorldObjects::tick(uint64_t dt, uint64_t dtPlayer) {
   for(auto& i:interactiveObj)
     i->tick(dt);
 
-  for(auto i:triggersTk)
-    i->tick(dt);
+  // by the number: a script may insert a part of the world with triggers of its own
+  for(size_t i=0; i<triggersTk.size(); ++i)
+    triggersTk[i]->tick(dt);
 
   tickTriggers(dt);
 
@@ -573,8 +632,8 @@ void WorldObjects::execDelayedEvents() {
 bool WorldObjects::execTriggerEvent(const TriggerEvent& e) {
   bool emitted=false;
 
-  for(auto& i:triggers) {
-    auto& t = *i;
+  for(size_t i=0; i<triggers.size(); ++i) { // the script of a trigger may insert more of them
+    auto& t = *triggers[i];
     if(t.name()!=e.target)
       continue; // NOTE: trigger name is not unique - more then one trigger can be activated
     t.processEvent(e);
@@ -716,8 +775,8 @@ void WorldObjects::dropTriggerEvents() {
 bool WorldObjects::triggerOnStart(bool firstTime) {
   bool ret = false;
   TriggerEvent evt("","",firstTime ? TriggerEvent::T_StartupFirstTime : TriggerEvent::T_Startup);
-  for(auto& i:triggers) {
-    if(auto ts = dynamic_cast<TriggerWorldStart*>(i)) {
+  for(size_t i=0; i<triggers.size(); ++i) {
+    if(auto ts = dynamic_cast<TriggerWorldStart*>(triggers[i])) {
       ts->processEvent(evt);
       ret = true;
       }
@@ -907,14 +966,90 @@ void WorldObjects::addStatic(StaticObj* obj) {
   objStatic.push_back(obj);
   }
 
+uint32_t WorldObjects::triggerId(const AbstractTrigger& t) const {
+  for(size_t i=0; i<triggers.size(); ++i)
+    if(triggers[i]==&t)
+      return uint32_t(i);
+  return uint32_t(-1);
+  }
+
+/// the name of the file without its folder, in capitals
+static std::string vobTreeFile(std::string_view file) {
+  if(auto s = file.find_last_of("\\/"); s!=std::string_view::npos)
+    file = file.substr(s+1);
+  std::string ret(file);
+  for(auto& c:ret)
+    c = char(std::toupper(uint8_t(c)));
+  return ret;
+  }
+
+/// numbers that the vobs of the world do not have: the savegame finds the state of an object by it
+static void giveVobIds(zenkit::VirtualObject& vob, uint32_t& next) {
+  vob.id = next++;
+  for(auto& i:vob.children)
+    if(i!=nullptr)
+      giveVobIds(*i,next);
+  }
+
+bool WorldObjects::insertVobTree(std::string_view path, bool startup) {
+  VobTree t;
+  t.file = vobTreeFile(path);
+  if(t.file.empty())
+    return false;
+  if(startup) {
+    for(auto& i:vobTrees)
+      if(!i.removed && i.file==t.file)
+        return false;
+    if(!Resources::hasFile(t.file))
+      return false;
+    }
+  // the one of a savegame is made in any case: the number of the next one is made of its place in the list
+  uint32_t id = 0x40000000u+uint32_t(vobTrees.size())*0x10000u;
+  if(Resources::hasFile(t.file))
+    if(auto* list = Resources::loadVobBundle(t.file))
+      for(auto& i:*list) {
+        if(i==nullptr)
+          continue;
+        giveVobIds(*i,id);
+        if(auto v = Vob::load(nullptr,owner,*i,startup ? Vob::Startup : Vob::None))
+          t.vobs.push_back(std::move(v));
+        }
+  const bool ret = !t.vobs.empty();
+  vobTrees.push_back(std::move(t));
+  invalidateVobIndex();
+  return ret;
+  }
+
+bool WorldObjects::removeVob(std::string_view name) {
+  const auto file = vobTreeFile(name);
+  for(auto& t:vobTrees)
+    if(!t.removed && t.file==file) {
+      t.removed = true;
+      for(auto& i:t.vobs)
+        i->retire();
+      return true;
+      }
+  const auto all = owner.vobsByName(name);
+  if(all.empty())
+    return false;
+  all.front()->retire();
+  return true;
+  }
+
 void WorldObjects::applyVisualFilter() {
   for(auto& i:rootVobs)
     i->applyVisualFilter();
+  for(auto& t:vobTrees)
+    for(auto& i:t.vobs)
+      i->applyVisualFilter();
   }
 
 void WorldObjects::visitVisuals(const std::function<void(std::string_view,bool)>& f) const {
   for(auto& i:rootVobs)
     i->visitVisuals(f);
+  for(auto& t:vobTrees)
+    for(auto& i:t.vobs)
+      i->visitVisuals(f);
   }
 
 void WorldObjects::addRoot(const std::shared_ptr<zenkit::VirtualObject>& vob, bool startup) {
@@ -1279,6 +1414,9 @@ void WorldObjects::resetPositionToTA() {
 void WorldObjects::setMobState(std::string_view scheme, int32_t st) {
   for(auto& i:rootVobs)
     i->setMobState(scheme,st);
+  for(auto& t:vobTrees)
+    for(auto& i:t.vobs)
+      i->setMobState(scheme,st);
   }
 
 template<class T>
@@ -1304,6 +1442,8 @@ static bool checkFlag(Npc& n,WorldObjects::SearchFlg f){
   }
 
 static bool checkFlag(Interactive& i,WorldObjects::SearchFlg f){
+  if(i.isRetired())
+    return false;
   if(bool(f&WorldObjects::FcOverride) && !i.overrideFocus())
     return false;
   return true;
@@ -1350,8 +1490,15 @@ static bool canSee(const Npc& pl, const Npc& n){
   return pl.canSeeNpc(n,true);
   }
 
+/// a mob in front of the hero that he does not see (the function of its state, its kind): a mod may let him have it in the focus all the same
+static Scripting::Place focusMobPlace("oCNpc::CollectFocusVob","text,text");
+
 static bool canSee(const Npc& pl, const Interactive& n){
-  return n.canSeeNpc(pl,true);
+  if(n.canSeeNpc(pl,true))
+    return true;
+  if(!focusMobPlace.isWrapped() || !pl.isPlayer())
+    return false;
+  return focusMobPlace(const_cast<Npc&>(pl),{std::string(n.stateFunction()),std::string(n.schemeName())},[] { return 0; })!=0;
   }
 
 static bool canSee(const Npc& pl, const Item& n){

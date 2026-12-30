@@ -5,8 +5,13 @@
 #include "graphics/mesh/animmath.h"
 #include "game/serialize.h"
 #include "world/world.h"
+#include "world/objects/npc.h"
+#include "scripting/engineplace.h"
 
 using namespace Tempest;
+
+// a mover begins to move, or a savegame has one that moves: its name, its number for world.vob({trigger}), whether it goes on in a circle
+static Scripting::Place startMovingPlace("zCMover::StartMovingToKey","text,int,int");
 
 // zCMover.moveSpeed of a turn on the spot under this value is not taken as turns per second, see scaleRotSpeed
 static const float lowRotSpeed   = 0.006f;
@@ -119,7 +124,13 @@ void MoveTrigger::load(Serialize& fin) {
   if(state!=Idle) {
     invalidateView();
     enableTicks();
+    emitStart();
     }
+  }
+
+void MoveTrigger::emitStart() {
+  if(startMovingPlace.isWrapped())
+    startMovingPlace(nullptr,{vobName,int32_t(world.triggerId(*this)),int32_t(state==Loop)},[] { return 0; });
   }
 
 float MoveTrigger::scaleRotSpeed(float speed) const {
@@ -327,6 +338,7 @@ void MoveTrigger::preProcessTrigger(State prev) {
     }
   invalidateView();
   enableTicks();
+  emitStart();
   }
 
 void MoveTrigger::postProcessTrigger() {
@@ -340,6 +352,7 @@ void MoveTrigger::postProcessTrigger() {
     return;
     }
   state = Idle;
+  riders.clear();
   invalidateView();
   disableTicks();
   }
@@ -426,6 +439,7 @@ void MoveTrigger::tick(uint64_t dt) {
     state       = Close;
     targetFrame = 0;
     frameTime  -= stayOpenTime;
+    emitStart();
     }
   if(frame==targetFrame) {
     postProcessTrigger();
@@ -453,7 +467,23 @@ void MoveTrigger::updateFrame() {
   auto     m   = calcTransform(f1,f2,a);
   auto     mat = pos0;
   mat.mul(m);
+  const auto before = transform();
   setLocalTransform(mat);
+  if(!riders.empty())
+    carryRiders(before);
+  }
+
+void MoveTrigger::carryRiders(const Matrix4x4& before) {
+  auto inv = before;
+  inv.inverse();
+  auto delta = transform();
+  delta.mul(inv);
+  for(auto uid:riders)
+    if(auto* npc = world.npcByUid(uid)) {
+      auto p = npc->position();
+      delta.project(p);
+      npc->setPosition(p);
+      }
   }
 
 float MoveTrigger::calcProgress(uint32_t f1, uint32_t f2) const {

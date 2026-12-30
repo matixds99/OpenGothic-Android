@@ -4,6 +4,17 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 30.12.2026
+### 0.9.148: łódź Fregyala, kryształy, Hoshkar i elementy świata (New Balance)
+**Potrzebny nowy APK i zip.** Reguły sprawdzone testami na komputerze, w grze jeszcze nic.
+- **Łódź Fregyala:** jest opcja „Pora odpływać”, bohater i Fregyal płyną z łodzią, a u celu wczytuje się Zachodnie Wybrzeże. Tak samo jadą windy i platformy. Towarzysze wsiadają razem z bohaterem.
+- **Przycisk POMIŃ:** jest na ekranie tylko w czasie sceny, którą mod pozwala pominąć (rejs, koncert), w miejscu przycisku biegu. Da się go wyłączyć na stronie wtyczki `UNION_ABI.DLL`.
+- **Elementy świata:** skrypt może dołożyć część świata z osobnego pliku albo ją zabrać, zapis gry to pamięta. Miejsce do kopania skarbu z notatki martwego pirata pojawi się też na starym zapisie.
+- **Kryształy w mieście orków:** nie aktywują się same, gdy bohater podejdzie. Trzeba je włożyć w piedestał.
+- **Hoshkar:** po teleporcie jest druga rozmowa i Hoshkar nie idzie w stronę urwiska.
+- **Miejsca do kopania** leżą pod ziemią i nie dało się ich wybrać. Teraz się da.
+- **Exodus:** skrypty dostają wiadomość o zmianie świata jeszcze w starym świecie, a bohater staje przy piratach.
+- Reguły są w JavaScript, w C++ są tylko mostki. Bez modułu gra działa jak wcześniej, poza jednym: łatka ZenKit czyta teraz także punkt drogi zapisany jako obiekt.
+
 ### 0.9.147: stare zapisy po aktualizacji modyfikacji
 **Potrzebny nowy APK i zip.** Sprawdzone na komputerze na skryptach Kronik Myrtany z udawaną aktualizacją, na prawdziwym zapisie z telefonu jeszcze nie.
 - **„Cannot init …: not an instance” przy wczytywaniu:** zapis trzyma numery przedmiotów, postaci, funkcji i dialogów, a nowa wersja modyfikacji (np. New Balance) te numery przesuwa. Moduł przelicza je teraz na nowe (`lib/savesymbols.js`), także dla światów, które bohater już odwiedził.

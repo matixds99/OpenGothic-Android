@@ -854,6 +854,8 @@ Interactive::Pos *Interactive::findFreePos() {
   }
 
 bool Interactive::isAvailable() const {
+  if(isRetired())
+    return false;
   for(auto& i:attPos)
     if(i.user!=nullptr)
       return false;

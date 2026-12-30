@@ -53,12 +53,22 @@ class Vob {
     /// Only zCVob.showVisual of this vob and of all its children, the collision stays as it is (world.vob of the mods)
     void          setShownTree(bool show);
 
+    /// A mod has taken it out of the world with its children (world.remove): it is not seen, touched, used or found any more. The object itself
+    /// stays until the world ends: a character or an event may still know it
+    void          retire();
+    bool          isRetired() const { return retired; }
+    /// the numbers of the ones that are taken out, for a savegame; the children of one are not in the list
+    void          retiredIds(std::vector<uint32_t>& ids) const;
+    /// takes out the ones of such a list (sorted)
+    void          retireIds(const std::vector<uint32_t>& ids);
+
     /// The visuals that a mod asks to hide (VisualFilter) are hidden or shown again: this vob and all its children
     void          applyVisualFilter();
     /// Calls f(name of the visual, hidden by the filter) for the static objects of this vob and its children
     void          visitVisuals(const std::function<void(std::string_view,bool)>& f) const;
 
   protected:
+    virtual void  onRetire() {}
     virtual void  setShown(bool show);
     virtual void  filterVisual();
     virtual void  visualInfo(const std::function<void(std::string_view,bool)>& f) const;
@@ -75,6 +85,7 @@ class Vob {
     Tempest::Matrix4x4                pos, local;
     Vob*                              parent = nullptr;
     std::string                       registeredName;
+    bool                              retired = false;
 
     void          recalculateTransform();
   };

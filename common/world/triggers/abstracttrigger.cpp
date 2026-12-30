@@ -7,8 +7,12 @@
 #include "world/objects/npc.h"
 #include "world/world.h"
 #include "game/serialize.h"
+#include "scripting/engineplace.h"
 
 using namespace Tempest;
+
+// somebody (or a thing without a character) has come into the box of a trigger that reacts to it: its name, the kind of the vob. 0: it does not
+static Scripting::Place onTouchPlace("zCTrigger::OnTouch","text,int");
 
 AbstractTrigger::AbstractTrigger(Vob* parent, World &world, const zenkit::VirtualObject& data, Flags flags)
   : Vob(parent,world,data,flags & (~Flags::Static)), callback(this), vobName(data.vob_name) {
@@ -162,6 +166,8 @@ void AbstractTrigger::onIntersect(Npc& n) {
   if(!isEnabled())
     return;
   if(boxNpc.intersections().size()>0) {
+    if(onTouchPlace.isWrapped() && onTouchPlace(n,{vobName,int32_t(vobType)},[] { return 1; })==0)
+      return;
     // enableTicks();
     TriggerEvent e(target,vobName,TriggerEvent::T_Touch);
     processEvent(e);
@@ -174,6 +180,11 @@ void AbstractTrigger::tick(uint64_t) {
 void AbstractTrigger::setVobVisual(bool /*show*/, bool collDyn) {
   if(touchNeedsCollide)
     collideDynamic = collDyn;
+  }
+
+void AbstractTrigger::onRetire() {
+  disabled = true;
+  boxNpc   = CollisionZone();
   }
 
 void AbstractTrigger::setEnabled(bool on) {
@@ -245,6 +256,8 @@ void AbstractTrigger::Cb::onCollide(DynamicWorld::BulletBody& b) {
   if(tg->touchNeedsCollide && !tg->collideDynamic)
     return;
   if(b.isSpell())
+    return;
+  if(onTouchPlace.isWrapped() && onTouchPlace(nullptr,{tg->vobName,int32_t(tg->vobType)},[] { return 1; })==0)
     return;
   TriggerEvent ex(tg->target,tg->vobName,tg->world.tickCount(),TriggerEvent::T_Touch);
   tg->processEvent(ex);

@@ -64,6 +64,14 @@ class World final {
     Npc*                 addNpcRemote(size_t npcInstance, const Tempest::Vec3& pos, uint32_t uid, bool puppet);
     auto                 takeShots() { return wobj.takeShots(); }
     /// hides or shows the visuals of the static objects as VisualFilter says
+    /// the number of a trigger in this world, it stays the same in a savegame of it
+    uint32_t             triggerId(const AbstractTrigger& t) const { return wobj.triggerId(t); }
+    AbstractTrigger*     triggerById(uint32_t id) { return wobj.triggerById(id); }
+    /// A part of the world from a ZEN of its own (RX_InsertVobTree of a plugin): its objects, items and points are in the world from now on
+    /// and in its savegames. false: there is no such file, or it is in the world already
+    bool                 insertVobTree(std::string_view file) { return wobj.insertVobTree(file,true); }
+    /// takes such a part (its file) or the first object with this name away, with its children (Vob::retire). false: there is none
+    bool                 removeVob(std::string_view name) { return wobj.removeVob(name); }
     void                 applyVisualFilter() { wobj.applyVisualFilter(); }
     void                 visitVisuals(const std::function<void(std::string_view,bool)>& f) const { wobj.visitVisuals(f); }
     Bullet*              shootRemote(const Item& itm, const Tempest::Vec3& pos, const Tempest::Vec3& vel) { return wobj.shootRemote(itm,pos,vel); }

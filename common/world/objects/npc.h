@@ -542,6 +542,8 @@ class Npc final {
     void      clearAiQueue();
 
     auto      currentWayPoint() const -> const WayPoint* { return currentFp; }
+    /// The free point that he has taken is free again when he is farther from it than this (cm)
+    bool      leavePoint(float distance);
     auto      currentTaPoint() const -> const WayPoint*;
     void      attachToPoint(const WayPoint* p);
     GoToHint  moveHint() const { return go2.flag; }

@@ -15,6 +15,7 @@ const CALL_AGAIN = 30, CALL_SOONER = 15;        // s between two calls of the cr
 // ms from the tap, found by the player in New Balance: how long the step to the left is down, when the blow comes, how long it is down
 const COMBO = { left: 25, after: 150, blow: 75 };
 const NEAR = 600, PLACE = 180;          // cm: a creature that has come, how far from the hero it is put
+const SCENE = "RX_ISCUTSCENEACTIVE", SKIP = "SCRIPT_USE_BUTTON_CUTSCENE";
 const LEAST = 520, TEXT_PART = 0.5;     // of 8192: the least height of a row for a finger, how much of it the letters take
 
 // what the plugin takes itself (its Gothic_Keys.ini is seldom there, and nobody changes the keys of a keyboard on a phone)
@@ -22,14 +23,14 @@ const NORMAL = { KEY_SPRINT: "GRAVE ACCENT", KEY_ATTACK_SUMMONS: "G", KEY_SUMMON
 
 const TEXTS = {
     pl: {
-        combo: "COMBO", sprint: "BIEG", summons: "STWORY", arrows: "STRZAŁY", bolts: "BEŁTY", close: "ZAMKNIJ", snc: "SnC",
+        skip: "POMIŃ", combo: "COMBO", sprint: "BIEG", summons: "STWORY", arrows: "STRZAŁY", bolts: "BEŁTY", close: "ZAMKNIJ", snc: "SnC",
         attack: "ATAK", active: "AKTYWNE", passive: "PASYWNE", teleport: "PRZYWOŁAJ", reset: "ODEŚLIJ",
         none: "Nie masz takiej amunicji: ", now: "Już używasz: ", noFocus: "Najpierw wybierz cel.", wait: "Przywołanie możliwe za (s): ",
         ITRW_ARROW: "Zwykłe", ITRW_ADDON_FIREARROW: "Ogniste", ITRW_ADDON_MAGICARROW: "Magiczne", ITRW_HOLYARROW: "Poświęcone", ITRW_POISONARROW: "Zatrute", ITRW_EXPLOSIVEARROW: "Wybuchające",
         ITRW_BOLT: "Zwykłe", ITRW_ADDON_MAGICBOLT: "Magiczne", ITRW_HOLYBOLT: "Poświęcone", ITRW_PIERCINGBOLT: "Przebijające", ITRW_SHARPBOLT: "Ostre", ITRW_CRUSHINGBOLT: "Miażdżące", ITRW_EXPLOSIVEBOLT: "Wybuchające"
     },
     en: {
-        combo: "COMBO", sprint: "SPRINT", summons: "SUMMONS", arrows: "ARROWS", bolts: "BOLTS", close: "CLOSE", snc: "SnC",
+        skip: "SKIP", combo: "COMBO", sprint: "SPRINT", summons: "SUMMONS", arrows: "ARROWS", bolts: "BOLTS", close: "CLOSE", snc: "SnC",
         attack: "ATTACK", active: "ACTIVE", passive: "PASSIVE", teleport: "CALL", reset: "DISMISS",
         none: "You have none of these: ", now: "In use already: ", noFocus: "Choose a target first.", wait: "They can be called again in (s): ",
         ITRW_ARROW: "Common", ITRW_ADDON_FIREARROW: "Fire", ITRW_ADDON_MAGICARROW: "Magic", ITRW_HOLYARROW: "Holy", ITRW_POISONARROW: "Poisoned", ITRW_EXPLOSIVEARROW: "Explosive",
@@ -119,8 +120,16 @@ function createHotkeys({ setting, press, quiet = press, bound = () => [], hasWin
     /// the growth of the hero from the damage he does (SnC of New Balance): the plugin works in this way of the game only, the scripts say it with a number
     const grows = () => { const mode = variable("RX_FMODE"); return mode !== null && mode !== 0 && keysOf("KEY_SHOW_SNC") !== null; };
 
+    /// A scene that the player may leave out: the voyage of a boat, a concert. The plugin asks the scripts for it and takes G or R
+    function hasScene() {
+        if (!wanted("skip") || !has(SCENE) || !has(SKIP)) return false;
+        const h = hero();
+        return h !== null && h.valid !== false && Number(call(SCENE)) === 1;
+    }
+
     function look() {
         const h = hero(), out = [];
+        if (hasScene()) { endCombo(); panel = null; list = [{ slot: 0, id: "skip", text: t("skip"), on: true }]; return; }
         if (alive(h)) {
             if (wanted("sprint") && has("B_HOTKEY_SPRINT") && keysOf("KEY_SPRINT") !== null) out.push({ slot: 0, id: "sprint", text: t("sprint"), on: variable("SPRINT_ACTIVE") === 1 });
             const kind = wanted("ammo") ? weaponOf(h) : null;
@@ -280,7 +289,8 @@ function createHotkeys({ setting, press, quiet = press, bound = () => [], hasWin
             return out;
         },
         press(id) {
-            if (id === "sprint") sprint();
+            if (id === "skip") { if (hasScene()) { note("the scene is left out"); call(SKIP); } }
+            else if (id === "sprint") sprint();
             else if (id === "snc") grow();
             else if (id === "combo") { if (combo !== null) combo.again = true; else if (hold !== null && armed(hero())) startCombo(); }
             else if (id === "ammo" || id === "summons") { panel = panel !== null && panel.id === id ? null : { id, down: -1 }; shape = null; }
