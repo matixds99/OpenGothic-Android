@@ -66,6 +66,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/blink.js` | the Blink (`ITRU_BLINK`, `ITSC_BLINK`): two quick taps on the world show the place, the rules are the ones of the plugin, which has the mouse for it |
 | `mods/union/lib/locks.js` | the action at a locked chest (the place `oCMobLockable::Interact`) presses the key of the plugin for what the hero holds: `KEY_BREAKCHEST_STR` with a weapon or the rune, `KEY_BREAKCHEST_DEX` with empty hands; `focus.locks` puts the chest into the focus of a fight |
 | `mods/union/lib/rhythm.js` | how often the plugins have their frame: about 60 times in a second while something happens (a fight, a window or a key of a plugin, things that fly, a picture that changes, the start of a world), about 30 without it. `[Union] bSavePower=0`: always the full pace |
+| `mods/union/lib/categories.js` | the categories of the options that are not shown on a phone while plugins run: the keys of a keyboard (`menu:categories`) |
 | `mods/union/lib/buttons.js` | the places of the buttons of the plugins on the screen of a phone: the first that wants a place has it, the fifth one is only for the loot, the sixth for SnC, the seventh for the quick wheel |
 | `mods/union/lib/barplace.js` | the bars of the life, the mana (the air), the stamina and the experience with their texts where the player wants them, and the window in which a finger moves them |
 | `mods/union/lib/maps.js` | where on the screen a map of the scripts is (`Doc_CreateMap`) and the shape of its land |

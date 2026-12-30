@@ -76,6 +76,10 @@ struct MapArea { float x = 0, y = 0, width = 0, height = 0, arrow = 0; };
 MapArea     mapOpening(std::string_view image, int left, int top, int right, int bottom);
 /// The event menu:open, before a menu of MENU.DAT opens (its name): false when a mod shows something of its own in its place
 bool        menuOpening(std::string_view name);
+/// The event menu:categories, when the options with their categories open (touch interface): the menus of the game that they open. A mod may
+/// hide some of them, not all
+struct MenuCategory { std::string name, label; bool hidden = false; };
+void        menuCategories(std::vector<MenuCategory>& list);
 /// A page of the menu with its rows, for the event menu:paint: a mod may draw the rows itself. The places are 0..8192 of the screen
 struct MenuPicture {
   struct Row {

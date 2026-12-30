@@ -5,6 +5,11 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 29.12.2026
 
+### 0.9.138: bez stron klawiszy na telefonie
+**Potrzebny nowy APK i zip.** Sprawdzone testami na komputerze, na telefonie jeszcze nie.
+- W ustawieniach na telefonie nie ma stron „Sterowanie podstawowe” i „Sterowanie dodatkowe”: ustawiają klawisze klawiatury.
+- Decyduje o tym JavaScript. C++ tylko pyta moda, które zakładki schować. Bez wtyczek Uniona i na komputerze strony zostają.
+
 ### 0.9.137: muzyka menu głównego z New Balance
 **Potrzebny nowy APK i zip.** Sprawdzone testami na komputerze, na telefonie jeszcze nie.
 - W menu głównym gra utwór, który wybrało New Balance (`GAMESTART.WAV`), z jego głośnością: po starcie gry i po powrocie do menu głównego.

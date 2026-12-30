@@ -18,6 +18,7 @@ const { createGains } = require("./lib/gains.js");
 const { createInventory, translate: translateInventory, FILE: INVENTORY } = require("./lib/inventory.js");
 const { createTools, translate, FILE: TOOLS, SECTION: TOOLS_SECTION } = require("./lib/tools.js");
 const { createSettings, rowsOf, valueOf } = require("./lib/addons/common.js");
+const { createCategories } = require("./lib/categories.js");
 const { createAutorun } = require("./lib/autorun.js");
 const { itemScript } = require("./lib/itemdata.js");
 const { effectScript } = require("./lib/scriptfx.js");
@@ -1183,6 +1184,10 @@ events.on("menu:open", e => {
     runtime.options.mark();
     menuSeen = true;
 });
+
+// the pages of the keys of a keyboard are not on a phone (lib/categories.js)
+const categories = createCategories({ phone: GothicJS.platform === "android", log: t => console.log(t) });
+events.on("menu:categories", e => { if (runtime !== null) categories.choose(e); });
 
 events.on("key:down", ({ key }) => {
     if (key === "Escape" && barPlaces.close()) return;

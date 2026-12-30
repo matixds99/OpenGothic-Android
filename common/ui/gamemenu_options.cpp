@@ -9,6 +9,7 @@
 #include "ui/scriptpage.h"
 #include "utils/keycodec.h"
 #include "scripting/modutil.h"
+#include "scripting/gameapi.h"
 #include "gothic.h"
 #include "resources.h"
 
@@ -98,6 +99,15 @@ void GameMenu::optionsUpdate() {
           }
         }
       }
+    // a mod may hide categories (menu:categories)
+    std::vector<Scripting::game::MenuCategory> list;
+    for(uint32_t i:optView.cats)
+      list.push_back({targetOf(*hItems[i].handle),hItems[i].handle->text[0]});
+    Scripting::game::menuCategories(list);
+    if(std::any_of(list.begin(),list.end(),[](const auto& c) { return !c.hidden; }))
+      for(size_t i=list.size(); i-->0;)
+        if(list[i].hidden)
+          optView.cats.erase(optView.cats.begin()+std::ptrdiff_t(i));
     // the pages of the mods stand under the categories of the game
     optView.pages.clear();
     optView.instead.clear();

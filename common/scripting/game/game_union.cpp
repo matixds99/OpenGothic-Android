@@ -310,6 +310,36 @@ bool game::menuOpening(std::string_view name) {
   return open;
   }
 
+void game::menuCategories(std::vector<MenuCategory>& list) {
+  auto& host = ModHost::inst();
+  if(!host.hasHandlers("menu:categories"))
+    return;
+  host.filter("menu:categories",[&](JSContext* ctx) {
+    JSValue arr = JS_NewArray(ctx);
+    for(size_t i=0; i<list.size(); ++i) {
+      JSValue c = JS_NewObject(ctx);
+      JS_SetPropertyStr(ctx,c,"name",  JS_NewString(ctx,list[i].name.c_str()));
+      JS_SetPropertyStr(ctx,c,"label", JS_NewString(ctx,gameToUtf8(list[i].label).c_str()));
+      JS_SetPropertyStr(ctx,c,"hidden",JS_NewBool(ctx,list[i].hidden));
+      JS_SetPropertyUint32(ctx,arr,uint32_t(i),c);
+      }
+    JSValue o = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx,o,"categories",arr);
+    return o;
+    },
+    [&](JSContext* ctx, JSValueConst o) {
+      JSValue arr = JS_GetPropertyStr(ctx,o,"categories");
+      if(JS_IsArray(arr))
+        for(size_t i=0; i<list.size(); ++i) {
+          JSValue c = JS_GetPropertyUint32(ctx,arr,uint32_t(i));
+          if(JS_IsObject(c))
+            js::getBool(ctx,c,"hidden",list[i].hidden);
+          JS_FreeValue(ctx,c);
+          }
+      JS_FreeValue(ctx,arr);
+      });
+  }
+
 bool game::canDamage(Npc& attacker, Npc& victim, int32_t damageType) {
   auto& host = ModHost::inst();
   if(!host.hasHandlers("combat:hit"))
