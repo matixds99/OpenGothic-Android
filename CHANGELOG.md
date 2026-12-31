@@ -4,6 +4,12 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 31.12.2026
+### 0.11.1: kukły treningowe nie giną, więc da się je namierzyć
+**Wystarczy zip.** Sprawdzone testami na komputerze i na skryptach New Balance, w grze jeszcze nie.
+- **Kukły nie dało się namierzyć, bo była martwa.** Zabijało ją „Deptanie chrząszczy” z zUtilities: New Balance daje kukłom tę samą gildię co chrząszczom (`GIL_MEATBUG`), a bohater przy każdym ciosie podchodzi bliżej. Po drugim ciosie była „rozdeptana” (stąd też 1 punkt doświadczenia w logu), a martwych gra nie zaznacza.
+- **Rozdeptać da się już tylko prawdziwego chrząszcza.** To samo groziło żółwiom, wężom, szczurom okrętowym i ognikom z New Balance, bo też mają tę gildię.
+- **Kukły martwe w zapisie wstają same**, gdy bohater podejdzie na 25 metrów. W logu jest wtedy `[dummy] … was dead, it stands again`. Kukły, której ciało już zniknęło ze świata, to nie przywróci.
+
 ### 0.11.0: zapas mostków, żeby kolejne poprawki szły samym zipem
 **Potrzebny nowy APK i zip.** W grze jeszcze nie sprawdzone.
 - **40 nowych mostków w silniku.** Mod może teraz bez zmiany APK wpływać na:

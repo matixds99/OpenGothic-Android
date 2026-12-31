@@ -5,6 +5,7 @@
 
 const { createQuickSaves } = require("./quicksaves.js");
 const { createTheft } = require("./theft.js");
+const { createTrample } = require("./trample.js");
 
 const FILE = "ZUTILITIES.DLL", SECTION = "zUtilities";
 const FONT = "FONT_OLD_10_WHITE.TGA";
@@ -127,7 +128,7 @@ function speedText(speed) {
 
 /// `value(section, key)` is a setting or null, `seen(id, normal)` keeps what is taken without one.
 /// `game` are the objects of the game: {hud, savegame, screen, world, player, npcs, effects, touch, inventory}
-function createTools({ game, gothic, value, seen, language }) {
+function createTools({ game, gothic, value, seen, language, log = () => { } }) {
     const isGothic2 = gothic === "G2";
     for (const [k, v] of Object.entries(DEFAULTS)) seen(`${SECTION.toUpperCase()}.${k}`, v);
 
@@ -343,20 +344,10 @@ function createTools({ game, gothic, value, seen, language }) {
     }
 
     // --- the meatbugs under the feet
-    let sinceBugs = 0, step = null;
-    function trample(hero, dt) {
-        sinceBugs += dt;
-        if (sinceBugs < 100) return;
-        sinceBugs = 0;
-        const from = step, bug = constant("GIL_MEATBUG");
-        step = { x: hero.x, y: hero.y, z: hero.z };
-        if (!on("TrampleMeatbugs") || bug === null || from === null || hero.guild > Math.max(16, (constant("GIL_SEPERATOR_HUM") || 0) - 1) || Math.hypot(step.x - from.x, step.z - from.z) < 5) return;
-        for (const n of game.npcs.nearby(90)) {
-            if (n.guild !== bug || n.dead || (n.flags() & 2) !== 0 || Math.hypot(n.x - hero.x, n.z - hero.z) > 65 || Math.abs(n.y - hero.y) > 60) continue;
-            n.kill(hero);
-            game.effects.sound(`CS_IAM_UD_FLX_0${1 + Math.floor(Math.random() * 5)}.WAV`, n.x, n.y, n.z);
-        }
-    }
+    const feet = createTrample({
+        npcs: game.npcs, constant, log, on: () => on("TrampleMeatbugs"),
+        sound: n => game.effects.sound(`CS_IAM_UD_FLX_0${1 + Math.floor(Math.random() * 5)}.WAV`, n.x, n.y, n.z)
+    });
 
     // --- the ammunition of the weapon that the hero wears is marked in his bag
     let marked = "", ammoAt = 0;
@@ -372,9 +363,9 @@ function createTools({ game, gothic, value, seen, language }) {
         const hero = game.player;
         clock += dt;
         markAmmo(hero);
-        if (!hero.valid) { popups = []; step = null; return []; }
+        if (!hero.valid) { popups = []; feet.lost(); return []; }
         const size = game.screen.size(), paused = game.world.isPaused();
-        if (!paused && !hero.dead) trample(hero, dt);
+        if (!paused && !hero.dead) feet.tick(hero, dt);
         const numbers = drawPopups(paused ? 0 : Math.min(dt, 100), size);
         return hero.dead ? numbers : [...numbers, ...drawLines(hero, size)];
     }
@@ -389,7 +380,7 @@ function createTools({ game, gothic, value, seen, language }) {
     return {
         quickSave: quick.save, quickLoad: quick.load,
         apply, focus, label, damage, tick, key, used,
-        newGame: () => { symbols.clear(); functions.clear(); pictures.clear(); popups = []; step = null; game.hud.refreshLabels(); preload(); },
+        newGame: () => { symbols.clear(); functions.clear(); pictures.clear(); popups = []; feet.newGame(); game.hud.refreshLabels(); preload(); },
         /// the row of this mod in the page of the plugin, see pages.js
         rows: () => [{ id: "tools reminder", type: "choice", label: t().reminder, hint: t().reminderHint, value: Math.max(0, REMINDERS.indexOf(setting("SaveReminder"))), items: REMINDERS.map(m => m < 0 ? t().off : t().minutes(m)) }],
         reminder: at => REMINDERS[at]
