@@ -4,6 +4,13 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 31.12.2026
+### 0.10.2: Union wraca do Kronik, bez moich haków do nich
+**Wystarczy zip, z APK 0.10.1.** Sprawdzone testami na komputerze, w Kronikach jeszcze nie.
+- **W Kronikach znów działają:** wtyczki DLL (np. QuickLoot), koło szybkiego wyboru i ustawienia Uniona. W 0.10.0 wyłączyłem tam przez pomyłkę cały mod, a miały zniknąć tylko haki do Kronik.
+- **W Kronikach nie działają moje poprawki rozgrywki:** zasięg i trafienia, ruchy zwierząt w walce, wzrok, punkty postaci, drzwi, ławki i łóżka, ruchome obiekty. Tym zajmuje się silnik z poprawkami Quple.
+- „Dalekie postacie rzadziej” działa tam znów (gra jest płynniejsza). Gdyby odległa postać dziwnie się zachowywała, wyłącz to w ustawieniach.
+- **New Balance i Gothic bez zmian.**
+
 ### 0.10.1: Union z New Balance to osobny mod
 **Potrzebny nowy APK i zip.** W grze jeszcze nie sprawdzone.
 - **Moda „Union + New Balance” nie ma już w APK.** Dodaje się go jako zip w launcherze (menu „☰” → *Zainstalowane mody*) i włącza przełącznikiem. To on uruchamia wtyczki New Balance.

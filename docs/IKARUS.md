@@ -23,7 +23,7 @@ OpenGothic runs the scripts of the libraries in its own virtual machine and give
 ### Archolos 2.0 (28 December 2026, new APK)
 
 Its scripts hook more places than the version of the audit ([the list](archolos-audit/2026-12-28/addresses.csv), [what is missing](union/BRAKI.md)).
-The program calls the hooks of these places (`directmemory_hooks.cpp`, `directmemory_archolos2.cpp`), the module Union does not run in this game:
+The program calls the hooks of these places (`directmemory_hooks.cpp`, `directmemory_archolos2.cpp`), the module Union has no hooks for the scripts of this game:
 `oCAIArrow::ReportCollisionToAI` (the chance to hit in `[esp+24]`), `oCNpc::DoDie`, `oCNpc::OpenDeadNpc` (somebody else in `eax`: the body stays closed),
 `oCNpc::PutInInv` and `oCItem::GetDescription` (the function `magic` of the item writes its description), `oCInformationManager::OnTradeBegin`,
 `oCItem::GetStateEffectFunc` (the item in `ecx`), `oCGame::UpdatePlayerStatus` (`eax` is not 0: the health is shown all the same),

@@ -104,7 +104,7 @@ wiedza o tym, co robi New Balance.
 **Aktualna lista braków: [docs/union/BRAKI.md](docs/union/BRAKI.md).** Robi ją narzędzie z logu gry (Union 0.9.104 lub nowszy pisze w nim wszystkie haki,
 kilka sekund po wczytaniu świata), z pliku DLL albo z audytu skryptów. Kroniki podpinają się pod te same adresy skryptami (Ikarus i LeGo,
 `common/game/compatibility`). Lista jest z Kronik 2.0.1 (`docs/archolos-audit/2026-12-28`). Ta wersja wczytuje też własną `KmLib.dll`, której gra nie
-uruchamia; muzykę z niej i funkcję skryptów `KM_PerFrame` (zdarzenia zadań) obsługuje silnik w C++. Union w Kronikach się nie włącza (`mods/union/main.js`). `tools/ikarus/analyze.py` robi taki spis z `GOTHIC.DAT`.
+uruchamia; muzykę z niej i funkcję skryptów `KM_PerFrame` (zdarzenia zadań) obsługuje silnik w C++. Union działa w Kronikach bez swoich reguł gry (`RULED` w `mods/union/index.js`). `tools/ikarus/analyze.py` robi taki spis z `GOTHIC.DAT`.
 
 ```bash
 python3 -I tools/union/missing.py <gothic-api> <folder na wynik> log.txt UNION_ABI.DLL docs/archolos-audit/2026-12-28/addresses.csv
@@ -515,6 +515,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 31.12.2026 | 0.10.2 (zip) | Union znów działa w Kronikach: wtyczki DLL, koło, paski i ustawienia. Wyłączone są tam tylko reguły gry (`movers`, `engineways`, `guides`, `hitrules`, `sight`, `fightreach`, `waypoints`, `fightmoves`, `mobstates`, `mobtries`, `moverparts`, `doors`), bo robi je silnik z poprawkami Quple. `main.js` usunięty | czeka na sprawdzenie |
 | 31.12.2026 | 0.10.1 (APK + zip) | modułu `mods/union` nie ma już w APK (`embed_builtin_mods` w `CMakeLists.txt`): to osobny mod „Union + New Balance”, który gracz dodaje i włącza. Mostki w C++ zostają | czeka na sprawdzenie |
 | 31.12.2026 | 0.10.0 (APK) | scalona gałąź `upstream-touch-ui` Quple (Kroniki, muzyka, skoki, dziennik, launcher). Kroniki obsługuje już tylko silnik: z Uniona wyszły `archolos`, `companions`, `equipweapon`, `recordings`, `scripthooks`, `scriptjournal`, `scriptworld`, `unread`, `guildvalues`, `attackstart` i mosty tylko dla nich (`scripts.hook`, `music.recorded`, `world.rain`, `journalTopics`). `main.js` nie włącza moda, gdy `GothicJS.modification` to Kroniki. New Balance zostaje jako mod do Gothica II z Unionem | czeka na sprawdzenie |
 | 30.12.2026 | 0.9.173 (zip) | odskok zwierzęcia (`T_FISTPARADEJUMPB`) był w grze pełnym unikiem. `oCAniCtrl_Human::CanParade` Gothica 2 (0x6B15B0) uznaje odskok tylko z bronią 1H/2H; reguła w `lib/hitrules.js`, pod hakiem New Balance. Gothic 1 (0x6284C0) nie ma tego warunku | czeka na test |
@@ -748,7 +749,7 @@ Czego szukać w `log.txt`:
 | `common/scripting/api/api_union.cpp` | obiekt `union` dla JavaScript |
 | `common/scripting/game/game_union.cpp` | pliki gracza, pliki wtyczek (`union.text`) i `Gothic.ini` |
 | `common/scripting/game/game_parser.cpp` | most `parser`: DAT w chwili wczytania, dla skryptów wtyczek (sam nic nie kompiluje) |
-| `mods/union/main.js` | początek moda: w Kronikach nic z niego nie działa, w każdej innej grze rusza `index.js` |
+| `mods/union/index.js` | początek moda; `RULED`: w Kronikach reguły gry zostają silnikowi, działają wtyczki, koło i ustawienia |
 | `mods/union/index.js` | start moda, zdarzenia, stan wtyczek |
 | `mods/union/lib/objects.js` | postacie, przedmioty i świat w pamięci wtyczek |
 | `mods/union/lib/views.js` | okna i obrazki |

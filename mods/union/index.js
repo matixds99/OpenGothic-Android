@@ -171,6 +171,11 @@ const watchScripts = (name, fn) => typeof scripts !== "undefined" && typeof scri
 /// places.wrap(name, fn): the game asks around a place of the original engine (an older APK has none, or not this one: false)
 /// The hooks of the plugins and what the mod itself has to say there share a place (lib/places.js)
 const atPlace = createPlaces(typeof places === "undefined" ? null : places, { told: createSlowLog({ log: t => console.log(t) }) });
+/// The Chronicles of Myrtana: the program itself repairs their fights, walks, doors and talks. The rules of this module for them stay out there (they
+/// get no places, no world and no characters), or two would do the same. The plugins, their hooks, the wheel, the bars and the settings work as everywhere
+const RULED = /^(thechroniclesofmyrtana|archolos)/.test(GothicJS.modification || "");
+const rulesAt = RULED ? createPlaces(null) : atPlace, ruledWorld = RULED || typeof world === "undefined" ? null : world, ruledNpcs = RULED || typeof npcs === "undefined" ? null : npcs;
+if (RULED) console.log("The Chronicles of Myrtana: the rules of the game are left to the program, the plugins work");
 globalThis.unionMemory = watchMemory({ Registry: typeof FinalizationRegistry === "undefined" ? undefined : FinalizationRegistry, log: t => console.log(t) });
 /// the name of a function of the engine at the address, for the log
 const placeName = address => (runtime !== null && runtime.nameOf(address)) || hex(address);
@@ -332,7 +337,7 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return [wheelScript(sc), wayScript(sc)]; watchAttitudes(); return [wheelScript(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), wayScript(sc), falls === null ? "" : falls.script(sc)]; } });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return RULED ? [wheelScript(sc)] : [wheelScript(sc), wayScript(sc)]; watchAttitudes(); return [wheelScript(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), wayScript(sc), falls === null ? "" : falls.script(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) autorun = null;
     if (autorun !== null) plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
@@ -584,24 +589,24 @@ const worldVobs = createWorldVobs({
 });
 // who goes with a boat or a lift (lib/movers.js), and what the original engine does at a trigger, a point and another world (lib/engineways.js)
 const movers = createMovers({
-    world: typeof world === "undefined" ? null : world, npcs: typeof npcs === "undefined" ? null : npcs, around: atPlace.around, hero, number: name => number(name), log: t => console.log(t)
+    world: ruledWorld, npcs: ruledNpcs, around: rulesAt.around, hero, number: name => number(name), log: t => console.log(t)
 });
-createEngineWays({ around: atPlace.around, world: typeof world === "undefined" ? null : world, number: name => number(name), log: t => console.log(t) });
+createEngineWays({ around: rulesAt.around, world: ruledWorld, number: name => number(name), log: t => console.log(t) });
 // a guide that waits for the hero (lib/guides.js), the bosses that no blow throws, the traps and the focus of a fight (lib/hitrules.js)
 const pluginsRun = () => runtime !== null && inWorld !== "", ruleCall = typeof scripts === "undefined" ? () => undefined : createScriptCalls({ scripts, log: t => console.warn(t) });
 const guides = createGuides({
-    npcs: typeof npcs === "undefined" ? null : npcs, world: typeof world === "undefined" ? null : world, first: atPlace.first, hero, call: ruleCall, ready: () => pluginsRun() && !lego.has(), log: t => console.log(t)
+    npcs: ruledNpcs, world: ruledWorld, first: rulesAt.first, hero, call: ruleCall, ready: () => pluginsRun() && !lego.has(), log: t => console.log(t)
 });
-createHitRules({ around: atPlace.around, own: atPlace.own, number: name => number(name), call: ruleCall, ready: pluginsRun, gothic: GothicJS.game, log: t => console.log(t) });
+createHitRules({ around: rulesAt.around, own: rulesAt.own, number: name => number(name), call: ruleCall, ready: pluginsRun, gothic: GothicJS.game, log: t => console.log(t) });
 // a low animal sees the hero from the top of its body, not from the head at the ground (lib/sight.js)
-createSight({ around: atPlace.around, first: atPlace.first, ray: typeof world === "undefined" || typeof world.ray !== "function" ? null : (...a) => world.ray(...a), log: t => console.log(t) });
+createSight({ around: rulesAt.around, first: rulesAt.first, ray: typeof world === "undefined" || typeof world.ray !== "function" ? null : (...a) => world.ray(...a), log: t => console.log(t) });
 // a blow reaches the body of the other one, as in the original (lib/fightreach.js); the hooks of the plugins have their own answer
-createFightReach({ own: atPlace.own, gothic: GothicJS.game, ready: () => runtime === null, log: t => console.log(t) });
+createFightReach({ own: rulesAt.own, gothic: GothicJS.game, ready: () => runtime === null, log: t => console.log(t) });
 // the characters at their way points (lib/waypoints.js): on the floor of the house, and turned as the point says
-const wayPoints = createWayPoints({ npcs: typeof npcs === "undefined" ? null : npcs, world: typeof world === "undefined" ? null : world, around: atPlace.around, hero, call: ruleCall, log: t => console.log(t) });
+const wayPoints = createWayPoints({ npcs: ruledNpcs, world: ruledWorld, around: rulesAt.around, hero, call: ruleCall, log: t => console.log(t) });
 events.on("world:change", wayPoints.newGame);
 // between its blows an animal stands or turns, it does not jump away every time (lib/fightmoves.js)
-createFightMoves({ around: atPlace.around, gothic: GothicJS.game, log: t => console.log(t) });
+createFightMoves({ around: rulesAt.around, gothic: GothicJS.game, log: t => console.log(t) });
 /// a character in a fight that gets another enemy begins its state again (lib/newtarget.js); not where the scripts have hooks of their own (LeGo)
 const newTarget = createNewTarget({ watch: watchScripts, symbol: i => scripts.symbol(i), call: ruleCall, on: () => pluginsRun() && !lego.has(), log: t => console.log(t) });
 events.on("world:change", newTarget.newGame);
@@ -690,13 +695,13 @@ const locks = typeof focus === "undefined" || typeof scripts === "undefined" ? n
 });
 if (locks !== null) atPlace.own("oCMobLockable::Interact", () => runtime !== null && inWorld !== "" && locks.action() ? 1 : undefined);
 /// AI_UseMob with a state that the mob does not have (lib/mobstates.js)
-createMobStates({ around: atPlace.around, log: t => console.log(t) });
+createMobStates({ around: rulesAt.around, log: t => console.log(t) });
 /// a character without room at its bench or bed does not try it in every frame (lib/mobtries.js)
-createMobTries({ first: atPlace.first, log: t => console.log(t) });
+createMobTries({ first: rulesAt.first, log: t => console.log(t) });
 // the parts of a mover are where it is after a savegame was loaded (lib/moverparts.js)
-createMoverParts({ around: atPlace.around, log: t => console.log(t) });
+createMoverParts({ around: rulesAt.around, log: t => console.log(t) });
 /// a door that the hero tries: the log tells every step of it (lib/doors.js)
-const doors = typeof world === "undefined" || typeof world.vob !== "function" || typeof focus === "undefined" ? null : createDoors({
+const doors = RULED || typeof world === "undefined" || typeof world.vob !== "function" || typeof focus === "undefined" ? null : createDoors({
     around: atPlace.around, own: atPlace.own, ray: typeof world.ray === "function" ? (...a) => world.ray(...a) : null, hero, door: (x, y, z, radius) => world.vob({ x, y, z, radius }), focus: () => focus.get(), mobOf: h => h.compatibilityState.mob || "", count: (h, thing) => h.itemCount(thing),
     picks: h => ({ talent: h.talent(number("NPC_TALENT_PICKLOCK") || 5), tools: h.itemCount("ITKE_LOCKPICK") + h.itemCount("ITKELOCKPICK") }), log: t => console.log(t)
 });

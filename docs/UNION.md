@@ -23,7 +23,7 @@ They are only read, and they are never a part of this repository.
 | `common/union/winapi.cpp` | more of Windows and of the C++ library, for `Shw32.dll` and the plugins of Union 1.0. Texts of the folder of the game can be read (`*.ini`, `*.txt`), nothing is written |
 | `common/union/typenames.*` | the names of the C++ types: the core compares the signature of a hook with them |
 | `common/scripting/api/api_union.cpp` | the object `union` for the scripts |
-| `mods/union/main.js` | the start of the module: nothing of it runs in The Chronicles of Myrtana (`GothicJS.modification`), every other game gets `index.js` |
+| `mods/union/index.js` | the start of the module and what joins its parts |
 | `mods/union/lib/engines.js` | the addresses and the layouts of the engines |
 | `mods/union/lib/views.js` | zCView, the windows, pictures and texts of a plugin: they become `screen.draw` |
 | `mods/union/lib/colors.js` | the named colors of the engine (`GFX_WHITE`...), which the program of the game sets when it starts |
@@ -550,8 +550,9 @@ Khorinis does not fit the modification" of 0.9.7.
 A modification with LeGo in its scripts (`LeGo_Version`, `lib/lego.js`) keeps the camera, the loops of the characters, the armor rule, the lists of
 the journal and the pointers of Ikarus as they are without Union: OpenGothic answers LeGo itself. The hooks of the plugins work there as everywhere.
 
-The Chronicles of Myrtana are played without this module (`mods/union/main.js`): the program itself does what their scripts need
-(`common/game/compatibility`), and both together would do it twice. No plugin, page or setting of Union is there.
+In The Chronicles of Myrtana (`GothicJS.modification`, `RULED` in `index.js`) the program itself does what their scripts need (`common/game/compatibility`).
+The rules of this module for the game stay out there, or both would do the same: `movers`, `engineways`, `guides`, `hitrules`, `sight`, `fightreach`,
+`waypoints`, `fightmoves`, `mobstates`, `mobtries`, `moverparts` and `doors`. The plugins with their hooks, the wheel, the bars and the settings are there.
 
 To make the next one work: its missing hooks are in the tab Union and in the command `union` of the console, with the names of the
 functions of the engine. A function that OpenGothic does too gets its place in `lib/hooks.js` (above): then it works for every plugin

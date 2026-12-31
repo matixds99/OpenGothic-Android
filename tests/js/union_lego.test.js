@@ -107,6 +107,24 @@ test("the plugins of the Chronicles do not start the program of the game and cha
     assert.deepStrictEqual(seen.errors, []);
 });
 
+test("The Chronicles of Myrtana: the plugins and the wheel are there, the rules of the game are left to the program", () => {
+    const RULES = ["oCNpc::CanSee", "oCNpc::GetFightRange", "oCNpc::FindNextFightAction", "oCAniCtrl_Human::CanParade", "oCNpc::IsInFightRange", "oCMobInter::StartInteraction",
+        "oCMobInter::AI_UseMobToState", "oCNpc::EV_AlignToFP", "zCMover::Unarchive", "zCMover::StartMovingToKey", "zCTrigger::OnTouch", "oCNpc::CanBeTalkedTo", "oCGame::EnterWorld"];
+    const start = modification => run(["UNION_ABI.DLL", "UNION_QUICKLOOT.DLL"], [], s => ({
+        GothicJS: { modification },
+        union: { open: () => { ++s.open; return false; } },
+        places: { list: () => [...RULES, "CGameManager::Write_Savegame"].map(name => ({ name })), wrap: (n, f) => { s.places[n] = f; } },
+        world: { name: () => "ARCHOLOS_MAINLAND.ZEN", ray: () => null, vob: () => null, waypoint: () => null }, npcs: { nearby: () => [], byId: () => null }, player: { valid: false }
+    }));
+    for (const name of ["thechroniclesofmyrtana", "thechroniclesofmyrtanaen", "archolos"]) {
+        const seen = start(name);
+        assert.deepStrictEqual([seen.open, RULES.filter(r => seen.places[r]), [...seen.errors]], [1, [], []], name);
+        assert.ok(seen.places["CGameManager::Write_Savegame"], "the module itself runs");
+    }
+    // everywhere else they are the ones of the module
+    for (const name of ["newbalance", "", undefined]) assert.ok(RULES.filter(r => start(name).places[r]).length > 8, `${name}`);
+});
+
 test("a plugin that works starts it as before", () => assert.strictEqual(run(["zCredits.dll", "UNION_ABI.DLL"]).open, 1));
 
 test("Union is switched off and on in a game that runs: the hero of the guild 19 is no monster and has his bag", () => {
