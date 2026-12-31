@@ -5,7 +5,7 @@
 // counts how far the string is drawn, which makes the shot stronger and gives the picture in the middle of the screen its color.
 "use strict";
 
-const BOW = 4, CROSSBOW = 5;                               // weaponState
+const BOW = 4, CROSSBOW = 5, MAGE = 6;                     // weaponState
 const WAYS = ["F", "B", "L", "R", "LF", "RF", "LB", "RB"], LEGS = /^S_C?BOW_AIM_MOVE/;
 const TRY_AGAIN = 2000;                                    // ms: the animations come with the overlays of the skill
 const nameOf = state => state === BOW ? "BOW" : state === CROSSBOW ? "CBOW" : "";
@@ -13,7 +13,7 @@ const playing = c => (c.animation ? c.animation() || [] : []).map(a => String(a[
 
 /// the aim of a plugin: the setting that gives the hero the old way (he turns to the one in the focus), the pictures in the middle of the screen by
 /// their numbers and their sides in pixels of a screen that is 1080 high
-const OLD_WAY = ["AST", "AutoAIM"], PICTURE = ["AST", "aimLastTextureId"], SIDE = ["AST", "aimLastTextureSize"];
+const OLD_WAY = ["AST", "AutoAIM"], FREE_MAGIC = ["AST", "bToggleNontargetMagic", 1], PICTURE = ["AST", "aimLastTextureId"], SIDE = ["AST", "aimLastTextureSize"];
 const PICTURES = ["AIM", "RETICLECROSSFOUR", "RETICLEDOT", "RETICLECIRCLECROSS", "RETICLESQUIGGLE", "RETICLETRIOUTDOT", "RETICLETRIINDOT"];
 const SIDES = [80, 88, 92, 96, 100, 104, 108, 112, 116, 120, 128, 136, 144, 152, 160], NORMAL_SIDE = 1080 / 20;
 
@@ -23,6 +23,8 @@ const WHITE = 0xFFFFFFFF;
 /// `tint(color)`: of the picture in the middle of the screen. `setting(section, key)`: a number, 0 when it is not set. `rules` are the ones of the game, `exists(picture)`
 function createAimWalk({ hero, rules = null, setting = () => 0, exists = () => false, tint = () => { }, log = () => { }, clock = () => Date.now() }) {
     let on = false, asked = false, legs = "", missing = new Map(), told = false, given = "";
+    let mage = false;                                        // he holds a rune or a scroll: the magic has a setting of its own
+    const said = new Set();
     let work = null, drawn = "", toldShot = false;           // the hook of the plugin; the aim that it has counted with, "": none
 
     /// the legs stand again, the aim goes on; without the weapon they must not go on
@@ -38,13 +40,14 @@ function createAimWalk({ hero, rules = null, setting = () => 0, exists = () => f
     /// the rules of the game as the plugin has them. Again when the player has changed them
     function apply() {
         if (rules === null) return;
-        const free = on && setting(...OLD_WAY) === 0, name = `${PICTURES[setting(...PICTURE)] || PICTURES[0]}.TGA`;
+        const free = on && (mage ? setting(...FREE_MAGIC) !== 0 : setting(...OLD_WAY) === 0), name = `${PICTURES[setting(...PICTURE)] || PICTURES[0]}.TGA`;
         const next = { freeAim: free, aimImage: free && exists(name) ? name : "", aimSize: (SIDES[setting(...SIDE)] || SIDES[0]) / NORMAL_SIDE };
         const text = JSON.stringify(next);
         if (text === given || (!free && given === "")) return;
         given = text;
         rules.configure(next);
-        log(`the hero aims ${free ? "with the camera" : "at the one in his focus"}`);
+        const line = `the hero aims ${mage ? "his spells " : ""}${free ? "with the camera" : "at the one in his focus"}`;
+        if (!said.has(line)) { said.add(line); log(line); }
     }
 
     function count(self, aims, shot, ani) {
@@ -79,6 +82,8 @@ function createAimWalk({ hero, rules = null, setting = () => 0, exists = () => f
         },
         /// a frame: the hero does not aim any more
         tick() {
+            const holder = on ? hero() : null, magic = holder !== null && holder !== undefined && holder.weaponState === MAGE;
+            if (magic !== mage) { mage = magic; apply(); }
             if (!asked && legs !== "") stand(hero());
             const c = asked || drawn === "" ? null : hero();
             // he lets the string go: the plugin begins with it again

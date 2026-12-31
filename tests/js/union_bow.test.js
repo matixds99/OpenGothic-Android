@@ -83,6 +83,20 @@ test("the free aim is the one of the plugin: its setting, its picture and its si
     assert.equal(given[3].freeAim, false);
 });
 
+test("the spells have their own setting of the free aim, the bow keeps its one", () => {
+    const given = [], lines = [], c = { weaponState: 4 }, set = { AutoAIM: 0, bToggleNontargetMagic: 0 };
+    const w = createAimWalk({ hero: () => c, rules: { configure: o => given.push(o.freeAim) }, setting: (s, k, n = 0) => set[k] === undefined ? n : set[k], log: t => lines.push(t) });
+    const hold = state => { c.weaponState = state; w.tick(); w.tick(); return given.at(-1); };
+    w.hooked(true);
+    assert.deepEqual([hold(4), hold(6), hold(4), hold(6), hold(0)], [true, false, true, false, true]);
+    assert.equal(given.length, 5, "only when it changes");
+    assert.deepEqual(lines, ["the hero aims with the camera", "the hero aims his spells at the one in his focus"]);
+    c.weaponState = 6; w.tick(); set.bToggleNontargetMagic = 1; w.apply();
+    assert.equal(given.at(-1), true, "changed with the rune in the hand");
+    delete set.bToggleNontargetMagic; set.AutoAIM = 1;
+    assert.deepEqual([hold(4), hold(6)], [false, true], "not set: the plugin has it on");
+});
+
 test("one press of a side step is one roll of an acrobat, and it is shorter", () => {
     const c = archer(0), s = createSideSteps({ hero: () => c }), hold = (side = 1) => { const r = s.place(c, [side], () => 1); s.tick(); return r; };
     c.plays = ["S_RUN"]; assert.deepEqual([hold(), hold()], [1, 1]); s.tick(); s.tick();

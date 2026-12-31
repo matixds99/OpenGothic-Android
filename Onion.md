@@ -515,6 +515,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 31.12.2026 | 0.10.4 (zip) | log 0.10.3: „the hero aims with the camera”, a gracz ma wyłączone wolne celowanie magią. `lib/aimwalk.js` dawał `freeAim` z `AutoAIM` (łuk) także czarom; teraz z runą w ręce decyduje `bToggleNontargetMagic` | czeka na sprawdzenie |
 | 31.12.2026 | 0.10.3 (zip) | log 0.10.2: gracz rzucał tylko Błysk (7 razy), a `lib/blink.js` puszczał `SPELLFX_TELEPORT_CASTNOSOUND` bez dźwięku. `lib/spellsounds.js` bierze dźwięk z `SPELLFX_TELEPORT_CAST`, `SPELLFX_TELEPORT` albo `MFX_TELEPORT_CAST`; w logu dźwięk każdego czaru bohatera | czeka na sprawdzenie |
 | 31.12.2026 | 0.10.2 (zip) | Union znów działa w Kronikach: wtyczki DLL, koło, paski i ustawienia. Wyłączone są tam tylko reguły gry (`movers`, `engineways`, `guides`, `hitrules`, `sight`, `fightreach`, `waypoints`, `fightmoves`, `mobstates`, `mobtries`, `moverparts`, `doors`), bo robi je silnik z poprawkami Quple. `main.js` usunięty | czeka na sprawdzenie |
 | 31.12.2026 | 0.10.1 (APK + zip) | modułu `mods/union` nie ma już w APK (`embed_builtin_mods` w `CMakeLists.txt`): to osobny mod „Union + New Balance”, który gracz dodaje i włącza. Mostki w C++ zostają | czeka na sprawdzenie |

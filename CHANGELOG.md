@@ -4,6 +4,11 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 31.12.2026
+### 0.10.4: czary lecą w cel, gdy wolne celowanie magią jest wyłączone
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Czar leciał w ziemię mimo zaznaczonego wroga.** New Balance ma osobne ustawienie wolnego celowania dla łuku (`[AST] AutoAIM`) i dla magii (`[AST] bToggleNontargetMagic`), a nasz mod czytał tylko to od łuku i stosował je też do czarów. Teraz każde działa osobno: przy wyłączonym dla magii czar leci w zaznaczonego.
+- Uwaga: przy automatycznym celowaniu łukiem i włączonym wolnym celowaniu magią (tak jest domyślnie) czary lecą teraz tam, gdzie patrzy kamera.
+
 ### 0.10.3: runa i zwój Błysku mają dźwięk
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Błysk był niemy.** Ten czar robi nasz mod, a nie gra, i używał efektu `SPELLFX_TELEPORT_CASTNOSOUND`, w którym dźwięku nie ma. Teraz przy skoku słychać teleport: dźwięk ze skryptów moda, a gdy go tam nie ma, ten z Gothica II (`lib/spellsounds.js`).
