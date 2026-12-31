@@ -66,8 +66,15 @@ int main(int argc, char** argv) {
   o = WavFile::plain(wav(1,6,16,{1,0,2,0,3,0,4,0,5,0,6,0},12),what);
   CHECK(at(o,22,2)==2 && at(o,40,4)==4 && sample(o,1)==2);
 
+  // A-law: 0xD5 is 8, 0x55 is -8; mu-law: 0xFF is 0, 0x00 is the lowest
+  o = WavFile::plain(wav(6,1,8,{0xD5,0x55},2),what);
+  CHECK(sample(o,0)==8 && sample(o,1)==-8 && WavFile::misread(wav(6,1,8,{0xD5},1)));
+  o = WavFile::plain(wav(7,1,8,{0xFF,0x00},2),what);
+  CHECK(sample(o,0)==0 && sample(o,1)==-32124);
+  CHECK(!WavFile::misread(wav(1,1,16,{0,0},2)) && !WavFile::misread(wav(0x11,1,4,{0},1)) && !WavFile::misread({}));
+
   // what cannot be read says what it is
-  CHECK(WavFile::plain(wav(2,1,4,{1,2,3,4},4),what).empty() && what.find("format 2, 4 bits")==0);
+  CHECK(WavFile::plain(wav(0x31,1,4,{1,2,3,4},4),what).empty() && what.find("format 49, 4 bits")==0);
   CHECK(WavFile::plain({1,2,3},what).empty() && what.find("not a WAV")==0);
   CHECK(WavFile::plain({},what).empty());
   CHECK(WavFile::plain(wav(0x55,1,0,{0,0,0,0},4),what).empty());

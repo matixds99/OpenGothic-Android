@@ -244,7 +244,11 @@ Spare places, no function of the program needs them: they are there so that a mo
 |---|---|---|---|
 | `oCNpcInventory::Remove` | `item,int` | an item leaves a bag for good (used, shot, taken by the scripts): how many | 0: it stays; another number |
 | `oCNpc::PutInSlot` | `text,item` | an item comes into a hand or on the back: the slot | 0: it does not |
-| `oCNpc::DropFromSlot` | `text` | the burning torch falls out of the hand (`ZS_LEFTHAND`) | 0: it stays there |
+| `oCNpc::DropFromSlot` | `text` | the burning torch (`ZS_LEFTHAND`) or the weapon of one who falls down (`ZS_RIGHTHAND`) drops out of the hand | 0: it stays there |
+| `oCAniCtrl_Human::CheckFallStates` | `float,int` | every frame of a fall: how deep by the speed (cm), 1 when it is deep | 0: the animation of it does not begin |
+| `oCNpc::CopyTransformSpellInvariantValuesTo` | `int` | the hero turns into a creature: its instance | 0: he does not |
+| `oCVisualFX::DoMovements` | `int,npc,float,float,float,float,float,float` | every frame of a spell that flies: its number, its target, its place, its velocity in cm/s | another velocity: a curve, a spell that follows its target |
+| `oCVisualFX::EndEffect` | `int,npc,float,float,float` | that spell has ended its way: its number, its target, the place |  |
 | `zCAIPlayer::CheckFloorSliding` |  | a character stands on a slope that is too steep, every frame | 0: he does not slide |
 | `oCAIHuman::PC_CheckSpecialStates` |  | every frame before the controls of the hero | 1: the mod moves him in this frame |
 | `oCAIHuman::PC_Turnings` | `float` | the player turns the hero: degrees in this frame | another angle |

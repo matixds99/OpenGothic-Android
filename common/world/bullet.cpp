@@ -1,6 +1,8 @@
 #include "bullet.h"
 
 #include <Tempest/Log>
+#include <algorithm>
+#include <cmath>
 
 #include "graphics/visualfx.h"
 #include "scripting/engineplace.h"
@@ -16,6 +18,9 @@ using namespace Tempest;
 // the one in its way, whom it was shot at), and the hit itself (the arrow, its place, the one that is hit or nobody, whom it was shot at): 0 ends its way
 static Scripting::Place arrowCollidePlace("oCAIArrow::CanThisCollideWith", "text,npc,npc");
 static Scripting::Place arrowReportPlace ("oCAIArrow::ReportCollisionToAI","text,float,float,float,npc,npc,int");   // the last one: it hurts whom it has met
+// a spell on its way, every frame: its number, whom it was shot at, its place, its velocity in cm/s (a mod gives another one); and its end
+static Scripting::Place spellMovePlace   ("oCVisualFX::DoMovements","int,npc,float,float,float,float,float,float");
+static Scripting::Place spellFliedPlace  ("oCVisualFX::EndEffect",  "int,npc,float,float,float");
 
 Bullet::Bullet(World& owner, const Item& itm, const Vec3& pos)
   :wrld(&owner), itmCls(itm.clsId()) {
@@ -152,11 +157,26 @@ bool Bullet::onEffectCollide(Npc& other) {
   }
 
 void Bullet::onStop() {
+  if((flg&Stopped)==0 && ow!=nullptr && isSpell() && spellFliedPlace.isWrapped()) {
+    const auto at = obj->position();
+    spellFliedPlace(*ow,{spellId(),target(),at.x,at.y,at.z},[] { return 0; });
+    }
   flg = Flg(flg|Stopped);
   updateMatrix();
   }
 
 void Bullet::onMove() {
+  if((flg&Stopped)==0 && ow!=nullptr && isSpell() && spellMovePlace.isWrapped()) {
+    const auto at = obj->position(), v = direction()*1000.f;
+    spellMovePlace(*ow,{spellId(),target(),at.x,at.y,at.z,v.x,v.y,v.z},[&](const std::vector<Scripting::Place::Arg>& a) {
+      using P = Scripting::Place;
+      const Vec3  to = {P::floatOf(a,5,v.x),P::floatOf(a,6,v.y),P::floatOf(a,7,v.z)};
+      const float l  = to.length();
+      if(to!=v && std::isfinite(l) && l>=100.f)
+        obj->setDirection(to/1000.f*std::min(1.f,20000.f/l));
+      return 1;
+      });
+    }
   updateMatrix();
   }
 

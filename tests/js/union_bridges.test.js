@@ -22,7 +22,7 @@ test("the places that the module asks for are there", () => {
 });
 
 test("the spare places are as the documentation says, and are asked only when a mod wraps them", () => {
-    assert.equal(spare.length, 36);
+    assert.equal(spare.length, 40);
     for (const s of spare) {
         const p = places.find(x => x.name === s.name);
         assert.ok(p, s.name);

@@ -97,10 +97,11 @@ static Scripting::Place tradeSellPlace      ("Trade::Sell",             "item,np
 static Scripting::Place tradeBuyPlace       ("Trade::Buy",              "item,npc,int,int");
 static Scripting::Place evAttackFinishPlace ("oCNpc::EV_AttackFinish",  "int,npc,text,int,int");
 static Scripting::Place evStrafePlace       ("oCNpc::EV_Strafe",        "int,npc,text,int,int");   // a step to the side in a fight of the AI, -1 left, 1 right
+static Scripting::Place transformPlace      ("oCNpc::CopyTransformSpellInvariantValuesTo","int");   // the hero turns into a creature: its instance, 0: he does not
 static Scripting::Place perceptionCheckPlace("oCNpc::PerceptionCheck",  "npc");   // a character looks around for the hero, enemies and bodies, 0: it does not
 static Scripting::Place startRtnPlace       ("oCNpc_States::StartRtnState","int,text");   // the routine of the day begins: the function, the place. 0: it does not
 static Scripting::Place regeneratePlace     ("oCNpc::Regenerate",       "int,int");   // every step of the world: health and mana in a second
-static Scripting::Place dropFromSlotPlace   ("oCNpc::DropFromSlot",     "text");   // the torch in the left hand falls down, 0: it stays there
+static Scripting::Place dropFromSlotPlace   ("oCNpc::DropFromSlot",     "text");   // the torch in the left hand or the weapon in the right one falls down, 0: it stays there
 static Scripting::Place spellInvestPlace    ("oCSpell::Invest",         "int,npc,int,int");
 static Scripting::Place spellCastPlace      ("oCSpell::Cast",           "int,npc,int,int");
 // a transformation ends (the hero is himself again): {-1, himself, 1, 0}, as above; the game does not keep which one it was
@@ -975,7 +976,8 @@ void Npc::implNoHealth(bool death, HitSound sndMask, bool keepWeapon) {
     invent.unequipRunes(*this);
   // CoM: in some scenes the hero keeps the weapon when he falls unconscious
   // CoM 2.0: the companions and the characters of the story keep it also when they die
-  if(!keepWeapon && (death ? !owner.script().dmaNpcDie(*this) : !owner.script().dmaDropUnconscious(*this)))
+  if(!keepWeapon && (death ? !owner.script().dmaNpcDie(*this) : !owner.script().dmaDropUnconscious(*this)) &&
+     (!dropFromSlotPlace.isWrapped() || dropFromSlotPlace(*this,{std::string("ZS_RIGHTHAND")},[] { return 1; })!=0))
     visual.dropWeapon(*this);
   visual.dropShield(*this);
   dropTorch();
@@ -5374,6 +5376,9 @@ void Npc::implCommitSpell() {
     if(currentTarget!=nullptr)
       owner.startControl(*this,*currentTarget);
     }
+
+  if(spellInfo!=0 && transformSpl==nullptr && transformPlace.isWrapped() && transformPlace(*this,{spellInfo},[] { return 1; })==0)
+    spellInfo = 0;
 
   if(spellInfo!=0 && transformSpl==nullptr) {
     transformSpl.reset(new TransformBack(*this));

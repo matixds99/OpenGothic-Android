@@ -1039,6 +1039,19 @@ index 457666da..d9c2a180 100644
    private:
      explicit Encoder(CommandBuffer* ow);
  
+diff --git a/Engine/sound/sound.cpp b/Engine/sound/sound.cpp
+index 5c542f2..1d391fb 100644
+--- a/Engine/sound/sound.cpp
++++ b/Engine/sound/sound.cpp
+@@ -256,6 +256,8 @@ void Sound::implLoadOgg(IDevice& fin) {
+       int section = 0;
+       char buf[16*1024];
+       long bytes = ov_read(&vorbis, buf, sizeof(buf), 0, 2, 1, &section);
++      if(bytes==OV_HOLE)
++        continue; // a gap in the file, the rest of it is good
+       if(bytes<0)
+         throw std::runtime_error("Invalid sound(ogg) file");
+       if(bytes==0)
 diff --git a/Engine/sound/sounddevice.cpp b/Engine/sound/sounddevice.cpp
 index c67acbe6..c399a3e1 100644
 --- a/Engine/sound/sounddevice.cpp

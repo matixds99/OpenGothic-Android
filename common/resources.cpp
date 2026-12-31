@@ -1179,7 +1179,7 @@ Tempest::Sound Resources::implLoadSoundBuffer(std::string_view name) {
     return Tempest::Sound();
   if(std::getenv("OPENGOTHIC_TRACE_AUDIO")!=nullptr)
     Log::i("[audio] resource ",name," encodedBytes=",fBuff.size());
-  try {
+  if(!WavFile::misread(fBuff)) try {
     Tempest::MemReader rd(fBuff.data(),fBuff.size());
     return Tempest::Sound(rd);
     }

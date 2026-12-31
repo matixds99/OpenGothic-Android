@@ -21,6 +21,13 @@ const float   MoveAlgo::playerFalldownHeight  = 700;   // 7 meters
 // a character is on a slope that is too steep to stand on, 0: he does not slide
 static Scripting::Place floorSlidingPlace("zCAIPlayer::CheckFloorSliding","");
 
+// a character falls, every frame: how deep (cm) by his speed, 1 when it is deep. 0: he does not begin the animation of it
+static Scripting::Place fallStatesPlace  ("oCAniCtrl_Human::CheckFallStates","float,int");
+
+static bool showsFall(Npc& npc, float height, bool deep) {
+  return !fallStatesPlace.isWrapped() || fallStatesPlace(npc,{height,int32_t(deep)},[] { return 1; })!=0;
+  }
+
 static bool slides(Npc& npc) {
   return !floorSlidingPlace.isWrapped() || floorSlidingPlace(npc,{},[] { return 1; })!=0;
   }
@@ -548,12 +555,14 @@ bool MoveAlgo::implTick(uint64_t dt, MvFlags moveFlg) {
       float height   = 0.5f*std::abs(gravity)*fallTime*fallTime;
 
       if(height>h0) {
-        npc.setAnim(AnimationSolver::FallDeep);
+        if(showsFall(npc,height,true))
+          npc.setAnim(AnimationSolver::FallDeep);
         npc.setAnimRotate(0);
         setState(Falling);
         }
       else if(fallSpeed.y<-0.3f && bs!=BS_JUMP && bs!=BS_FALL) {
-        npc.setAnim(AnimationSolver::Fall);
+        if(showsFall(npc,height,false))
+          npc.setAnim(AnimationSolver::Fall);
         npc.setAnimRotate(0);
         setState(InAir);
         }
