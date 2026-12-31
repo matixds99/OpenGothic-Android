@@ -445,12 +445,13 @@ public final class LauncherActivity extends Activity {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    /** The one menu of the header: the mods (Spine, Sefaris, the installed ones), the saves, the tiles, the folders, Steam, the licenses. */
+    /** The one menu of the header: the mods (Spine, Sefaris, the installer of New Balance, the installed ones), the saves, the tiles, the folders, Steam, the licenses. */
     private void showMainMenu(View anchor) {
         PopupMenu menu = new PopupMenu(this, anchor);
         android.view.Menu m = menu.getMenu();
         m.add(0, 1, 0, Texts.t("Mods: Spine", "Mody: Spine"));
         m.add(0, 2, 1, Texts.t("Mods: Sefaris", "Mody: Sefaris"));
+        NbInstallUi.addMenu(m, 1);   // New Balance installer, behind Sefaris
         m.add(0, 3, 2, Texts.t("Installed mods", "Zainstalowane mody"));
         m.add(0, 4, 3, Texts.t("Saves", "Zapisy"));
         m.add(0, 5, 4, Texts.t("Location of saves and logs", "Lokalizacja zapisów i logów"));
@@ -462,6 +463,8 @@ public final class LauncherActivity extends Activity {
         m.add(0, 8, 7, Texts.t("GPU driver", "Sterownik GPU"));
         m.add(0, 9, 8, Texts.t("About, privacy, licenses", "O aplikacji, prywatność, licencje"));
         menu.setOnMenuItemClickListener(item -> {
+            if (NbInstallUi.onMenu(this, item))   // New Balance installer
+                return true;
             switch (item.getItemId()) {
                 case 1: startActivity(new Intent(this, SpineActivity.class)); break;
                 case 2: startActivity(new Intent(this, SefarisActivity.class)); break;
@@ -1966,10 +1969,7 @@ public final class LauncherActivity extends Activity {
         // Gothic 3 has a log of its own (next to its Data folder), the other games share the one of OpenGothic
         if (game == G3 ? Gothic3Engine.hasLog(rootOf(game)) : Logs.hasLog(this))
             menu.getMenu().add(0, 3, 2, Texts.t("Share the log of the game", "Udostępnij log gry"));
-        NbInstallUi.addMenu(menu.getMenu(), game == G2);   // New Balance installer
         menu.setOnMenuItemClickListener(item -> {
-            if (NbInstallUi.onMenu(this, item))   // New Balance installer
-                return true;
             switch (item.getItemId()) {
                 case 1:
                     askRemove(game);

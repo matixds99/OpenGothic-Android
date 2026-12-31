@@ -117,14 +117,14 @@ The same structure applies to Gothic and Archolos installations. After the impor
 **Installing without a PC?**
 
 1. Put `NewBalanceMod.exe` and its matching `NewBalanceMod-1.bin` through `NewBalanceMod-4.bin` files in the same folder.
-2. Open the Gothic II card menu → **New Balance: unpack the installer (.exe)**.
+2. Open the main menu (**☰**) → **Mods: New Balance (installer)**.
 3. Select the installer, choose a font and start unpacking.
 4. Merge the extracted `NewBalance_mod` files into an existing Gothic II installation.
 5. Select the resulting game folder on the Gothic II card, tap **Play** and choose the mod `GothicII.ini`.
 
 The unpacker verifies extracted files and can resume interrupted extraction. Allow sufficient storage (the extracted mod alone is roughly 10 GB).
 
-**Then turn the mod on:** New Balance needs its own mod in JavaScript, *Union + New Balance*, which is not in the APK. Add its zip in the launcher (menu **⋮** → installed mods → **Add a mod (.zip)**) and switch it on.
+**Then turn the mod on:** New Balance needs its own mod in JavaScript, *Union + New Balance*, which is not in the APK. Add its zip in the launcher (menu **☰** → **Installed mods** → **Add a mod (.zip)**) and switch it on.
 
 See the [New Balance installer guide](docs/NB_INSTALLER.md) for details and current testing limitations.
 

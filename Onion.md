@@ -151,7 +151,7 @@ Każdy APK z tego samego telefonu ma ten sam podpis, więc nowy instaluje się n
 
 ### Zip czy nowy APK?
 
-Union składa się z mostków w silniku (C++, w APK) i moda „Union + New Balance” (JavaScript, zip). Moda nie ma w APK (od 0.10.1): dodaje się go w launcherze (menu „⋮” → *Zainstalowane mody* → *Add a mod (.zip)*) i włącza przełącznikiem. Bez niego New Balance nie ma swoich wtyczek, a gra działa jak podstawka. Nowy zip zastępuje stary.
+Union składa się z mostków w silniku (C++, w APK) i moda „Union + New Balance” (JavaScript, zip). Moda nie ma w APK (od 0.10.1): dodaje się go w launcherze (menu „☰” → *Zainstalowane mody* → *Add a mod (.zip)*) i włącza przełącznikiem. Bez niego New Balance nie ma swoich wtyczek, a gra działa jak podstawka. Nowy zip zastępuje stary.
 
 - Zmienił się tylko skrypt: wystarczy zip.
 - Zmienił się też C++: potrzebny jest nowy APK. [CHANGELOG.md](CHANGELOG.md) podaje to przy każdej wersji.

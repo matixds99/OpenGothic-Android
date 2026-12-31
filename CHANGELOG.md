@@ -6,8 +6,9 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 ## 31.12.2026
 ### 0.10.1: Union z New Balance to osobny mod
 **Potrzebny nowy APK i zip.** W grze jeszcze nie sprawdzone.
-- **Moda „Union + New Balance” nie ma już w APK.** Dodaje się go jako zip w launcherze (menu „⋮” → *Zainstalowane mody*) i włącza przełącznikiem. To on uruchamia wtyczki New Balance.
+- **Moda „Union + New Balance” nie ma już w APK.** Dodaje się go jako zip w launcherze (menu „☰” → *Zainstalowane mody*) i włącza przełącznikiem. To on uruchamia wtyczki New Balance.
 - Świeżo dodany mod jest od razu włączony i launcher tak go teraz pokazuje. Wcześniej pokazywał „wyłączony”, choć gra go uruchamiała.
+- **Instalator New Balance jest w menu „☰”:** *Mody: New Balance (instalator)*, obok Spine i Sefaris. Z menu kafelka Gothic II zniknął.
 - W APK zostały tylko mostki w silniku. Bez włączonego moda nic nie robią.
 - Kroniki obsługuje silnik z poprawkami Quple, mod się tam nie włącza.
 - Stary zip Uniona trzeba zastąpić nowym: dodanie nowego w launcherze samo go podmienia.

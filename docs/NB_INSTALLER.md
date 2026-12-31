@@ -5,7 +5,7 @@ installed on a PC first. The same unpacker for a PC is `tools/nb_unpack.py` (Pyt
 
 ## In the launcher
 
-Gothic II card → menu (three dots) → **New Balance: unpack the installer (.exe)** → choose `NewBalanceMod.exe` (the files
+Main menu (☰) → **Mods: New Balance (installer)** → choose `NewBalanceMod.exe` (the files
 `NewBalanceMod-1.bin` … `-4.bin` must lie next to it) → choose the font → **Unpack**.
 
 - The files go to a new folder **`NewBalance_mod`** next to the exe.
@@ -19,7 +19,7 @@ Gothic II card → menu (three dots) → **New Balance: unpack the installer (.e
 
 Files: `NbInstaller.java` (headers, `.bin` files, SHA1, x86 filter), `Lzma1Decoder.java` (LZMA1 decoder, the APK has no
 libraries), `NbInstallService.java` (the service), `NbInstallUi.java` (choice of the exe, font, progress, result). They use no
-other class of the launcher. `LauncherActivity` only calls `NbInstallUi.addMenu` / `NbInstallUi.onMenu` in `cardMenu` and
+other class of the launcher. `LauncherActivity` only calls `NbInstallUi.addMenu` / `NbInstallUi.onMenu` in `showMainMenu` and
 `NbInstallUi.onResume` in `onResume`; the manifest has the service `NbInstallService`.
 
 ## On a PC

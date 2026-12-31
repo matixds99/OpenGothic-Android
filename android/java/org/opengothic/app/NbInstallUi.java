@@ -36,7 +36,7 @@ import java.util.Locale;
  * The screens of the unpacking of the New Balance installer in the launcher. Self-contained, the launcher
  * only calls three hooks:
  * <pre>
- *   NbInstallUi.addMenu(popup.getMenu(), isGothic2Card);     // in the menu of a card
+ *   NbInstallUi.addMenu(popup.getMenu(), order);             // in the main menu
  *   if (NbInstallUi.onMenu(activity, item)) return true;      // in its click listener
  *   NbInstallUi.onResume(activity);                           // in onResume()
  * </pre>
@@ -51,9 +51,8 @@ final class NbInstallUi {
     private NbInstallUi() {
     }
 
-    static void addMenu(Menu menu, boolean show) {
-        if (show)
-            menu.add(0, MENU_ID, 1, NbInstaller.t("New Balance: unpack the installer (.exe)", "New Balance: wypakuj instalator (.exe)"));
+    static void addMenu(Menu menu, int order) {
+        menu.add(0, MENU_ID, order, NbInstaller.t("Mods: New Balance (installer)", "Mody: New Balance (instalator)"));
     }
 
     static boolean onMenu(Activity a, MenuItem item) {
