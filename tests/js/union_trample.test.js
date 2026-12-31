@@ -9,15 +9,15 @@ const NB = { GIL_MEATBUG: 22, GIL_SEPERATOR_HUM: 20, AIV_MM_REAL_ID: 43, ID_MEAT
 const G1 = { GIL_MEATBUG: 23 };
 
 function npc(o) {
-    const n = { name: o.instance, guild: 22, dead: false, puppet: false, x: 30, y: 0, z: 0, rotation: 90, kind: 0, visual: "MEATBUG", ...o };
-    return Object.assign(n, { flags: () => o.flags || 0, aiVar: i => i === 43 ? n.kind : 0, body: { visual: n.visual }, kill(by) { n.dead = true; n.by = by; }, remove() { n.gone = true; } });
+    const n = { name: o.instance, guild: 22, dead: false, puppet: false, x: 30, y: 0, z: 0, rotation: 90, kind: 0, visual: "MEATBUG", health: 10, maxHealth: 10, ...o };
+    return Object.assign(n, { flags: () => o.flags || 0, aiVar: i => i === 43 ? n.kind : 0, body: { visual: n.visual }, kill(by) { n.dead = true; n.by = by; }, remove() { n.gone = true; }, setHealth(v) { n.health = v; n.healed = (n.healed || 0) + 1; } });
 }
 function world(list, constants, spawns = true) {
-    const all = [...list], made = [], sounds = [], told = [];
+    const all = [...list], made = [], sounds = [], told = [], watching = [];
     const npcs = { nearby: r => all.filter(n => !n.gone && Math.hypot(n.x, n.z) < r) };
     if (spawns) npcs.spawn = (instance, x, y, z, rotation) => { made.push([instance, x, y, z, rotation]); if (spawns === "never") return null; const n = npc({ instance, x, y, z, rotation, kind: 116, visual: "ZIELSCHEIBE" }); all.push(n); return n; };
     const constant = name => name in constants ? constants[name] : null;
-    return { all, npcs, constant, made, sounds, told, make: (on = true) => createTrample({ npcs, constant, on: () => on, sound: n => sounds.push(n), log: t => told.push(t) }) };
+    return { all, npcs, constant, made, sounds, told, watching, make: (on = true) => createTrample({ npcs, constant, on: () => on, sound: n => sounds.push(n), watch: fn => watching.push(fn), log: t => told.push(t) }) };
 }
 const hero = { valid: true, dead: false, guild: 19, x: 0, y: 0, z: 0 };
 const walk = (t, guild = 19) => { for (let i = 0; i < 4; ++i) t.tick({ ...hero, guild, x: i * 10 }, 100); };
@@ -70,6 +70,31 @@ test("a dummy that cannot be made stays, and it is asked once in a game", () => 
     const constants = { ...NB }; delete constants.ID_TRAINING_AIM;
     const plain = world([npc({ instance: "X", kind: 116, dead: true })], constants); plain.make().tick(hero, 5000);
     assert.deepEqual([old.told.length, plain.made.length], [0, 0]);
+});
+
+test("a dummy gets its health back between the blows, nobody else does", () => {
+    const aim = npc({ instance: "AIM", kind: 116, health: 48000, maxHealth: 50000, x: 200 }), snake = npc({ instance: "RIESENNATTER", kind: 91, health: 3 }), wolf = npc({ instance: "WOLF", guild: 32, kind: 9, health: 1 });
+    const far = npc({ instance: "AIM_300", kind: 116, health: 1, maxHealth: 50000, x: 9000 }), w = world([aim, snake, wolf, far], NB), t = w.make();
+    t.tick(hero, 16);
+    assert.equal(aim.health, 50000);
+    // the bleeding goes on after the blow: once in a second, and only when there is something to heal
+    for (let i = 0; i < 100; ++i) { if (i < 60) aim.health -= 50; t.tick(hero, 50); }
+    assert.deepEqual([aim.health, aim.healed <= 6, snake.health, wolf.health, far.health, w.made.length], [50000, true, 3, 1, 1, 0]);
+    assert.match(w.told[0], /AIM\): health 48000 -> 50000, a second is over/);
+    for (let i = 0; i < 100; ++i) { aim.health = 1; t.tick(hero, 1000); }
+    assert.equal(w.told.length, 40);
+});
+
+test("a combo: every new blow finds a dummy with all of its health", () => {
+    const aim = npc({ instance: "AIM", kind: 116, health: 50000, maxHealth: 50000, x: 200 }), wolf = npc({ instance: "WOLF", guild: 32, kind: 9, health: 1 }), w = world([aim, wolf], NB), t = w.make(), seen = [];
+    t.tick(hero, 16);
+    assert.equal(w.watching.length, 1);
+    for (let i = 0; i < 4; ++i) { w.watching[0](aim); seen.push(aim.health); aim.health -= 700; w.watching[0](wolf); t.tick(hero, 200); }
+    assert.deepEqual([seen, aim.health, wolf.health], [[50000, 50000, 50000, 50000], 49300, 1]);
+    // nobody looks at the hits of a game without dummies
+    const other = world([npc({ instance: "MEATBUG", kind: 1 })], NB);
+    walk(other.make());
+    assert.equal(other.watching.length, 0);
 });
 
 test("the tools of the module: blows at a dummy do not kill it, a meatbug beside it dies", () => {

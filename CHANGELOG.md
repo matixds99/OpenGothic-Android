@@ -4,6 +4,11 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 31.12.2026
+### 0.11.2: kukła treningowa odzyskuje zdrowie przy każdym nowym ciosie
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **W kombinacji ubytki się sumowały.** Na PC każdy nowy cios zaczyna od 100% zdrowia kukły, więc widać ubytek tylko z ostatniego uderzenia (z trucizną i krwawieniem). Teraz mod przywraca jej pełne zdrowie tuż przed każdym ciosem, strzałą i czarem, a poza tym co sekundę, tak jak robi to wtyczka na PC. Dotyczy kukieł do 40 metrów od bohatera.
+- Przyczyna sumowania nie jest ustalona, dlatego w logu są linie `[dummy] … health 48000 -> 50000, a new blow` (pierwsze 40): widać, ile zeszło i co przywróciło zdrowie.
+
 ### 0.11.1: kukły treningowe nie giną, więc da się je namierzyć
 **Wystarczy zip.** Sprawdzone testami na komputerze i na skryptach New Balance, w grze jeszcze nie.
 - **Kukły nie dało się namierzyć, bo była martwa.** Zabijało ją „Deptanie chrząszczy” z zUtilities: New Balance daje kukłom tę samą gildię co chrząszczom (`GIL_MEATBUG`), a bohater przy każdym ciosie podchodzi bliżej. Po drugim ciosie była „rozdeptana” (stąd też 1 punkt doświadczenia w logu), a martwych gra nie zaznacza.

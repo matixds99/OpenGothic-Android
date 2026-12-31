@@ -41,7 +41,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/itemtext.js` | the comparison of the weapons, the columns of the history and the name at the slot of Union_Adv_Inventory (`inventory:item`, `inventory:paint`); the search is in `inventory.js` (`inventory:key`, `inventory:find`) |
 | `mods/union/lib/quicksaves.js` | the numbers and the slots of the quick saves of zUtilities (`save:quick`, `load:quick`) |
 | `mods/union/lib/theft.js` | whether somebody who minds a theft sees the hero, for the color of the things of zUtilities |
-| `mods/union/lib/trample.js` | the meatbugs under the feet of the hero (`TrampleMeatbugs` of zUtilities), and the training dummies of New Balance that lie dead in a savegame: they stand again |
+| `mods/union/lib/trample.js` | the meatbugs under the feet of the hero (`TrampleMeatbugs` of zUtilities), and the training dummies of New Balance: they get their health back before every new blow and once in a second, and the ones that lie dead in a savegame stand again |
 | `mods/union/lib/places.js` | one function for a place of the game (`places.wrap`): the hooks of the plugins and what the mod itself does there |
 | `mods/union/lib/hotkeys.js` | buttons on the screen that press the keys of the plugins: the sprint, the summoned creatures, the arrows; the combo; the one that leaves out a scene (`RX_IsCutsceneActive`, `Script_Use_Button_Cutscene`) |
 | `mods/union/lib/movers.js` | who goes with a boat, a lift or a platform |

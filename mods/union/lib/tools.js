@@ -345,7 +345,7 @@ function createTools({ game, gothic, value, seen, language, log = () => { } }) {
 
     // --- the meatbugs under the feet
     const feet = createTrample({
-        npcs: game.npcs, constant, log, on: () => on("TrampleMeatbugs"),
+        npcs: game.npcs, constant, log, watch: game.hits, on: () => on("TrampleMeatbugs"),
         sound: n => game.effects.sound(`CS_IAM_UD_FLX_0${1 + Math.floor(Math.random() * 5)}.WAV`, n.x, n.y, n.z)
     });
 
