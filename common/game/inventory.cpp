@@ -44,6 +44,8 @@ static Scripting::Place equipArmorPlace      ("oCNpc::EquipArmor",       "item")
 static Scripting::Place equipWeaponPlace     ("oCNpc::EquipWeapon",      "item");
 static Scripting::Place equipFarWeaponPlace  ("oCNpc::EquipFarWeapon",   "item");
 static Scripting::Place unequipItemPlace     ("oCNpc::UnequipItem",      "item");
+static Scripting::Place removePlace          ("oCNpcInventory::Remove",  "item,int");   // an item leaves the bag for good: how many. 0: it stays
+static Scripting::Place putInSlotPlace       ("oCNpc::PutInSlot",        "text,item");  // an item comes into a hand, on the back...: the slot
 static Scripting::Place addItemEffectsPlace  ("oCNpc::AddItemEffects",   "item");
 static Scripting::Place removeItemEffectsPlace("oCNpc::RemoveItemEffects","item");
 static Scripting::Place stateEffectPlace     ("oCItem::GetStateEffectFunc","item,int");   // the function of an item that is used, the number of the state
@@ -344,6 +346,14 @@ void Inventory::delItem(size_t itemSymbol, size_t count, Npc& owner) {
 void Inventory::delItem(Item *it, size_t count, Npc& owner) {
   if(it==nullptr)
     return;
+
+  if(removePlace.isWrapped()) {
+    const int32_t n = int32_t(std::min<size_t>(count,INT32_MAX));
+    count = 0;
+    removePlace(owner,{it,n},[&](const std::vector<Scripting::Place::Arg>& a) { count = size_t(std::max(0,Scripting::Place::intOf(a,1,n))); return 1; });
+    if(count==0)
+      return;
+    }
 
   if(it->count()>count)
     it->setCount(it->count()-count); else
@@ -854,6 +864,9 @@ void Inventory::putToSlot(Npc& owner, size_t cls, std::string_view slot) {
   Item* it=findByClass(cls);
   if(it==nullptr)
     it = addItem(cls,1,owner.world());
+
+  if(it!=nullptr && putInSlotPlace.isWrapped() && putInSlotPlace(owner,{std::string(slot),it},[] { return 1; })==0)
+    return;
 
   for(auto& i:mdlSlots)
     if(i.slot==slot) {

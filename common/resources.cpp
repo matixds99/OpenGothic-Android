@@ -31,6 +31,7 @@
 #include "graphics/upscaleartwork.h"
 #include "graphics/fontartwork.h"
 #include "dmusic/directmusic.h"
+#include "sound/wavfile.h"
 #include "utils/startclock.h"
 #include "utils/fileext.h"
 #include "utils/gthfont.h"
@@ -1183,10 +1184,22 @@ Tempest::Sound Resources::implLoadSoundBuffer(std::string_view name) {
     return Tempest::Sound(rd);
     }
   catch(...) {
-    auto cname = std::string (name);
-    Log::e("unable to load sound \"",cname,"\"");
-    return Tempest::Sound();
     }
+  // a file that the engine does not read: 24 bits, MP3 inside, a part that is cut off...
+  std::string what;
+  try {
+    const auto plain = WavFile::plain(fBuff,what);
+    if(!plain.empty()) {
+      Tempest::MemReader rd(plain.data(),plain.size());
+      auto s = Tempest::Sound(rd);
+      Log::i("sound \"",std::string(name),"\" read as ",what);
+      return s;
+      }
+    }
+  catch(...) {
+    }
+  Log::e("unable to load sound \"",std::string(name),"\": ",what);
+  return Tempest::Sound();
   }
 
 GthFont &Resources::implLoadFont(std::string_view name, FontType type, const float scale) {

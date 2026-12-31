@@ -18,6 +18,9 @@
 #include "scripting/gameapi.h"
 
 // a container opens for the player (oCMobContainer::Open of the original): the hooks of the plugins are told, the game opens it
+static Scripting::Place openInventoryPlace("oCNpc::OpenInventory","int");           // the hero opens his bag, 0: it stays closed
+static Scripting::Place inventoryKeyPlace ("oCNpcInventory::HandleEvent","int,int,int");   // a key while a bag is open: its code, KeyCodec::Action, InventoryMenu::State. 1: done
+static Scripting::Place inventoryClosePlace("oCNpcInventory::Close","int");         // a bag, a chest, a body or a trade is closed: InventoryMenu::State
 static Scripting::Place containerOpenPlace("oCMobContainer::Open",Interactive::MOB_ARGS);
 
 using namespace Tempest;
@@ -177,8 +180,11 @@ void InventoryMenu::close() {
     }
   renderer.reset(true);
   takeTimer.stop();
+  const State was = state;
   state  = State::Closed;
   Scripting::game::inventoryClosed();
+  if(was!=State::Closed && inventoryClosePlace.isWrapped())
+    inventoryClosePlace(nullptr,{int32_t(was)},[] { return 0; });
   }
 
 void InventoryMenu::open(Npc &pl) {
@@ -188,6 +194,8 @@ void InventoryMenu::open(Npc &pl) {
   if(pl.bodyStateMasked()==BS_UNCONSCIOUS || pl.bodyStateMasked()==BS_LIE)
     return;
   if(!pl.world().script().dmaCanOpenInventory())
+    return;
+  if(openInventoryPlace.isWrapped() && openInventoryPlace(pl,{int32_t(0)},[] { return 1; })==0)
     return;
   if(pl.weaponState()!=WeaponState::NoWeapon) {
     pl.stopAnim("");
@@ -408,6 +416,12 @@ void InventoryMenu::moveDown() {
 void InventoryMenu::keyDownEvent(KeyEvent &e) {
   if(state==State::Closed || state==State::LockPicking){
     e.ignore();
+    return;
+    }
+
+  if(inventoryKeyPlace.isWrapped() &&
+     inventoryKeyPlace(nullptr,{KeyCodec::scriptKeyCode(e.key),int32_t(keycodec.tr(e)),int32_t(state)},[] { return 0; })!=0) {
+    update();
     return;
     }
 

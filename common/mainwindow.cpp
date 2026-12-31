@@ -50,6 +50,8 @@ static Scripting::Place loadGamePlace     ("oCGame::LoadGame",                  
 static Scripting::Place loadSavegamePlace ("oCGame::LoadSavegame",                 "int,int");
 static Scripting::Place writeSavegamePlace("CGameManager::Write_Savegame",         "int");
 static Scripting::Place setAndWritePlace  ("oCSavegameManager::SetAndWriteSavegame","int,text");
+static Scripting::Place cancelKeyPlace    ("CGameManager::HandleCancelKey",        "");      // Escape in the game, before the main menu: 1, a mod has done it
+static Scripting::Place cameraModePlace   ("zCAICamera::SetMode",                  "int");   // every frame: Camera::Mode of the game, a mod gives another one
 static Scripting::Place statusPlace       ("oCGame::UpdatePlayerStatus",           "int,int");   // is it shown, have the scripts hidden it (showPlayerStatus)
 
 /// the number of a slot of a savegame from its file (save_slot_3.sav: 3, a quick save: 0)
@@ -814,6 +816,11 @@ void MainWindow::keyUpEvent(KeyEvent &event) {
   auto mapping = keycodec.mapping(event);
 
   if(sceneLocksUi() && (act==KeyCodec::Escape || act==KeyCodec::Log || act==KeyCodec::Status || act==KeyCodec::Inventory)) {
+    clearInput();
+    return;
+    }
+
+  if(act==KeyCodec::Escape && cancelKeyPlace.isWrapped() && cancelKeyPlace(nullptr,{},[] { return 0; })!=0) {
     clearInput();
     return;
     }
@@ -1751,8 +1758,16 @@ void MainWindow::tickCamera(uint64_t dt) {
 
   if(dt==0)
     return;
-  if(camera.isToggleEnabled() && !camera.isCutscene())
-    camera.setMode(solveCameraMode());
+  if(camera.isToggleEnabled() && !camera.isCutscene()) {
+    auto mode = solveCameraMode();
+    if(cameraModePlace.isWrapped()) {
+      const int32_t m = cameraModePlace(nullptr,{int32_t(mode)},[&](const std::vector<Scripting::Place::Arg>& a) { return Scripting::Place::intOf(a,0,int32_t(mode)); });
+      // the camera of a scene needs the pose of the scene
+      if(m>=int32_t(Camera::Dialog) && m<=int32_t(Camera::FirstPerson) && m!=int32_t(Camera::Cutscene))
+        mode = Camera::Mode(m);
+      }
+    camera.setMode(mode);
+    }
   camera.tick(dt);
   }
 

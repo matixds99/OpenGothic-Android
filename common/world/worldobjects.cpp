@@ -1328,7 +1328,12 @@ void WorldObjects::setMobRoutine(gtime time, std::string_view scheme, int32_t st
   routines.emplace_back(std::move(st));
   }
 
+// somebody has done something that the ones around him may notice: the perception (PERC_*), who, to whom. 0: nobody notices it
+static Scripting::Place passivePercPlace("oCNpc::CreatePassivePerception","int,npc,npc");
+
 void WorldObjects::sendPassivePerc(Npc &self, Npc &other, Npc* victim, Item* itm, int32_t perc) {
+  if(passivePercPlace.isWrapped() && passivePercPlace(self,{perc,&other,victim},[] { return 1; })==0)
+    return;
   PerceptionMsg m;
   m.what   = perc;
   m.pos    = self.position();

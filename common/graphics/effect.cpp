@@ -16,6 +16,10 @@ static Scripting::Place effectCollidePlace("oCVisualFX::CanThisCollideWith","tex
 // how far (cm) the particles of an effect of a spell hit everyone whom they reach, 0: only what it touches itself
 static Scripting::Place effectSpreadPlace("oCVisualFX::SetCollisionEnabled","text,int,int");
 
+// the sound of an effect when it gets a key (its name, SpellFxKey, whose it is, the sound or "", the place): a mod gives another name, also to
+// an effect without a sound
+static Scripting::Place effectSoundPlace("oCVisualFX::InitEffect#sound","text,int,npc,text,float,float,float");
+
 Effect::Effect(PfxEmitter&& pfx, std::string_view node)
   :pfx(std::move(pfx)), nodeSlot(node) {
   pos.identity();
@@ -91,12 +95,21 @@ void Effect::setupPfx(World& owner) {
   pfx.setLooped(looped);
   }
 
-void Effect::setupSfx(World& owner) {
-  auto sfxID        = root->sfxID;
+void Effect::setupSfx(World& owner, SpellFxKey k) {
+  std::string sfxID(root->sfxID);
   auto sfxIsAmbient = root->sfxIsAmbient;
   if(key!=nullptr && !key->sfxID.empty()) {
     sfxID        = key->sfxID;
     sfxIsAmbient = key->sfxIsAmbient;
+    }
+
+  if(effectSoundPlace.isWrapped()) {
+    const std::string was = std::move(sfxID);
+    sfxID.clear();
+    effectSoundPlace(nullptr,{std::string(root->dbgName),int32_t(k),origin,was,pos.at(3,0),pos.at(3,1),pos.at(3,2)},[&](const std::vector<Scripting::Place::Arg>& a) {
+      sfxID = Scripting::Place::textOf(a,3,was);
+      return 1;
+      });
     }
 
   if(!sfxID.empty()) {
@@ -302,7 +315,7 @@ void Effect::setKey(World& owner, SpellFxKey k, int32_t keyLvl) {
 
   setupPfx      (owner);
   setupLight    (owner);
-  setupSfx      (owner);
+  setupSfx      (owner,k);
   setupCollision(owner);
   syncAttachesSingle(pos);
   }

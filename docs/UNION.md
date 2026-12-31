@@ -224,7 +224,8 @@ to the original go to the game (`original([...])` of `places.wrap`). What the ga
 as in the original (`EquipItem` calls `EquipArmor` and `AddItemEffects`), but not the same place again. Before the original runs, what
 the hooks have changed in the characters goes to the game, after it what the game has done comes back to them. What the hook gives back
 goes to the game, what it has changed in the characters too: the health, the mana, the maximums, the strength, the dexterity, the
-protection and the AIVAR. A new place is a line in `CALLS` of `lib/hooks.js` and the name in `tools/union/hook_sites.py`. The objects that a hook gets and that
+protection and the AIVAR. A new place is a line in `CALLS` of `lib/hooks.js` and the name in `tools/union/hook_sites.py`. The program has spare
+places that nobody asks yet (*Spare places* in [MODS.md](MODS.md)): a hook there needs only a new zip. The objects that a hook gets and that
 the game does not have (a message of the AI, a spell, a damage descriptor, an info, a trigger) are made for the call at the places of
 the fields of the original (`objects` of `lib/sites.js`, from the headers of gothic-api), with the table of the virtual functions of their class.
 A place of the game itself (a savegame, a dialog) has no character: the object of the function is the one of the engine (the game, its manager). The hooks that the game

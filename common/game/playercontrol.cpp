@@ -21,6 +21,15 @@ static Scripting::Place canBeTalkedToPlace("oCNpc::CanBeTalkedTo","");
 static Scripting::Place bowModePlace      ("oCAIHuman::BowMode","text,int");   // he aims with the camera: where the held controls go ("LF", "": nowhere), 1: he shoots
 static Scripting::Place strafePlace       ("oCAIHuman::PC_Strafe","int");      // every frame of a side step: -1 left, 1 right
 static Scripting::Place openDeadNpcPlace  ("oCNpc::OpenDeadNpc",  "npc");
+static Scripting::Place specialStatesPlace("oCAIHuman::PC_CheckSpecialStates","");   // every frame before the controls of the hero: 1, a mod moves him in this frame
+static Scripting::Place turningsPlace     ("oCAIHuman::PC_Turnings","float");   // the player turns the hero: how far in this frame, degrees
+static Scripting::Place magicModePlace    ("oCAIHuman::MagicMode","int");       // the action is held with a rune in the hand, 1: he casts. 0: he does nothing
+static Scripting::Place checkFocusPlace   ("oCAIHuman::CheckFocusVob","npc,item,text");   // what is in the focus (one of them, the text: of a mob). 0: nothing is
+static Scripting::Place checkMobPlace     ("oCAIHuman::CheckMobInteraction",Interactive::MOB_ARGS);   // the action at a mob, 0: it is not used
+static Scripting::Place checkItemPlace    ("oCAIHuman::CheckItemInteraction","item");   // the action at an item that lies there, 0: it stays there
+static Scripting::Place turnToEnemyPlace  ("oCNpc::TurnToEnemy","npc");         // the game turns the hero to the one in the focus, 0: it does not
+static Scripting::Place forwardPlace      ("oCAniCtrl_Human::_Forward","");     // every frame that he goes forward, 0: he stands
+static Scripting::Place jumpPlace         ("oCAniCtrl_Human::PC_JumpForward","");   // the player wants to jump, 0: he does not
 static Scripting::Place pickLockPlace     ("oCMobLockable::PickLock",std::string(Interactive::MOB_ARGS)+",int");   // the mob, the key L or R
 static Scripting::Place lockDicePlace     ("oCMobLockable::PickLock#dice",std::string(Interactive::MOB_ARGS)+",int");   // a wrong turn: the pick breaks when a die of so many sides (100) is above the skill
 static Scripting::Place lockActionPlace   ("oCMobLockable::Interact",Interactive::MOB_ARGS);   // the action key at a locked chest or door in the focus, 1: a mod has done it
@@ -329,6 +338,13 @@ void PlayerControl::tickFocus() {
         currentFocus = Focus(*lockedNpc);
       }
     }
+  if(lockedNpc==nullptr && checkFocusPlace.isWrapped() && (currentFocus.npc!=nullptr || currentFocus.item!=nullptr || currentFocus.interactive!=nullptr)) {
+    auto* w  = Gothic::inst().world();
+    auto* pl = w!=nullptr ? w->player() : nullptr;
+    const std::string mob(currentFocus.interactive!=nullptr ? currentFocus.interactive->tag() : std::string_view());
+    if(pl!=nullptr && checkFocusPlace(*pl,{currentFocus.npc,currentFocus.item,mob},[] { return 1; })==0)
+      currentFocus = Focus();
+    }
   setTarget(currentFocus.npc);
 
   if(!ctrl[Action::ActionGeneric])
@@ -421,6 +437,8 @@ bool PlayerControl::interact(Interactive &it) {
     return true;
   if(!canInteract())
     return false;
+  if(checkMobPlace.isWrapped() && checkMobPlace(*pl,it.placeArgs(),[] { return 1; })==0)
+    return true;
   if(it.isContainer()){
     inv.open(*pl,it);
     return true;
@@ -467,6 +485,8 @@ bool PlayerControl::interact(Item &item) {
     return true;
   if(!canInteract())
     return false;
+  if(checkItemPlace.isWrapped() && checkItemPlace(*pl,{&item},[] { return 1; })==0)
+    return true;
   return pl->takeItem(item);
   }
 
@@ -769,6 +789,13 @@ void PlayerControl::implMove(uint64_t dt) {
   if(bs==BS_UNCONSCIOUS)
     return;
 
+  if(specialStatesPlace.isWrapped() && specialStatesPlace(pl,{},[] { return 0; })!=0) {
+    runAngleDest = 0;
+    rotMouse     = 0;
+    rotMouseY    = 0;
+    return;
+    }
+
   if(!pl.isAiQueueEmpty()) {
     runAngleDest = 0;
     return;
@@ -866,6 +893,12 @@ void PlayerControl::implMove(uint64_t dt) {
     rotMouseY = 0;
     }
 
+  if(turningsPlace.isWrapped() && rot!=pl.rotation()) {
+    const float was = pl.rotation(), by = rot-was;
+    rot = was;
+    turningsPlace(pl,{by},[&](const std::vector<Scripting::Place::Arg>& a) { rot = was+Scripting::Place::floatOf(a,0,by); return 1; });
+    }
+
   if(lockFace)
     processLockRotate(pl,rot,dt);
 
@@ -949,6 +982,11 @@ void PlayerControl::implMove(uint64_t dt) {
 
   if(ws==WeaponState::Mage) {
     if(actrl[ActGeneric] || actrl[ActForward] || ctrl[KeyCodec::ActionGeneric]) {
+      if(magicModePlace.isWrapped() && magicModePlace(pl,{int32_t(actrl[ActForward])},[] { return 1; })==0) {
+        actrl[ActForward] = false;
+        pl.setAnim(Npc::Anim::Idle);
+        return;
+        }
       if(freeAim || noTurn) {
         pl.setDirection(rot);
         } else
@@ -1084,6 +1122,9 @@ void PlayerControl::implMove(uint64_t dt) {
       ani = Npc::Anim::Idle;
     }
 
+  if(ani==Npc::Anim::Move && forwardPlace.isWrapped() && forwardPlace(pl,{},[] { return 1; })==0)
+    ani = Npc::Anim::Idle;
+
   // The original remembers the press of the jump until the animation lets the hero jump: a run has only a few places for it, one at each
   // foot, and a short tap on the way between them, or while he starts to run, did nothing.
   const uint64_t jumpNow = w->tickCount();
@@ -1092,7 +1133,12 @@ void PlayerControl::implMove(uint64_t dt) {
   jumpKeyDown = ctrl[Action::Jump];
   if(pl.bodyStateMasked()==BS_JUMP || pl.isJump() || pl.isSwim() || pl.isDive() || pl.isInWater() || jumpNow>jumpAskedAt+700)
     jumpAskedAt = 0;
-  if(ctrl[Action::Jump] || jumpAskedAt!=0) {
+  bool jumps = ctrl[Action::Jump] || jumpAskedAt!=0;
+  if(jumps && jumpPlace.isWrapped() && jumpPlace(pl,{},[] { return 1; })==0) {
+    jumps       = false;
+    jumpAskedAt = 0;
+    }
+  if(jumps) {
     if(pl.bodyStateMasked()==BS_JUMP) {
       ani = Npc::Anim::Idle;
       }
@@ -1359,6 +1405,8 @@ std::string PlayerControl::heldWay() const {
 
 void PlayerControl::processAutoRotate(Npc& pl, float& rot, uint64_t dt) {
   if(auto other = pl.target()) {
+    if(turnToEnemyPlace.isWrapped() && turnToEnemyPlace(pl,{other},[] { return 1; })==0)
+      return;
     if(pl.weaponState()==WeaponState::NoWeapon || pl.isFinishingMove()){
       pl.setTarget(nullptr);
       }

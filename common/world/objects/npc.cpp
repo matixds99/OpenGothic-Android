@@ -90,6 +90,17 @@ static Scripting::Place onDamageEventsPlace ("oCNpc::OnDamage_Events",  "npc,int
 static Scripting::Place dropUnconsciousPlace("oCNpc::DropUnconscious",  "float,npc");
 static Scripting::Place fallDamagePlace     ("oCNpc::CreateFallDamage", "float");
 // the spell of the caster: {the spell, the target, the level, the invested mana}
+static Scripting::Place spellSetupPlace     ("oCSpell::Setup",          "int,npc,int");   // before a spell flies: its number, whom it is for, 1: the player aims
+                                                                                   // with the camera. 0: straight ahead, 1: as the game does it, 2: at that one
+static Scripting::Place spellEffectPlace    ("oCVisualFX::Cast",        "text,npc");   // the effect of a spell that does not fly, 0: a mod shows its own
+static Scripting::Place tradeSellPlace      ("Trade::Sell",             "item,npc,int,int");   // to whom, how many, the price of one
+static Scripting::Place tradeBuyPlace       ("Trade::Buy",              "item,npc,int,int");
+static Scripting::Place evAttackFinishPlace ("oCNpc::EV_AttackFinish",  "int,npc,text,int,int");
+static Scripting::Place evStrafePlace       ("oCNpc::EV_Strafe",        "int,npc,text,int,int");   // a step to the side in a fight of the AI, -1 left, 1 right
+static Scripting::Place perceptionCheckPlace("oCNpc::PerceptionCheck",  "npc");   // a character looks around for the hero, enemies and bodies, 0: it does not
+static Scripting::Place startRtnPlace       ("oCNpc_States::StartRtnState","int,text");   // the routine of the day begins: the function, the place. 0: it does not
+static Scripting::Place regeneratePlace     ("oCNpc::Regenerate",       "int,int");   // every step of the world: health and mana in a second
+static Scripting::Place dropFromSlotPlace   ("oCNpc::DropFromSlot",     "text");   // the torch in the left hand falls down, 0: it stays there
 static Scripting::Place spellInvestPlace    ("oCSpell::Invest",         "int,npc,int,int");
 static Scripting::Place spellCastPlace      ("oCSpell::Cast",           "int,npc,int,int");
 // a transformation ends (the hero is himself again): {-1, himself, 1, 0}, as above; the game does not keep which one it was
@@ -122,8 +133,8 @@ static Scripting::Place checkInsertNpcPlace  ("oCSpawnManager::CheckInsertNpc","
 static Scripting::Place deadRoutinePosPlace  ("oCSpawnManager::UseDeadNpcRoutinePos","");
 
 // the subtypes of the messages of the original (oNpcMessages.h)
-enum : int32_t { EV_DRAWWEAPON=0, EV_REMOVEWEAPON=3, EV_ATTACKFORWARD=0, EV_ATTACKLEFT=1, EV_ATTACKRIGHT=2, EV_ATTACKRUN=3, EV_PARADE=5,
-                 EV_SHOOTAT=7, EV_CAST=4, EV_PLAYANI=1, EV_STANDUP=11, EV_GOTOVOB=2, EV_TURNTOPOS=5, EV_USEITEMTOSTATE=15, EV_EQUIPITEM=14,
+enum : int32_t { EV_DRAWWEAPON=0, EV_REMOVEWEAPON=3, EV_ATTACKFORWARD=0, EV_ATTACKLEFT=1, EV_ATTACKRIGHT=2, EV_ATTACKRUN=3, EV_ATTACKFINISH=4, EV_PARADE=5,
+                 EV_SHOOTAT=7, EV_CAST=4, EV_PLAYANI=1, EV_STANDUP=11, EV_STRAFE=13, EV_GOTOVOB=2, EV_TURNTOPOS=5, EV_USEITEMTOSTATE=15, EV_EQUIPITEM=14,
                  EV_INSERTINTERACTITEM=6, EV_DESTROYINTERACTITEM=9, EV_EXCHANGEINTERACTITEM=11 };
 
 /// a message of the AI at its place: `work` does it (true: done)
@@ -1299,6 +1310,8 @@ void Npc::dropTorch(bool burnout) {
     return;
 
   if(!isUsingTorch())
+    return;
+  if(dropFromSlotPlace.isWrapped() && dropFromSlotPlace(*this,{std::string("ZS_LEFTHAND")},[] { return 1; })==0)
     return;
 
   string_frm overlay(visual.visualSkeletonScheme(), humansTorchOverlay);
@@ -2483,6 +2496,11 @@ bool Npc::implGoTo(uint64_t dt, float destDist) {
   return false;
   }
 
+/// oCNpc::EV_Strafe of the original: a mod may keep the character from the step to the side
+bool Npc::strafeAllowed(int32_t side) {
+  return !evStrafePlace.isWrapped() || evStrafePlace(*this,{int32_t(EV_STRAFE),currentTarget,std::string(),side,int32_t(0)},[] { return 1; })!=0;
+  }
+
 bool Npc::implAttack(uint64_t dt) {
   if(currentTarget==nullptr || isPlayer() || isTalk())
     return false;
@@ -2614,7 +2632,7 @@ bool Npc::implAttack(uint64_t dt) {
         }
       if(obsticle) {
         auto anim = (owner.script().rand(2)==0 ? Npc::Anim::MoveL : Npc::Anim::MoveR);
-        if(setAnim(anim)){
+        if(strafeAllowed(anim==Npc::Anim::MoveL ? -1 : 1) && setAnim(anim)){
           visual.setAnimRotate(*this,0);
           implFaiWait(visual.pose().animationTotalTime());
           fghAlgo.consumeAction();
@@ -2668,6 +2686,11 @@ bool Npc::implAttack(uint64_t dt) {
   if(act==FightAlgo::MV_TURN2HIT) {
     if(!implTurnTo(*currentTarget,dt))
       fghAlgo.consumeAction();
+    return true;
+    }
+
+  if((act==FightAlgo::MV_STRAFEL || act==FightAlgo::MV_STRAFER) && !strafeAllowed(act==FightAlgo::MV_STRAFEL ? -1 : 1)) {
+    fghAlgo.consumeAction();
     return true;
     }
 
@@ -3886,10 +3909,18 @@ void Npc::tick(uint64_t dt) {
     return;
 
   if(!isDead()) {
-    tickRegen(hnpc->attribute[ATR_HITPOINTS],hnpc->attribute[ATR_HITPOINTSMAX],
-              hnpc->attribute[ATR_REGENERATEHP],dt);
-    tickRegen(hnpc->attribute[ATR_MANA],hnpc->attribute[ATR_MANAMAX],
-              hnpc->attribute[ATR_REGENERATEMANA],dt);
+    int32_t hp = hnpc->attribute[ATR_REGENERATEHP], mana = hnpc->attribute[ATR_REGENERATEMANA];
+    if(regeneratePlace.isWrapped()) {
+      const int32_t h = hp, m = mana;
+      hp = mana = 0;
+      regeneratePlace(*this,{h,m},[&](const std::vector<Scripting::Place::Arg>& a) {
+        hp   = Scripting::Place::intOf(a,0,h);
+        mana = Scripting::Place::intOf(a,1,m);
+        return 1;
+        });
+      }
+    tickRegen(hnpc->attribute[ATR_HITPOINTS],hnpc->attribute[ATR_HITPOINTSMAX],hp,dt);
+    tickRegen(hnpc->attribute[ATR_MANA],hnpc->attribute[ATR_MANAMAX],mana,dt);
     }
 
   if(!isDown()) {
@@ -4864,6 +4895,9 @@ void Npc::tickRoutine() {
 
   if(!aiState.funcIni.isValid() && !isPlayer()) {
     auto r = currentRoutine();
+    if(r.callback.isValid() && startRtnPlace.isWrapped() &&
+       startRtnPlace(*this,{int32_t(r.callback.ptr),std::string(r.wayPointName())},[] { return 1; })==0)
+      return;
     if(r.callback.isValid()) {
       auto t = endTime(r);
       leaveDeadPoint(r.wayPointName());
@@ -5277,7 +5311,10 @@ void Npc::implCommitSpell() {
         dmg[i] = spl.damage_per_level*lvl;
         }
 
-    auto& b = aimAt.has_value() ? owner.shootSpell(*active,*this,nullptr,&*aimAt) : owner.shootSpell(*active, *this, currentTarget);
+    int32_t at = 1;
+    if(spellSetupPlace.isWrapped())
+      at = spellSetupPlace(*this,{splId,currentTarget,int32_t(aimAt.has_value())},[] { return 1; });
+    auto& b = at==1 && aimAt.has_value() ? owner.shootSpell(*active,*this,nullptr,&*aimAt) : owner.shootSpell(*active,*this,at==0 ? nullptr : currentTarget);
     b.setDamage(dmg);
     b.setSpellLevel(lvl);
     b.setOrigin(this);
@@ -5286,7 +5323,7 @@ void Npc::implCommitSpell() {
     } else {
     // NOTE: use pfx_ppsIsLoopingChg ?
     const VisualFx* vfx = owner.script().spellVfx(splId);
-    if(vfx!=nullptr) {
+    if(vfx!=nullptr && (!spellEffectPlace.isWrapped() || spellEffectPlace(*this,{std::string(vfx->dbgName),currentTarget},[] { return 1; })!=0)) {
       auto e = Effect(*vfx,owner,Vec3(x,y,z),SpellFxKey::Cast);
       e.setOrigin(this);
       e.setTarget((currentTarget==nullptr) ? this : currentTarget);
@@ -5610,6 +5647,23 @@ void Npc::moveItem(size_t id, Interactive &to, size_t count) {
   Inventory::transfer(to.inventory(),invent,this,id,count,owner);
   }
 
+/// a mod may refuse a trade of the hero or change how many and for how much
+bool Npc::tradeAllowed(Scripting::Place& place, Inventory& goods, Npc& other, size_t id, size_t& count, int32_t& price) {
+  auto* itm = goods.getItem(id);
+  if(itm==nullptr || !place.isWrapped())
+    return true;
+  const int32_t n = int32_t(std::min<size_t>(count,itm->count())), p = price;
+  bool done = false;
+  place(*this,{itm,&other,n,p},[&](const std::vector<Scripting::Place::Arg>& a) {
+    count = size_t(std::clamp(Scripting::Place::intOf(a,2,n),0,int32_t(std::min<size_t>(itm->count(),INT32_MAX))));
+    const int32_t given = Scripting::Place::intOf(a,3,p);
+    price = given==p ? p : std::max(0,given);
+    done  = true;
+    return 1;
+    });
+  return done && count>0;
+  }
+
 void Npc::sellItem(size_t id, Npc &to, size_t count) {
   if(id==owner.script().goldId()->index())
     return;
@@ -5620,6 +5674,8 @@ void Npc::sellItem(size_t id, Npc &to, size_t count) {
         return;
     }
   int32_t price = invent.sellPriceOf(id);
+  if(!tradeAllowed(tradeSellPlace,invent,to,id,count,price))
+    return;
   Inventory::transfer(to.invent,invent,this,id,count,owner);
   invent.addItem(owner.script().goldId()->index(),size_t(price)*count,owner);
   }
@@ -5629,6 +5685,8 @@ void Npc::buyItem(size_t id, Npc &from, size_t count) {
     return;
 
   int32_t price = from.invent.priceOf(id);
+  if(!tradeAllowed(tradeBuyPlace,from.invent,from,id,count,price))
+    return;
   if(price>0 && size_t(price)*count>invent.goldCount()) {
     count = invent.goldCount()/size_t(price);
     }
@@ -6192,6 +6250,10 @@ bool Npc::finishingMove() {
   if(isPlayer() && !isFinishingMove() && owner.script().dmaFinishingMove(*this,*currentTarget))
     return false;
 
+  return aiMessage(evAttackFinishPlace,*this,EV_ATTACKFINISH,currentTarget,"",0,0,[&] { return implFinishingMove(); });
+  }
+
+bool Npc::implFinishingMove() {
   if(doAttack(Anim::AttackFinish,BS_HIT)) {
     if(currentTarget->isPuppet()) {
       // the game of the owner finishes it off, see Npc::takePuppetFinish
@@ -6632,6 +6694,11 @@ bool Npc::perceptionProcess(Npc &pl) {
   if(processPolicy()!=NpcProcessPolicy::AiNormal) {
     perceptionNextTime = owner.tickCount()+perceptionTimeClampt();
     return ret;
+    }
+
+  if(perceptionCheckPlace.isWrapped() && perceptionCheckPlace(*this,{&pl},[] { return 1; })==0) {
+    perceptionNextTime = owner.tickCount()+perceptionTimeClampt();
+    return false;
     }
 
   const float quadDist = pl.qDistTo(*this);

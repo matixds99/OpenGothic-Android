@@ -61,7 +61,7 @@ class Effect final {
     void               syncAttachesSingle(const Tempest::Matrix4x4& inPos);
     void               setupLight(World& owner);
     void               setupPfx(World& owner);
-    void               setupSfx(World& owner);
+    void               setupSfx(World& owner, SpellFxKey k);
     void               setupCollision(World& owner);
     void               beginFlight();
     Tempest::Vec3      flightGoal() const;

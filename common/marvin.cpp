@@ -258,7 +258,11 @@ bool Marvin::autoComplete(std::string& v) {
   return false;
   }
 
+static Scripting::Place consolePlace("oCGame::ConsoleEvalFunc","text");   // a line of the console, 1: a command of a mod
+
 bool Marvin::exec(std::string_view v) {
+  if(consolePlace.isWrapped() && consolePlace(nullptr,{std::string(v)},[] { return 0; })!=0)
+    return true;
   auto ret = recognize(v);
   switch(ret.cmd.type) {
     case C_None:

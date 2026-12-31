@@ -5,9 +5,30 @@
 #include "world/objects/npc.h"
 #include "utils/gthfont.h"
 #include "utils/keycodec.h"
+#include "scripting/engineplace.h"
 #include "gothic.h"
 
 using namespace Tempest;
+
+// a key while a map, a letter or a book is open: its code, KeyCodec::Action. 1: a mod has done it
+static Scripting::Place documentKeyPlace("oCDocumentManager::HandleEvent","int,int");
+// the arrow of the hero on a map: the picture, his place (x, z) and how he is turned, 0: no arrow
+static Scripting::Place mapPositionPlace("oCViewDocumentMap::UpdatePosition","text,float,float,float");
+
+/// what a mod makes of the arrow, false: it is not drawn
+static bool mapPosition(const std::string& image, Tempest::Vec3& pos, float& rotation) {
+  if(!mapPositionPlace.isWrapped())
+    return true;
+  bool done = false;
+  mapPositionPlace(nullptr,{image,pos.x,pos.z,rotation},[&](const std::vector<Scripting::Place::Arg>& a) {
+    pos.x    = Scripting::Place::floatOf(a,1,pos.x);
+    pos.z    = Scripting::Place::floatOf(a,2,pos.z);
+    rotation = Scripting::Place::floatOf(a,3,rotation);
+    done     = true;
+    return 1;
+    });
+  return done;
+  }
 
 bool DocumentMenu::shown      = false;
 bool DocumentMenu::closeAsked = false;
@@ -61,6 +82,9 @@ void DocumentMenu::keyDownEvent(KeyEvent &e) {
     return;
     }
 
+  if(documentKeyPlace.isWrapped() && documentKeyPlace(nullptr,{KeyCodec::scriptKeyCode(e.key),int32_t(keycodec.tr(e))},[] { return 0; })!=0)
+    return;
+
   if(e.key!=Event::K_ESCAPE && keycodec.tr(e)!=KeyCodec::Inventory){
     e.ignore();
     return;
@@ -85,14 +109,15 @@ void DocumentMenu::paintEvent(PaintEvent &e) {
     p.setBrush(*tex);
     p.drawRect(x,y,size,size,0,0,tex->w(),tex->h());
     auto pl = Gothic::inst().player();
-    if(document.showPlayer && pl && cursor) {
-      const auto pos = pl->position();
+    auto  pos      = pl!=nullptr ? pl->position() : Vec3();
+    float rotation = pl!=nullptr ? pl->rotation() : 0.f;
+    if(document.showPlayer && pl && cursor && mapPosition(document.img,pos,rotation)) {
       const auto& r = document.wbounds;
       const float u = std::clamp((pos.x-float(r.x))/float(r.w),0.f,1.f);
       const float v = std::clamp((pos.z-float(r.y))/float(r.h),0.f,1.f);
       p.translate(x+int(float(size)*(document.rotateMap ? 1.f-v : u)),
                   y+int(float(size)*(document.rotateMap ? u : v)));
-      p.rotate(-pl->rotation()-90+(document.rotateMap ? 90 : 0));
+      p.rotate(-rotation-90+(document.rotateMap ? 90 : 0));
       const int arrow = std::max(12,size/45);
       p.setBrush(*cursor);
       p.drawRect(-arrow/2,-arrow/2,arrow,arrow,0,0,cursor->w(),cursor->h());
@@ -155,8 +180,9 @@ void DocumentMenu::paintEvent(PaintEvent &e) {
                   h - mgr.yMargin(),
                   i.text, Tempest::AlignLeft);
 
-    if(document.showPlayer && cursor!=nullptr && pl!=nullptr) {
-      auto  pos = pl->position();
+    auto  pos      = pl!=nullptr ? pl->position() : Vec3();
+    float rotation = pl!=nullptr ? pl->rotation() : 0.f;
+    if(document.showPlayer && cursor!=nullptr && pl!=nullptr && mapPosition((i.flg&F_Backgr) ? i.img : document.img,pos,rotation)) {
       float wx  = (pos.x-float(document.wbounds.x))/float(document.wbounds.w);
       float wy  = (pos.z-float(document.wbounds.y))/float(document.wbounds.h);
 
@@ -166,7 +192,7 @@ void DocumentMenu::paintEvent(PaintEvent &e) {
 
       p.pushState();
       p.translate(cx,cy);
-      p.rotate(-pl->rotation()-90);
+      p.rotate(-rotation-90);
       if(own && area.arrow>0) {
         const int size = std::max(1,int(area.arrow*float(this->h())/8192.f));
         p.drawRect(-size/2,-size/2,size,size,0,0,cursor->w(),cursor->h());

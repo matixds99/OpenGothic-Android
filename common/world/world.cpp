@@ -890,6 +890,10 @@ size_t World::hasItems(std::string_view tag, size_t itemCls) {
   return wobj.hasItems(tag,itemCls);
   }
 
+// How a spell flies: its number, whom it is shot at, its effect, the place where it begins, its velocity in cm/s, how near (cm) it has to come to a
+// character. A mod gives other numbers to `original([...])`
+static Scripting::Place spellWayPlace("oCVisualFX::CalcTrajectory","int,npc,text,float,float,float,float,float,float,float");
+
 Bullet& World::shootSpell(const Item &itm, const Npc &npc, const Npc *target, const Tempest::Vec3* aim) {
   Tempest::Vec3   dir     = {1.f,0.f,0.f};
   auto            pos     = npc.collosionCenter();
@@ -924,6 +928,23 @@ Bullet& World::shootSpell(const Item &itm, const Npc &npc, const Npc *target, co
   Tempest::Log::i("[spell] shoot id=",itm.spellId()," tag=",tag," speed=",speed);
 
   auto& b = wobj.shootBullet(itm, pos, dir, tgRange, speed);
+  if(spellWayPlace.isWrapped()) {
+    const auto v = b.direction()*1000.f;
+    spellWayPlace(const_cast<Npc&>(npc),{itm.spellId(),const_cast<Npc*>(target),std::string(vfx!=nullptr ? vfx->dbgName : ""),pos.x,pos.y,pos.z,v.x,v.y,v.z,tgRange},
+                  [&](const std::vector<Scripting::Place::Arg>& a) {
+      using P = Scripting::Place;
+      const Tempest::Vec3 at = {P::floatOf(a,3,pos.x),P::floatOf(a,4,pos.y),P::floatOf(a,5,pos.z)};
+      const Tempest::Vec3 to = {P::floatOf(a,6,v.x),P::floatOf(a,7,v.y),P::floatOf(a,8,v.z)};
+      const float         l  = to.length(), r = P::floatOf(a,9,tgRange);
+      if(at!=pos)
+        b.setPosition(at);
+      if(std::isfinite(l) && l>=100.f && to!=v)
+        b.setDirection(to/1000.f*std::min(1.f,20000.f/l));
+      if(r!=tgRange)
+        b.setTargetRange(std::clamp(r,0.f,1000.f));
+      return 1;
+      });
+    }
   b.setTarget(target);
   b.setAim(target);
   return b;
@@ -1256,7 +1277,18 @@ void World::triggerOnStart(bool firstTime) {
   wobj.triggerOnStart(firstTime);
   }
 
+// the scripts or the game look for a point of the world by its name: a mod may give another name
+static Scripting::Place waypointPlace("zCWayNet::GetWaypoint","text");
+
 const WayPoint *World::findPoint(std::string_view name, bool inexact) const {
+  if(waypointPlace.isWrapped()) {
+    const WayPoint* ret = nullptr;
+    waypointPlace(nullptr,{std::string(name)},[&](const std::vector<Scripting::Place::Arg>& a) {
+      ret = wmatrix->findPoint(Scripting::Place::textOf(a,0,name),inexact);
+      return int32_t(ret!=nullptr);
+      });
+    return ret;
+    }
   return wmatrix->findPoint(name,inexact);
   }
 

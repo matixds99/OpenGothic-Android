@@ -515,6 +515,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 31.12.2026 | 0.11.0 (APK + zip) | 36 zapasowych mostków `Scripting::Place` (tabela „Spare places” w `docs/MODS.md`), nikt ich jeszcze nie używa; test `tests/js/union_bridges.test.js` pilnuje, że bez moda nic nie robią. `common/sound/wavfile.cpp` czyta pliki WAV, których nie umie Tempest (24/32 bity, float, MP3, ucięte), dopiero gdy zwykły sposób zawiedzie | czeka na sprawdzenie |
 | 31.12.2026 | 0.10.4 (zip) | log 0.10.3: „the hero aims with the camera”, a gracz ma wyłączone wolne celowanie magią. `lib/aimwalk.js` dawał `freeAim` z `AutoAIM` (łuk) także czarom; teraz z runą w ręce decyduje `bToggleNontargetMagic` | czeka na sprawdzenie |
 | 31.12.2026 | 0.10.3 (zip) | log 0.10.2: gracz rzucał tylko Błysk (7 razy), a `lib/blink.js` puszczał `SPELLFX_TELEPORT_CASTNOSOUND` bez dźwięku. `lib/spellsounds.js` bierze dźwięk z `SPELLFX_TELEPORT_CAST`, `SPELLFX_TELEPORT` albo `MFX_TELEPORT_CAST`; w logu dźwięk każdego czaru bohatera | czeka na sprawdzenie |
 | 31.12.2026 | 0.10.2 (zip) | Union znów działa w Kronikach: wtyczki DLL, koło, paski i ustawienia. Wyłączone są tam tylko reguły gry (`movers`, `engineways`, `guides`, `hitrules`, `sight`, `fightreach`, `waypoints`, `fightmoves`, `mobstates`, `mobtries`, `moverparts`, `doors`), bo robi je silnik z poprawkami Quple. `main.js` usunięty | czeka na sprawdzenie |

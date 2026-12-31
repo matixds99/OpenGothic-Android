@@ -176,6 +176,8 @@ const atPlace = createPlaces(typeof places === "undefined" ? null : places, { to
 /// get no places, no world and no characters), or two would do the same. The plugins, their hooks, the wheel, the bars and the settings work as everywhere
 const RULED = /^(thechroniclesofmyrtana|archolos)/.test(GothicJS.modification || "");
 const rulesAt = RULED ? createPlaces(null) : atPlace, ruledWorld = RULED || typeof world === "undefined" ? null : world, ruledNpcs = RULED || typeof npcs === "undefined" ? null : npcs;
+// tells from a log which program it is: a new hook may need a place that only a newer one has
+if (typeof places !== "undefined") console.log(`the game has ${places.list().length} places for mods`);
 if (RULED) console.log("The Chronicles of Myrtana: the rules of the game are left to the program, the plugins work");
 globalThis.unionMemory = watchMemory({ Registry: typeof FinalizationRegistry === "undefined" ? undefined : FinalizationRegistry, log: t => console.log(t) });
 /// the name of a function of the engine at the address, for the log

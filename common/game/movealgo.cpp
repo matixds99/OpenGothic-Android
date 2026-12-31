@@ -6,6 +6,7 @@
 #include "world/objects/npc.h"
 #include "world/objects/interactive.h"
 #include "world/world.h"
+#include "scripting/engineplace.h"
 #include "serialize.h"
 #include "utils/versioninfo.h"
 
@@ -16,6 +17,13 @@ const float   MoveAlgo::eps                   = 2.f;   // 2-santimeters
 const int32_t MoveAlgo::flyOverWaterHint      = 999999;
 const float   MoveAlgo::waterPadd             = 15;
 const float   MoveAlgo::playerFalldownHeight  = 700;   // 7 meters
+
+// a character is on a slope that is too steep to stand on, 0: he does not slide
+static Scripting::Place floorSlidingPlace("zCAIPlayer::CheckFloorSliding","");
+
+static bool slides(Npc& npc) {
+  return !floorSlidingPlace.isWrapped() || floorSlidingPlace(npc,{},[] { return 1; })!=0;
+  }
 
 MoveAlgo::MoveAlgo(Npc& unit)
   :npc(unit) {
@@ -600,7 +608,7 @@ bool MoveAlgo::implTick(uint64_t dt, MvFlags moveFlg) {
     return false;
     }
 
-  if(!dead && testSlide(pos,normal,info)) {
+  if(!dead && testSlide(pos,normal,info) && slides(npc)) {
     if(state==InWater || state==Swim) {
       npc.setPosition(pos0);
       return false;

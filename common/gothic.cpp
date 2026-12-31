@@ -404,7 +404,17 @@ void Gothic::defineParticleFx(std::string_view name, const zenkit::IParticleEffe
   particleDef->define(name,decl);
   }
 
+// a sound of the game that is heard everywhere (the menus, the bag, Snd_Play): a mod gives another name
+static Scripting::Place soundPlace("zCSndSys_MSS::PlaySound","text");
+
 void Gothic::emitGlobalSound(std::string_view sfx) {
+  if(soundPlace.isWrapped()) {
+    soundPlace(nullptr,{std::string(sfx)},[&](const std::vector<Scripting::Place::Arg>& a) {
+      emitGlobalSound(loadSoundFx(Scripting::Place::textOf(a,0,sfx)));
+      return 1;
+      });
+    return;
+    }
   emitGlobalSound(loadSoundFx(sfx));
   }
 

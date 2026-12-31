@@ -4,6 +4,19 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 31.12.2026
+### 0.11.0: zapas mostków, żeby kolejne poprawki szły samym zipem
+**Potrzebny nowy APK i zip.** W grze jeszcze nie sprawdzone.
+- **36 nowych mostków w silniku.** Mod może teraz bez zmiany APK wpływać na:
+  - czary: tor lotu, cel, efekt, dźwięk;
+  - bohatera: ruch, obrót, skok, focus, użycie obiektów i przedmiotów, zjeżdżanie ze zbocza;
+  - walkę i postacie: dobijanie, kroki w bok, rozglądanie się, reakcje, plan dnia, regeneracja;
+  - ekwipunek i handel: otwieranie, klawisze, zamykanie, znikanie przedmiotów, ceny;
+  - resztę: mapy i listy, klawisz wstecz, konsola, kamera, dźwięki, punkty świata.
+- **Same mostki niczego nie zmieniają.** Dopóki żaden mod się nie podepnie, gra działa jak dotąd, także Kroniki i podstawka. Na razie nie podpina się pod nie nic, także nasz mod.
+- **Dźwięki w nietypowych plikach WAV** (24 i 32 bity, MP3 w środku, ucięty koniec), których gra nie umiała wczytać, powinny się teraz odzywać. Możliwe, że dotyczy to `inv_open.wav` i `inv_close.wav` z New Balance. Gdy pliku dalej nie da się wczytać, log poda jego format.
+- Log podaje, ile mostków ma gra (`the game has … places for mods`), więc widać, czy APK jest nowy.
+- Lista mostków: [docs/MODS.md](docs/MODS.md), tabela „Spare places”.
+
 ### 0.10.4: czary lecą w cel, gdy wolne celowanie magią jest wyłączone
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Czar leciał w ziemię mimo zaznaczonego wroga.** New Balance ma osobne ustawienie wolnego celowania dla łuku (`[AST] AutoAIM`) i dla magii (`[AST] bToggleNontargetMagic`), a nasz mod czytał tylko to od łuku i stosował je też do czarów. Teraz każde działa osobno: przy wyłączonym dla magii czar leci w zaznaczonego.

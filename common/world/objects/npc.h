@@ -24,6 +24,8 @@
 class Interactive;
 class WayPoint;
 
+namespace Scripting { class Place; }
+
 class Npc final {
   public:
     using JumpStatus = MoveAlgo::JumpStatus;
@@ -622,6 +624,9 @@ class Npc final {
     bool       implShootBow(Interactive* focOverride);
     bool       implShootArrow(Interactive* focOverride, int32_t munition);
     void       implCommitSpell();
+    bool       implFinishingMove();
+    bool       strafeAllowed(int32_t side);
+    bool       tradeAllowed(Scripting::Place& place, Inventory& goods, Npc& other, size_t id, size_t& count, int32_t& price);
     int32_t    investSpell();
     void       implFallDamage(const Tempest::Vec3& fallSpeed);
     bool      interruptByHit();

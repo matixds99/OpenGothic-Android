@@ -2,7 +2,11 @@
 
 #include "world/world.h"
 #include "utils/fileext.h"
+#include "scripting/engineplace.h"
 #include "gothic.h"
+
+// a sound at a place of the world: its name, the place, how far it is heard (cm). A mod gives another name or range, 0 without the original: silence
+static Scripting::Place sound3dPlace("zCSndSys_MSS::PlaySound3D","text,float,float,float,float");
 
 Sound::Sound() {
   }
@@ -10,6 +14,18 @@ Sound::Sound() {
 Sound::Sound(World& world, Sound::Type type, std::string_view s, const Tempest::Vec3& pos, float range, bool freeSlot) {
   if(range<=0.f)
     range = 3500.f;
+
+  std::string given;
+  if(sound3dPlace.isWrapped()) {
+    sound3dPlace(nullptr,{std::string(s),pos.x,pos.y,pos.z,range},[&](const std::vector<Scripting::Place::Arg>& a) {
+      given = Scripting::Place::textOf(a,0,s);
+      range = Scripting::Place::floatOf(a,4,range);
+      return 1;
+      });
+    if(given.empty() || range<=0.f)
+      return;
+    s = given;
+    }
 
   auto& owner = *world.sound();
   if(!owner.isInListenerRange(pos,range))
