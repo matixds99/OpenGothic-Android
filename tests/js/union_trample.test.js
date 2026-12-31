@@ -72,25 +72,33 @@ test("a dummy that cannot be made stays, and it is asked once in a game", () => 
     assert.deepEqual([old.told.length, plain.made.length], [0, 0]);
 });
 
-test("a dummy gets its health back between the blows, nobody else does", () => {
-    const aim = npc({ instance: "AIM", kind: 116, health: 48000, maxHealth: 50000, x: 200 }), snake = npc({ instance: "RIESENNATTER", kind: 91, health: 3 }), wolf = npc({ instance: "WOLF", guild: 32, kind: 9, health: 1 });
-    const far = npc({ instance: "AIM_300", kind: 116, health: 1, maxHealth: 50000, x: 9000 }), w = world([aim, snake, wolf, far], NB), t = w.make();
-    t.tick(hero, 16);
-    assert.equal(aim.health, 50000);
-    // the bleeding goes on after the blow: once in a second, and only when there is something to heal
-    for (let i = 0; i < 100; ++i) { if (i < 60) aim.health -= 50; t.tick(hero, 50); }
-    assert.deepEqual([aim.health, aim.healed <= 6, snake.health, wolf.health, far.health, w.made.length], [50000, true, 3, 1, 1, 0]);
-    assert.match(w.told[0], /AIM\): health 48000 -> 50000, a second is over/);
-    for (let i = 0; i < 100; ++i) { aim.health = 1; t.tick(hero, 1000); }
-    assert.equal(w.told.length, 40);
-});
-
-test("a combo: every new blow finds a dummy with all of its health", () => {
-    const aim = npc({ instance: "AIM", kind: 116, health: 50000, maxHealth: 50000, x: 200 }), wolf = npc({ instance: "WOLF", guild: 32, kind: 9, health: 1 }), w = world([aim, wolf], NB), t = w.make(), seen = [];
+test("every blow begins with all of the health, what its effects take stays until the next one", () => {
+    const aim = npc({ id: 7, instance: "AIM", kind: 116, health: 50000, maxHealth: 50000, x: 200 }), wolf = npc({ id: 8, instance: "WOLF", guild: 32, kind: 9, health: 1 }), w = world([aim, wolf], NB), t = w.make(), starts = [], ends = [];
     t.tick(hero, 16);
     assert.equal(w.watching.length, 1);
-    for (let i = 0; i < 4; ++i) { w.watching[0](aim); seen.push(aim.health); aim.health -= 700; w.watching[0](wolf); t.tick(hero, 200); }
-    assert.deepEqual([seen, aim.health, wolf.health], [[50000, 50000, 50000, 50000], 49300, 1]);
+    for (let i = 0; i < 4; ++i) {
+        w.watching[0](aim); w.watching[0](wolf);
+        starts.push(aim.health);
+        aim.health -= 1000; t.tick(hero, 100);
+        aim.health -= 500; t.tick(hero, 100);
+        // the plugin heals it once in a second: that does not stay
+        for (let k = 0; k < 30; ++k) { if (k % 10 === 0) aim.health = 50000; t.tick(hero, 100); }
+        ends.push(aim.health);
+    }
+    assert.deepEqual([starts, ends, wolf.health], [[50000, 50000, 50000, 50000], [48500, 48500, 48500, 48500], 1]);
+    assert.match(w.told[0], /a new blow, health 50000 -> 50000/);
+    assert.match(w.told[1], /100 ms after the blow, health 50000 -> 49000/);
+    for (let i = 0; i < 200; ++i) { w.watching[0](aim); aim.health = 1; t.tick(hero, 100); }
+    assert.equal(w.told.length, 120);
+});
+
+test("a dummy without a blow is left alone, and so is one after a new game", () => {
+    const aim = npc({ id: 7, instance: "AIM", kind: 116, health: 100, maxHealth: 50000, x: 200 }), w = world([aim], NB), t = w.make();
+    for (let i = 0; i < 30; ++i) t.tick(hero, 100);
+    assert.deepEqual([aim.health, aim.healed], [100, undefined]);
+    w.watching[0](aim); aim.health = 48000; t.tick(hero, 100); t.newGame();
+    aim.health = 50000; t.tick(hero, 100);
+    assert.equal(aim.health, 50000);
     // nobody looks at the hits of a game without dummies
     const other = world([npc({ instance: "MEATBUG", kind: 1 })], NB);
     walk(other.make());

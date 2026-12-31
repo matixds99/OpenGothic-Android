@@ -4,15 +4,16 @@
 "use strict";
 
 const REACH = 65, HIGH = 60, STEP = 5;     // cm: how near the bug is, how far above or below the hero, the way that is a step
-const EVERY = 100, DUMMIES_EVERY = 1000;   // ms, the second one as in the plugin
+const EVERY = 100, DUMMIES_EVERY = 1000;   // ms
 const AROUND = 4000;                       // cm: where the dummies are looked for, a bow reaches far
-const LINES = 40;                          // of the log, about the health of the dummies
+const LINES = 120;                         // of the log, about the health of the dummies
 const MODEL = "MEATBUG";
 
 /// `constant(name)`: a number of the scripts or null, `on()`: the setting, `sound(n)`: the noise of a bug that dies, `watch(fn)`: fn(c)
 /// is called before every hit on somebody
 function createTrample({ npcs, constant, on, sound, watch = () => { }, log = () => { } }) {
-    let sinceBugs = 0, sinceDummies = DUMMIES_EVERY, step = null, broken = false, told = 0, watched = false;
+    let sinceBugs = 0, sinceDummies = DUMMIES_EVERY, step = null, broken = false, told = 0, watched = false, time = 0;
+    const held = new Map();                // the dummies that got a blow: id -> { n, health, at }
 
     // the kind of a monster is in an AIVAR of the scripts of Gothic 2; without it (Gothic 1) the guild and the model say it
     const kindOf = n => { const at = constant("AIV_MM_REAL_ID"); return at === null ? null : n.aiVar(at) || 0; };
@@ -37,9 +38,9 @@ function createTrample({ npcs, constant, on, sound, watch = () => { }, log = () 
         }
     }
 
-    /// A dummy cannot die in the original: the plugin gives it all of its health at every blow and once in a second, so that what comes between the
-    /// blows (the bleeding, the poison, the additional damage of a weapon) is only of the last one. The ones that lie dead in a savegame stand again: a new
-    /// one at the place of the old one. Only the scripts of New Balance have this kind
+    /// A dummy shows what the last blow has done: every new blow begins with all of its health, then the effects of it (the bleeding, the poison, the
+    /// bonuses) take their part, and there it stays until the next blow. The plugin gives the health back once in a second too, that is taken away
+    /// again. The ones that lie dead in a savegame stand again: a new one at the place of the old one. Only the scripts of New Balance have this kind
     function dummies(dt) {
         sinceDummies += dt;
         if (sinceDummies < DUMMIES_EVERY) return;
@@ -48,19 +49,31 @@ function createTrample({ npcs, constant, on, sound, watch = () => { }, log = () 
         for (const n of npcs.nearby(AROUND)) {
             if (!isDummy(n)) continue;
             // the hits are looked at from the first dummy on, other games and plugins have none
-            if (!watched) { watched = true; watch(c => { if (isDummy(c) && !c.dead) heal(c, "a new blow"); }); }
-            if (n.dead) standUp(n); else heal(n, "a second is over");
+            if (!watched) { watched = true; watch(c => { if (isDummy(c) && !c.dead) blow(c); }); }
+            if (n.dead) standUp(n);
         }
     }
     function isDummy(n) {
         const kind = constant("ID_TRAINING_AIM");
         return kind !== null && n.guild === constant("GIL_MEATBUG") && !n.puppet && kindOf(n) === kind;
     }
-    function heal(n, why) {
+    const tell = (n, text) => { if (++told <= LINES) log(`[dummy] ${n.name} ${n.id}: ${text}`); };
+    function blow(n) {
         const { health, maxHealth } = n;
-        if (!(health < maxHealth)) return;
-        n.setHealth(maxHealth);
-        if (++told <= LINES) log(`[dummy] ${n.name} (${n.instance}): health ${health} -> ${n.health}, ${why}`);
+        if (health < maxHealth) n.setHealth(maxHealth);
+        tell(n, `a new blow, health ${health} -> ${n.health}`);
+        held.set(n.id, { n, health: maxHealth, at: time });
+    }
+    /// in every frame: down is the work of the effects, up is not wanted
+    function hold() {
+        for (const [id, h] of held) {
+            const { n } = h;
+            if (n.valid === false || n.dead) { held.delete(id); continue; }
+            const now = n.health;
+            if (now === h.health) continue;
+            if (now < h.health) { tell(n, `${Math.round(time - h.at)} ms after the blow, health ${h.health} -> ${now}`); h.health = now; }
+            else { n.setHealth(h.health); tell(n, `${Math.round(time - h.at)} ms after the blow it was healed to ${now}, back to ${n.health}`); }
+        }
     }
     function standUp(n) {
         if (broken || !n.instance || typeof npcs.spawn !== "function") return;
@@ -72,10 +85,10 @@ function createTrample({ npcs, constant, on, sound, watch = () => { }, log = () 
     }
 
     return {
-        tick(hero, dt) { trample(hero, dt); dummies(dt); },
+        tick(hero, dt) { time += dt; trample(hero, dt); dummies(dt); hold(); },
         /// there is no hero: his next place is no step
-        lost() { step = null; },
-        newGame() { step = null; broken = false; sinceDummies = DUMMIES_EVERY; }
+        lost() { step = null; held.clear(); },
+        newGame() { step = null; held.clear(); broken = false; sinceDummies = DUMMIES_EVERY; }
     };
 }
 
