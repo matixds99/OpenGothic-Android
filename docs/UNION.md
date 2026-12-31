@@ -1,6 +1,6 @@
 # Plugins of Union (DLL)
 
-The mod `union` (`mods/union`, JavaScript, a part of the program) runs the plugins of Union: the `.dll` files of
+The mod `union` (`mods/union`, JavaScript) is not a part of the program: the player adds it as a zip and switches it on, the program has only the bridges for it. It runs the plugins of Union: the `.dll` files of
 `System/Autorun`, in the folder of the game or in a volume (`Data/Plugins/*.vdf`). It is one of the mods of the menu of
 the mods (F10, on a phone *settings → MODS*): start it there, the tab **Union** shows what works of every plugin.
 

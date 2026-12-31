@@ -4,6 +4,14 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 31.12.2026
+### 0.10.1: Union z New Balance to osobny mod
+**Potrzebny nowy APK i zip.** W grze jeszcze nie sprawdzone.
+- **Moda „Union + New Balance” nie ma już w APK.** Dodaje się go jako zip w launcherze (menu „⋮” → *Zainstalowane mody*) i włącza przełącznikiem. To on uruchamia wtyczki New Balance.
+- Świeżo dodany mod jest od razu włączony i launcher tak go teraz pokazuje. Wcześniej pokazywał „wyłączony”, choć gra go uruchamiała.
+- W APK zostały tylko mostki w silniku. Bez włączonego moda nic nie robią.
+- Kroniki obsługuje silnik z poprawkami Quple, mod się tam nie włącza.
+- Stary zip Uniona trzeba zastąpić nowym: dodanie nowego w launcherze samo go podmienia.
+
 ### 0.10.0: Kroniki robi silnik, New Balance robi Union
 **Potrzebny nowy APK.** W grze jeszcze nie sprawdzone.
 - **Scalona gałąź `upstream-touch-ui` od Quple:** jego poprawki do Kronik Myrtany, muzyka, skoki, dziennik, strzały i launcher.

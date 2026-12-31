@@ -1,9 +1,9 @@
 {
   "id": "union",
-  "name": "Union",
-  "version": "0.10.0",
+  "name": "Union + New Balance",
+  "version": "0.10.1",
   "author": "OpenGothic Onion",
-  "description": "Runs the plugins (DLL) of Union: what they change in the engine is given to OpenGothic.",
+  "description": "Turns New Balance on: runs the plugins (DLL) of Union, what they change in the engine is given to OpenGothic.",
   "main": "main.js",
   "apiVersion": 1,
   "game": ["G1", "G2"]

@@ -60,14 +60,15 @@ final class ModStore {
         if (files == null)
             return ret;
 
-        Set<String> enabled = enabledIds();
+        // the game starts every mod that is not switched off, also one that has just been added (ModHost::scan)
+        Set<String> disabled = ids("disabled");
         for (File f : files) {
             if (f.getName().startsWith("."))
                 continue;
             Mod m = read(f);
             if (m == null)
                 continue;
-            m.enabled = enabled.contains(m.id);
+            m.enabled = !disabled.contains(m.id);
             ret.add(m);
         }
         Collections.sort(ret, (a, b) -> a.name.compareToIgnoreCase(b.name));
@@ -80,14 +81,8 @@ final class ModStore {
 
     /** null: nothing is kept about the mod, as if it had never been here. */
     private void setState(Mod mod, Boolean on) {
-        Set<String> enabled = enabledIds();
-        Set<String> disabled = new HashSet<>();
-        try {
-            JSONArray off = new JSONObject(readText(state)).optJSONArray("disabled");
-            for (int i = 0; off != null && i < off.length(); ++i)
-                disabled.add(off.getString(i));
-        } catch (JSONException | IOException ignored) {
-        }
+        Set<String> enabled = ids("enabled");
+        Set<String> disabled = ids("disabled");
 
         enabled.remove(mod.id);
         disabled.remove(mod.id);
@@ -138,7 +133,7 @@ final class ModStore {
             if (!temp.renameTo(target))
                 throw new IOException("Cannot save the mod");
             mod.file = target;
-            mod.enabled = false;
+            mod.enabled = !ids("disabled").contains(mod.id);
             return mod;
         } finally {
             //noinspection ResultOfMethodCallIgnored
@@ -154,10 +149,10 @@ final class ModStore {
 
     // ----------------------------------------------------------------------------------------------------
 
-    private Set<String> enabledIds() {
+    private Set<String> ids(String list) {
         Set<String> ret = new HashSet<>();
         try {
-            JSONArray on = new JSONObject(readText(state)).optJSONArray("enabled");
+            JSONArray on = new JSONObject(readText(state)).optJSONArray(list);
             for (int i = 0; on != null && i < on.length(); ++i)
                 ret.add(on.getString(i));
         } catch (JSONException | IOException ignored) {

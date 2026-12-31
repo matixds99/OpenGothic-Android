@@ -138,7 +138,7 @@ uruchamia ich kodu, tylko robi to samo w JS (`made` w `lib/hooks.js`: `lib/aimwa
 
 Osobnego kafelka **New Balance** już nie ma (uruchamiał silnik bez Uniona). New Balance z Unionem uruchamia się kafelkiem
 **Gothic II** z folderem New Balance, wybierając w oknie startu mod `GothicII.ini`. Log pisze wtedy `mod of the installation: GothicII.ini`
-i `started Union`.
+i `started Union + New Balance`. Potrzebny jest do tego włączony mod „Union + New Balance” (zip).
 
 ### Budowanie APK w Termux
 
@@ -151,7 +151,7 @@ Każdy APK z tego samego telefonu ma ten sam podpis, więc nowy instaluje się n
 
 ### Zip czy nowy APK?
 
-Union składa się z silnika (C++, w APK) i moda (JavaScript). Mod jest wbudowany w APK, a zip dodany w launcherze (menu „⋮” → *Zainstalowane mody* → *Add a mod (.zip)*) go zastępuje, gdy jest nowszy.
+Union składa się z mostków w silniku (C++, w APK) i moda „Union + New Balance” (JavaScript, zip). Moda nie ma w APK (od 0.10.1): dodaje się go w launcherze (menu „⋮” → *Zainstalowane mody* → *Add a mod (.zip)*) i włącza przełącznikiem. Bez niego New Balance nie ma swoich wtyczek, a gra działa jak podstawka. Nowy zip zastępuje stary.
 
 - Zmienił się tylko skrypt: wystarczy zip.
 - Zmienił się też C++: potrzebny jest nowy APK. [CHANGELOG.md](CHANGELOG.md) podaje to przy każdej wersji.
@@ -515,6 +515,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 31.12.2026 | 0.10.1 (APK + zip) | modułu `mods/union` nie ma już w APK (`embed_builtin_mods` w `CMakeLists.txt`): to osobny mod „Union + New Balance”, który gracz dodaje i włącza. Mostki w C++ zostają | czeka na sprawdzenie |
 | 31.12.2026 | 0.10.0 (APK) | scalona gałąź `upstream-touch-ui` Quple (Kroniki, muzyka, skoki, dziennik, launcher). Kroniki obsługuje już tylko silnik: z Uniona wyszły `archolos`, `companions`, `equipweapon`, `recordings`, `scripthooks`, `scriptjournal`, `scriptworld`, `unread`, `guildvalues`, `attackstart` i mosty tylko dla nich (`scripts.hook`, `music.recorded`, `world.rain`, `journalTopics`). `main.js` nie włącza moda, gdy `GothicJS.modification` to Kroniki. New Balance zostaje jako mod do Gothica II z Unionem | czeka na sprawdzenie |
 | 30.12.2026 | 0.9.173 (zip) | odskok zwierzęcia (`T_FISTPARADEJUMPB`) był w grze pełnym unikiem. `oCAniCtrl_Human::CanParade` Gothica 2 (0x6B15B0) uznaje odskok tylko z bronią 1H/2H; reguła w `lib/hitrules.js`, pod hakiem New Balance. Gothic 1 (0x6284C0) nie ma tego warunku | czeka na test |
 | 30.12.2026 | 0.9.172 (zip) | Kroniki: ciosy z bliska nie trafiały w ścierwojady, bo `Npc::fightPoint` bierze `rootTr` ze szkieletu, a u nich leży on 106 cm za środkiem ciała. `lib/fightreach.js` odpowiada na `oCNpc::GetFightRange` jak `oCNpc::IsInFightRange` i `IsSameHeight` oryginału. Tylko gdy nie działa wtyczka DLL, więc New Balance liczy po swojemu | trochę lepiej: zasięg działa, ale 25 z 66 trafień to uniki odskokiem (0.9.173) |

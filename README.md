@@ -124,6 +124,8 @@ The same structure applies to Gothic and Archolos installations. After the impor
 
 The unpacker verifies extracted files and can resume interrupted extraction. Allow sufficient storage (the extracted mod alone is roughly 10 GB).
 
+**Then turn the mod on:** New Balance needs its own mod in JavaScript, *Union + New Balance*, which is not in the APK. Add its zip in the launcher (menu **⋮** → installed mods → **Add a mod (.zip)**) and switch it on.
+
 See the [New Balance installer guide](docs/NB_INSTALLER.md) for details and current testing limitations.
 
 </details>

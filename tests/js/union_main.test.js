@@ -21,3 +21,8 @@ test("The Chronicles of Myrtana are played without the module, 1.x, 2.0 and the 
 test("New Balance, Gothic and an older program get all of it", () => {
     for (const name of ["gothicii", "newbalance", "", undefined]) assert.deepEqual(started(name), ["./index.js"]);
 });
+
+test("the module is not a part of the program, the player adds it", () => {
+    const cmake = fs.readFileSync(path.join(__dirname, "../../CMakeLists.txt"), "utf8");
+    assert.deepEqual(/embed_builtin_mods\("[^"]*"([^)]*)\)/.exec(cmake)[1].trim().split(/\s+/), ["coop", "devtools"]);
+});

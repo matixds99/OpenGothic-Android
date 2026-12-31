@@ -76,7 +76,7 @@ file(GLOB_RECURSE OPENGOTHIC_SOURCES "common/*.h" "common/*.cpp")
 
 # mods that come with the program
 include(cmake/embedmods.cmake)
-embed_builtin_mods("${CMAKE_BINARY_DIR}/builtin_mods.cpp" coop devtools union)
+embed_builtin_mods("${CMAKE_BINARY_DIR}/builtin_mods.cpp" coop devtools)
 list(APPEND OPENGOTHIC_SOURCES "${CMAKE_BINARY_DIR}/builtin_mods.cpp")
 file(GLOB_RECURSE SPACER_SOURCES "spacer/*.h" "spacer/*.cpp")
 
@@ -268,6 +268,7 @@ target_sources(Spacer PRIVATE ${SPACER_SOURCES} spacer/main.cpp)
 target_include_directories(Spacer PRIVATE "spacer")
 target_link_libraries(Spacer PRIVATE OpenGothic SpacerAssets)
 
+# (mods/union is not in the program: the player adds it as a zip, for New Balance)
 # the mods of the repository are next to the executable, so a build can be tried at once
 if(NOT ANDROID AND EXISTS "${CMAKE_SOURCE_DIR}/mods")
   add_custom_command(TARGET Gothic2Notr POST_BUILD
