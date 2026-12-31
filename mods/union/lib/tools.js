@@ -381,6 +381,7 @@ function createTools({ game, gothic, value, seen, language, log = () => { } }) {
         quickSave: quick.save, quickLoad: quick.load,
         apply, focus, label, damage, tick, key, used,
         newGame: () => { symbols.clear(); functions.clear(); pictures.clear(); popups = []; feet.newGame(); game.hud.refreshLabels(); preload(); },
+        healed: feet.healed,
         /// the row of this mod in the page of the plugin, see pages.js
         rows: () => [{ id: "tools reminder", type: "choice", label: t().reminder, hint: t().reminderHint, value: Math.max(0, REMINDERS.indexOf(setting("SaveReminder"))), items: REMINDERS.map(m => m < 0 ? t().off : t().minutes(m)) }],
         reminder: at => REMINDERS[at]

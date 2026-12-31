@@ -4,6 +4,11 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 31.12.2026
+### 0.11.4: także sam cios odejmuje kukle zdrowie
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Pierwszy cios nie zabierał kukle zdrowia, schodziło dopiero krwawienie.** Wtyczka odejmuje obrażenia ciosu i w tej samej chwili leczy kukłę do pełna. Mod zapamiętuje teraz, ile cios zabrał, i odejmuje to po nim: od razu widać ubytek, potem dochodzi krwawienie, a następny cios znowu zaczyna od pełnego zdrowia.
+- W logu: `[dummy] … the blow itself takes 320, health 50000 -> 49680`.
+
 ### 0.11.3: kukła treningowa pokazuje ubytek z ostatniego ciosu
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Każdy cios zaczyna od pełnego zdrowia (np. 50000), potem efekty ciosu (krwawienie, trucizny, bonusy) schodzą np. do 48500 i tak zostaje do następnego ciosu.** Wersja 0.11.2 leczyła kukłę także między ciosami, co sekundę. Tego leczenia już nie ma, a leczenie z samej wtyczki jest cofane.

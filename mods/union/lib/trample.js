@@ -13,7 +13,7 @@ const MODEL = "MEATBUG";
 /// is called before every hit on somebody
 function createTrample({ npcs, constant, on, sound, watch = () => { }, log = () => { } }) {
     let sinceBugs = 0, sinceDummies = DUMMIES_EVERY, step = null, broken = false, told = 0, watched = false, time = 0;
-    const held = new Map();                // the dummies that got a blow: id -> { n, health, at }
+    const held = new Map();                // the dummies that got a blow: id -> { n, health, at, owed }
 
     // the kind of a monster is in an AIVAR of the scripts of Gothic 2; without it (Gothic 1) the guild and the model say it
     const kindOf = n => { const at = constant("AIV_MM_REAL_ID"); return at === null ? null : n.aiVar(at) || 0; };
@@ -62,13 +62,27 @@ function createTrample({ npcs, constant, on, sound, watch = () => { }, log = () 
         const { health, maxHealth } = n;
         if (health < maxHealth) n.setHealth(maxHealth);
         tell(n, `a new blow, health ${health} -> ${n.health}`);
-        held.set(n.id, { n, health: maxHealth, at: time });
+        held.set(n.id, { n, health: maxHealth, at: time, owed: 0 });
+    }
+    /// the plugin has healed somebody at the end of its hit, which had taken `lost`: a dummy keeps that until the next blow
+    function healed(n, lost) {
+        if (!isDummy(n) || n.dead) return;
+        if (!held.has(n.id)) held.set(n.id, { n, health: n.maxHealth, at: time, owed: 0 });
+        held.get(n.id).owed += lost;
     }
     /// in every frame: down is the work of the effects, up is not wanted
     function hold() {
         for (const [id, h] of held) {
             const { n } = h;
             if (n.valid === false || n.dead) { held.delete(id); continue; }
+            if (h.owed > 0) {
+                const from = Math.min(h.health, n.health);
+                h.health = Math.max(1, from - h.owed);
+                n.setHealth(h.health);
+                tell(n, `the blow itself takes ${h.owed}, health ${from} -> ${n.health}`);
+                h.owed = 0;
+                continue;
+            }
             const now = n.health;
             if (now === h.health) continue;
             if (now < h.health) { tell(n, `${Math.round(time - h.at)} ms after the blow, health ${h.health} -> ${now}`); h.health = now; }
@@ -85,6 +99,7 @@ function createTrample({ npcs, constant, on, sound, watch = () => { }, log = () 
     }
 
     return {
+        healed,
         tick(hero, dt) { time += dt; trample(hero, dt); dummies(dt); hold(); },
         /// there is no hero: his next place is no step
         lost() { step = null; held.clear(); },

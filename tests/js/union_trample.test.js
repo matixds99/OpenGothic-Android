@@ -92,6 +92,20 @@ test("every blow begins with all of the health, what its effects take stays unti
     assert.equal(w.told.length, 120);
 });
 
+test("the damage of the blow itself stays too, though the plugin heals it at once", () => {
+    const aim = npc({ id: 7, instance: "AIM", kind: 116, health: 50000, maxHealth: 50000, x: 200 }), wolf = npc({ id: 8, instance: "WOLF", guild: 32, kind: 9, health: 5 }), w = world([aim, wolf], NB), t = w.make();
+    t.tick(hero, 16);
+    for (let i = 0; i < 3; ++i) {
+        w.watching[0](aim); t.healed(aim, 320); t.healed(wolf, 3); t.tick(hero, 16);
+        assert.deepEqual([aim.health, wolf.health], [49680, 5]);
+        aim.health -= 50; t.tick(hero, 500); aim.health = 50000; t.tick(hero, 500);
+        assert.equal(aim.health, 49630);
+    }
+    assert.match(w.told[1], /the blow itself takes 320, health 50000 -> 49680/);
+    w.watching[0](aim); t.healed(aim, 90000); t.tick(hero, 16);
+    assert.deepEqual([aim.health, aim.dead], [1, false]);
+});
+
 test("a dummy without a blow is left alone, and so is one after a new game", () => {
     const aim = npc({ id: 7, instance: "AIM", kind: 116, health: 100, maxHealth: 50000, x: 200 }), w = world([aim], NB), t = w.make();
     for (let i = 0; i < 30; ++i) t.tick(hero, 100);

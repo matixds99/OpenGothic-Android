@@ -371,7 +371,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         });
     }
 
-    return { remembered, tellSettings, isBusy: () => flights.count() > 0, savesPower: () => every("bSavePower", 1) !== 0, itemData, wears: w => { objects.settings.worn = w; }, apart: fn => { objects.settings.apart = fn; }, pointer, countFrame, turns, define, matches, isServed, attributeBonus, isHitAllowed, leave, hooks, beasts, nameOf, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, gameState: objects.gameState, setGame, views, options, externals, symbols };
+    return { remembered, tellSettings, isBusy: () => flights.count() > 0, savesPower: () => every("bSavePower", 1) !== 0, itemData, wears: w => { objects.settings.worn = w; }, healed: fn => { objects.settings.healed = fn; }, apart: fn => { objects.settings.apart = fn; }, pointer, countFrame, turns, define, matches, isServed, attributeBonus, isHitAllowed, leave, hooks, beasts, nameOf, loading: objects.next, refresh, renew, collect: objects.collectAll, acts: objects.acts, gameState: objects.gameState, setGame, views, options, externals, symbols };
 }
 
 exports.createRuntime = createRuntime;

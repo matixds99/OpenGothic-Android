@@ -1146,6 +1146,13 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             const now = union.i32(self + N.attribute + id * 4) + (by | 0), most = id === 0 || id === 2 ? union.i32(self + N.attribute + (id + 1) * 4) : 0x7FFFFFFF;
             return setAttribute(self, id, Math.max(0, Math.min(most, now)));
         });
+        // all of the health and the mana. New Balance does it with a training dummy at the end of its hit: what the hit has taken would be known to nobody
+        answer("oCNpc::CompleteHeal", "", self => {
+            const at = self + N.attribute, most = u32(at + 4), lost = (most | 0) - Math.max(0, union.i32(at)), c = who.get(self);
+            u32(at, most); u32(at + 8, u32(at + 12));
+            if (blow !== null && c !== undefined && sameOne(blow.victim, c) && lost > 0 && settingsOf.healed) settingsOf.healed(c, lost);
+            return 0;
+        });
         answer("oCNpc::GetTalentSkill", "", (self, id) => character(self) && character(self).talent ? character(self).talent(id | 0) : 0);
         answer("oCNpc::SetTalentSkill", "", (self, id, value) => { const c = character(self); if (c && c.setTalent && ++acts) c.setTalent(id | 0, value | 0); return 0; });
         // the things on the body of a character (a quiver, a lute) are not put there yet, so there is nothing to take away

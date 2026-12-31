@@ -209,6 +209,7 @@ exports.G2 = {
         "oCNpc::IsHostile": [[0x72F870, 1, "(oCNpc *)"]],
         "oCNpc::IsMonster": [[0x742600, 0, "(void)"]],
         "oCNpc::IsDead": [[0x736740, 0, "(void)"]],
+        "oCNpc::CompleteHeal": [[0x736720, 0, "(void)"]],
         "oCNpc::IsUnconscious": [[0x736750, 0, "(void)"]],
         "oCNpc::GetInstanceName": [[0x745880, 1, "(void)"]],
         "oCNpc::GetName": [[0x72F820, 2, "(int)"]],

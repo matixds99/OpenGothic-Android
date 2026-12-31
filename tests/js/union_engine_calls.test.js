@@ -150,6 +150,18 @@ for (const gothic of ["G2", "G1"]) test(`a plugin knocks out and kills with its 
     assert.equal(objects.isFalling(wolf), false);
 });
 
+test("a plugin that heals somebody at the end of its hit: all of the health and the mana, and what the hit had taken is told", () => {
+    const { fn, objects, u32, fields } = world("G2"), at = fields.oCNpc.attribute, told = [], c = person({ id: 5, health: 500, maxHealth: 500, mana: 3, maxMana: 9 });
+    c.setHealth = v => { c.health = v; }; c.setMana = v => { c.mana = v; };
+    objects.settings.healed = (n, lost) => told.push([n.id, lost]);
+    const p = objects.paint(c, false), heal = fn("oCNpc::CompleteHeal"), values = () => [u32(p + at), u32(p + at + 8)];
+    u32(p + at, 480); heal(p);
+    assert.deepEqual([values(), told], [[500, 9], []], "without a hit nobody is told");
+    objects.hit({ victim: c, by: person({ id: 1 }), spares: false });
+    u32(p + at, 380); heal(p); heal(p); objects.collectOf(p); objects.hit(null);
+    assert.deepEqual([values(), told, c.health, c.mana], [[500, 9], [[5, 120]], 500, 9]);
+});
+
 test("a man of a guild that only the scripts know is knocked out like the others, a monster of the same number is not", () => {
     for (const [border, guild, falls] of [[21, 19, true], [21, 20, true], [21, 21, false], [21, 40, false], [undefined, 19, false], [undefined, 16, true]]) {
         const { fn, objects } = world("G2", border === undefined ? {} : { GIL_SEPERATOR_HUM: border }), change = fn("oCNpc::ChangeAttribute");

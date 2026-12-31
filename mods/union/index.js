@@ -958,6 +958,7 @@ function start() {
         r.views.enlarge(() => statWindow.sizes());
         if (worn !== null) { r.wears(worn); keepsPlaces(); }
         r.apart(() => lego.has());
+        r.healed((c, lost) => { if (tools !== null) tools.healed(c, lost); });
         pluginRules(!lego.has());
         // the .patch files of Union, before the plugins start, as on the PC
         if (autorun !== null) patchFiles(true);
