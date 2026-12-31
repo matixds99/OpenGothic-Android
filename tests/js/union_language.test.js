@@ -34,6 +34,6 @@ test("every page of the mod is asked in this language", () => {
 
 test("the game looks for Polish words in every menu that opens, the main menu has them", () => {
     const text = fs.readFileSync(path.join(__dirname, "..", "..", "common/ui/gamemenu.cpp"), "utf8");
-    const init = text.indexOf("  initItems();\n#ifdef OPENGOTHIC_TOUCH_UI"), scan = text.indexOf("  scanPolish();", init), saves = text.indexOf("saves.reset(new SaveScreen", init);
+    const init = text.indexOf("  initItems();\n  initLogSections();\n#ifdef OPENGOTHIC_TOUCH_UI"), scan = text.indexOf("  scanPolish();", init), saves = text.indexOf("saves.reset(new SaveScreen", init);
     assert.ok(init > 0 && init < scan && scan < saves);
 });

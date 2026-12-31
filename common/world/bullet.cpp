@@ -112,6 +112,7 @@ Npc *Bullet::origin() const {
   }
 
 void Bullet::setTarget(const Npc* n) {
+  tg = n;
   vfx.setTarget(n);
   tgUid = n==nullptr ? 0 : (n->isPlayer() ? 0xFFFFFFFEu : n->uid());
   }
@@ -194,6 +195,13 @@ void Bullet::hitLand(zenkit::MaterialGroup matId) {
 
 bool Bullet::onCollide(Npc& npc) {
   if(&npc==origin() || isFinished())
+    return false;
+  // Gothic 2: the arrow of a character hits its target only and flies past everybody else, unlike the one of the player. In Archolos the
+  // crossbowmen who shoot at the hero hit Kessel, he turned against them and stood there for ever (the scripts do not let him fight them)
+  if(tg!=nullptr && tg!=&npc && ow!=nullptr && !ow->isPlayer() && !isSpell() && wrld->version().game==2)
+    return false;
+  // CoM 2.0: the arrow does not hit a companion of the player and who the scripts do not let hit
+  if(ow!=nullptr && !isSpell() && !wrld->script().dmaArrowHit(npc,*ow))
     return false;
 
   if(ow!=nullptr && !isSpell() && arrowCollidePlace.isWrapped()) {

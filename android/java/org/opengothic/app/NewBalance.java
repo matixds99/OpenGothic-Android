@@ -25,6 +25,11 @@ final class NewBalance {
 
     private static final String INI = "GothicII.ini";
 
+    /** Are the scripts of New Balance in this folder. */
+    static boolean hasMod(File root) {
+        return volumes(root).containsKey("AB_SCRIPTS.VDF");
+    }
+
     /** The volumes of the mod in Data (and its subfolders), by the name in upper case. */
     private static TreeMap<String, String> volumes(File root) {
         TreeMap<String, String> found = new TreeMap<>();

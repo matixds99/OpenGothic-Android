@@ -249,113 +249,6 @@ JSValue call(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return ret;
   }
 
-/// What a register or a place on the stack gets from a mod: a number, a character, {arg: i} (the argument i of the place that is asked now: a character
-/// or an item), {size, at: {offset: value}} (an object of the engine that is there for this call)
-int32_t hookValue(JSContext* ctx, DirectMemory& dma, JSValueConst v, std::vector<uint32_t>& blocks, int depth = 0) {
-  double d = 0;
-  if((JS_IsNumber(v) || JS_IsBool(v)) && JS_ToFloat64(ctx,&d,v)==0)
-    return whole(d);
-  if(!JS_IsObject(v))
-    return 0;
-  if(Npc* npc = game::resolveNpc(ctx,v))
-    return int32_t(dma.pointerOf(*npc));
-  int i = 0, size = 0;
-  if(js::getInt(ctx,v,"arg",i)) {
-    const auto* a = i>=0 ? Place::current(uint32_t(i)) : nullptr;
-    if(a==nullptr)
-      return 0;
-    if(auto* n = std::get_if<Npc*>(a))
-      return *n!=nullptr ? int32_t(dma.pointerOf(**n)) : 0;
-    if(auto* t = std::get_if<Item*>(a))
-      return *t!=nullptr ? int32_t(dma.pointerOf(**t)) : 0;
-    if(auto* n = std::get_if<int32_t>(a))
-      return *n;
-    return 0;
-    }
-  if(!js::getInt(ctx,v,"size",size) || size<4 || size>4096 || depth>0)
-    return 0;
-  std::vector<std::pair<uint32_t,int32_t>> values;
-  JSValue         at   = JS_GetPropertyStr(ctx,v,"at");
-  JSPropertyEnum* keys = nullptr;
-  uint32_t        cnt  = 0;
-  if(JS_IsObject(at) && JS_GetOwnPropertyNames(ctx,&keys,&cnt,at,JS_GPN_STRING_MASK)==0) {
-    for(uint32_t k=0; k<cnt; ++k) {
-      JSValue  key = JS_AtomToValue(ctx,keys[k].atom), e = JS_GetProperty(ctx,at,keys[k].atom);
-      uint32_t off = 0;
-      if(JS_ToUint32(ctx,&off,key)==0)
-        values.emplace_back(off,hookValue(ctx,dma,e,blocks,depth+1));
-      JS_FreeValue(ctx,e);
-      JS_FreeValue(ctx,key);
-      JS_FreeAtom(ctx,keys[k].atom);
-      }
-    js_free(ctx,keys);
-    }
-  JS_FreeValue(ctx,at);
-  const auto p = dma.hookBlock(uint32_t(size),values);
-  if(p!=0)
-    blocks.push_back(p);
-  return int32_t(p);
-  }
-
-/// scripts.hook(address[, {eax, ecx, edx, ebx, ebp, esi, edi, args}]): the functions of the scripts that hook this address of the original program
-/// (Ikarus and LeGo, HookEngine). Without registers: is there one. With them they run: null when there is none, or the registers and args as they
-/// have left them, `given` (the registers as they were) and `hands` (they have taken the weapons out of the hands of a character)
-JSValue hook(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
-  static int depth   = 0;
-  uint32_t   address = 0;
-  if(argc<1 || !JS_IsNumber(argv[0]) || JS_ToUint32(ctx,&address,argv[0])!=0)
-    return JS_ThrowTypeError(ctx,"scripts.hook(address, registers)");
-  auto*      world = Gothic::inst().world();
-  auto*      dma   = world==nullptr ? nullptr : world->script().directMemory();
-  const bool there = dma!=nullptr && dma->hasHook(address);
-  if(argc<2 || !JS_IsObject(argv[1]))
-    return JS_NewBool(ctx,there);
-  if(!there)
-    return JS_NULL;
-  if(depth>=8)
-    return JS_ThrowInternalError(ctx,"scripts.hook: too many calls inside of calls");
-
-  DirectMemory::HookRegs r;
-  std::vector<uint32_t>  blocks;
-  const std::pair<const char*,uint32_t*> list[] = {
-    {"eax",&r.eax},{"ecx",&r.ecx},{"edx",&r.edx},{"ebx",&r.ebx},{"ebp",&r.ebp},{"esi",&r.esi},{"edi",&r.edi}};
-  JSValue given = JS_NewObject(ctx);
-  for(auto& [name,value]:list) {
-    JSValue v = JS_GetPropertyStr(ctx,argv[1],name);
-    *value    = uint32_t(hookValue(ctx,*dma,v,blocks));
-    JS_FreeValue(ctx,v);
-    JS_SetPropertyStr(ctx,given,name,JS_NewInt32(ctx,int32_t(*value)));
-    }
-  JSValue args = JS_GetPropertyStr(ctx,argv[1],"args");
-  if(JS_IsArray(args)) {
-    int cnt = 0;
-    js::getInt(ctx,args,"length",cnt);
-    for(int i=0; i<std::min(cnt,32); ++i) {
-      JSValue v = JS_GetPropertyUint32(ctx,args,uint32_t(i));
-      r.args.push_back(hookValue(ctx,*dma,v,blocks));
-      JS_FreeValue(ctx,v);
-      }
-    }
-  JS_FreeValue(ctx,args);
-
-  bool hands = false;
-  ++depth;
-  dma->callHook(address,r,hands);
-  --depth;
-  for(auto p:blocks)
-    dma->freeHookBlock(p);
-
-  JSValue o = JS_NewObject(ctx), left = JS_NewArray(ctx);
-  for(auto& [name,value]:list)
-    JS_SetPropertyStr(ctx,o,name,JS_NewInt32(ctx,int32_t(*value)));
-  for(uint32_t i=0; i<r.args.size(); ++i)
-    JS_SetPropertyUint32(ctx,left,i,JS_NewInt32(ctx,r.args[i]));
-  JS_SetPropertyStr(ctx,o,"args", left);
-  JS_SetPropertyStr(ctx,o,"given",given);
-  JS_SetPropertyStr(ctx,o,"hands",JS_NewBool(ctx,hands));
-  return o;
-  }
-
 }
 
 static std::atomic<World*>    setUpWorld{nullptr};
@@ -574,7 +467,6 @@ void game::installScripts(JSContext* ctx) {
   js::fn(ctx,scripts,"info",    info,    1);
   js::fn(ctx,scripts,"call",    call,    1);
   js::fn(ctx,scripts,"watch",   watch,   2);
-  js::fn(ctx,scripts,"hook",    hook,    2);
   JS_SetPropertyStr(ctx,global,"scripts",scripts);
   JS_FreeValue(ctx,global);
   }

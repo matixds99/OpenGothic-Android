@@ -169,13 +169,11 @@ InventoryMenu::~InventoryMenu() {
 void InventoryMenu::close() {
   infoItem.reset();
   if(state!=State::Closed) {
-    if(state==State::Trade) {
-      Gothic::inst().emitGlobalSound("TRADE_CLOSE");
-      if(auto* pl = Gothic::inst().player())
-        pl->world().script().dmaTrade(*pl,nullptr);
-      } else {
+    if(state==State::Trade)
+      Gothic::inst().emitGlobalSound("TRADE_CLOSE"); else
       Gothic::inst().emitGlobalSound("INV_CLOSE");
-      }
+    if(auto* w = Gothic::inst().world(); w!=nullptr && state==State::Trade)
+      w->script().dmaTradeEnd();
     }
   renderer.reset(true);
   takeTimer.stop();
@@ -188,6 +186,8 @@ void InventoryMenu::open(Npc &pl) {
   if(pl.isDown() || pl.isMonster() || pl.isInAir() || pl.isSlide() || (pl.interactive()!=nullptr))
     return;
   if(pl.bodyStateMasked()==BS_UNCONSCIOUS || pl.bodyStateMasked()==BS_LIE)
+    return;
+  if(!pl.world().script().dmaCanOpenInventory())
     return;
   if(pl.weaponState()!=WeaponState::NoWeapon) {
     pl.stopAnim("");
@@ -226,12 +226,12 @@ void InventoryMenu::trade(Npc &pl, Npc &tr) {
   adjustScroll();
   update();
   Gothic::inst().emitGlobalSound("TRADE_OPEN");
-  pl.world().script().dmaTrade(pl,&tr);
+  pl.world().script().dmaTradeBegin();
   }
 
 bool InventoryMenu::ransack(Npc &pl, Npc &tr) {
   infoItem.reset();
-  if(pl.isDown())
+  if(pl.isDown() || !pl.world().script().dmaCanOpenDead(tr))
     return false;
   auto it = tr.inventory().iterator(Inventory::T_Ransack);
   if(!it.isValid())
@@ -906,6 +906,15 @@ void InventoryMenu::drawSlot(Painter &p, DrawPass pass, const Inventory::Iterato
     renderer.drawItem(x-dsz, y-dsz, slotSize().w+2*dsz, slotSize().h+2*dsz, *it);
 #endif
     } else {
+    // CoM 2.0: the label of a document that was not read, in the corner of the slot (from 250 to 2250 of 8192)
+    if(player!=nullptr && page.is(&player->inventory()) && player->world().script().dmaIsUnreadDocument(*it)) {
+      if(auto* label = Resources::loadTexture("READ_DOCS_LABEL.TGA")) {
+        const auto sz = slotSize();
+        p.setBrush(Brush(*label,Painter::Alpha));
+        p.drawRect(x+sz.w*250/8192,y+sz.h*250/8192,sz.w*2000/8192,sz.h*2000/8192,0,0,label->w(),label->h());
+        }
+      }
+
     drawIcons(p,*it,page,x,y,false);
     if(!Scripting::ModHost::inst().hudOptions().labelBehind)
       drawLabel(p,*it,x,y,id==sel.sel);
@@ -1790,6 +1799,8 @@ void InventoryMenu::syncScriptCategory(bool reset) {
   }
 
 void InventoryMenu::updateItemInfo(const Item& item) {
+  if(player!=nullptr)
+    player->world().script().dmaItemDescription(item);
   if(player==nullptr || infoItem.lock()==item.handlePtr())
     return;
   // what is known of the item is shown: a mod may write its text before

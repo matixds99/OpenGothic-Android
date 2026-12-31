@@ -22,9 +22,6 @@ class MoveTrigger : public AbstractTrigger {
 
     /// The state as the original engine tells it (zTMoverState of zCMover): 0 open, 1 opening, 2 closed, 3 closing
     int32_t moverState() const;
-    /// zCMover.moveSpeed, a script writes it before it moves a gate
-    float   moveSpeed() const { return speed; }
-    void    setMoveSpeed(float v);
     bool    setVisualAnim(std::string_view name, bool on) override;
 
     /// The characters (Npc::uid) that go with it while it moves. A mod says who stands on it: in the original engine the mover carries them
@@ -50,6 +47,7 @@ class MoveTrigger : public AbstractTrigger {
     void     moveEvent() override;
     void     setVobVisual(bool show, bool collideDynamic) override;
     void     setShown(bool show) override;
+    void     startMorphAnim(std::string_view name) override;
     void     preProcessTrigger(State prev = Idle);
     void     postProcessTrigger();
 

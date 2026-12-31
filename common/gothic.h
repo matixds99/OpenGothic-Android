@@ -73,6 +73,7 @@ class Gothic final {
     /// The saved games are kept per game: the file of a mod has the name of the mod in front (a phone with the Chronicles of Myrtana and Gothic 2
     /// has two sets of saves), Gothic 2 has the name of the old versions ("save_slot_N.sav"), Gothic 1 has g1_.
     std::string      saveGameId()         const;
+    static std::string                   modificationId();   // the name of the ini file of the mod, small letters and digits only
     /// with the folder: "Saves/Odyssee_PL/odysseepl_save_slot_1.sav"
     std::string      saveFileName(size_t slot) const;
     /// "Saves/<ini of the mod>/" (made at the first call, the older saves of the mod are moved there), empty: the working folder
@@ -189,6 +190,7 @@ class Gothic final {
     Tempest::Signal<void(std::string_view,std::string_view)>            onSaveGame;
 
     Tempest::Signal<void(Npc&,Npc&,AiOuputPipe*&)>                      onDialogPipe;
+    Tempest::Signal<void(Npc&,std::string_view)>                        onSceneLine;     // a line of a scene of a mod, spoken to the hero without a dialog
     Tempest::Signal<void(Npc&)>                                         onDialogGuest;   // a third character speaks in the dialog (Trialoge of LeGo)
     Tempest::Signal<void()>                                            onDialogCameraReset;
     Tempest::Signal<void()>                                            onStopAllSounds;
@@ -229,7 +231,6 @@ class Gothic final {
     static const FightAi&                 fai();
     static const SoundDefinitions&        sfx();
     static const MusicDefinitions&        musicDef();
-    static MusicDefinitions&              musicDefEdit();   // for the mods, see music.recorded
     static const CameraDefinitions&       cameraDef();
 
     static bool                           settingsHasSection(std::string_view sec);
@@ -293,6 +294,9 @@ class Gothic final {
     std::unique_ptr<MusicDefinitions>       music;
 
     std::mutex                              syncSnd;
+    enum { MaxGlobalSounds = 64 };
+    template<class F>
+    void                                    playGlobalSound(const F& load);
     Tempest::SoundDevice                    sndDev;
     bool                                    soundOutputPaused = false;
     std::unordered_map<std::string,SoundFx> sndFxCache;

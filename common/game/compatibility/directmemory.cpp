@@ -161,6 +161,7 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
     Log::i("DMA mod detected: ", version);
     }
 
+  setupUnionCallbacks();
   setupFunctionTable();
   setupIkarusLoops();
   setupEngineText();
@@ -197,6 +198,10 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
   setupUiFunctions();
   setupFontFunctions();
   setupNpcFunctions();
+  setupArcholos2Functions();
+
+  // one memory with the plugins of Union, as in the process of the game (SharedMemory)
+  SharedMemory::setIkarus(&sharedSide);
   setupWorldFunctions();
 
   // various
@@ -281,9 +286,6 @@ DirectMemory::DirectMemory(GameScript& owner, zenkit::DaedalusVm& vm) : gameScri
   setupQuiverFunctions();
   setupTelekinesisFunctions();
   setupTrialogFunctions();
-
-  // one memory with the plugins of Union, as in the process of the game (SharedMemory)
-  SharedMemory::setIkarus(&sharedSide);
   }
 
 bool DirectMemory::isRequired(zenkit::DaedalusScript& vm) {
@@ -317,6 +319,7 @@ void DirectMemory::tick(uint64_t dt) {
   scriptThread = std::this_thread::get_id();
   // LeGo FrameFunctions must see this frame's timer, not the previous frame.
   tickTimers(dt);
+  syncSkyControler();
   tickTelekinesis();
   if(auto* pl = gameScript.world().player()) {
     auto* mob = pl->interactive();
@@ -334,6 +337,7 @@ void DirectMemory::tick(uint64_t dt) {
   if(auto* sym = vm.find_symbol_by_name("_FF_Hook")) {
     vm.call_function(sym);
     }
+  tickUnionCallbacks();
 
   if(!hooksReported && !hooksUnanswered.empty()) {
     hooksReported = true;
@@ -346,7 +350,6 @@ void DirectMemory::tick(uint64_t dt) {
     HookRegs r;
     fireHook(HookAdr::BarUpdateResolution,r);
     }
-  tickInfoManager();
   if(hasHook(HookAdr::UpdatePlayerStatus)) {
     // the engine updates the status of the player every frame; LeGo shows or hides its bars when showPlayerStatus changes
     HookRegs r;
@@ -358,7 +361,6 @@ void DirectMemory::tick(uint64_t dt) {
   if(npcListTimer>=1000 || npcList==0) {
     npcListTimer = 0;
     refreshNpcList();
-    refreshHeroInventory();
     }
 
   // Apply world-clock writes performed by those callbacks immediately, without
@@ -434,6 +436,25 @@ void DirectMemory::tickTimers(uint64_t dt) {
   zTimer.FORCEDMAXFRAMETIME = 1000;
 
   syncWorldTimer();
+  }
+
+/// The sky controller of the engine: the scripts write the dark sky and the lightning of the rain, they read whether it rains
+void DirectMemory::syncSkyControler() {
+  auto* sky = mem32.deref<zCSkyControler_Outdoor>(skyCtrl_Ptr);
+  if(sky==nullptr)
+    return;
+  auto& world = gameScript.world();
+  if(!skyCtrlInit) {
+    // a save: the weather of the world goes to the scripts first
+    skyCtrlInit                 = true;
+    sky->M_BDARKSKY             = world.skyOrder().darkSky   ? 1 : 0;
+    sky->RAINFX_RENDERLIGHTNING = world.skyOrder().lightning ? 1 : 0;
+    if(sky->USERFARZSCALABILITY==0)
+      sky->USERFARZSCALABILITY  = floatBitsToInt(1.f);
+    }
+  world.orderSky(sky->M_BDARKSKY!=0, sky->RAINFX_RENDERLIGHTNING!=0);
+  sky->RAINFX_M_BRAINING          = world.isRaining() ? 1 : 0;
+  sky->RAINFX_OUTDOORRAINFXWEIGHT = floatBitsToInt(world.isRaining() ? 1.f : 0.f);
   }
 
 void DirectMemory::syncWorldTimer() {
@@ -750,23 +771,6 @@ void DirectMemory::setupEngineMemory() {
   const ptr32_t ZCVIEW_SCREEN                  = 0xAB6468; // zCView* screen, set to the view of the screen below
   mem32.pin(&screenView, ZCVIEW_SCREEN, 4, "zCView* screen");
 
-  // oCInformationManager: at the address that the scripts know (Ikarus: MEMINT_oCInformationManager_Address), else anywhere
-  // for the hooks of oCInformationManager::Update (ecx)
-  for(auto& sym:vm.symbols()) {
-    const auto& name = sym.name();
-    if(!sym.is_const() || sym.type()!=zenkit::DaedalusDataType::INT || sym.count()!=1 || !name.ends_with("INFORMATIONMANAGER_ADDRESS"))
-      continue;
-    try {
-      infoManager_Ptr = mem32.pin(&infoManager, ptr32_t(sym.get_int()), sizeof(infoManager), "oCInformationManager");
-      }
-    catch(...) {
-      Log::e("DMA: oCInformationManager cannot be at ",name," (",reinterpret_cast<void*>(uint64_t(uint32_t(sym.get_int()))),")");
-      }
-    break;
-    }
-  if(infoManager_Ptr==0)
-    infoManager_Ptr = mem32.pin(&infoManager, sizeof(infoManager), "oCInformationManager");
-
   const ptr32_t INGAME_MENU_INSTANCE = 8980576;
   mem32.pin(menuName, INGAME_MENU_INSTANCE, sizeof(menuName)-1, "MENU_NAME");
   std::strncpy(menuName, ::menuMain.data(), std::min(sizeof(menuName), ::menuMain.size()));
@@ -851,6 +855,10 @@ void DirectMemory::setupEngineMemory() {
   auto& mem_world = *mem32.deref<oWorld>(memGame._ZCSESSION_WORLD);
   mem_world.WAYNET       = BAD_BUILTIN_PTR; //TODO: add implement some proxy to waynet
   mem_world.VOBLIST_NPCS = 0; //BAD_BUILTIN_PTR; // zCListSort*
+  // the scripts order the rain, its lightning and the dark sky here
+  skyCtrl_Ptr = mem32.alloc(sizeof(zCSkyControler_Outdoor),"zCSkyControler_Outdoor");
+  mem_world.SKYCONTROLEROUTDOOR = skyCtrl_Ptr;
+  mem_world.ACTIVESKYCONTROLER  = int32_t(skyCtrl_Ptr);
 
   gameman_Ptr = mem32.alloc(512,"CGameManager");
   if(auto v = vm.find_symbol_by_name("CurrSymbolTableLength")) {
@@ -906,6 +914,9 @@ void DirectMemory::setupEngineMemory() {
   mem32.deref<oCViewStatusBar>(memGame.HPBAR)   ->VALUE_BAR = mem32.alloc(sizeof(zCView));
   mem32.deref<oCViewStatusBar>(memGame.FOCUSBAR)->RANGE_BAR = mem32.alloc(sizeof(zCView));
   mem32.deref<oCViewStatusBar>(memGame.FOCUSBAR)->VALUE_BAR = mem32.alloc(sizeof(zCView));
+  // CoM 2.0 sets the alpha of the parts of all three bars after a black screen
+  mem32.deref<oCViewStatusBar>(memGame.MANABAR) ->RANGE_BAR = mem32.alloc(sizeof(zCView));
+  mem32.deref<oCViewStatusBar>(memGame.MANABAR) ->VALUE_BAR = mem32.alloc(sizeof(zCView));
   }
 
 void DirectMemory::setupEngineText() {
@@ -1166,6 +1177,9 @@ std::string_view DirectMemory::demangleAddress(uint32_t addr){
   }
 
 std::string_view DirectMemory::menuMain() const {
+  // the engine patch of Archolos 2.0: a running game has a menu of its own (with "Resume" and "Save")
+  if(unionCalls.active && ::menuMain==menuName)
+    return "MENU_GAME";
   return menuName;
   }
 
@@ -1758,6 +1772,15 @@ auto DirectMemory::_takeref(zenkit::DaedalusVm& vm) -> zenkit::DaedalusNakedCall
         const ptr32_t ptr = d->address;
         vm.push_int(int32_t(ptr + ref->offset_as_member()));
         return zenkit::DaedalusNakedCall();
+        }
+      // the attributes of a character that the script holds as C_NPC: the same place in oCNpc
+      if(dynamic_cast<zenkit::INpc*>(context.get())!=nullptr && ref->name()=="C_NPC.ATTRIBUTE") {
+        const ptr32_t handle = handles.pointerTo(context);
+        auto*         a      = vm.find_symbol_by_name("OCNPC.ATTRIBUTE");
+        if(handle!=0 && a!=nullptr) {
+          vm.push_int(int32_t(handle + ptr32_t(a->offset_as_member())));
+          return zenkit::DaedalusNakedCall();
+          }
         }
       // a member of an item that the script holds as C_ITEM: its place in the memory of the handle is the member of oCItem
       if(dynamic_cast<zenkit::IItem*>(context.get())!=nullptr) {
@@ -2883,6 +2906,12 @@ void DirectMemory::setupNpcFunctions() {
       npc->dropFromSlot(slot);
     });
 
+  const ptr32_t ZCSKYCONTROLER_OUTDOOR__SETRAINFXWEIGHT = 6206000; // 0x5eb230: the strength at the start, the duration in days
+  cpu.register_thiscall(ZCSKYCONTROLER_OUTDOOR__SETRAINFXWEIGHT,[this](ptr32_t self, int32_t weight, int32_t days) {
+    if(self==skyCtrl_Ptr)
+      gameScript.world().orderRain(intBitsToFloat(weight),intBitsToFloat(days));
+    });
+
   const ptr32_t OCNPC__ISSPELLACTIVE = 7590720; // 0x73d340
   cpu.register_thiscall(OCNPC__ISSPELLACTIVE,[npcAt](ptr32_t self, int32_t spell) -> int32_t {
     auto* npc = npcAt(self);
@@ -3037,17 +3066,11 @@ void DirectMemory::buildMoverPool() {
 
 void DirectMemory::memoryCallback(zCMover& m, uint32_t index, std::memory_order ord) {
   // the state and the position of a mover are up to the engine, what a script writes is lost
-  if(index>=movers.list.size())
+  if(index>=movers.list.size() || ord==std::memory_order::release)
     return;
-  auto* mv = movers.list[index];
-  if(ord==std::memory_order::release) {
-    // the only thing that the scripts of CoM change: how fast a gate or a trap moves
-    mv->setMoveSpeed(m.MOVESPEED);
-    return;
-    }
 
   const int32_t ZCMOVER_VTBL_G2 = 8627324;
-  m.MOVESPEED  = mv->moveSpeed();
+  auto*         mv  = movers.list[index];
   m._VTBL      = ZCMOVER_VTBL_G2;
   m.MOVERSTATE = mv->moverState();
   if(m.OBJECTNAME.ptr==0)
@@ -3112,6 +3135,9 @@ void DirectMemory::setupWorldFunctions() {
   cpu.register_thiscall(OCWORLD__SEARCHVOBBYNAME_G2, [this](ptr32_t, std::string vob) -> ptr32_t {
     auto found = searchVobsByName(vob);
     if(found.empty()) {
+      // a mob: the tables of the dice of CoM (NPC_GETMOBBYVOBNAME)
+      if(auto* mob = gameScript.world().mobsiByName(vob))
+        return mobPointer(*mob);
       Log::d("Ikarus: MEM_SearchVobByName: there is no vob ", vob);
       return 0;
       }
@@ -3171,98 +3197,6 @@ void DirectMemory::refreshNpcList() {
   npcList = list;
   }
 
-/// oCNpc.inventory2_oCItemContainer_contents: the items of a character as the zCListSort<oCItem> of the engine, a head without data and a
-/// node for every item. B_UnfuckItemFlags of CoM goes through it with List_ForFS when a character is put into the world: without the
-/// member the scripts stopped with "illegal access of unbound member" and then "List_ForFS: No valid pointer".
-/// made: the pointers of the items that had none before; sign: what the list is made of, to know when it changed
-auto DirectMemory::makeInventoryList(Npc& npc, std::vector<ptr32_t>* made, uint64_t* sign) -> ptr32_t {
-  std::vector<ptr32_t> ptrs;
-  uint64_t             h    = 1469598103934665603ull;
-  const Item*          last = nullptr;
-  for(auto it = npc.inventory().iterator(Inventory::T_Inventory); it.isValid(); ++it) {
-    const Item& item = *it;
-    if(&item==last)
-      continue;                                  // a stack of items is one item of the engine
-    last = &item;
-    const bool    had = handles.has(item.handlePtr().get());
-    const ptr32_t ptr = handles.pointerTo(item.handlePtr());
-    if(ptr==0)
-      continue;
-    if(!had && made!=nullptr)
-      made->push_back(ptr);
-    ptrs.push_back(ptr);
-    h = (h ^ uint64_t(ptr) ^ (uint64_t(item.count())<<32))*1099511628211ull;
-    }
-  if(sign!=nullptr)
-    *sign = h;
-
-  const ptr32_t list = mem32.alloc(uint32_t((ptrs.size()+1)*sizeof(zCListSort)),"zCListSort<oCItem>");
-  for(size_t i=0; list!=0 && i<=ptrs.size(); ++i) {
-    auto* node = mem32.deref<zCListSort>(list+ptr32_t(i*sizeof(zCListSort)));
-    if(node==nullptr)
-      break;
-    node->compareFunc = 0;
-    node->data        = i==0 ? 0 : ptrs[i-1];
-    node->next        = i<ptrs.size() ? list+ptr32_t((i+1)*sizeof(zCListSort)) : 0;
-    }
-  return list;
-  }
-
-DirectMemory::InventoryScope::InventoryScope(DirectMemory* dma, Npc& n) {
-  if(dma==nullptr || !dma->inventoryListUsed || n.handlePtr()==nullptr)
-    return;
-  owner  = dma;
-  npc    = &n;
-  before = ptr32_t(n.handle().compat_inventory_contents);
-  list   = dma->makeInventoryList(n,&made,nullptr);
-  n.handle().compat_inventory_contents = int32_t(list);
-  }
-
-/// the pointers were made for the list only: the slots go back, so that the items of all the characters of the world do not take
-/// every slot. B_RefreshAtInsert changes the items, it does not keep them
-DirectMemory::InventoryScope::~InventoryScope() {
-  if(owner==nullptr)
-    return;
-  if(npc->handle().compat_inventory_contents==int32_t(list))
-    npc->handle().compat_inventory_contents = int32_t(before);
-  owner->mem32.free(list);
-  for(auto ptr:made)
-    owner->handles.release(ptr);
-  }
-
-/// the list of the hero, once a second when the items changed: the scripts of the trade and of the inventory read it
-void DirectMemory::refreshHeroInventory() {
-  if(!inventoryListUsed)
-    return;
-  auto* pl = Gothic::inst().player();
-  if(pl==nullptr || pl->handlePtr()==nullptr) {
-    mem32.free(inventoryList);
-    inventoryList = 0;
-    inventoryHero.reset();
-    return;
-    }
-  auto& h = pl->handle();
-  if(inventoryHero.lock()!=pl->handlePtr()) {
-    if(auto old = inventoryHero.lock())
-      if(old->compat_inventory_contents==int32_t(inventoryList))
-        old->compat_inventory_contents = 0;
-    mem32.free(inventoryList);
-    inventoryList = 0;
-    }
-  uint64_t sign = 0;
-  const ptr32_t list = makeInventoryList(*pl,nullptr,&sign);
-  if(inventoryList!=0 && sign==inventorySign && h.compat_inventory_contents==int32_t(inventoryList)) {
-    mem32.free(list);
-    return;
-    }
-  mem32.free(inventoryList);
-  inventoryHero = pl->handlePtr();
-  inventoryList = list;
-  inventorySign = sign;
-  h.compat_inventory_contents = int32_t(list);
-  h.compat_inventory_selected = 0;
-  }
-
 /// The members of oCNpc and oCItem (the classes of Ikarus) are the members of C_NPC and C_ITEM of the VM, so a
 /// script that reads npc.attribute or item.value through a pointer reads the real character or item.
 void DirectMemory::setupInstanceAliases() {
@@ -3301,7 +3235,6 @@ void DirectMemory::setupInstanceAliases() {
   // the character uses. They have their own place, VOICEPITCH and SPAWNDELAY of the scripts are left alone.
   reg("OCNPC.FOCUS_VOB",       &N::compat_focus_vob);
   reg("OCNPC.INTERACTMOB",     &N::compat_interact_mob);
-  reg("OCNPC.TRADER",          &N::compat_trader);        // DirectMemory::setTrader
   reg("OCNPC.MAG_BOOK",        &N::compat_magic_book);
   reg("OCNPC.MASS",            &N::body_mass);
   // the breath under water (DirectMemory::syncDiveBreath)
@@ -3319,17 +3252,6 @@ void DirectMemory::setupInstanceAliases() {
   reg("OCNPC.LEARN_POINTS",    &N::lp);
   reg("OCNPC.BODYSTATEINTERRUPTABLEOVERRIDE",&N::bodystate_interruptable_override);
   reg("OCNPC.NOFOCUS",         &N::no_focus);
-  // the items of a character as a list (B_UnfuckItemFlags of CoM, List_ForFS): made by refreshHeroInventory and InventoryScope
-  try {
-    if(vm.find_symbol_by_name("OCNPC.INVENTORY2_OCITEMCONTAINER_CONTENTS")!=nullptr) {
-      vm.register_member("OCNPC.INVENTORY2_OCITEMCONTAINER_CONTENTS",&N::compat_inventory_contents);
-      inventoryListUsed = true;
-      }
-    }
-  catch(const std::exception& e) {
-    Log::e("DMA: oCNpc.inventory2_oCItemContainer_contents is not bound: ",e.what());
-    }
-  reg("OCNPC.INVENTORY2_OCITEMCONTAINER_SELECTEDITEM", &N::compat_inventory_selected);
   // zCVob of a character: the map of CoM (SpriteMap_Loop) reads the rotation and the place of the hero on the instance of
   // Hlp_GetNpc(PC_HERO). The movers are instances of their own (memoryCallback), this binding is for the characters only.
   try {

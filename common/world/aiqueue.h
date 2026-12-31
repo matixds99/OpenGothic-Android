@@ -77,12 +77,11 @@ class AiQueue {
     static AiAction aiShootAt(Npc& other);
     static AiAction aiDropItem(int32_t id);
     static AiAction aiSndPlay(std::string_view name);
-    /// the sound comes from a character and not from everywhere (AI_Snd_Play3D)
-    static AiAction aiSndPlay3d(std::string_view name, Npc& from);
+    static AiAction aiSndPlay3d(Npc& at, std::string_view name);
     static AiAction aiStopFx(std::string_view name);
     static AiAction aiStandup();
     static AiAction aiStandupQuick();
-    static AiAction aiGoToPoint(const WayPoint &to);
+    static AiAction aiGoToPoint(const WayPoint &to, std::string_view fpName = "");
     static AiAction aiEquipArmor(int32_t id);
     static AiAction aiEquipBestArmor();
     static AiAction aiEquipBestMeleeWeapon();

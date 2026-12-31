@@ -334,6 +334,7 @@ void PlayerControl::tickFocus() {
   if(!ctrl[Action::ActionGeneric])
     return;
 
+  logRefusedTalk();
   auto focus = currentFocus;
   if(focus.interactive!=nullptr && interact(*focus.interactive)) {
     clearInput();
@@ -348,6 +349,44 @@ void PlayerControl::tickFocus() {
   if(focus.npc)
     actionFocus(*focus.npc); else
     emptyFocus();
+  }
+
+/// The action is pressed next to a character and no talk can start: the reason goes to the log, once in 2 seconds
+/// (Timo of CoM does not answer on a phone, on a computer he does)
+void PlayerControl::logRefusedTalk() const {
+  auto w  = Gothic::inst().world();
+  auto pl = w!=nullptr ? w->player() : nullptr;
+  if(pl==nullptr || pl->isTalk() || pl->weaponState()!=WeaponState::NoWeapon)
+    return;
+
+  static uint64_t next = 0;
+  const uint64_t  now  = w->tickCount();
+  if(now<next && next-now<=2000)   // the clock of a loaded game is another one
+    return;
+
+  if(auto* n = currentFocus.npc) {
+    if(n->isDown() || (canInteract() && !pl->isInAir() && (pl->bodyStateMasked()&BS_MAX)==BS_NONE && n->hasPerc(PERC_ASSESSTALK)))
+      return;
+    next = now+2000;
+    Tempest::Log::i("[talk] no talk with ",n->displayName()," (",n->instanceSymbol(),"): state ",n->stateName(),", takes talks ",n->hasPerc(PERC_ASSESSTALK),
+           ", hero: busy ",pl->isAiBusy(),", in air ",pl->isInAir(),", body state ",int(pl->bodyStateMasked()));
+    return;
+    }
+
+  Npc* close = nullptr;
+  for(uint32_t i=0; i<w->npcCount(); ++i) {
+    auto* n = w->npcById(i);
+    if(n==nullptr || n==pl || n->isDown() || pl->qDistTo(*n)>250.f*250.f)
+      continue;
+    if(close==nullptr || pl->qDistTo(*n)<pl->qDistTo(*close))
+      close = n;
+    }
+  if(close==nullptr)
+    return;
+  next = now+2000;
+  Tempest::Log::i("[talk] ",close->displayName()," (",close->instanceSymbol(),") is near and not in the focus: no focus flag ",int(close->handle().no_focus),
+         ", seen ",pl->canSeeNpc(*close,true),", state ",close->stateName(),", mob in the focus ",
+         currentFocus.interactive!=nullptr ? currentFocus.interactive->tag() : std::string_view("-"));
   }
 
 void PlayerControl::clearFocus() {
@@ -848,8 +887,12 @@ void PlayerControl::implMove(uint64_t dt) {
     return;
     }
 
-  if(ctrl[Action::K_ENTER]) {
+  if(pl.isTransformedBySpell() && pl.world().script().dmaForceUntransform())
     pl.transformBack();
+
+  if(ctrl[Action::K_ENTER]) {
+    if(!pl.isTransformedBySpell() || pl.world().script().dmaCanUntransform())
+      pl.transformBack();
     ctrl[Action::K_ENTER] = false;
     }
 
@@ -1041,7 +1084,15 @@ void PlayerControl::implMove(uint64_t dt) {
       ani = Npc::Anim::Idle;
     }
 
-  if(ctrl[Action::Jump]) {
+  // The original remembers the press of the jump until the animation lets the hero jump: a run has only a few places for it, one at each
+  // foot, and a short tap on the way between them, or while he starts to run, did nothing.
+  const uint64_t jumpNow = w->tickCount();
+  if(ctrl[Action::Jump] && !jumpKeyDown)
+    jumpAskedAt = jumpNow;
+  jumpKeyDown = ctrl[Action::Jump];
+  if(pl.bodyStateMasked()==BS_JUMP || pl.isJump() || pl.isSwim() || pl.isDive() || pl.isInWater() || jumpNow>jumpAskedAt+700)
+    jumpAskedAt = 0;
+  if(ctrl[Action::Jump] || jumpAskedAt!=0) {
     if(pl.bodyStateMasked()==BS_JUMP) {
       ani = Npc::Anim::Idle;
       }
@@ -1066,12 +1117,23 @@ void PlayerControl::implMove(uint64_t dt) {
       auto jump = pl.tryJump();
       if(!pl.isFalling() && !pl.isSlide() && jump.anim!=Npc::Anim::Jump){
         pl.startClimb(jump);
+        jumpAskedAt = 0;
         return;
         }
       ani = Npc::Anim::Jump;
       }
     else if(!pl.isAttackAnim() && !pl.isCasting()) {
-      ani = Npc::Anim::Jump;
+      if(ani!=Npc::Anim::Move || !pl.isGothic1Hero() || pl.hasWayForRunJump()) {
+        ani = Npc::Anim::Jump;
+        } else {
+        // No jump out of the run. The hero who runs against a ledge stands in the original and climbs it.
+        const auto jump = pl.tryJump();
+        jumpAskedAt = 0;
+        if(!pl.isFalling() && !pl.isSlide() && !jump.noClimb && jump.anim!=Npc::Anim::Jump && jump.anim!=Npc::Anim::Idle) {
+          pl.startClimb(jump);
+          return;
+          }
+        }
       }
     }
 
@@ -1193,7 +1255,8 @@ void PlayerControl::implPickLock(Npc& pl, Interactive& inter, char ch) {
     if(!Scripting::ModHost::inst().hudOptions().keepLock)
       pickLockProgress = 0;
     const int32_t dex = Gothic::inst().version().game==2 ? pl.attribute(ATR_DEXTERITY) : (100 - pl.talentValue(TALENT_PICKLOCK));
-    const int32_t sides = lockDicePlace(pl,inter.placeArgs({100}),[] { return 100; });
+    const int32_t limit = script.dmaLockPickBreakLimit(100);
+    const int32_t sides = lockDicePlace(pl,inter.placeArgs({limit}),[limit] { return limit; });
     if(dex<=int32_t(script.rand(uint32_t(std::max(sides,1)))))  {
       script.invokePickLock(pl,0,1);
       pl.delItem(ItKE_lockpick,1);
@@ -1301,8 +1364,7 @@ void PlayerControl::processAutoRotate(Npc& pl, float& rot, uint64_t dt) {
       }
     else if(!pl.isAttack()) {
       auto  dp   = other->centerPosition() - pl.centerPosition();
-      auto  gl   = pl.guild();
-      float step = float(pl.world().script().guildVal().turn_speed[gl]);
+      float step = pl.turnSpeed();
       if(actrl[ActGeneric])
         step*=2.f;
       pl.rotateTo(dp.x,dp.z,step,AnimationSolver::TurnType::Std,dt);
@@ -1316,8 +1378,7 @@ void PlayerControl::processLockRotate(Npc& pl, float& rot, uint64_t dt) {
   if(lockedNpc==nullptr)
     return;
   auto  dp   = lockedNpc->centerPosition() - pl.centerPosition();
-  auto  gl   = pl.guild();
-  float step = float(pl.world().script().guildVal().turn_speed[gl])*2.f;
+  float step = pl.turnSpeed()*2.f;
   step = std::max(step,LockTurnSpeed);
   pl.rotateTo(dp.x,dp.z,step,AnimationSolver::TurnType::Std,dt);
   rot = pl.rotation();
@@ -1369,7 +1430,7 @@ bool PlayerControl::reacquireLock() {
     const float d = pl->qDistTo(*npc);
     if(d>bestDist)
       continue;
-    if(w->physic()->ray(pl->collosionCenter(),npc->collosionCenter()).hasCol)
+    if(w->physic()->ray(pl->collosionCenter(),npc->collosionCenter()).hasCol && !pl->canSeeNpc(*npc,true))
       continue;
     best     = npc;
     bestDist = d;
@@ -1415,14 +1476,13 @@ void PlayerControl::cycleTarget(bool fightOnly) {
     };
   std::vector<Candidate> list;
 
-  // CoM (HIDEFOCUSFORPARTYMEMBERS, the hook of oCNpc::ToggleFocusVob): a companion (AIV_PARTYMEMBER) is not a target
-  const bool hideParty = w->script().dmaHidesPartyFocus();
   auto vp = c->viewProj();
   for(uint32_t i=0; i<w->npcCount(); ++i) {
     Npc* npc = w->npcById(i);
     if(npc==nullptr || npc==pl || npc->isPlayer() || npc->isDown())
       continue;
-    if(hideParty && npc->handle().aivar[15]!=0)
+    // CoM (HIDEFOCUSFORPARTYMEMBERS, C_CANFOCUSNPC): a companion is not a target
+    if(!w->script().dmaCanFocusNpc(*npc,true))
       continue;
     const float dist = std::sqrt(pl->qDistTo(*npc));
     if(dist>LockRange)
@@ -1433,7 +1493,8 @@ void PlayerControl::cycleTarget(bool fightOnly) {
     if(std::abs(p.x)>1.f || std::abs(p.y)>1.f || p.z<0.f)
       continue;
     // a new target must not be behind a wall, the current one is kept
-    if(npc!=lockedNpc && w->physic()->ray(pl->collosionCenter(),npc->collosionCenter()).hasCol)
+    // (canSeeNpc: something low is not a wall, the center of a bloodfly is at the ground)
+    if(npc!=lockedNpc && w->physic()->ray(pl->collosionCenter(),npc->collosionCenter()).hasCol && !pl->canSeeNpc(*npc,true))
       continue;
 
     Candidate cand;

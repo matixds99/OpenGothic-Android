@@ -296,9 +296,10 @@ AiQueue::AiAction AiQueue::aiSndPlay(std::string_view name) {
   return a;
   }
 
-AiQueue::AiAction AiQueue::aiSndPlay3d(std::string_view name, Npc& from) {
+AiQueue::AiAction AiQueue::aiSndPlay3d(Npc& at, std::string_view name) {
   AiAction a = aiSndPlay(name);
-  a.target = &from;
+  a.act    = AI_SndPlay3d;
+  a.target = &at;
   return a;
   }
 
@@ -320,10 +321,11 @@ AiQueue::AiAction AiQueue::aiStandupQuick() {
   return a;
   }
 
-AiQueue::AiAction AiQueue::aiGoToPoint(const WayPoint& to) {
+AiQueue::AiAction AiQueue::aiGoToPoint(const WayPoint& to, std::string_view fpName) {
   AiAction a;
   a.act   = AI_GoToPoint;
   a.point = &to;
+  a.s0    = fpName;
   return a;
   }
 

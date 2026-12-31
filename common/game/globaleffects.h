@@ -31,6 +31,8 @@ class GlobalEffects {
     void     stopEffect (const VisualFx& vfx);
     /// the time of one character is normal again
     void     stopTime   (const Npc& npc);
+    /// only the effect of this character (time.slw), the others keep theirs
+    void     stopEffect (const VisualFx& vfx, const Npc& npc);
 
     void     scaleTime(uint64_t& dt);
     void     morph(Tempest::Matrix4x4& proj);

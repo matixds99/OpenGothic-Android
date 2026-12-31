@@ -114,7 +114,11 @@ void Inventory::Iterator::skipHidden() {
     }
   if(type==T_Ransack) {
     // the worn armor, rings and the like stay on the body, but a weapon can be taken also when it is on the belt or on the back
-    while(at<it.size() && it[at]->isEquipped() && !isWeapon(*it[at])) {
+    // an item that is not an armor and has its flag stays too: the scripts of CoM 2.0 mark so what cannot be taken (B_FuckItemFlags)
+    auto isLocked = [](const Item& i) {
+      return (uint32_t(i.itemFlag())&uint32_t(ITM_CAT_ARMOR))!=0 && (uint32_t(i.mainFlag())&uint32_t(ITM_CAT_ARMOR))==0;
+      };
+    while(at<it.size() && ((it[at]->isEquipped() && !isWeapon(*it[at])) || isLocked(*it[at]))) {
       ++at;
       }
     }
@@ -1062,6 +1066,8 @@ bool Inventory::implUse(Item* it, Npc &owner, uint8_t slotHint, bool force) {
   // owner.stopDlgAnim();
   setCurrentItem(it->clsId());
   if(itData.on_state[0]!=0){
+    if(owner.isPlayer())
+      owner.world().script().dmaItemUse(*it);
     // oCItem::GetStateEffectFunc of the original: a mod may name another function or none. It may change the inventory too: the item is found again
     const int32_t own = itData.on_state[0];
     const int32_t fn  = stateEffectPlace(owner,{it,0},[own] { return own; });

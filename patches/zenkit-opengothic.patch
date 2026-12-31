@@ -252,10 +252,10 @@ index 4753c0e..4c7b4a2 100644
  		ZKINT void load(ReadArchive& r, GameVersion version);
  		ZKINT void save(WriteArchive& w, GameVersion version) const;
 diff --git a/include/zenkit/addon/daedalus.hh b/include/zenkit/addon/daedalus.hh
-index 0773c39..d3d18e8 100644
+index 0773c39..98998b4 100644
 --- a/include/zenkit/addon/daedalus.hh
 +++ b/include/zenkit/addon/daedalus.hh
-@@ -215,6 +215,25 @@ namespace zenkit {
+@@ -215,6 +215,22 @@ namespace zenkit {
  		var int32_t bodystate_interruptable_override;
  		var int32_t no_focus;
  
@@ -263,7 +263,6 @@ index 0773c39..d3d18e8 100644
 +		int32_t compat_focus_vob = 0;
 +		int32_t compat_interact_mob = 0;
 +		int32_t compat_magic_book = 0;
-+		int32_t compat_trader = 0;
 +		int32_t compat_bitfield[5] = {};
 +		// oCNpc.divetime and oCNpc.divectr: the breath under water and what is left of it, in ms (the bits of the floats)
 +		int32_t compat_dive_time = 0;
@@ -273,8 +272,6 @@ index 0773c39..d3d18e8 100644
 +		int32_t compat_trafo[16] = {};
 +		// oCNpc.inventory2_oCItemContainer_contents and _selectedItem: the items of the character as a zCListSort<oCItem> of the
 +		// memory of Ikarus (List_ForFS of the scripts of CoM), made by the engine when the scripts may read it
-+		int32_t compat_inventory_contents = 0;
-+		int32_t compat_inventory_selected = 0;
 +		string compat_body_visual;
 +		string compat_head_visual;
 +
@@ -562,10 +559,10 @@ index f40ae33..0de5c84 100644
  		auto off = _m_text->tell();
  		_m_text->seek(0, Whence::END);
 diff --git a/src/DaedalusVm.cc b/src/DaedalusVm.cc
-index 0b4420e..c2b532b 100644
+index 0b4420e..ea55313 100644
 --- a/src/DaedalusVm.cc
 +++ b/src/DaedalusVm.cc
-@@ -105,19 +105,120 @@ namespace zenkit {
+@@ -105,19 +105,123 @@ namespace zenkit {
  
  	void DaedalusVm::unsafe_call(DaedalusSymbol const* sym) {
  		push_call(sym);
@@ -590,6 +587,9 @@ index 0b4420e..c2b532b 100644
 +			throw;
 +		}
  
++		// OpenGothic: the exception handler can leave this call from a function that it called (RETURN)
++		while (_m_call_stack.size() > depth)
++			pop_call();
  		pop_call();
  	}
  
@@ -691,7 +691,7 @@ index 0b4420e..c2b532b 100644
  	std::shared_ptr<DaedalusInstance> DaedalusVm::unsafe_get_gi() {
  		return _m_instance;
  	}
-@@ -232,20 +333,50 @@ namespace zenkit {
+@@ -232,20 +336,50 @@ namespace zenkit {
  				return false;
  			case DaedalusOpcode::BL: {
  				// Check if the function is overridden and if it is, call the resulting external.
@@ -745,7 +745,7 @@ index 0b4420e..c2b532b 100644
  				}
  
  				break;
-@@ -264,6 +395,7 @@ namespace zenkit {
+@@ -264,6 +398,7 @@ namespace zenkit {
  					if (_m_default_external.has_value()) {
  						(*_m_default_external)(*this, *sym);
  						guard.inhibit();
@@ -753,7 +753,7 @@ index 0b4420e..c2b532b 100644
  						break;
  					}
  
-@@ -271,11 +403,25 @@ namespace zenkit {
+@@ -271,11 +406,25 @@ namespace zenkit {
  				}
  
  				push_call(sym);
@@ -780,7 +780,7 @@ index 0b4420e..c2b532b 100644
  				break;
  			}
  			case DaedalusOpcode::PUSHI:
-@@ -298,6 +444,7 @@ namespace zenkit {
+@@ -298,6 +447,7 @@ namespace zenkit {
  				auto [ref, idx, context] = pop_reference();
  				auto value = pop_int();
  
@@ -788,7 +788,7 @@ index 0b4420e..c2b532b 100644
  				this->set_int(context, ref, idx, value);
  				break;
  			}
-@@ -328,9 +475,10 @@ namespace zenkit {
+@@ -328,9 +478,10 @@ namespace zenkit {
  				if (!ref->is_member() || context != nullptr ||
  				    !(_m_flags & DaedalusVmExecutionFlag::ALLOW_NULL_INSTANCE_ACCESS)) {
  					auto result = ref->get_int(idx, context.get()) + value;
@@ -800,7 +800,7 @@ index 0b4420e..c2b532b 100644
  				}
  
  				break;
-@@ -346,9 +494,10 @@ namespace zenkit {
+@@ -346,9 +497,10 @@ namespace zenkit {
  				if (!ref->is_member() || context != nullptr ||
  				    !(_m_flags & DaedalusVmExecutionFlag::ALLOW_NULL_INSTANCE_ACCESS)) {
  					auto result = ref->get_int(idx, context.get()) - value;
@@ -812,7 +812,7 @@ index 0b4420e..c2b532b 100644
  				}
  				break;
  			}
-@@ -363,9 +512,10 @@ namespace zenkit {
+@@ -363,9 +515,10 @@ namespace zenkit {
  				if (!ref->is_member() || context != nullptr ||
  				    !(_m_flags & DaedalusVmExecutionFlag::ALLOW_NULL_INSTANCE_ACCESS)) {
  					auto result = ref->get_int(idx, context.get()) * value;
@@ -824,7 +824,7 @@ index 0b4420e..c2b532b 100644
  				}
  
  				break;
-@@ -385,9 +535,10 @@ namespace zenkit {
+@@ -385,9 +538,10 @@ namespace zenkit {
  				if (!ref->is_member() || context != nullptr ||
  				    !(_m_flags & DaedalusVmExecutionFlag::ALLOW_NULL_INSTANCE_ACCESS)) {
  					auto result = ref->get_int(idx, context.get()) / value;
@@ -836,7 +836,7 @@ index 0b4420e..c2b532b 100644
  				}
  
  				break;
-@@ -514,7 +665,8 @@ namespace zenkit {
+@@ -514,7 +668,8 @@ namespace zenkit {
  		}
  
  		auto params = this->find_parameters_for_function(sym);
@@ -846,7 +846,7 @@ index 0b4420e..c2b532b 100644
  
  		// estimate stack storage for local copy of variables
  		std::uint32_t locals_size = 0;
-@@ -548,8 +700,9 @@ namespace zenkit {
+@@ -548,8 +703,9 @@ namespace zenkit {
  		// Move function arguments further back, since we're currently at the call instruction and the
  		// arguments for the next call have already been pushed.
  		_m_stack_ptr -= params.size();
@@ -858,7 +858,7 @@ index 0b4420e..c2b532b 100644
  		}
  
  		for (auto& l : locals) {
-@@ -602,7 +755,8 @@ namespace zenkit {
+@@ -602,7 +758,8 @@ namespace zenkit {
  			ret = std::move(_m_stack[--_m_stack_ptr]);
  		}
  
@@ -868,7 +868,7 @@ index 0b4420e..c2b532b 100644
  		for (size_t i = locals.size(); i > 0;) {
  			--i;
  			auto& l = locals[i];
-@@ -656,7 +810,13 @@ namespace zenkit {
+@@ -656,7 +813,13 @@ namespace zenkit {
  			throw DaedalusVmException {"stack overflow"};
  		}
  
@@ -883,7 +883,7 @@ index 0b4420e..c2b532b 100644
  	}
  
  	void DaedalusVm::push_string(std::string_view value) {
-@@ -692,13 +852,22 @@ namespace zenkit {
+@@ -692,13 +855,22 @@ namespace zenkit {
  		DaedalusStackFrame v = std::move(_m_stack[--_m_stack_ptr]);
  
  		if (v.reference) {
@@ -907,7 +907,7 @@ index 0b4420e..c2b532b 100644
  		throw DaedalusVmException {"tried to pop_int but frame does not contain a int."};
  	}
  
-@@ -787,7 +956,7 @@ namespace zenkit {
+@@ -787,7 +959,7 @@ namespace zenkit {
  				throw DaedalusNoContextError {s};
  			}
  
@@ -916,7 +916,7 @@ index 0b4420e..c2b532b 100644
  			return empty;
  		}
  
-@@ -1070,7 +1239,7 @@ namespace zenkit {
+@@ -1070,7 +1242,7 @@ namespace zenkit {
  				throw DaedalusNoContextError {sym};
  			}
  
@@ -925,7 +925,7 @@ index 0b4420e..c2b532b 100644
  			return 0;
  		}
  
-@@ -1090,7 +1259,7 @@ namespace zenkit {
+@@ -1090,7 +1262,7 @@ namespace zenkit {
  				throw DaedalusNoContextError {sym};
  			}
  
@@ -934,7 +934,7 @@ index 0b4420e..c2b532b 100644
  			return 0;
  		}
  
-@@ -1109,7 +1278,7 @@ namespace zenkit {
+@@ -1109,7 +1281,7 @@ namespace zenkit {
  		    !(_m_flags & DaedalusVmExecutionFlag::ALLOW_NULL_INSTANCE_ACCESS)) {
  			ref->set_int(value, index, context.get());
  		} else if (ref->is_member()) {
@@ -943,7 +943,7 @@ index 0b4420e..c2b532b 100644
  		}
  	}
  
-@@ -1125,7 +1294,7 @@ namespace zenkit {
+@@ -1125,7 +1297,7 @@ namespace zenkit {
  		    !(_m_flags & DaedalusVmExecutionFlag::ALLOW_NULL_INSTANCE_ACCESS)) {
  			ref->set_float(value, index, context.get());
  		} else if (ref->is_member()) {
@@ -952,7 +952,7 @@ index 0b4420e..c2b532b 100644
  		}
  	}
  
-@@ -1141,7 +1310,7 @@ namespace zenkit {
+@@ -1141,7 +1313,7 @@ namespace zenkit {
  		    !(_m_flags & DaedalusVmExecutionFlag::ALLOW_NULL_INSTANCE_ACCESS)) {
  			ref->set_string(value, index, context.get());
  		} else if (ref->is_member()) {

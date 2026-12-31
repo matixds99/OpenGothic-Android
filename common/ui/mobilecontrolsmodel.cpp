@@ -28,6 +28,9 @@ constexpr float    StickReleaseAt  = 0.20f;
 
 constexpr float    MenuGestureSplit = 0.42f;
 
+// degrees for a count of a mouse at the sensitivity of 100%: a turn is about 4500 counts, as in the game on a computer
+constexpr float    MouseLookRate   = 0.08f;
+
 // The buttons of the HUD in the editor are solid: they are round, so a button is free when the distance between the
 // centers is not less than the sum of the radii (and a small gap).
 constexpr float    HudGap = 3.f;   // layout units, multiplied by Controls::unit()
@@ -83,6 +86,64 @@ void Controls::padKey(Key key, bool on) {
   if(on)
     acquire(key); else
     release(key);
+  }
+
+void PadHide::update(Policy p, bool con, bool used, uint64_t now) {
+  const bool came = con && !connected;
+  policy    = p;
+  system    = system || con;
+  connected = system ? con : (connected || used);
+  if(policy==Show || !connected) {
+    hidden = false;
+    return;
+    }
+  if(policy==Always) {
+    hidden = true;
+    return;
+    }
+  if(came || (used && (touchAt==0 || now-touchAt>=TouchHold)))
+    hidden = true;
+  }
+
+bool PadHide::touched(uint64_t now) {
+  touchAt = now;
+  if(isLocked())
+    return false;
+  hidden = false;
+  return true;
+  }
+
+void Controls::desk(bool on, bool withHotbar) {
+  if(deskMode==on && (!on || deskHotbar==withHotbar))
+    return;
+  deskMode   = on;
+  deskHotbar = withHotbar;
+  // the indices of the buttons change; the stick, the camera and the held keys do not depend on them
+  for(auto& [id,finger]:fingers) {
+    if(finger.button>=0) {
+      cancelFinger(finger);
+      finger.button = -1;
+      }
+    }
+  rebuild();
+  }
+
+void Controls::mouseLook(float dx, float dy) {
+  if(playing() && (dx!=0.f || dy!=0.f))
+    padLook(dx*MouseLookRate*lookSensitivity,dy*MouseLookRate*lookSensitivity);
+  }
+
+void Controls::mouseWheel(int notches) {
+  const int step = notches>0 ? 1 : -1;
+  for(int i=0; i!=notches; i+=step) {
+    if(playing())
+      events.push_back({Event::Zoom,Key::Enter,0,float(step)}); else
+      pulse(step>0 ? Key::Up : Key::Down);
+    }
+  }
+
+void Controls::text(uint32_t character) {
+  events.push_back({Event::Text,Key::Enter,0,0,character});
   }
 
 void Controls::padLook(float yaw, float pitch) {
@@ -213,6 +274,16 @@ void Controls::dialogPad(bool visible) {
   if(padVisible==visible)
     return;
   padVisible = visible;
+  if(current==Mode::Dialog) {
+    cancel();
+    rebuild();
+    }
+  }
+
+void Controls::dialogAnswers(bool shown) {
+  if(answersShown==shown)
+    return;
+  answersShown = shown;
   if(current==Mode::Dialog) {
     cancel();
     rebuild();
@@ -360,7 +431,7 @@ void Controls::rebuild() {
     buildHudEditor(); else
   if(settingsOpen)
     buildSettings(a); else
-  if(keyboard)
+  if(keyboardShown())
     buildKeyboard(a); else {
     switch(current) {
       case Mode::Video:
@@ -392,7 +463,7 @@ void Controls::buildSettings(const Anchor& a) {
     "Button size", "3D resolution", "Shadow quality", "SSAO effects",
     "FPS limit", "Joystick deadzone", "Camera sensitivity", "Vibration", "GUI scale",
     "Fast forward", "HP/Mana numbers", "XP counter", "Step buttons", "Auto lock", "Water reflections", "Gamepad movement", "Rain", "Wet ground",
-    "Game in the background", "Button opacity", "Dialogue text size", "G1 magic barrier"
+    "Game in the background", "Button opacity", "Dialogue text size", "G1 magic barrier", "Touch buttons with a gamepad"
     };
   // Two columns of titled groups on the whole screen (the look of the settings of the port of New Balance): one column of
   // rows shrank with every new setting until they touched
@@ -400,7 +471,7 @@ void Controls::buildSettings(const Anchor& a) {
   std::vector<Group> groups = {
     {"GRAPHICS",  0, {SettingResolution,SettingShadows,SettingEffects,SettingReflections,SettingRain,SettingBarrier,SettingWetGround,SettingFps}, false},
     {"INTERFACE", 0, {SettingButtons,SettingGui,SettingDialogSize,SettingHudNumbers,SettingHudXp,SettingOpacity}, false},
-    {"CONTROLS",  1, {SettingDeadzone,SettingSensitivity,SettingVibration,SettingPadStyle,SettingStrafe,SettingAutoLock,SettingSpeed}, false},
+    {"CONTROLS",  1, {SettingDeadzone,SettingSensitivity,SettingVibration,SettingPadStyle,SettingPadHide,SettingStrafe,SettingAutoLock,SettingSpeed}, false},
     {"SYSTEM",    1, {SettingBackground}, true}   // the editor of the HUD is the last row
     };
   for(auto& g:groups) {
@@ -521,6 +592,8 @@ void Controls::buildKeyboard(const Anchor& a) {
   }
 
 void Controls::buildLockpick(const Anchor&) {
+  if(deskMode)
+    return;   // the arrows of the keyboard
   round(fromLeft(70),  fromBottom(70),66,"LEFT",  Key::Left);
   round(fromLeft(150), fromBottom(70),66,"RIGHT", Key::Right);
   round(fromRight(70), fromBottom(70),66,"CANCEL",Key::Down);
@@ -539,6 +612,8 @@ void Controls::buildGame(const Anchor&) {
   // in the editor, where it is dimmed. The menu cannot be hidden: it leads to the editor.
   auto icon = [&](const char* id, float x, float y, float d, const char* label, Key key,
                   bool hold=false, int special=0) {
+    if(deskMode && !editing)
+      return;
     HudPlace place;
     const auto it = places.find(placeKey(id));
     if(it!=places.end())
@@ -607,7 +682,7 @@ void Controls::buildGame(const Anchor&) {
 
   // The hotbar is centered below the status bars. Its slots are of the size of the buttons.
   const float slot = HotbarSlot*k;
-  for(int i=0; i<10; ++i) {
+  for(int i=0; i<10 && (!deskMode || deskHotbar || editing); ++i) {
     const std::string label = std::to_string((i+1)%10);
     // slots touch each other, the half unit gap only protects from rounding
     add(width/2-slot*5*s+float(i)*slot*s+0.25f*s,height-(HotbarBottom+slot)*s,
@@ -671,7 +746,7 @@ void Controls::buildMenu(const Anchor&) {
     }
   round(fromRight(62), fromTop(36),     50,"SETTINGS",Key::Enter).special = Special::Settings;
   round(fromRight(70), fromBottom(70),  66,"BACK",    Key::Escape);
-  if(keyboard)
+  if(keyboardShown())
     round(fromRight(150),fromBottom(70),  66,"KEYBOARD",Key::Enter).special = Special::Keyboard;
   }
 
@@ -710,10 +785,13 @@ void Controls::buildInventory() {
   }
 
 void Controls::buildDialog(const Anchor&) {
+  if(deskMode && !deskHotbar)
+    return;   // the buttons of the gamepad; the answers can still be tapped
   round(fromLeft(61),fromTop(36),50,"MENU",Key::Escape);
 
-  // leaves the phrase or the conversation
-  round(fromRight(70),fromBottom(70),66,"BACK",Key::Escape);
+  // skips the phrase, leaves the field of a name or an old menu; with the answers on the screen it has nothing to do
+  if(!answersShown)
+    round(fromRight(70),fromBottom(70),66,"BACK",Key::Escape);
 
   // answers are tapped, the cross is a spare way to choose them
   if(padVisible) {
@@ -786,7 +864,7 @@ void Controls::down(int id, float x, float y, uint64_t now) {
     f.swipe = true;
     }
 
-  if(f.swipe && (current==Mode::Menu || current==Mode::Inventory || current==Mode::Dialog) && !keyboard) {
+  if(f.swipe && (current==Mode::Menu || current==Mode::Inventory || current==Mode::Dialog) && !keyboardShown()) {
     // Menu input has a single gesture owner
     if(hasOwner(&Finger::swipe))
       return;
@@ -838,7 +916,7 @@ void Controls::move(int id, float x, float y) {
     moveEditor(f,x,y);
     return;
     }
-  if(f.swipe && (current==Mode::Menu || current==Mode::Inventory || current==Mode::Dialog) && !keyboard)
+  if(f.swipe && (current==Mode::Menu || current==Mode::Inventory || current==Mode::Dialog) && !keyboardShown())
     events.push_back({Event::MenuTouch,Key::Enter,x,y,1});
   if(f.swipe && std::hypot(x-f.startX,y-f.startY)>TapSlop*scale)
     f.cancelled = true;
@@ -1015,13 +1093,13 @@ void Controls::up(int id, float x, float y) {
     }
 
   // a short tap on a free place of the game: the joystick or the camera has not been used, a mod may take it (touch:world)
-  if(current==Mode::Game && (f.camera || f.joystick) && !keyboard && !settingsOpen && !f.cancelled &&
+  if(current==Mode::Game && (f.camera || f.joystick) && !keyboardShown() && !settingsOpen && !f.cancelled &&
      std::hypot(x-f.startX,y-f.startY)<=slop && lastTick>=f.downAt && lastTick-f.downAt<=350) {
     events.push_back({Event::WorldTap,Key::Enter,x,y});
     return;
     }
 
-  if(!f.swipe || keyboard || settingsOpen)
+  if(!f.swipe || keyboardShown() || settingsOpen)
     return;
 
   const float dx = x-f.startX;
@@ -1135,7 +1213,9 @@ void Controls::applyAvailability() {
       usable = availableTarget; else
     if(b.special==Special::Spell)
       usable = availableSpells; else
-    if(b.special==Special::Speed || b.special==Special::LoadSave || b.special==Special::QuickSave)
+    if(b.special==Special::QuickSave)
+      usable = (availableKeys & keyMask(Key::Status))!=0; else   // not over the slides of the ending
+    if(b.special==Special::Speed || b.special==Special::LoadSave)
       usable = true;
 
     // The hotbar stays visible while the player can move, other controls hide when unusable

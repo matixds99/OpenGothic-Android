@@ -49,6 +49,8 @@ class Vob {
     virtual void  setVobVisual(bool show, bool collideDynamic);
     /// a script plays or stops an animation of the visual (MOB_StartAnimation and MorphMesh_StartAnimation of CoM)
     virtual bool  setVisualAnim(std::string_view name, bool on) { (void)name; (void)on; return false; }
+    /// zCMorphMesh::StartAni of the visual (MORPHMESH_STARTANIMATION of CoM)
+    virtual void  startMorphAnim(std::string_view name);
     virtual float extendedSearchRadius() const;
     /// Only zCVob.showVisual of this vob and of all its children, the collision stays as it is (world.vob of the mods)
     void          setShownTree(bool show);

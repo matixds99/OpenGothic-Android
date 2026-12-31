@@ -391,11 +391,14 @@ void GameSession::tick(uint64_t dt) {
 
   ticks+=dt;
 
-  // a mod may set the length of an hour (zMiscUtils)
-  const float hour = Scripting::ModHost::inst().gameRules().hourSeconds;
-  uint64_t add = dt*(hour>0.f ? uint64_t(3600.f*1000.f/hour) : multTime) + wrldTimePart;
-  wrldTimePart = add%divTime;
-  wrldTime.addMilis(add/divTime);
+  // Chronicles of Myrtana 2.0: the clock of the world stands in a scene with a camera
+  if(vm->dmaCanProgressTime()) {
+    // a mod may set the length of an hour (zMiscUtils)
+    const float hour = Scripting::ModHost::inst().gameRules().hourSeconds;
+    uint64_t add = dt*(hour>0.f ? uint64_t(3600.f*1000.f/hour) : multTime) + wrldTimePart;
+    wrldTimePart = add%divTime;
+    wrldTime.addMilis(add/divTime);
+    }
 
   {
   FrameClock::Scope part(FrameClock::Ikarus);

@@ -29,17 +29,9 @@ const { createAutorun } = require("./lib/autorun.js");
 const { itemScript } = require("./lib/itemdata.js");
 const { effectScript } = require("./lib/scriptfx.js");
 const { callScript, createScriptCalls } = require("./lib/scriptcalls.js");
-const { archolosScripts, isArcholos } = require("./lib/archolos.js");
-const { useRecordings } = require("./lib/recordings.js");
-const { attackScripts } = require("./lib/attackstart.js");
-const { weaponScripts } = require("./lib/equipweapon.js");
-const { createCompanions } = require("./lib/companions.js");
-const { journalScripts, createScriptJournal } = require("./lib/scriptjournal.js");
-const { createScriptWorld } = require("./lib/scriptworld.js");
 const { createAttitudes } = require("./lib/attitudes.js");
 const { createHeroName } = require("./lib/heroname.js");
 const { createHumans } = require("./lib/humans.js");
-const { createGuildValues } = require("./lib/guildvalues.js");
 const { createWayPoints, wayScript } = require("./lib/waypoints.js");
 const { createFalls } = require("./lib/falls.js");
 const { createAimWalk } = require("./lib/aimwalk.js");
@@ -76,9 +68,7 @@ const { createPicture } = require("./lib/picture.js");
 const { createTrails } = require("./lib/trails.js");
 const { createPartialFocus } = require("./lib/partialfocus.js");
 const { giveKeys } = require("./lib/keysfile.js");
-const { createScriptHooks } = require("./lib/scripthooks.js");
 const { createSureHits } = require("./lib/surehits.js");
-const { createUnread } = require("./lib/unread.js");
 const { createHotkeys, NORMAL: HOTKEY_KEYS } = require("./lib/hotkeys.js");
 const { createWheel, wheelScript } = require("./lib/wheel.js");
 const { createBarPlaces } = require("./lib/barplace.js");
@@ -342,17 +332,17 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return [...archolosScripts(sc), ...attackScripts(sc), ...weaponScripts(sc), ...journalScripts(sc), ...scriptWorld.scripts(sc), wheelScript(sc), guildScript(sc), wayScript(sc)]; watchAttitudes(); return [wheelScript(sc), ...attackScripts(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), guildScript(sc), wayScript(sc), falls === null ? "" : falls.script(sc)]; } });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return [wheelScript(sc), wayScript(sc)]; watchAttitudes(); return [wheelScript(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), wayScript(sc), falls === null ? "" : falls.script(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) autorun = null;
     if (autorun !== null) plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
     if (autorun !== null) patchFiles(false);
-    // the story of The Chronicles of Myrtana does not go on without its part: it is there without plugins too, and with the row Scripts off
-    const story = createAutorun({ union: { scripts: () => [], ninja: () => [], setting: () => null }, log: t => console.log(t), own: (e, sc) => e.name !== "GAME" ? "" : [...(isArcholos(e) ? [...archolosScripts(sc), ...attackScripts(sc), ...weaponScripts(sc), ...journalScripts(sc), ...scriptWorld.scripts(sc), guildScript(sc), wayScript(sc)] : []), ...(wheelWanted() ? [wheelScript(sc)] : [])] });
+    // the wheel works without plugins too, and with the row Scripts off
+    const wheelOnly = createAutorun({ union: { scripts: () => [], ninja: () => [], setting: () => null }, log: t => console.log(t), own: (e, sc) => e.name === "GAME" ? wheelScript(sc) : "" });
     events.on("parser", e => {
         if (autorun === null || isOff(SCRIPTS)) {
-            try { if (isArcholos(e) || e.name === "GAME" && wheelWanted()) story.onParser(e, parser); }
-            catch (err) { console.warn(`the events of the quests are not in the scripts: ${err === null ? "the memory of the mods is full" : err.message || err}`); }
+            try { if (e.name === "GAME" && wheelWanted()) wheelOnly.onParser(e, parser); }
+            catch (err) { console.warn(`the wheel is not in the scripts: ${err === null ? "the memory of the mods is full" : err.message || err}`); }
             return;
         }
         // nothing of a handler that stops goes in: the scripts of the game stay as they are
@@ -444,7 +434,7 @@ function staminaText({ value, max }) {
 const barPlaces = createBarPlaces({
     screen: typeof screen === "undefined" ? { size: () => display.size(), textSize: (t, f) => display.textSize(t, f), hasImage: () => false } : screen, hero: () => hero(), language: () => language, log: t => console.log(t),
     keep: { get: () => storage.get("bars", {}), set: all => { storage.set("bars", all); storage.save(); if (bar !== null) bar.apply(); } }, xp: { place: () => bar === null ? null : bar.place(), parts: () => bar === null ? null : bar.parts() }, stamina: { first: () => runtime === null ? null : statusBars.first(), place: () => statusBars.place() },
-    caption: b => b.id === "stamina" ? staminaText(b) : bars.caption(b), more: e => { if (scriptWorld.able) scriptWorld.bars(e); }, scale: bars.scale,
+    caption: b => b.id === "stamina" ? staminaText(b) : bars.caption(b), scale: bars.scale,
     off: () => !!askedOption("AST", "bHideStatusBars"), able: () => movesBars(), close: typeof menu !== "undefined" && typeof menu.close === "function" ? () => menu.close() : null
 });
 const barHud = typeof hud === "undefined" ? null : bars.hud(barPlaces.hud(hud)), aimRules = typeof rules === "undefined" ? null : bars.rules(rules);
@@ -548,9 +538,6 @@ function startInventory() {
 /// the objects that came with a newer program than the first ones
 const has = { rules: typeof rules !== "undefined", focus: typeof focus !== "undefined", tts: typeof tts !== "undefined", music: typeof music !== "undefined" && typeof places !== "undefined" };
 
-// before the first picture: the music of the main menu, and no GAMESTART.WAV of Gothic over it
-useRecordings({ music: typeof music === "undefined" ? null : music, log: t => console.log(t) });
-
 function startAddons() {
     for (const def of ADDONS) {
         const p = plugins.find(x => x.name.toUpperCase() === def.file);
@@ -653,22 +640,6 @@ const lego = createLego({ find: name => scriptsOf().symbol(name), ready: () => t
 function pluginRules(on) { quicker(on); cameraOn(on); }
 /// the characters far from the hero (lib/farnpcs.js), also in a modification with LeGo and without a plugin that runs
 const farNpcs = createFarNpcs({ world: typeof world === "undefined" ? null : world, camera: typeof camera === "undefined" ? null : camera, hero, value: settingOf, log: t => console.log(t) });
-/// the hooks that the scripts of such a modification have in the program of the game (lib/scripthooks.js)
-const scriptHooks = createScriptHooks({
-    scripts: typeof scripts === "undefined" ? null : scripts, around: atPlace.around, lego: () => lego.has(), log: t => console.log(t),
-    nothing: who => {
-        if (scripts.symbol("PLAYER_PLUNDER_IS_EMPTY") === null) return;
-        scripts.instance("self", who);
-        try { scripts.call("PLAYER_PLUNDER_IS_EMPTY"); } finally { scripts.instance("self", null); }
-    }
-});
-/// the sign on the letters that the hero has not read (lib/unread.js)
-if (typeof hud !== "undefined" && typeof world !== "undefined") {
-    const unread = createUnread({ symbol: (name, at) => { const s = world.symbol(name, at); return s === null || typeof s.value !== "number" ? null : s.value; }, hud: barHud, hasImage: picturesOfGame });
-    events.on("hud:label", unread.label);
-    events.on("player:use", unread.used);
-    events.on("world:change", unread.newGame);
-}
 /// how far the world and the characters are drawn (lib/drawdistance.js), in every game
 const drawDistance = createDrawDistance({ world: typeof world === "undefined" ? null : world, value: settingOf, set: (id, v) => setSetting(id, v), log: t => console.log(t) });
 drawDistance.apply();
@@ -686,12 +657,6 @@ events.on("net:connect", () => farNpcs.player(1));
 events.on("net:disconnect", () => farNpcs.player(-1));
 
 const number = name => { const s = typeof world === "undefined" ? null : world.symbol(name); return s === null || s === undefined || s.value === undefined ? null : s.value; };
-// the bestiary and the bounties of The Chronicles of Myrtana, see lib/scriptjournal.js
-const scriptWorld = createScriptWorld({ world: typeof world === "undefined" ? null : world, screen: typeof screen === "undefined" ? null : screen, scripts: typeof scripts === "undefined" ? null : scripts, number, hero, log: t => console.log(t) });
-if (scriptWorld.able) events.on("hud:bars", scriptWorld.bars);
-// who can be in the focus and whom a companion of the hero attacks, see lib/companions.js
-const companions = createCompanions({ scripts: typeof scripts === "undefined" ? null : scripts, npcs: typeof npcs === "undefined" ? null : npcs, at: atPlace, number, lego: () => lego.has(), log: t => console.log(t) });
-const scriptJournal = createScriptJournal({ scripts: typeof scripts === "undefined" ? null : scripts, rules: typeof rules === "undefined" ? null : rules, number: name => number(name) || 0, log: t => console.log(t) });
 /// for the log: what the plugins look at before they open a window with a key, and who has asked for the key
 function whyClosed() {
     const r = runtime === null ? null : runtime.pointer.report(), h = hero();
@@ -746,7 +711,7 @@ const helpWindow = createHelpWindow({
     setting: key => runtime === null ? undefined : runtime.options.find(HOTKEYS, key), phone: GothicJS.platform === "android", ready: () => gameGoes(),
     allowed: () => number("RX_XARDASFIRSTDIALOG") !== 0, close: typeof menu !== "undefined" && typeof menu.close === "function" ? () => menu.close() : null, log: t => console.log(t)
 });
-events.on("world:change", () => { windows.newGame(); helpWindow.newGame(); if (locks !== null) locks.newGame(); scriptJournal.newGame(); scriptWorld.newGame(); companions.newGame(); });
+events.on("world:change", () => { windows.newGame(); helpWindow.newGame(); if (locks !== null) locks.newGame(); });
 /// their switches are with the plugin that has the keys
 const HOTKEY_LABELS = {
     pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"], snc: ["Przycisk: SnC", "rozwój za zadane obrażenia, jest tylko w tym trybie gry"], skip: ["Przycisk: pomiń", "rejs łodzią i inne sceny, które mod pozwala pominąć"] },
@@ -1132,9 +1097,6 @@ function watchAttitudes() {
 /// the guilds above 15 that are human in the scripts (lib/humans.js)
 const humans = typeof scripts === "undefined" ? null : createHumans({ call: createScriptCalls({ scripts, log: t => console.warn(t) }), log: t => console.log(t), read: n => lego.has() ? null : number(n) });
 let asksHumans = false, keepsWorn = false;
-/// the guilds that the scripts say nothing about (lib/guildvalues.js)
-const guildValues = typeof scripts === "undefined" ? null : createGuildValues({ call: createScriptCalls({ scripts, log: t => console.warn(t) }), log: t => console.log(t) });
-const guildScript = sc => guildValues === null ? "" : guildValues.script(sc);
 function humanGuilds(sc) {
     keepWorn();
     if (humans === null) return "";
@@ -1268,17 +1230,13 @@ events.on("tick", e => {
         try { m.tick(e && e.dt || 0); } catch (err) { if (!brokenParts.has(name)) { brokenParts.add(name); console.warn(`the part ${name}: ${err === null ? "the memory of the mods is full" : err.message || err}`); } }
     }
     // not in frame(): that one ends at once when no plugin runs as DLL, as in The Chronicles of Myrtana
-    if (guildValues !== null && typeof world !== "undefined") guildValues.tick(world.name(), typeof savegame.game === "function" ? savegame.game().number : 0);
     if (gameGoes()) wayPoints.tick();
     ran = false;
     const picture = frame(e && e.dt || 0), ofPlugins = picture.slice();
-    scriptHooks.tick();
     movers.tick();
     guides.tick();
     if (doors !== null) doors.tick(e && e.dt || 0);
     trails.tick();
-    scriptWorld.tick();
-    companions.tick();
     farNpcs.want(runtime !== null || lego.has());
     farNpcs.tick(e && e.dt || 0);
     if (bar !== null) picture.push(...bar.tick(e && e.dt || 0));
@@ -1320,7 +1278,6 @@ events.on("touch:pointer", e => { if (barPlaces.isOpen()) barPlaces.touch(e); el
 // A menu of the game opens. A plugin has a window of its own for it, or its hooks want to know the name (the difficulty of a new game). The game
 // shows the settings of the plugins then, so they are in its file before
 events.on("menu:open", e => {
-    if (/MENU_LOG/i.test(e.name)) scriptJournal.opening();
     if (runtime === null) return;
     if (inWorld !== "" && plugins.some(p => p.loaded) && windows.opens(e.name)) { e.open = false; return; }
     runtime.hooks.refresh();

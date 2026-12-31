@@ -19,6 +19,7 @@
 #include "worldsound.h"
 #include "waypoint.h"
 #include "waymatrix.h"
+#include "skyorder.h"
 
 class GameSession;
 class Focus;
@@ -123,6 +124,7 @@ class World final {
     /// the guild of the room, 0 outside of the rooms
     int32_t              roomGuild(const Tempest::Vec3& pos);
     ModEffects&          modEffects() { return modFx; }
+    static auto          roomName(std::string_view portalName) -> std::string_view;
 
     void                 runEffect(Effect&& e);
     void                 stopEffect(const VisualFx& vfx);
@@ -155,8 +157,12 @@ class World final {
     bool                 isRaining() const;
     /// Marvin (zstartrain, zstoprain): 1 the rain is on, 0 the rain is off, -1 the weather of the day
     void                 forceRain(int mode);
-    /// a mod says how strong it rains (0..1), below 0: the weather of the day
-    void                 orderRain(float strength);
+    /// The weather of the scripts (the sky controller of the engine). The rain: its strength at the start (1: at once, 0: it comes slowly)
+    /// and how long it takes, in days of the game; 0 days ends the rain
+    const SkyOrder&      skyOrder() const { return order; }
+    void                 orderRain(float weight, float days);
+    void                 orderSky(bool darkSky, bool lightning);
+    bool                 takeRainAtOnce();
     void                 setDayTime(int32_t h,int32_t min);
     gtime                time() const;
 
@@ -240,6 +246,10 @@ class World final {
     void                 unregisterVob(std::string_view name, Vob* vob);
     size_t               setVobVisual (std::string_view name, bool show, bool collide);
     std::vector<Vob*>    vobsByName   (std::string_view name) const;
+    void                 setVobPosition(std::string_view name, const Tempest::Vec3& pos);
+    /// MORPHMESH_STARTANIMATION: an animation of the morph mesh of the first vob of the name (zCWorld::SearchVobByName)
+    bool                 startVobMorphAnim(std::string_view name, std::string_view anim);
+    Interactive*         mobsiByName  (std::string_view name) const;
     size_t               setMobFocusName(std::string_view name, std::string_view focusSymbol);
     bool                 vobPosition  (std::string_view name, Tempest::Vec3& pos) const;
 
@@ -283,6 +293,7 @@ class World final {
     WorldSound                            wsound;
     WorldObjects                          wobj;
     std::unique_ptr<Npc>                  lvlInspector;
+    SkyOrder                              order;
     std::unique_ptr<RainFx>               rain;           // after wview: its particles are in the view of the world
     ModEffects                            modFx{*this};   // after wview too
 

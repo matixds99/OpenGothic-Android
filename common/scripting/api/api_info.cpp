@@ -1,3 +1,4 @@
+#include "gothic.h"
 #include "scripting/modjs.h"
 
 using namespace Scripting;
@@ -16,6 +17,8 @@ void api::installInfo(JSContext* ctx, Mod& m, ModHost& host) {
   JS_SetPropertyStr(ctx,info,"version", JS_NewString(ctx,HostVersion));
   JS_SetPropertyStr(ctx,info,"api",     JS_NewInt32(ctx,ApiVersion));
   JS_SetPropertyStr(ctx,info,"game",    JS_NewString(ctx,host.gameName().c_str()));
+  // the ini of the modification that is played, small letters and digits only ("thechroniclesofmyrtana"), "" for the plain game
+  JS_SetPropertyStr(ctx,info,"modification",JS_NewString(ctx,Gothic::modificationId().c_str()));
   JS_SetPropertyStr(ctx,info,"platform",JS_NewString(ctx,host.platformName().c_str()));
 
   JSValue self = JS_NewObject(ctx);

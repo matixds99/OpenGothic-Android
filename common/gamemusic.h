@@ -87,5 +87,6 @@ class GameMusic final {
     Mp3Music*            filesImpl    = nullptr;    // the same as recordedImpl while the files of a mod play
     std::string          recordedFile;
     int32_t              recordedFadeOut = 0;
+    bool                 recordedStartNext = false;
     std::optional<zenkit::IMusicTheme> overrideTheme;
   };

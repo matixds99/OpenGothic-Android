@@ -35,6 +35,8 @@ class ObjVisual {
     void setEffectShown(bool show);
     /// a script plays or stops an animation of the model or of the morph mesh by its name
     bool setScriptAnim(std::string_view name, bool on, uint64_t tickCount);
+    /// zCMorphMesh::StartAni: a script of a mod starts an animation of the morph mesh from its first frame
+    void startMorphAnim(std::string_view name);
 
     bool updateAnimation(Npc* npc, Interactive* mobsi, World& world, uint64_t dt, bool force);
     void processLayers(World& world);
@@ -78,6 +80,7 @@ class ObjVisual {
     bool                mdlShown     = true;
     zenkit::AnimationType animMode   = zenkit::AnimationType::NONE;
     float               animStrength = 0;
+    std::string         morphAnim;
 
     void cleanup();
     void setType(Type t);

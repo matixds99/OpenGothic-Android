@@ -107,6 +107,9 @@ void Vob::retireIds(const std::vector<uint32_t>& ids) {
     i->retireIds(ids);
   }
 
+void Vob::startMorphAnim(std::string_view) {
+  }
+
 void Vob::filterVisual() {
   }
 

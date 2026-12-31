@@ -23,18 +23,14 @@ OpenGothic runs the scripts of the libraries in its own virtual machine and give
 ### Archolos 2.0 (28 December 2026, new APK)
 
 Its scripts hook more places than the version of the audit ([the list](archolos-audit/2026-12-28/addresses.csv), [what is missing](union/BRAKI.md)).
-The module Union calls the hooks of these places (`mods/union/lib/scripthooks.js`, with `scripts.hook` of the program; up to Union 0.9.110 the program did):
+The program calls the hooks of these places (`directmemory_hooks.cpp`, `directmemory_archolos2.cpp`), the module Union does not run in this game:
 `oCAIArrow::ReportCollisionToAI` (the chance to hit in `[esp+24]`), `oCNpc::DoDie`, `oCNpc::OpenDeadNpc` (somebody else in `eax`: the body stays closed),
 `oCNpc::PutInInv` and `oCItem::GetDescription` (the function `magic` of the item writes its description), `oCInformationManager::OnTradeBegin`,
 `oCItem::GetStateEffectFunc` (the item in `ecx`), `oCGame::UpdatePlayerStatus` (`eax` is not 0: the health is shown all the same),
 `oCNpc::DoShootArrow` (the shooter in `ecx`), `0x724D41` in `oCMobLockable::Unlock` (the sides of the die in `ecx`), `0x4344A3` and `0x43324C` in
 `HandleResultString` (the cheats). `ZCMOVER.MOVESPEED` can be written: the gate moves so fast. The program
 answers `oCNpc::DropUnconscious`, `AddEffect`, `RemoveEffect` (one effect of a kind on a character) and the member `oCNpc.trader` (not null while the
-player trades). `tests/js/compat_hooks.test.js` checks both.
-
-`ZS_TALK_LOOP` of Archolos returns `LOOP_CONTINUE` for ever when it has never seen a character in `oCInformationManager.npc`. The original calls it
-between `AI_ProcessInfos` and the first info; `mods/union/lib/archolos.js` ends the talk instead. Without the module Union a talk where only the other one
-speaks does not end.
+player trades). `tests/js/compat_hooks.test.js` checks the addresses.
 
 ### The addresses
 
@@ -175,7 +171,7 @@ not generally emulated. Review must distinguish paths handled by the native UI
 from behavior still missing. KmLib platform services and arbitrary DLL exports
 remain unsupported; CoM's recorded music uses native adapters, and `KM_PerFrame`
 (the quest and random events; its caller on the PC is not KmLib, probably a patch in KM_Patches.mod)
-is called by the module Union (`mods/union/lib/archolos.js`, compiled around `_FF_Hook`), not by the program. WLD_IsRaining and
+is called by the program. WLD_IsRaining and
 Mdl_ApplyRandomAni/Freq remain incomplete and are listed explicitly in the backlog.
 
 The analyzer writes `callback-references.csv` alongside direct BL/BE call counts.

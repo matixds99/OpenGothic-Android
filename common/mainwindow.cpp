@@ -220,6 +220,7 @@ void MainWindow::setupUi() {
 
   Gothic::inst().onDialogPipe  .bind(&dialogs,&DialogMenu::openPipe);
   Gothic::inst().onDialogGuest .bind(&dialogs,&DialogMenu::addGuest);
+  Gothic::inst().onSceneLine   .bind(&dialogs,&DialogMenu::sceneLine);
   Gothic::inst().onDialogCameraReset.bind(this,&MainWindow::requestDialogCamera);
   Gothic::inst().onStopAllSounds.bind(&dialogs,&DialogMenu::stopSounds);
   Gothic::inst().onOpenTrade   .bind(&inventory,&InventoryMenu::trade);
@@ -266,7 +267,7 @@ void MainWindow::paintEvent(PaintEvent& event) {
   auto st    = Gothic::inst().checkLoading();
 
   if(!Gothic::inst().isInGame() && st==Gothic::LoadState::Idle && background.isEmpty()) {
-    background = Resources::loadTextureUncached("STARTSCREEN.TGA");
+    background = Resources::loadTextureUncached(CommandLine::inst().isHardcore() ? "STARTSCREEN_HARDCORE.TGA" : "STARTSCREEN.TGA");
     }
 
   if(world==nullptr && !background.isEmpty()) {
@@ -340,7 +341,8 @@ void MainWindow::paintEvent(PaintEvent& event) {
 #endif
       if(auto pl = Gothic::inst().player(); pl!=nullptr && status==2 && !pl->isDead())
         drawBar(p,barHp,w()/2,10,float(pl->attribute(ATR_HITPOINTS))/float(std::max(1,pl->attribute(ATR_HITPOINTSMAX))),AlignHCenter|AlignTop);
-      if(auto pl = Gothic::inst().player(); pl!=nullptr && !inCamera && !pl->isDead()){
+      // CoM 2.0: the life is shown in the drinking contest also when the rest of the status is hidden
+      if(auto pl = Gothic::inst().player(); pl!=nullptr && (!inCamera || world->script().dmaAlwaysShowHpBar()) && !pl->isDead()){
 #ifdef OPENGOTHIC_TOUCH_UI
         drawTouchBars(p,*pl);
 #endif
@@ -351,7 +353,8 @@ void MainWindow::paintEvent(PaintEvent& event) {
           float mp  = float(pl->attribute(ATR_MANA))     /float(pl->attribute(ATR_MANAMAX));
 
           bool showHealthBar = opt.showHealthBar;
-          bool showManaBar   = (opt.showManaBar==2) || (opt.showManaBar==1 && (pl->weaponState()==WeaponState::Mage || inventory.isActive()));
+          bool showManaBar   = (opt.showManaBar==2) || (opt.showManaBar==1 && (pl->weaponState()==WeaponState::Mage || inventory.isActive())) ||
+                               world->script().dmaCanShowManaBar();
           bool showSwimBar   = (opt.showSwimBar==2) || (opt.showSwimBar==1 && pl->isDive());
           if(Scripting::ModHost::inst().hudOptions().hideBars)
             showHealthBar = showManaBar = showSwimBar = false;
@@ -917,7 +920,7 @@ void MainWindow::paintFocus(Painter& p, const Focus& focus, const Matrix4x4& vp)
 
   // a mod may change the name and its color, put it and the bar elsewhere and draw around them (hud:focus)
   const bool hasBar = focus.npc!=nullptr && !focus.npc->isDead() &&
-                      !(focus.npc->handle().aivar[15]!=0 && world->script().dmaHidesPartyFocus());   // CoM: no bar for the companions
+                      world->script().dmaShowFocusBar(*focus.npc);   // CoM: no bar for the companions
   const int  bw     = barWidth();
   Scripting::game::FocusStyle style;
   style.at     = Point(ix,iy);
@@ -1167,6 +1170,20 @@ void MainWindow::drawTouchBars(Painter& p, Npc& pl) {
 
   // the bars stand over the ends of the hotbar
   drawBar(p,barHp,w()/2-half,y,width,hp,AlignLeft | AlignBottom);
+  if(const int over = pl.world().script().dmaOverheal(); over>0 && barBack!=nullptr) {
+    // CoM 2.0: the end of the bar is the life over the limit, the spell takes it back with the time
+    const float maxHp = float(std::max(1,pl.attribute(ATR_HITPOINTSMAX)));
+    const float from  = std::max(0.f,1.f-float(over)/maxHp);
+    const float k     = float(width)/float(std::max(barBack->w(),1));
+    const float in    = float(width)-18.f*k;
+    const float destH = float(barBack->h())*k;
+    const int   x0    = w()/2-half+int(9.f*k+in*from);
+    const int   x1    = w()/2-half+int(9.f*k+in*std::min(hp,1.f));
+    if(x1>x0) {
+      p.setBrush(Color(1.f,125.f/255.f,50.f/255.f,0.75f));
+      p.drawRect(x0,y-int(destH)+int(destH/8.f),x1-x0,int(destH*0.75f));
+      }
+    }
   const int xr = w()/2+half-width;
   if(pl.isDive()) {
     const float total = float(pl.diveTimeLimit())/1000.f;
@@ -1584,6 +1601,7 @@ uint64_t MainWindow::tick() {
   realTickDt = dt;
   dialogs.tick(dt);
   inventory.tick(dt);
+  document.tick(dt);
 
   // fast forward: more game in a frame. A step of the world costs a whole tick of it (the characters of New Balance: 20-65 ms on a
   // phone): with a step for every 50 ms of the game a frame of 3x took three ticks, the next frame was longer and took more, and the
@@ -2091,6 +2109,19 @@ void MainWindow::render(){
 #ifdef __ANDROID__
     if(!androidWindowCheck())
       return;
+#else
+    if(swapchain.imageCount()==0) {
+      // the window was minimised in the middle of a frame: the swapchain was made anew for the size 0x0 and has no images. The window comes
+      // back with the same size, so no resize event comes either: it is made here
+      for(auto& i:fence)
+        i.wait();
+      device.waitIdle();
+      swapchain.reset();
+      if(swapchain.imageCount()==0)
+        return;
+      if(auto camera = Gothic::inst().camera())
+        camera->setViewport(swapchain.w(),swapchain.h());
+      }
 #endif
     static uint64_t time=Application::tickCount();
 
@@ -2135,6 +2166,19 @@ void MainWindow::render(){
       // an exception of the scripts or of the game: it is shown with the details, the game goes on (the same error is shown once)
       Log::e("exception in the game: ",e.what());
       errorScreen.report("Exception of the game",e.what());
+      }
+
+    if(Gothic::inst().checkLoading()==Gothic::LoadState::Loading && !video.isActive()) {
+      // the present of a frame waits for the vertical sync with the queue of the GPU locked, and every mesh and texture that is
+      // loaded needs the same queue: with a frame drawn all the time the loader got one upload per frame. The progress bar is
+      // drawn ten times a second, the queue is free for the loader between the frames
+      static uint64_t lastLoadFrame = 0;
+      const  uint64_t now           = Application::tickCount();
+      if(now-lastLoadFrame<100) {
+        Application::sleep(5);
+        return;
+        }
+      lastLoadFrame = now;
       }
 
     phase = "fence";
@@ -2380,6 +2424,11 @@ void MainWindow::setupMobileControls() {
     if(dir.length()>0.001f)
       Scripting::game::touchWorld(x*8192.f/float(w()),y*8192.f/float(h()),a,dir/dir.length());
     };
+  androidControls.zoom = [](int delta) {
+    auto camera = Gothic::inst().camera();
+    if(camera!=nullptr && !camera->isCutscene() && !Gothic::inst().isPause())
+      camera->changeZoom(delta);
+    };
   androidControls.menuTouch = [this](float x, float y, int phase) {
     if(modMenu.isActive())
       modMenu.mobileTouch(x,y,phase); else
@@ -2561,6 +2610,7 @@ void MainWindow::updateMobileControls() {
       labels.push_back(b.text);
     androidControls.modButtons(labels);
   }
+  androidControls.dialogAnswers(!rootMenu.isActive() && dialogs.answersShown());
   androidControls.gui(Gothic::interfaceScale(this));
   if(androidControls.update(*this,mobileContext())) {
     clearInput();
@@ -2582,6 +2632,11 @@ void MainWindow::updateMobileAvailability() {
 
   if(mode==Mobile::Mode::Game) {
     bool target = false, spells = false, movement = false;
+    // the slides of the ending of CoM: the stick, the buttons and the hotbar lay over their text
+    if(auto* w = Gothic::inst().world(); w!=nullptr && w->script().dmaInFinalBoards()) {
+      androidControls.availability(allowed,target,spells,movement);
+      return;
+      }
     if(auto pl = Gothic::inst().player()) {
       const auto camera = Gothic::inst().camera();
       const bool alive  = !pl->isDead() && !pl->isDown();
@@ -2628,6 +2683,13 @@ void MainWindow::updateMobileAvailability() {
             ++spellCount;
           }
         spells = ws==WeaponState::Mage && spellCount>1;
+        }
+      // in the water there is no fight, no talk and no mob, but an item can be taken (the diving hook of CoM: the packages with the
+      // weapons on the sea floor) and a body searched: without the button the touch screen has no way to do it
+      if(free && !ground && !armed) {
+        const auto focus = player.focus();
+        if(focus.item!=nullptr || (focus.npc!=nullptr && focus.npc->isDown()))
+          allowed |= keyMask(Key::Action);
         }
       if(free && !pl->isInAir() && !pl->isJump())
         allowed |= keyMask(Key::Jump);

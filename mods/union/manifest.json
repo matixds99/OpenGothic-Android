@@ -1,10 +1,10 @@
 {
   "id": "union",
   "name": "Union",
-  "version": "0.9.173",
+  "version": "0.10.0",
   "author": "OpenGothic Onion",
   "description": "Runs the plugins (DLL) of Union: what they change in the engine is given to OpenGothic.",
-  "main": "index.js",
+  "main": "main.js",
   "apiVersion": 1,
   "game": ["G1", "G2"]
 }

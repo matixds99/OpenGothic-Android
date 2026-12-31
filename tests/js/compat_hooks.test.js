@@ -24,18 +24,3 @@ test("the game calls every place that it says it answers", () => {
         assert.match(code, new RegExp(`HookAdr::${name}\\b`), name);
     }
 });
-
-test("the rules of Archolos 2.0 are in JavaScript, the program has only the places and the functions", () => {
-    const { HOOKS } = require("../../mods/union/lib/scripthooks.js");
-    assert.deepStrictEqual(HOOKS.map(h => h.at).sort(), [0x6A1A0A, 0x736898, 0x762996, 0x749393, 0x7120E0, 0x662E60, 0x712B8D, 0x6C316B, 0x7446B0, 0x724D41, 0x4344A3, 0x43324C].sort());
-    const all = files => files.map(f => fs.readFileSync(f, "utf8")).join("\n");
-    const common = path.join(__dirname, "../../common");
-    const sources = all(fs.readdirSync(common, { recursive: true }).filter(f => f.endsWith(".cpp")).map(f => path.join(common, f)));
-    for (const h of HOOKS) {
-        assert.ok(sources.includes(`"${h.place}"`), `${h.place} is a place of the game`);
-        assert.ok(![...addresses.values()].includes(h.at), `${h.at.toString(16)} is not hooked by the program too`);
-    }
-    const engine = read("directmemory_engine.cpp");
-    for (const at of [0x735EB0, 0x759530, 0x7597D0])       // DropUnconscious, AddEffect, RemoveEffect
-        assert.match(engine, new RegExp(`register_thiscall\\(${at},`));
-});

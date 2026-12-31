@@ -283,6 +283,8 @@ bool Marvin::exec(std::string_view v) {
         if(auto* pl = Gothic::inst().player())
           godModePlace(*pl,{},[] { return 0; });
         Gothic::inst().onPrintScreen("Godmode on",2,4,1,fnt);
+        if(auto* w = Gothic::inst().world())
+          w->script().dmaGodMode();
         }
       return true;
       }

@@ -327,6 +327,31 @@ void lockpick() {
   CHECK(e.size()==2 && e[0].key==Key::Left);
   }
 
+/// The arrow back is there while somebody talks and gone when the answers are on the screen
+void backOnlyWhenItWorks() {
+  Controls c;
+  c.configure(2400,1080,Mode::Dialog);
+  auto back = [&]() {
+    int n = 0;
+    for(auto& b:c.buttons())
+      n += (b.key==Key::Escape && b.visible && b.rect.x>1200) ? 1 : 0;
+    return n;
+    };
+  CHECK(back()==1);
+  c.dialogAnswers(true);
+  CHECK(back()==0);
+  // an answer is still tapped
+  c.drain();
+  c.down(1,1200,900,T0);
+  c.up(1,1200,900);
+  int taps = 0;
+  for(const auto& e:c.drain())
+    taps += e.kind==Event::Tap ? 1 : 0;
+  CHECK(taps==1);
+  c.dialogAnswers(false);
+  CHECK(back()==1);
+  }
+
 void layoutFitsScreens() {
   Controls c;
   for(auto screen:screens) {
@@ -1005,6 +1030,7 @@ int main() {
   keyboardCapitalsAndPolishLetters();
   keyboardOverInventory();
   lockpick();
+  backOnlyWhenItWorks();
   layoutFitsScreens();
   floatingStick();
   steering();

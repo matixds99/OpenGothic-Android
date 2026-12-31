@@ -3,6 +3,17 @@
 Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu JavaScript, na Androidzie.
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
+## 31.12.2026
+### 0.10.0: Kroniki robi silnik, New Balance robi Union
+**Potrzebny nowy APK.** W grze jeszcze nie sprawdzone.
+- **Scalona gałąź `upstream-touch-ui` od Quple:** jego poprawki do Kronik Myrtany, muzyka, skoki, dziennik, strzały i launcher.
+- **Union nie włącza się w Kronikach.** Ich skrypty obsługuje sam silnik, a dwie poprawki tego samego naraz by sobie przeszkadzały. Nie ma tam więc też koła szybkiego wyboru, stron ustawień ani innych dodatków z Uniona.
+- **Z Uniona wyszły moje poprawki do Kronik** (`archolos`, `companions`, `equipweapon`, `recordings`, `scripthooks`, `scriptjournal`, `scriptworld`, `unread`, `guildvalues`, `attackstart`). Ostatnia wersja z nimi to 0.9.173.
+- **New Balance bez zmian:** to dalej mod do Gothica II, który działa z Unionem.
+- Zostały reguły z oryginału, z których korzystają też inne gry: zasięg ciosu, wzrok zwierząt, punkty postaci, drzwi, dalekie postacie.
+- **Kroniki 2.0: starych zapisów nie będzie na liście.** Silnik szuka ich teraz pod nazwą `thechroniclesofmyrtanamotd_save_slot_N.sav`, a wcześniej była `thechroniclesofmyrtana_save_slot_N.sav`. Pliki zostają na telefonie i można je przemianować (najpierw kopia). Zapisy New Balance, Gothica i Kronik 1.x mają nazwy bez zmian.
+- Zapisy z 0.9.173 mają ten sam numer wersji zapisu. Wczytywanie starych zapisów po scaleniu nie było jeszcze sprawdzone.
+
 ## 30.12.2026
 ### 0.9.173: zwierzę, które odskakuje, dostaje cios
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.

@@ -104,7 +104,7 @@ wiedza o tym, co robi New Balance.
 **Aktualna lista braków: [docs/union/BRAKI.md](docs/union/BRAKI.md).** Robi ją narzędzie z logu gry (Union 0.9.104 lub nowszy pisze w nim wszystkie haki,
 kilka sekund po wczytaniu świata), z pliku DLL albo z audytu skryptów. Kroniki podpinają się pod te same adresy skryptami (Ikarus i LeGo,
 `common/game/compatibility`). Lista jest z Kronik 2.0.1 (`docs/archolos-audit/2026-12-28`). Ta wersja wczytuje też własną `KmLib.dll`, której gra nie
-uruchamia; muzykę z niej zastępuje kod w C++ (nazwy plików wydania 2.0 podaje `lib/recordings.js`), a funkcję skryptów `KM_PerFrame` (zdarzenia zadań) woła moduł Union: `lib/archolos.js` dokłada ją do `_FF_Hook` przy wczytywaniu skryptów. W oryginale woła ją coś innego niż `KmLib.dll`, pewnie łatka z `KM_Patches.mod`. `tools/ikarus/analyze.py` robi taki spis z `GOTHIC.DAT`.
+uruchamia; muzykę z niej i funkcję skryptów `KM_PerFrame` (zdarzenia zadań) obsługuje silnik w C++. Union w Kronikach się nie włącza (`mods/union/main.js`). `tools/ikarus/analyze.py` robi taki spis z `GOTHIC.DAT`.
 
 ```bash
 python3 -I tools/union/missing.py <gothic-api> <folder na wynik> log.txt UNION_ABI.DLL docs/archolos-audit/2026-12-28/addresses.csv
@@ -515,6 +515,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 31.12.2026 | 0.10.0 (APK) | scalona gałąź `upstream-touch-ui` Quple (Kroniki, muzyka, skoki, dziennik, launcher). Kroniki obsługuje już tylko silnik: z Uniona wyszły `archolos`, `companions`, `equipweapon`, `recordings`, `scripthooks`, `scriptjournal`, `scriptworld`, `unread`, `guildvalues`, `attackstart` i mosty tylko dla nich (`scripts.hook`, `music.recorded`, `world.rain`, `journalTopics`). `main.js` nie włącza moda, gdy `GothicJS.modification` to Kroniki. New Balance zostaje jako mod do Gothica II z Unionem | czeka na sprawdzenie |
 | 30.12.2026 | 0.9.173 (zip) | odskok zwierzęcia (`T_FISTPARADEJUMPB`) był w grze pełnym unikiem. `oCAniCtrl_Human::CanParade` Gothica 2 (0x6B15B0) uznaje odskok tylko z bronią 1H/2H; reguła w `lib/hitrules.js`, pod hakiem New Balance. Gothic 1 (0x6284C0) nie ma tego warunku | czeka na test |
 | 30.12.2026 | 0.9.172 (zip) | Kroniki: ciosy z bliska nie trafiały w ścierwojady, bo `Npc::fightPoint` bierze `rootTr` ze szkieletu, a u nich leży on 106 cm za środkiem ciała. `lib/fightreach.js` odpowiada na `oCNpc::GetFightRange` jak `oCNpc::IsInFightRange` i `IsSameHeight` oryginału. Tylko gdy nie działa wtyczka DLL, więc New Balance liczy po swojemu | trochę lepiej: zasięg działa, ale 25 z 66 trafień to uniki odskokiem (0.9.173) |
 | 30.12.2026 | 0.9.171 (zip) | Kurt (Q106): postać odesłana na `TOT2` nie ma tam ziemi i spada bez końca (log: 1000 km), a `setPosition` w `implGoTo` nie zeruje `fallSpeed` w `MoveAlgo`, więc po powrocie przelatuje przez podłogę. `lib/waypoints.js` przegląda po 16 postaci na klatkę (`npcs.byId`), zeruje prędkość przez `setPuppet(true/false)` i stawia na podłodze przy punkcie rutyny | działa: Kurt staje na podłodze i zagaduje |
@@ -746,13 +747,13 @@ Czego szukać w `log.txt`:
 | `common/scripting/api/api_union.cpp` | obiekt `union` dla JavaScript |
 | `common/scripting/game/game_union.cpp` | pliki gracza, pliki wtyczek (`union.text`) i `Gothic.ini` |
 | `common/scripting/game/game_parser.cpp` | most `parser`: DAT w chwili wczytania, dla skryptów wtyczek (sam nic nie kompiluje) |
+| `mods/union/main.js` | początek moda: w Kronikach nic z niego nie działa, w każdej innej grze rusza `index.js` |
 | `mods/union/index.js` | start moda, zdarzenia, stan wtyczek |
 | `mods/union/lib/objects.js` | postacie, przedmioty i świat w pamięci wtyczek |
 | `mods/union/lib/views.js` | okna i obrazki |
 | `mods/union/lib/pointer.js` | palec jako mysz |
 | `mods/union/lib/options.js` | ustawienia |
 | `mods/union/lib/symbols.js`, `externals.js` | zmienne skryptów i funkcje z DLL |
-| `mods/union/lib/recordings.js` | nazwy nagrań Kronik Myrtany 2.0 i muzyka ich menu |
 | `mods/union/lib/addons/` i `tools.js`, `inventory.js`, `xpbar.js`, `wisp.js` | wtyczki odtworzone w modzie |
 | `mods/union/lib/tables.js` | adresy i układy pól, plik robiony przez `tools/union/engine_tables.py`, nie edytować ręcznie |
 | `mods/union/LICENSE-gothic-api.txt` | licencja gothic-api (BSD 3-Clause), z której pochodzą dane `tables.js`; jedzie z modułem w APK i w zipie |

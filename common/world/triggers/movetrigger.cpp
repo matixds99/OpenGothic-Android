@@ -193,14 +193,6 @@ void MoveTrigger::setShown(bool show) {
     }
   }
 
-void MoveTrigger::setMoveSpeed(float v) {
-  if(!(v>0) || !(speed>0) || v==speed)
-    return;
-  for(auto& k:keyframes)
-    k.ticks = std::max<uint64_t>(1,uint64_t(double(k.ticks)*double(speed)/double(v)));
-  speed = v;
-  }
-
 bool MoveTrigger::setVisualAnim(std::string_view name, bool on) {
   if(view.isEmpty())
     return false;
@@ -219,6 +211,10 @@ void MoveTrigger::setVobVisual(bool show, bool collideDynamic) {
       physic.setObjMatrix(transform());
       }
     }
+  }
+
+void MoveTrigger::startMorphAnim(std::string_view name) {
+  view.startMMAnim(name,1,uint64_t(-1),true);
   }
 
 void MoveTrigger::invalidateView() {

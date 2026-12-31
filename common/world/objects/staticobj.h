@@ -14,6 +14,7 @@ class StaticObj : public Vob {
 
     void  setVobVisual(bool show, bool collideDynamic) override;
     bool  setVisualAnim(std::string_view name, bool on) override;
+    void  startMorphAnim(std::string_view name) override;
 
   protected:
     void  setShown(bool show) override;

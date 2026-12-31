@@ -339,19 +339,6 @@ JSValue locks(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return arr;
   }
 
-/// world.rain(strength): how strong it rains (0..1), null: the weather of the day comes back -> is it raining
-JSValue rain(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
-  auto* world = Gothic::inst().world();
-  if(world==nullptr)
-    return JS_FALSE;
-  double strength = 0;
-  if(argc>0 && JS_IsNull(argv[0]))
-    world->orderRain(-1.f); else
-  if(argc>0 && JS_IsNumber(argv[0]) && JS_ToFloat64(ctx,&strength,argv[0])==0 && std::isfinite(strength))
-    world->orderRain(float(std::clamp(strength,0.0,1.0)));
-  return JS_NewBool(ctx,world->isRaining());
-  }
-
 /// world.takeShots(): the arrows and bolts that were shot since the last call (the first call starts to watch):
 /// [[item, x, y, z, vx, vy, vz, shooter], ...]
 JSValue takeShots(JSContext* ctx, JSValueConst, int, JSValueConst*) {
@@ -562,7 +549,6 @@ void game::installWorld(JSContext* ctx) {
   js::fn(ctx,world,"insert",  insert,1);
   js::fn(ctx,world,"remove",  remove,1);
   js::fn(ctx,world,"collision",collision,2);
-  js::fn(ctx,world,"rain",    rain,1);
   js::fn(ctx,world,"setFarTicks",setFarTicks,2);
   js::fn(ctx,world,"setDrawDistance",setDrawDistance,2);
   js::fn(ctx,world,"setBrightness",setBrightness,1);

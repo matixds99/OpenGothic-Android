@@ -23,6 +23,7 @@ They are only read, and they are never a part of this repository.
 | `common/union/winapi.cpp` | more of Windows and of the C++ library, for `Shw32.dll` and the plugins of Union 1.0. Texts of the folder of the game can be read (`*.ini`, `*.txt`), nothing is written |
 | `common/union/typenames.*` | the names of the C++ types: the core compares the signature of a hook with them |
 | `common/scripting/api/api_union.cpp` | the object `union` for the scripts |
+| `mods/union/main.js` | the start of the module: nothing of it runs in The Chronicles of Myrtana (`GothicJS.modification`), every other game gets `index.js` |
 | `mods/union/lib/engines.js` | the addresses and the layouts of the engines |
 | `mods/union/lib/views.js` | zCView, the windows, pictures and texts of a plugin: they become `screen.draw` |
 | `mods/union/lib/colors.js` | the named colors of the engine (`GFX_WHITE`...), which the program of the game sets when it starts |
@@ -31,22 +32,14 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/attitudes.js` | a new character has the attitude of its guild, as at the end of `oCNpc::InitByScript`, and not the one that the script of its instance has set |
 | `mods/union/lib/heroname.js` | a hero without a name in the scripts (New Balance) is `player` |
 | `mods/union/lib/humans.js` | the human guilds above 15 (`GIL_SEPERATOR_HUM` of the scripts, 21 in New Balance): the values of `GIL_HUMAN` in `Gil_Values`, `oCNpc::IsHuman` and `oCNpc::IsMonster`; when the mod is started in a game that runs, the border is read from the scripts that are there |
-| `mods/union/lib/guildvalues.js` | the guilds without a row in `Gil_Values` (63 in The Chronicles of Myrtana): the values that `zCAIPlayer::SetVob` and the constructor of `oCNpc` give, as `oCAniCtrl_Human::SetScriptValues` leaves them where the scripts have 0 |
 | `mods/union/lib/fightreach.js` | how far a blow reaches while no plugin runs as DLL (Gothic 2), as `oCNpc::IsInFightRange` and `IsSameHeight` of the original: from the middle of the attacker to the box of the target. The game measures to the root of the skeleton in the file, which is one metre behind the body of a scavenger |
 | `mods/union/lib/waypoints.js` | the characters at their way points: one whom the game has put on the ground far under the floor of a house (more than 60 m from the hero it does not walk there) is put on the floor when the hero is near; one who fell for ever outside of the world (`TOT2`) and kept his speed when the game put him at his next point is stopped and stands on the floor there; and `AI_AlignToWP` turns as the nearest point says, as in the original; the lines `[routine]` of the log |
 | `mods/union/lib/falls.js` | the falls: the height of a fall from the speed that the game gives, the height without harm and the damage of a guild |
 | `mods/union/lib/bars.js` | the numbers of the bars, the health over the name, the icons, the preview of the healing and the middle of the screen of the one who aims (`hud:bars`, `hud:focus`, `focus.aiming`) |
-| `mods/union/lib/scriptworld.js` | The Chronicles of Myrtana: what its scripts do with the models, the sky and the menus of the old engine. Their last functions are compiled anew and call functions that this file answers (`scripts.define`): the tables of the dice, the cups and tic-tac-toe, the bridges and stones that fall, the rain (how long, how strong), the snow, the pages that take mana, the credits, the flute. It draws the health over the limit too |
-| `mods/union/lib/scriptjournal.js` | The Chronicles of Myrtana: the bestiary and the bounties as sections of the journal. The functions of its scripts that write into the menu of the old engine are compiled anew and write into variables, `journalTopics` gives them to the game |
-| `mods/union/lib/unread.js` | The Chronicles of Myrtana: the sign on the letters that the hero has not read |
 | `mods/union/lib/surehits.js` | a plugin has taken the dice out of `oCAIArrow::ReportCollisionToAI`: an arrow that has met somebody hurts him (`sureShots`) |
-| `mods/union/lib/attackstart.js` | who is attacked fights at once: an order behind `ZS_Attack` in `B_Attack`, compiled into the scripts of every game |
-| `mods/union/lib/equipweapon.js` | The Chronicles of Myrtana: `EquipWeapon` puts a weapon into an empty hand in the stance of a fight too, compiled around the function of the scripts |
-| `mods/union/lib/companions.js` | The Chronicles of Myrtana: who can be in the focus (`C_CanFocusNpc`), and the next enemies of a companion that leaves the nearest one |
 | `mods/union/lib/itemtext.js` | the comparison of the weapons, the columns of the history and the name at the slot of Union_Adv_Inventory (`inventory:item`, `inventory:paint`); the search is in `inventory.js` (`inventory:key`, `inventory:find`) |
 | `mods/union/lib/quicksaves.js` | the numbers and the slots of the quick saves of zUtilities (`save:quick`, `load:quick`) |
 | `mods/union/lib/theft.js` | whether somebody who minds a theft sees the hero, for the color of the things of zUtilities |
-| `mods/union/lib/scripthooks.js` | the hooks that the scripts of a modification with LeGo have in the engine (The Chronicles of Myrtana): which place of the game calls them |
 | `mods/union/lib/places.js` | one function for a place of the game (`places.wrap`): the hooks of the plugins and what the mod itself does there |
 | `mods/union/lib/hotkeys.js` | buttons on the screen that press the keys of the plugins: the sprint, the summoned creatures, the arrows; the combo; the one that leaves out a scene (`RX_IsCutsceneActive`, `Script_Use_Button_Cutscene`) |
 | `mods/union/lib/movers.js` | who goes with a boat, a lift or a platform |
@@ -103,7 +96,6 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/inventorysize.js` | the page *Rozmiar ekwipunku* (size of the inventory on a touch screen) among the categories of `lib/gamesettings.js`, or a page of its own in a game without them: columns, rows, slots, description, texts (`[Union] iInventoryColumns`, `iInventoryRows`, `iInventorySlot`, `iInventoryInfoWidth`, `iInventoryInfoHeight`, `iInventoryText`) |
 | `mods/union/lib/tools.js` | the rules of `zUtilities`, OpenGothic draws it (`hud`, `screen.draw`) |
 | `mods/union/lib/inventory.js` | the rules of `Union_Adv_Inventory`, OpenGothic draws it (`inventory`) |
-| `mods/union/lib/recordings.js` | the recordings of The Chronicles of Myrtana 2.0 (`.OGA`): which files, and the two of the main menu. The game plays them (`music.recorded`) |
 | `mods/union/lib/addons/*.js` | the small plugins, a file has `{file, defaults, table, create}` for each: the settings, their rows in the page, and the rules. The engine does the work (`rules`, `focus`, `touch.buttons`) |
 | `mods/union/lib/objects.js` | the objects of the engine in the memory of the plugins: characters, things, the world, the game. They are painted before the plugins run in a frame, and what a plugin has changed goes back to the game |
 | `mods/union/lib/tables.js` | addresses and layouts for both games, made by `tools/union/engine_tables.py` |
@@ -558,33 +550,8 @@ Khorinis does not fit the modification" of 0.9.7.
 A modification with LeGo in its scripts (`LeGo_Version`, `lib/lego.js`) keeps the camera, the loops of the characters, the armor rule, the lists of
 the journal and the pointers of Ikarus as they are without Union: OpenGothic answers LeGo itself. The hooks of the plugins work there as everywhere.
 
-The Chronicles of Myrtana 2.0 get five things from `lib/archolos.js`, small functions of Daedalus that are compiled around the ones of its scripts when
-they are loaded (as a hook of zParserExtender, `NAME_Old` is the old function): `KM_PerFrame` runs in every frame after `_FF_Hook` (the events of the
-quests), the hero is `SELF` in the frame functions when nobody is, `B_FuckItemFlags` and `B_UnfuckItemFlags` work without the list of the items in the
-memory of the engine, `ZS_Talk_Loop` ends after a dialog that it has not seen (only the other one has spoken), and the bar of the mana has views. They are there without plugins too, and with the row Scripts off. A program that calls
-`KM_PerFrame` itself (0.9.108, 0.9.109) is noticed, and the call is left to it. For another modification with such needs: a text in `PARTS` with the
-symbols it has to have.
-
-`lib/attackstart.js` goes around `B_Attack` in the same way, in every game. The game runs the loop of a daily routine once more before a new state that is
-alone in the orders of a character (`AI_StartState` in `common/world/objects/npc.cpp`). `ZS_Guide_Player_Loop` orders the whole way to the next point then, and
-the guide fought only when it was there. `AI_StopLookAt` behind the state is enough for the state to begin at once.
-
-`lib/equipweapon.js` goes around `EquipWeapon`. The Chronicles of Myrtana takes the knife and the tools of the hero away at the end of a talk and equips them
-again (`RefreshStackedItems`). `EquipWeapon` refuses while a weapon is drawn: the original looks into the hand, which is empty then, OpenGothic goes by the
-stance, and the hero was left without his weapon.
-
-`lib/companions.js` has two rules for such a modification. `oCNpc::FocusCheck` asks the function `C_CanFocusNpc` of the scripts (at most 5 times in a second for
-one character): a companion is not in the focus of a hero who fights. `oCNpc::AssessEnemy_S`: a character notices the nearest enemy only, as in the original,
-and `B_AssessEnemy` lets a companion leave the one that swims, is behind something, farther than 15 m or too high. Then up to three others are given to
-`B_AssessEnemy`. The log says it: `[companion] Jorn leaves ... at 200 cm: it swims, attacks ...`.
-
-The scripts of such a modification hook functions of the engine themselves (HookEngine). Twelve of them are called by `lib/scripthooks.js`: the row in
-`HOOKS` has the place of the game, the address, the registers that the function reads and what its answer changes. An arrow does not hurt the companions
-(`oCAIArrow::ReportCollisionToAI`), the one who may not be robbed keeps his weapon and his body stays closed (`oCNpc::DoDie`, `OpenDeadNpc`), an item writes
-its description (`oCNpc::PutInInv`, `oCItem::GetDescription`), the gold is counted in a trade (`OnTradeBegin`), a letter that is
-used is a read one (`oCItem::GetStateEffectFunc`), the health alone is there while the scripts hide the status (`oCGame::UpdatePlayerStatus`), a crossbow has
-several bolts in it (`oCNpc::DoShootArrow`), a pick breaks more easily (`oCMobLockable::PickLock`), the scripts hear of the cheats
-(`HandleResultString`). `scripts.hook` of the program runs the functions.
+The Chronicles of Myrtana are played without this module (`mods/union/main.js`): the program itself does what their scripts need
+(`common/game/compatibility`), and both together would do it twice. No plugin, page or setting of Union is there.
 
 To make the next one work: its missing hooks are in the tab Union and in the command `union` of the console, with the names of the
 functions of the engine. A function that OpenGothic does too gets its place in `lib/hooks.js` (above): then it works for every plugin

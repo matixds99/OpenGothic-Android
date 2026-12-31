@@ -115,7 +115,7 @@ class Npc final {
 
     void       stopDlgAnim();
     void       clearSpeed();
-    bool       resetPositionToTA();
+    bool       resetPositionToTA(bool timeSet = false);
     /// A character who waits at the dead point (TOT: the scripts hide the characters there) and gets a routine somewhere in the world appears
     /// at the point of the routine: the way point of the dead point is not connected to the world and he would never get anywhere.
     void       leaveDeadPoint(std::string_view wp);
@@ -331,6 +331,7 @@ class Npc final {
     void       changeProtection(Protection p, int32_t val);
 
     uint32_t   instanceSymbol() const;
+    uint32_t   ownInstanceSymbol() const;  // ... also while the character has the shape of an animal
     uint32_t   guild() const;
     bool       isMonster() const;
     bool       isHuman() const;
@@ -457,6 +458,8 @@ class Npc final {
                            DynamicWorld::CollisionTest& out);
 
     JumpStatus tryJump();
+    bool       isGothic1Hero() const;
+    bool       hasWayForRunJump() const;
     bool      hasCollision() const { return physic.hasCollision(); }
 
     void      startDive();
@@ -552,10 +555,13 @@ class Npc final {
     GoToHint  moveHint() const { return go2.flag; }
     void      clearGoTo();
     void      detachForScriptTeleport();
+    bool      breakOffMob();
+    bool      isInHurry() const;
+    bool      standUpToFight();
     void      stopWalking();
 
-    bool      canSeeNpc(const Npc& oth, bool freeLos) const;
-    bool      canSeeItem(const Item& it, bool freeLos) const;
+    bool      canSeeNpc(const Npc& oth, bool freeLos, float extRange=0.f) const;
+    bool      canSeeItem(const Item& it, bool freeLos, float extRange=0.f) const;
     bool      canSeeSource() const;
     bool      canRayHitPoint(const Tempest::Vec3 pos, bool freeLos = true, float extRange=0.f) const;
     bool      canRayHitPoint(const Tempest::Vec3 pos, float angOverride, float extRange=0.f) const;
@@ -599,11 +605,11 @@ class Npc final {
     void      startEffect(Npc& to, const VisualFx& vfx);
     void      takeEffectDamage(Npc& source, int32_t damage, int32_t damageType, uint64_t delayMs);
     void      stopEffect (const VisualFx& vfx);
-    /// oCNpc::AddEffect and RemoveEffect of the original: an effect by its name, one of a kind
-    void      addEffect   (std::string_view name, Npc* to);
-    void      removeEffect(std::string_view name);
-    /// oCNpc::DropUnconscious, asked for by a script
-    void      dropUnconscious(Npc* by);
+    void      dropWeapon();
+    /// knocks the character out, as a hit of the attacker would
+    void      dropUnconscious(Npc* attacker);
+    /// degrees in a second
+    float     turnSpeed() const;
     void      runEffect  (Effect&& e);
 
   private:
@@ -621,7 +627,7 @@ class Npc final {
     bool      interruptByHit();
     void       implAiAction(AiQueue& queue, AiQueue::AiAction&& act, uint64_t dt);
     bool       implIsMonster() const;
-    bool       implCanSeeNpc(const Npc& oth, bool freeLos) const;
+    bool       implCanSeeNpc(const Npc& oth, bool freeLos, float extRange) const;
     SensesBit  implCanSenseNpc(const Npc& oth, bool freeLos, float extRange) const;
     void       implNoHealth(bool death, HitSound sndMask, bool keepWeapon = false);
     bool       implTakeItem(Item& i, bool animate, bool fetched);
@@ -702,6 +708,8 @@ class Npc final {
     bool      implTurnTo (const WayPoint* wp, AnimationSolver::TurnType anim, uint64_t dt);
     bool      implTurnTo (float dx, float dz, AnimationSolver::TurnType anim, uint64_t dt);
     bool      implWhirlTo(const Npc& oth, uint64_t dt);
+    void      implGoRound(uint64_t dt);
+    bool      isNearMob(const Tempest::Vec3& pos) const;
     bool      implGoTo   (uint64_t dt);
     bool      implGoTo   (uint64_t dt, float destDist);
     bool      implAttack (uint64_t dt);
@@ -816,6 +824,7 @@ class Npc final {
     // last hit
     Npc*                           lastHit          = nullptr;
     char                           lastHitType      = 'A';
+    uint64_t                       hurtTime         = 0;
     int32_t                        lastHitSpell     = 0;
     const VisualFx*                hitFx            = nullptr; // the effect of the spell that hits now, for the hooks of the damage
     int32_t                        hitLevel         = 1;
@@ -844,11 +853,18 @@ class Npc final {
     uint64_t                       aiWatchTime = 0;
     Tempest::Vec3                  jumpFrom = {};
     bool                           displacedFromMob = false;
+    bool                           inPerception = false;   // the script of a perception runs (the new states are its reactions)
     uint64_t                       jumpUntil = 0;     // the jump of a cutscene lasts until then (ms of the world)     // where a jump of a cutscene started (AI_ForceFall)
     uint64_t                       goStuckTime=0;     // how long a walking character has not moved (the scenes of the mods)
     Tempest::Vec3                  goStuckPos = {};
+    const WayPoint*                goStuckWp  = nullptr;   // ... on the way to this point
+    float                          goStuckLeft=0;     // ... and the shortest way that was left to it
+    Tempest::Vec3                  goMobStop  = {};    // the place of an object that he can not get any nearer to
+    const WayPoint*                goRoundEnd  = nullptr;  // the end of the way round a wall to a character
+    bool                           goRoundHero = false;    // ... to the player
     uint64_t                       waitTime=0;
     uint64_t                       faiWaitTime=0;
+    uint64_t                       fallenTime=0; // when he fell to the ground, zero if he got up
     uint64_t                       outWaitTime=0;
 
     uint64_t                       aiOutputBarrier=0;
@@ -885,6 +901,7 @@ class Npc final {
     GoTo                           go2;
     const WayPoint*                currentFp      =nullptr;
     FpLock                         currentFpLock;
+    FpLock                         goToFpLock; // the free point at the end of the way
     WayPath                        wayPath;
 
     MoveAlgo                       mvAlgo;

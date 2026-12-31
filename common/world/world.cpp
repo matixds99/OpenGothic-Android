@@ -76,7 +76,7 @@ const char* materialTag(zenkit::MaterialGroup src) {
 
 World::World(GameSession& game, std::string_view file, bool startup, std::function<void(int)> loadProgress)
   :wname(std::move(file)), game(game), wsound(game,*this), wobj(*this) {
-  const auto* entry = Resources::vdfsIndex().find(wname);
+  const auto* entry = Resources::findFile(wname);
 
   if(entry == nullptr) {
     // without the world there is nothing to play: the loader reports it (a world without a way net crashed in createPlayer)
@@ -304,6 +304,20 @@ void World::load(Serialize &fin) {
   npcPlayer = wobj.findHero();
   globFx->load(fin);
   wsound.load(fin);
+
+  // Optional: the older saves have not the weather of the scripts
+  order = SkyOrder();
+  if(fin.setEntry("worlds/",wname,"/weather")) {
+    uint32_t version = 0;
+    fin.read(version);
+    if(version==1) {
+      uint64_t from = 0, to = 0;
+      fin.read(order.rain,from,to,order.lightning,order.darkSky);
+      order.from   = int64_t(from);
+      order.to     = int64_t(to);
+      order.atOnce = order.rain && order.from<=time().toInt() && time().toInt()<order.to; // the rain was falling when the game was saved
+      }
+    }
   }
 
 void World::save(Serialize &fout) {
@@ -318,6 +332,11 @@ void World::save(Serialize &fout) {
   wobj.save(fout);
   globFx->save(fout);
   wsound.save(fout);
+
+  if(order.rain || order.lightning || order.darkSky) {
+    fout.setEntry("worlds/",wname,"/weather");
+    fout.write(uint32_t(1),order.rain,uint64_t(order.from),uint64_t(order.to),order.lightning,order.darkSky);
+    }
   }
 
 uint32_t World::npcId(const Npc *ptr) const {
@@ -535,16 +554,10 @@ void World::tick(uint64_t dt) {
       rain.reset(new RainFx(*this));
     rain->tick(dt);
     wview->setOvercast(rain->overcast());
+    wview->setLightning(rain->lightning());
     wview->setWetness(rain->wetness(), rain->rainFall(), rain->wetMode());
     wview->setCover(rain->cover());
     }
-  }
-
-void World::orderRain(float strength) {
-  if(rain==nullptr && wview!=nullptr && strength>=0.f)
-    rain.reset(new RainFx(*this));
-  if(rain!=nullptr)
-    rain->order(strength);
   }
 
 bool World::isRaining() const {
@@ -556,6 +569,26 @@ void World::forceRain(int mode) {
     rain.reset(new RainFx(*this));
   if(rain!=nullptr)
     rain->force(mode);
+  }
+
+void World::orderRain(float weight, float days) {
+  const int64_t now = time().toInt();
+  const double  len = std::clamp(double(days),0.0,10000.0)*24.0*60.0*60.0*1000.0;
+  order.rain   = true;
+  order.from   = now;
+  order.to     = now + int64_t(len);
+  order.atOnce = len>0 && weight>=1.f;
+  }
+
+void World::orderSky(bool darkSky, bool lightning) {
+  order.darkSky   = darkSky;
+  order.lightning = lightning;
+  }
+
+bool World::takeRainAtOnce() {
+  const bool ret = order.atOnce;
+  order.atOnce = false;
+  return ret;
   }
 
 uint64_t World::tickCount() const {
@@ -573,7 +606,7 @@ void World::setDayTime(int32_t h, int32_t min) {
     } else {
     game.setTime(gtime(day+1,h,min));
     }
-  wobj.resetPositionToTA();
+  wobj.resetPositionToTA(true);
   }
 
 gtime World::time() const {
@@ -611,8 +644,13 @@ Focus World::findFocus(const Npc &pl, const Focus& def) {
   auto inter = policy.mob_prio <0 ? nullptr : wobj.findInteractive(pl,def.interactive,optMob);
   auto ws = pl.weaponState();
   if(ws==WeaponState::Bow || ws==WeaponState::CBow) {
-    optMob.flags = WorldObjects::SearchFlg(WorldObjects::FcOverride | WorldObjects::NoRay);
+    // a target that can be seen goes first: the ones under the ground (QM301 of CoM, they come up one after another) must not hide it
+    optMob.flags = WorldObjects::FcOverride;
     inter = wobj.findInteractive(pl,def.interactive,optMob);
+    if(inter==nullptr) {
+      optMob.flags = WorldObjects::SearchFlg(WorldObjects::FcOverride | WorldObjects::NoRay);
+      inter = wobj.findInteractive(pl,def.interactive,optMob);
+      }
     }
 
   // a mod opens locks with what the hero has in his hands (focus.locks): the focus of a fight has no chests
@@ -887,6 +925,7 @@ Bullet& World::shootSpell(const Item &itm, const Npc &npc, const Npc *target, co
 
   auto& b = wobj.shootBullet(itm, pos, dir, tgRange, speed);
   b.setTarget(target);
+  b.setAim(target);
   return b;
   }
 
@@ -947,6 +986,7 @@ Bullet& World::shootBullet(const Item &itm, const Npc &npc, const Npc *target, c
     const auto name = Scripting::game::instanceName(*this,itm.clsId());
     b.setTrail(uint32_t(createTrailPlace(const_cast<Npc&>(npc),{name,int32_t(itm.handle().effect.empty() ? 0 : 1),pos.x,pos.y,pos.z},[] { return 0; })));
     }
+  b.setAim(target);
   return b;
   }
 
@@ -1125,6 +1165,33 @@ size_t World::setVobVisual(std::string_view name, bool show, bool collide) {
     ++count;
     }
   return count;
+  }
+
+bool World::startVobMorphAnim(std::string_view name, std::string_view anim) {
+  auto range = vobNames.equal_range(upperName(name));
+  if(range.first==range.second)
+    return false;
+  range.first->second->startMorphAnim(upperName(anim));
+  return true;
+  }
+
+Interactive* World::mobsiByName(std::string_view name) const {
+  auto range = vobNames.equal_range(upperName(name));
+  for(auto i=range.first; i!=range.second; ++i)
+    if(auto* mob = dynamic_cast<Interactive*>(i->second))
+      return mob;
+  return nullptr;
+  }
+
+void World::setVobPosition(std::string_view name, const Tempest::Vec3& pos) {
+  auto range = vobNames.equal_range(upperName(name));
+  for(auto i=range.first; i!=range.second; ++i) {
+    auto m = i->second->transform();
+    m.set(3,0,pos.x);
+    m.set(3,1,pos.y);
+    m.set(3,2,pos.z);
+    i->second->setGlobalTransform(m);
+    }
   }
 
 /// The focus name of all the mobs of the vob name (the name of the vob, not of the focus)
@@ -1375,17 +1442,23 @@ int32_t World::roomGuild(const Tempest::Vec3& pos) {
   return room!=nullptr ? std::max(0,room->guild) : 0;
   }
 
-int32_t World::guildOfRoom(std::string_view portalName) {
+std::string_view World::roomName(std::string_view portalName) {
+  // S:<room>_<texture>
   size_t b = portalName.find(':');
   if(b==std::string::npos)
-    return -1;
+    return "";
   b++;
 
   size_t e=portalName.find('_');
   if(e==std::string::npos || b>e)
-    return -1;
+    return "";
+  return portalName.substr(b,e-b);
+  }
 
-  auto name = portalName.substr(b,e-b);
+int32_t World::guildOfRoom(std::string_view portalName) {
+  auto name = roomName(portalName);
+  if(name.empty())
+    return -1;
 
   for(size_t i=0;i<bsp.sectors.size();++i) {
     auto& s = bsp.sectors[i].name;

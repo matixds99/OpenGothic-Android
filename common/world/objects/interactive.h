@@ -41,6 +41,8 @@ class Interactive : public Vob {
     void                onKeyInput(KeyCodec::Action act);
 
     std::string_view    tag() const;
+    /// zCModel::StartAni of the model of the mob: a script of a mod moves the pieces of a board, the dice, the cups
+    bool                startModelAnim(std::string_view name);
     std::string_view    focusName() const;
     /// the constant of the name in the focus (MOB_CHANGEFOCUSNAME of the scripts: oCMob.name)
     void                setFocusName(std::string_view sym) { focName = sym; }
@@ -143,6 +145,7 @@ class Interactive : public Vob {
     void                setVobVisual(bool show, bool collideDynamic) override;
     bool                setVisualAnim(std::string_view name, bool on) override;
     void                setShown(bool show) override;
+    void                startMorphAnim(std::string_view name) override;
     float               extendedSearchRadius() const override;
     virtual void        onStateChanged(){}
 

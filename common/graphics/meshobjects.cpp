@@ -90,9 +90,9 @@ void MeshObjects::Mesh::setMMAnim(std::string_view anim, bool on) {
     sub[i].setMMAnim(anim,on);
   }
 
-void MeshObjects::Mesh::startMMAnim(std::string_view anim, float intensity, uint64_t timeUntil) {
+void MeshObjects::Mesh::startMMAnim(std::string_view anim, float intensity, uint64_t timeUntil, bool restart) {
   for(size_t i=0;i<subCount;++i)
-    sub[i].startMMAnim(anim,intensity,timeUntil);
+    sub[i].startMMAnim(anim,intensity,timeUntil,restart);
   }
 
 Bounds MeshObjects::Mesh::bounds() const {
