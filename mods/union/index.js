@@ -56,6 +56,7 @@ const { createSummonedWisp } = require("./lib/summonedwisp.js");
 const { createSummons, summonScript } = require("./lib/summons.js");
 const { createBlasts } = require("./lib/blasts.js");
 const { createBlink } = require("./lib/blink.js");
+const { createSpellSounds } = require("./lib/spellsounds.js");
 const { applyPatches } = require("./lib/unionpatch.js");
 const { createPatchRules } = require("./lib/patchrules.js");
 const { followJournal, nameLists } = require("./lib/journal.js");
@@ -819,9 +820,11 @@ const wornFocus = typeof focus === "undefined" ? null : worn === null ? focus : 
 /// the creatures that the hero has summoned (lib/summons.js)
 const summons = typeof npcs === "undefined" || typeof scripts === "undefined" ? null : createSummons({
     around: radius => npcs.nearby(radius), variable: number, hero, humans: firstCreature, forget: pet => { try { if (scripts.symbol("UNION_NO_SUMMONS") !== null) scriptsOf().call("UNION_NO_SUMMONS", pet); } catch (e) { console.warn(`UNION_NO_SUMMONS: ${e.message}`); } }, log: t => console.log(t) });
+/// the sound of the Blink, and the ones of the spells of the hero for the log (lib/spellsounds.js)
+const spellSounds = createSpellSounds({ effects: typeof effects === "undefined" ? null : effects, first: rulesAt.first, text: (name, at) => typeof scripts === "undefined" || scripts.symbol(name) === null ? null : scripts.text(name, at), log: t => console.log(t) });
 /// the Blink: two quick taps show the place (lib/blink.js); an older program does not tell the taps
 const blink = typeof world === "undefined" || typeof world.ray !== "function" || typeof scripts === "undefined" ? null : createBlink({
-    hero, ray: (...a) => world.ray(...a), effect: (...a) => typeof effects !== "undefined" && typeof effects.visual === "function" && effects.visual(...a), variable: number,
+    hero, ray: (...a) => world.ray(...a), effect: (...a) => typeof effects !== "undefined" && typeof effects.visual === "function" && effects.visual(...a), sound: spellSounds.jump, variable: number,
     call: createScriptCalls({ scripts, log: t => console.warn(t) }), say: t => screen.print(t), language: () => language, log: t => console.log(t) });
 events.on("touch:world", e => { if (runtime !== null && inWorld !== "" && !helpWindow.tap(e) && blink !== null) blink.tap(e); });
 /// the blast of a spell of the hero hits only his enemies (lib/blasts.js); before the hooks, which may answer without the game

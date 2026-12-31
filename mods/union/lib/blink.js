@@ -13,8 +13,8 @@ const TEXTS = {
     en: { mana: "Not enough mana.", far: "Too far.", ground: "You cannot get there." }
 };
 
-/// `call(name, ...)`: a function of the scripts (lib/scriptcalls.js). `ray(x, y, z, tx, ty, tz)`: what is in the way, as world.ray. `effect(name, x, y, z)`, `variable(name)`: a number of the scripts or null
-function createBlink({ hero, ray, effect, call, variable, say, language, clock = () => Date.now(), log = () => { } }) {
+/// `call(name, ...)`: a function of the scripts (lib/scriptcalls.js). `ray(x, y, z, tx, ty, tz)`: what is in the way, as world.ray. `effect(name, x, y, z)`, `sound(x, y, z)`: the one of the jump (lib/spellsounds.js), `variable(name)`: a number of the scripts or null
+function createBlink({ hero, ray, effect, sound = () => false, call, variable, say, language, clock = () => Date.now(), log = () => { } }) {
     let last = null;
 
     function jump(h, item, e) {
@@ -29,7 +29,7 @@ function createBlink({ hero, ray, effect, call, variable, say, language, clock =
         if (!h.setPosition(p.x, p.y, p.z)) return say(t.ground);
         h.setMana(h.mana - cost);
         if (item === SCROLL) { h.removeItem(SCROLL, 1); if (h.itemCount(SCROLL) === 0) call(PUT_AWAY, h); }
-        effect(EFFECT, ...old); effect(EFFECT, p.x, p.y, p.z);
+        effect(EFFECT, ...old); effect(EFFECT, p.x, p.y, p.z); sound(p.x, p.y, p.z);
         log(`[blink] ${item}: ${Math.round(Math.hypot(p.x - old[0], p.y - old[1], p.z - old[2]) / 100)} m, ${cost} mana`);
     }
 

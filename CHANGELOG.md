@@ -4,6 +4,11 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 31.12.2026
+### 0.10.3: runa i zwój Błysku mają dźwięk
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Błysk był niemy.** Ten czar robi nasz mod, a nie gra, i używał efektu `SPELLFX_TELEPORT_CASTNOSOUND`, w którym dźwięku nie ma. Teraz przy skoku słychać teleport: dźwięk ze skryptów moda, a gdy go tam nie ma, ten z Gothica II (`lib/spellsounds.js`).
+- Log podaje raz dla każdego czaru bohatera, jaki ma dźwięk: linie `[spell] SPELLFX_… of the hero`. Pokażą, czy jakiś inny czar też milczy.
+
 ### 0.10.2: Union wraca do Kronik, bez moich haków do nich
 **Wystarczy zip, z APK 0.10.1.** Sprawdzone testami na komputerze, w Kronikach jeszcze nie.
 - **W Kronikach znów działają:** wtyczki DLL (np. QuickLoot), koło szybkiego wyboru i ustawienia Uniona. W 0.10.0 wyłączyłem tam przez pomyłkę cały mod, a miały zniknąć tylko haki do Kronik.
