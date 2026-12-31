@@ -81,6 +81,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/menus.js`, `daedalus.js` | the menus that the plugins bring (`.D` with `Parser = Menu`), and the part of Daedalus that they need |
 | `mods/union/lib/xpbar.js` | the bar of `Union_XP_Bar`, with its place on the screen of a phone |
 | `mods/union/lib/wisp.js` | the wisp of `Union_Ognik`, made of the effects and the items of OpenGothic with the numbers of the plugin |
+| `mods/union/lib/worn.js` | the helmet, the trophy and the artifact of the hero: they wait while he is a creature (the place `oCNpc::CopyTransformSpellInvariantValuesTo`), and are put on his model again after it and after a teleport |
 | `mods/union/lib/summons.js` | the summoned creatures of the hero (`aivar[91]` is `RX_SUMMON_ID`) go when he becomes a creature, in another world and after a savegame is loaded, with the rules of New Balance |
 | `mods/union/lib/blasts.js` | the blast of a spell: how far it goes and whom it spares |
 | `mods/union/lib/blink.js` | the Blink (`ITRU_BLINK`, `ITSC_BLINK`): two quick taps on the world show the place, the rules are the ones of the plugin, which has the mouse for it |

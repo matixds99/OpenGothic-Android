@@ -41,7 +41,7 @@ const { createItemSigns } = require("./lib/itemsigns.js");
 const { createBars } = require("./lib/bars.js");
 const { createPlaces, PLAIN } = require("./lib/places.js");
 const { createSlowLog, watchMemory } = require("./lib/slowlog.js");
-const { createWorn } = require("./lib/worn.js");
+const { createWorn, nakedScript } = require("./lib/worn.js");
 const { hookLines } = require("./lib/hooklist.js");
 const { createWorldVobs } = require("./lib/worldvobs.js");
 const { createMovers } = require("./lib/movers.js");
@@ -53,7 +53,7 @@ const { createSight } = require("./lib/sight.js");
 const { createFightReach } = require("./lib/fightreach.js");
 const { createFightMoves } = require("./lib/fightmoves.js");
 const { createSummonedWisp } = require("./lib/summonedwisp.js");
-const { createSummons, summonScript } = require("./lib/summons.js");
+const { createSummons, summonScript, isChanged } = require("./lib/summons.js");
 const { createBlasts } = require("./lib/blasts.js");
 const { createBlink } = require("./lib/blink.js");
 const { createSpellSounds } = require("./lib/spellsounds.js");
@@ -340,7 +340,7 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return RULED ? [wheelScript(sc)] : [wheelScript(sc), wayScript(sc)]; watchAttitudes(); return [wheelScript(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), lockScript(sc), humanGuilds(sc), wayScript(sc), falls === null ? "" : falls.script(sc)]; } });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return RULED ? [wheelScript(sc)] : [wheelScript(sc), wayScript(sc)]; watchAttitudes(); return [wheelScript(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), nakedScript(sc), lockScript(sc), humanGuilds(sc), wayScript(sc), falls === null ? "" : falls.script(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) autorun = null;
     if (autorun !== null) plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
@@ -413,7 +413,8 @@ const firstCreature = () => { const n = number("GIL_SEPERATOR_HUM"); return n ==
 const worn = typeof scripts === "undefined" || typeof savegame === "undefined" ? null : createWorn({
     hero, scripts, savegame, call: createScriptCalls({ scripts, log: t => console.warn(t) }), itemData: () => runtime === null ? null : runtime.itemData,
     pictures: typeof inventory === "undefined" || typeof inventory.icons !== "function" ? undefined : picturesFor("worn"),
-    exists: name => typeof screen !== "undefined" && typeof screen.hasImage === "function" && screen.hasImage(name), trophy: () => number("ITEM_TROPHY"), settled: () => !isGameMade(), log: t => console.log(t)
+    exists: name => typeof screen !== "undefined" && typeof screen.hasImage === "function" && screen.hasImage(name), trophy: () => number("ITEM_TROPHY"), settled: () => !isGameMade(),
+    creature: h => isChanged(h, firstCreature()), variable: name => number(name), log: t => console.log(t)
 });
 let asksWorn = false;
 function keepsPlaces() {
@@ -425,6 +426,10 @@ function keepsPlaces() {
     };
     atPlace.first("oCNpc::Equip", ask("equip"));
     atPlace.first("oCNpc::EquipItem", ask("equipItem"));
+    atPlace.first("oCNpc::CopyTransformSpellInvariantValuesTo", self => {
+        if (runtime !== null && self !== null && self.isPlayer === true) try { worn.turns(); } catch (e) { console.warn(`what the hero wears: ${e.message}`); }
+        return undefined;
+    });
 }
 
 /// what the hooks of the plugins do in the model and the views of the old engine, made here for this game (`made` of lib/hooks.js)

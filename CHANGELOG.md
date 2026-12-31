@@ -4,6 +4,14 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 31.12.2026
+### 0.11.5: przemiana bez korony na ogonie i bez napisu o nagości, korona nie spada
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Krwiopijca miał koronę na ogonie.** Mod zdejmuje teraz koronę i trofeum z modelu tuż przed przemianą, a po powrocie zakłada je z powrotem. Na zwierzęciu niczego nie rysuje.
+- **Przemiana po cichu zdejmowała koronę, trofeum i ramki „założone”.** Plecak zwierzęcia jest pusty, więc mod uznawał, że rzeczy sprzedano. Skrypt zdjęcia działał na zwierzęciu, więc premia korony zostawała bohaterowi, a po ponownym założeniu dodawała się drugi raz. Teraz podczas przemiany nic nie jest zdejmowane. Premii dodanych wcześniej w zapisie mod nie cofa.
+- **Teleport:** po przemianie korona była już tylko widoczna, a nie założona, więc znikała przy pierwszej zmianie świata. Dodatkowo po każdym skoku dalej niż 20 m mod zakłada koronę i trofeum na model od nowa.
+- **Napis „nie biegaj nago”** nie pokazuje się, gdy bohater jest zwierzęciem. Bohaterowi bez zbroi dalej się pokaże.
+- W logu linie `[worn]`: co i dlaczego zostało założone na model.
+
 ### 0.11.4: także sam cios odejmuje kukle zdrowie
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Pierwszy cios nie zabierał kukle zdrowia, schodziło dopiero krwawienie.** Wtyczka odejmuje obrażenia ciosu i w tej samej chwili leczy kukłę do pełna. Mod zapamiętuje teraz, ile cios zabrał, i odejmuje to po nim: od razu widać ubytek, potem dochodzi krwawienie, a następny cios znowu zaczyna od pełnego zdrowia.

@@ -13,15 +13,25 @@ const ASK = "UNION_ITEM_FUNCTION", ON = 0, OFF = 1, USE = 2;
 const HANDS = ["ZS_RIGHTHAND", "ZS_LEFTHAND"];             // what a plugin puts there is not for the next game: an arrow of 0.9.86 to 0.9.88 stayed in it
 const SAVED = "worn", EVERY = 500, ATTRIBUTES = 6;
 const EQUIPPED = "INV_SLOT_EQUIPPED.TGA";
+const FAR = 2000;                                           // cm between two looks: the hero did not walk, he was put to another place
+const TOLD = "WARNNAKEDDAY", DRESSED = "UNION_NAKED_TOLD", INT = 2, CONST = 1;
 
 const has = (value, bits) => ((value >>> 0) & (bits >>> 0)) !== 0;
 const upper = name => String(name || "").toUpperCase();
 
+/// New Balance warns a hero without an armor once ("do not run around naked"), and a creature has none. This function for the scripts that are being
+/// loaded (lib/autorun.js) says that he was warned; the script forgets it by itself as soon as he wears an armor again
+function nakedScript(sc) {
+    const s = sc.find(TOLD);
+    return s === null || s.type !== INT || s.count !== 1 || (s.flags & CONST) !== 0 || sc.find(DRESSED) !== null ? "" : `func void ${DRESSED}() { ${TOLD} = 1; };`;
+}
+
 /// `hero()`: the player or null. `call(name, ...)`: a function of lib/scriptcalls.js. `scripts`: the object of the game. `itemData()`: {of(index)} of
 /// lib/itemdata.js or null. `pictures(list)`: the pictures of the inventory (inventory.icons). `trophy()`: ITEM_TROPHY of the scripts or null. `settled()`: the game is
-/// made and the hero is in the world: before it the savegame is not the one of this hero
-function createWorn({ hero, call, scripts, itemData, savegame, pictures = () => { }, exists = () => true, trophy = () => null, settled = () => true, log = () => { } }) {
-    let state = null, imported = "", early = {}, since = 0, shown = "", drawn = "", busy = 0;
+/// made and the hero is in the world: before it the savegame is not the one of this hero. `creature(h)`: a spell has made a creature of him: his things are not
+/// with him then, he wears them again when it ends. `variable(name)`: a number of the scripts or null
+function createWorn({ hero, call, scripts, itemData, savegame, pictures = () => { }, exists = () => true, trophy = () => null, settled = () => true, creature = () => false, variable = () => null, log = () => { } }) {
+    let state = null, imported = "", early = {}, since = 0, shown = "", drawn = "", busy = 0, was = null, changed = false;
     const indexOf = instance => { const s = scripts.symbol(instance); return s === null || s === undefined ? -1 : s.index; };
     const functionOf = (index, which) => { const f = call(ASK, index, which); return typeof f === "number" && f > 0 ? f : 0; };
 
@@ -97,11 +107,25 @@ function createWorn({ hero, call, scripts, itemData, savegame, pictures = () => 
         if (!settled()) { early[slot] = instance; return decorate(slot, instance); }
         load();
         if (instance === "") delete state.decor[slot]; else state.decor[slot] = instance;
-        const done = decorate(slot, instance);
+        // the bones of a creature are not the ones of the hero: it is drawn when he is himself again
+        const h = hero(), done = h !== null && creature(h) ? true : decorate(slot, instance);
         savegame.set(SAVED, state);
         return done;
     }
     function onHead(instance) { if (instance === "") { for (const s of HEAD) decor(s, ""); } else if (!decor(HEAD[0], instance)) { delete state.decor[HEAD[0]]; decor(HEAD[1], instance); } }
+
+    /// what is on the bones now, `why` it is put there again: a new model has nothing, and a teleport has taken the crown away
+    function draw(why) {
+        const all = Object.entries(state.decor);
+        if (all.length === 0) return;
+        const failed = all.filter(([slot, instance]) => !decorate(slot, instance));
+        log(`[worn] ${why}: ${all.map(([slot, instance]) => `${instance} on ${slot}`).join(", ")}${failed.length > 0 ? `; the model does not take ${failed.map(f => f[1]).join(", ")}` : ""}`);
+    }
+    /// the warning is for a hero without an armor, not for a creature
+    function dressed() {
+        if (variable(TOLD) !== 0 || !scripts.symbol(DRESSED)) return;
+        try { scripts.call(DRESSED); } catch (e) { log(`${DRESSED}: ${e.message}`); }
+    }
 
     function takeOff(kind) {
         const instance = load().places[kind];
@@ -132,7 +156,7 @@ function createWorn({ hero, call, scripts, itemData, savegame, pictures = () => 
         }
         return true;
     }
-    const ours = self => self !== null && typeof self === "object" && self.isPlayer === true && busy === 0 && scripts.symbol(ASK) !== null;
+    const ours = self => self !== null && typeof self === "object" && self.isPlayer === true && busy === 0 && !creature(self) && scripts.symbol(ASK) !== null;
 
     return {
         /// the place oCNpc::Equip: the player has chosen the thing in his bag. undefined: it is not one of these
@@ -177,16 +201,35 @@ function createWorn({ hero, call, scripts, itemData, savegame, pictures = () => 
             since = 0;
             load();
             show();
+            // a creature: the bag is empty until the spell ends, and nothing of it is sold
+            if (creature(h)) {
+                if (!changed) { changed = true; drawn = ""; log(`[worn] the hero is a creature (${h.instance}): ${wornNames().join(", ") || "nothing"} waits for him`); }
+                was = null;
+                dressed();
+                return;
+            }
+            changed = false;
             // what he has sold or given away is not worn any more
             for (const [kind, instance] of Object.entries(state.places)) if (h.itemCount(instance) <= 0) takeOff(kind);
             if (state.marks.some(m => h.itemCount(m) <= 0)) { state.marks = state.marks.filter(m => h.itemCount(m) > 0); keep(); }
             // a new model (another world, a savegame, the end of a transformation) has nothing on its bones
             const body = `${h.serial} ${h.instance} ${h.armor}`;
-            if (body !== drawn) { drawn = body; for (const [slot, instance] of Object.entries(state.decor)) decorate(slot, instance); }
+            const moved = was !== null && Math.hypot(h.x - was.x, h.y - was.y, h.z - was.z) > FAR;
+            was = { x: h.x, y: h.y, z: h.z };
+            if (body !== drawn || moved) { const why = body !== drawn ? "a new model" : "another place"; drawn = body; draw(why); }
+        },
+        /// the place oCNpc::CopyTransformSpellInvariantValuesTo: the hero becomes a creature now, he still has his own model. What is on its bones would
+        /// stay (the crown was at the tail of a bloodfly): the game knows a bone by its name, and the creature does not have it
+        turns() {
+            const h = hero();
+            if (h === null || !settled() || creature(h)) return;
+            for (const slot of Object.keys(load().decor)) decorate(slot, "");
+            drawn = "";
+            dressed();
         },
         /// another world or another game
-        enter() { state = null; drawn = ""; shown = "?"; since = 0; }
+        enter() { state = null; drawn = ""; shown = "?"; since = 0; was = null; changed = false; }
     };
 }
 
-exports.createWorn = createWorn;
+module.exports = { createWorn, nakedScript };

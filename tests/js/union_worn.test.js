@@ -3,7 +3,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createWorn } = require("../../mods/union/lib/worn.js");
+const { createWorn, nakedScript } = require("../../mods/union/lib/worn.js");
 const { createSummonedWisp } = require("../../mods/union/lib/summonedwisp.js");
 const { createPlaces, PLAIN } = require("../../mods/union/lib/places.js");
 const { callScript } = require("../../mods/union/lib/scriptcalls.js");
@@ -20,7 +20,7 @@ const ITEMS = {
     RING: { category: MAGIC, flags: 1 << 11, on: 109, off: 110 },
     CLAW: { category: 1, flags: 0, on: 0, off: 0, use: 111 }
 };
-function game({ bone = "ZS_HELMET", settled = () => true } = {}) {
+function game({ bone = "ZS_HELMET", settled = () => true, more = {} } = {}) {
     const bag = new Map(Object.keys(ITEMS).map(n => [n, 1])), saved = new Map(), calls = [], drawn = new Map(), names = Object.keys(ITEMS);
     let pictures = [], self = "nobody";
     const h = { valid: true, isPlayer: true, serial: 1, instance: "PC_HERO", armor: "MAIL", health: 40, maxHealth: 40, mana: 10, maxMana: 10, strength: 10, dexterity: 10, protection: [0, 0, 0, 0, 0, 0, 0, 0],
@@ -29,11 +29,11 @@ function game({ bone = "ZS_HELMET", settled = () => true } = {}) {
         setDecor(slot, n) { if (slot !== bone) return false; if (n === "") return drawn.delete(slot); drawn.set(slot, n); return true; } };
     const scripts = { symbol: n => n === "UNION_ITEM_FUNCTION" ? { index: 1 } : names.includes(n) ? { index: 50 + names.indexOf(n) } : null,
         instance(n, who) { if (who === undefined) return self; self = who; return true; }, call(f, ...a) { calls.push([f, self === h, ...a]); } };
-    const worn = createWorn({ settled, hero: () => h, scripts, call: (n, index, which) => { const i = ITEMS[names[index - 50]]; return [i.on, i.off, i.use || 0][which]; },
+    const worn = createWorn({ ...more, settled, hero: () => h, scripts, call: (n, index, which) => { const i = ITEMS[names[index - 50]]; return [i.on, i.off, i.use || 0][which]; },
         itemData: () => ({ of: index => { const i = ITEMS[names[index - 50]]; return { fields: [["PROTECTION", i.protection || []], ["CHANGE_ATR", i.atr || []], ["CHANGE_VALUE", i.value || []]].flatMap(([field, all]) => all.map(number => ({ field, number }))) }; } }),
         savegame: { get: (k, d) => saved.has(k) ? JSON.parse(saved.get(k)) : d, set: (k, v) => saved.set(k, JSON.stringify(v)) }, pictures: l => { pictures = l; } });
     const item = (n, more) => ({ instance: n, condAtr: [0, 0, 0], condValue: [0, 0, 0], ...ITEMS[n], ...more });
-    return { h, bag, calls, drawn, worn, item, use: (n, more) => worn.equip(h, [item(n, more)]), self: () => self, pictures: () => pictures.flatMap(p => p.instances) };
+    return { h, bag, calls, drawn, worn, item, scripts, use: (n, more) => worn.equip(h, [item(n, more)]), self: () => self, pictures: () => pictures.flatMap(p => p.instances) };
 }
 
 test("a crown is worn with the armor: its scripts, its protection and mana, taken off again", () => {
@@ -92,6 +92,43 @@ test("while a game is made nothing is read from the savegame, what a plugin puts
     assert.equal(g.drawn.get("BIP01 PELVIS"), "TUSK");
     g.worn.decor("BIP01 PELVIS", ""); g.drawn.clear(); g.worn.enter(); g.worn.tick(600);
     assert.equal(g.drawn.size, 0);
+});
+
+test("the hero is a creature for a while: nothing on its bones, nothing is taken off or given twice, no word about a naked hero", () => {
+    let told = 0;
+    const g = game({ more: { creature: h => h.guild >= 21, variable: n => n === "WARNNAKEDDAY" ? told : null } });
+    const { symbol, call } = g.scripts;
+    g.scripts.symbol = n => n === "UNION_NAKED_TOLD" ? { index: 2 } : symbol(n); g.scripts.call = (f, ...a) => f === "UNION_NAKED_TOLD" ? void (told = 1) : call(f, ...a);
+    Object.assign(g.h, { guild: 1, x: 0, y: 0, z: 0 });
+    g.use("CROWN"); g.use("TUSK"); g.worn.mark("CLAW", true); g.worn.tick(600);
+    const calls = g.calls.length, bag = new Map(g.bag), mana = g.h.maxMana;
+    g.worn.turns();
+    assert.deepEqual([g.drawn.size, told, g.worn.helmet()], [0, 1, "CROWN"]);
+    // the creature has no such bone, an empty bag and the numbers of its own
+    const setDecor = g.h.setDecor;
+    Object.assign(g.h, { guild: 41, instance: "BLOODFLY", armor: "", maxMana: 0, setDecor: () => { throw new Error("not on a creature"); } }); g.bag.clear(); told = 0;
+    for (let i = 0; i < 5; ++i) g.worn.tick(600);
+    assert.equal(g.worn.equip(g.h, [g.item("CROWN")]), undefined);
+    assert.deepEqual([told, g.worn.helmet(), g.worn.isWorn("TUSK"), g.worn.isWorn("CLAW"), g.calls.length, g.bag.size], [1, "CROWN", true, true, calls, 0]);
+    Object.assign(g.h, { guild: 1, instance: "PC_HERO", armor: "MAIL", maxMana: mana, setDecor }); for (const [k, v] of bag) g.bag.set(k, v);
+    g.worn.tick(600);
+    assert.deepEqual([g.drawn.get("ZS_HELMET"), g.h.maxMana, g.calls.length], ["CROWN", mana, calls]);
+});
+
+test("a teleport: what he wears is put on his bones again, not at every step", () => {
+    const g = game(); Object.assign(g.h, { x: 0, y: 0, z: 0 });
+    g.use("CROWN"); g.worn.tick(600); g.drawn.clear();
+    g.h.x = 400; g.worn.tick(600); assert.equal(g.drawn.size, 0);
+    g.h.x = 90000; g.worn.tick(600); assert.equal(g.drawn.get("ZS_HELMET"), "CROWN");
+    // the spell did not turn him into a creature after all
+    g.worn.turns(); assert.equal(g.drawn.size, 0); g.worn.tick(600); assert.equal(g.drawn.get("ZS_HELMET"), "CROWN");
+});
+
+test("the function for the warning is only in scripts that have it", () => {
+    const sc = s => ({ find: n => s[n] || null });
+    assert.equal(nakedScript(sc({})), "");
+    assert.equal(nakedScript(sc({ WARNNAKEDDAY: { type: 2, count: 1, flags: 1 } })), "", "a constant");
+    assert.match(nakedScript(sc({ WARNNAKEDDAY: { type: 2, count: 1, flags: 0 } })), /func void UNION_NAKED_TOLD\(\) \{ WARNNAKEDDAY = 1; \};/);
 });
 
 test("PLAIN: the game does its work, the hooks are not asked", () => {
