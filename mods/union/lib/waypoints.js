@@ -7,14 +7,17 @@
 //    Myrtana). He is stopped and put on the floor at his point, wherever the hero is.
 // 3. AI_AlignToWP turns a character as the nearest way point says (0x6EE3A0 of the original). OpenGothic took the last point that he walked to, also
 //    after a scene has put him somewhere else: Jorn stood on the bridge with his back to Marvin.
+// 4. A point inside of a table: the game put the character on the top of it (lib/beside.js).
 "use strict";
+
+const { createBeside } = require("./beside.js");
 
 const ALIGN = "oCNpc::EV_AlignToFP", NEAR = 300;            // cm: the point that he has walked to, he is still there
 const RANGE = 8000, SEARCH_MS = 2000, STILL_MS = 1500, A_FRAME = 8;     // cm around the hero, how often, how long he stands, how many in a frame
 const POINT_RANGE = 3000;       // cm: only the points near the hero
 const ASIDE = 300, BELOW = 200; // cm: right under his point, and so much lower at least
 const LOST = 100000, IDS = 16;  // cm: so far under the hero nothing is but one who falls for ever; the characters that are looked at in a frame
-const AWAY = 800, LINES = 30, SEEN = 3000;   // cm: for the log, one who has something to say and is not at his point
+const TRIES = 3, AWAY = 800, LINES = 30, SEEN = 3000;   // cm: for the log, one who has something to say and is not at his point
 const BUSY = /ATTACK|FLEE|FOLLOW|GUIDE|TALK|UNCONSCIOUS|DEAD|ESCORT/;
 const STARTS = [50, 20, 150], LOWEST = 200;     // cm over the point where the search for the floor begins, and under it where it ends
 
@@ -34,6 +37,7 @@ function wayScript(sc) {
 function createWayPoints({ npcs, world, around, hero, call, now = () => Date.now(), log = () => { } }) {
     const able = npcs !== null && world !== null && typeof npcs.nearby === "function" && typeof world.waypoint === "function" && typeof world.ray === "function";
     const points = new Map(), still = new Map(), told = new Set();
+    const beside = createBeside(world), moved = new Map();         // moved: the id -> how often he was put beside an object
     const byId = able && typeof npcs.byId === "function";
     let list = [], at = 0, searched = -Infinity, last = 0, id = 0;
     const note = (key, text) => { if (told.size < LINES && !told.has(key)) { told.add(key); log(`[routine] ${text()}`); } };
@@ -80,6 +84,23 @@ function createWayPoints({ npcs, world, around, hero, call, now = () => Date.now
         const to = typeof goal !== "string" || goal === "" || /^TOT/i.test(goal) ? null : pointOf(goal);
         if (to === null || Math.hypot(to.x - h.x, to.y - h.y, to.z - h.z) > POINT_RANGE) { still.delete(c.id); return; }
         const aside = flat(c, to), below = to.y - c.y, isUnder = aside <= ASIDE && below > BELOW;
+        if (!isUnder && below < 0 && !((moved.get(c.id) || 0) >= TRIES)) {
+            const under = beside.on(c, to), s = still.get(c.id), stands = s !== undefined && s.goal === goal && Math.hypot(c.x - s.x, c.y - s.y, c.z - s.z) <= 5;
+            if (under !== null) {
+                if (!stands) still.set(c.id, { goal, x: c.x, y: c.y, z: c.z, since: time });
+                if (!stands || time - s.since < STILL_MS) return;
+                still.delete(c.id);
+                const who = `${c.name || c.instance} (${c.id})`, was = `${Math.round(c.y - under.y)} cm over the floor at ${place(s)}, his point ${goal} is inside of an object`;
+                const floor = beside.place(c, to, under, [h, ...list]);
+                moved.set(c.id, floor === null ? TRIES : (moved.get(c.id) || 0) + 1);
+                if (floor === null) { note(`${c.id} ${goal} top`, () => `${who} stands ${was}, and there is no free place beside it`); return; }
+                put(c, floor);
+                note(`${c.id} ${goal} beside`, () => `${who} is put beside it, he stood ${was}, now ${place(floor)}`);
+                return;
+            }
+            const why = told.size >= LINES || told.has(`${c.id} ${goal} over`) ? "" : beside.why(c, to);
+            if (why !== "") note(`${c.id} ${goal} over`, () => `${c.name || c.instance} (${c.id}) stands ${Math.round(-below)} cm over his point ${goal}, at ${place(c)}: ${why}`);
+        }
         if (!isUnder && Math.hypot(aside, below) <= AWAY) { still.delete(c.id); return; }
         const s = still.get(c.id);
         if (s === undefined || s.goal !== goal || Math.hypot(c.x - s.x, c.y - s.y, c.z - s.z) > 5) { still.set(c.id, { goal, x: c.x, y: c.y, z: c.z, since: time }); return; }
@@ -106,7 +127,7 @@ function createWayPoints({ npcs, world, around, hero, call, now = () => Date.now
         return original([undefined, undefined, nearest]);
     });
 
-    function clear() { points.clear(); still.clear(); told.clear(); list = []; at = 0; searched = -Infinity; last = id = 0; }
+    function clear() { points.clear(); still.clear(); moved.clear(); told.clear(); list = []; at = 0; searched = -Infinity; last = id = 0; }
     return {
         /// every frame while a world is there
         tick() {

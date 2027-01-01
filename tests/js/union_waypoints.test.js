@@ -131,3 +131,59 @@ test("the functions of the scripts: the point, and the talk with `self` and `oth
     assert.equal(m.call("UNION_WP_NEAREST", kurt), "NEAR");
     assert.equal(m.call("UNION_WP_IMPORTANT", kurt, hero), 711);
 });
+
+/// a room with boxes: a floor at 559, a table {x, z: the middle, wide, long, high} and walls, all of them seen only from the outside (as the rays of the game)
+function room(boxes, level = 559) {
+    const hitOf = (b, a, d) => {
+        // the entry into the box, none when the ray begins in it
+        let from = 0, to = 1, inside = true;
+        for (const [k, lo, hi] of [[0, b.x - b.wide / 2, b.x + b.wide / 2], [1, level, level + b.high], [2, b.z - b.long / 2, b.z + b.long / 2]]) {
+            if (a[k] < lo || a[k] > hi) inside = false;
+            if (Math.abs(d[k]) < 1e-9) { if (a[k] < lo || a[k] > hi) return null; continue; }
+            const t = [(lo - a[k]) / d[k], (hi - a[k]) / d[k]].sort((p, q) => p - q);
+            from = Math.max(from, t[0]); to = Math.min(to, t[1]);
+        }
+        return inside || from > to ? null : from;
+    };
+    return (x, y, z, x2, y2, z2) => {
+        const a = [x, y, z], d = [x2 - x, y2 - y, z2 - z], all = boxes.map(b => [hitOf(b, a, d), b.object !== false]).filter(([t]) => t !== null);
+        if (y >= level && y2 <= level) all.push([(level - y) / (y2 - y), false]);
+        if (all.length === 0) return null;
+        const [t, object] = all.sort((p, q) => p[0] - q[0])[0];
+        return { x: x + d[0] * t, y: y + d[1] * t, z: z + d[2] * t, object };
+    };
+}
+function townOf(boxes, people, uses = () => null) {
+    const g = { time: 1000, logs: [], hero: { id: 99, x: 12300, y: 559, z: -1300, isPlayer: true } };
+    g.people = people.map((c, i) => ({ id: i + 1, name: "Ork", state: "ZS_MM_ALLSCHEDULER", target: null, x: 11933, y: 658, z: -1424, wp: "TABLE", setPosition(x, y, z) { Object.assign(this, { x, y, z }); }, ...c }));
+    const rule = createWayPoints({ npcs: { nearby: () => g.people }, world: { waypoint: () => ({ x: 11933, y: 567, z: -1424 }), ray: room(boxes), vob: uses }, around: () => false, hero: () => g.hero, now: () => g.time, log: t => g.logs.push(t),
+        call: (n, a) => n === "UNION_WP_GOAL" ? a.wp : 0 });
+    for (let i = 0; i < 200; ++i) { g.time += 50; rule.tick(); }
+    return g;
+}
+const TABLE = { x: 11960, z: -1400, wide: 200, long: 400, high: 99 };
+
+test("a character on the table that his point is in comes to the floor beside it, not behind the wall and not into another one", () => {
+    const wall = { x: 11800, z: -1400, wide: 20, long: 3000, high: 400 };       // 50 cm beside the table: nobody fits in, and behind it is another room
+    const g = townOf([TABLE, wall], [{}, { x: 12150, y: 559, z: -1424, wp: "" }]), [ork, other] = g.people;
+    assert.equal(ork.y, 564);
+    assert.ok(ork.x > 12060 + 60 || Math.abs(ork.z + 1400) > 200 + 60, `${ork.x} ${ork.z}`);
+    assert.ok(ork.x > 11810 + 60, "on this side of the wall");
+    assert.ok(Math.hypot(ork.x - other.x, ork.z - other.z) >= 110);
+    assert.equal(g.logs.length, 1);
+    assert.match(g.logs[0], /Ork \(1\) is put beside it, he stood 99 cm over the floor at 11933 658 -1424, his point TABLE is inside of an object, now/);
+});
+
+test("who belongs there stays: in a bed, on the floor of a house, in a fight, far from his point, without a place beside it", () => {
+    const at = g => [g.people[0].x, g.people[0].y, g.people[0].z], there = [11933, 658, -1424];
+    assert.deepEqual(at(townOf([TABLE], [{}], () => ({ kind: "mob" }))), there);
+    assert.deepEqual(at(townOf([{ ...TABLE, object: false }], [{}])), there);
+    const level = townOf([{ ...TABLE, object: false }], [{}]).logs;
+    assert.deepEqual(level, ["[routine] Ork (1) stands 91 cm over his point TABLE, at 11933 658 -1424: over his point there is 658 (the level), under it 559 (the level)"]);
+    assert.deepEqual(at(townOf([TABLE], [{ target: {} }])), there);
+    assert.deepEqual(at(townOf([TABLE], [{ x: 11933, z: -1224 }])), [11933, 658, -1224]);
+    assert.deepEqual(at(townOf([TABLE], [{ y: 559 }])), [11933, 559, -1424]);
+    const full = townOf([{ ...TABLE, wide: 3000, long: 3000 }], [{}]);
+    assert.deepEqual(at(full), there);
+    assert.match(full.logs.join(), /there is no free place beside it/); assert.equal(full.logs.length, 1);
+});

@@ -4,6 +4,11 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 1.01.2027
+### 0.11.12: dowódcy orków nie wiszą w powietrzu
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Orki w powietrzu w mieście orków.** Punkt dwóch dowódców leży wewnątrz bryły stołu. Gra nie widziała stamtąd podłogi obok, więc stawiała ich na wysokości blatu, około metra nad ziemią. Teraz po około 2–4 sekundach trafiają na wolne miejsce na podłodze tuż obok. Działa też w starych zapisach i dla innych postaci w takiej sytuacji.
+- Bez zmian zostają postacie w łóżkach i na ławkach, na piętrach domów, w walce i w rozmowie. W logu: `[routine] … is put beside it`.
+
 ### 0.11.11: obrazek przy wczytywaniu zapisu z miasta i kopalni orków
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Czarny ekran wczytywania.** New Balance wybiera obrazek tylko z numerowanych (`LOADING_OLDWORLD_01`…), a miasto i kopalnia orków mają po jednym bez numeru. Przy wczytaniu zapisu stamtąd zostawał pusty `LOADING.TGA`: sam pasek na czarnym tle. Teraz pojawia się obrazek tego świata.
