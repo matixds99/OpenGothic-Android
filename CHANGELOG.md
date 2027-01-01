@@ -4,8 +4,15 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 1.01.2027
+### 0.11.9: szybciej w mieście orków
+**Przyspieszenie: potrzebny nowy APK i ten zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Spadki klatek w mieście orków (nowy APK).** Log pokazał dwa koszty. Przy każdym pytaniu skryptów do wtyczki mod przepisywał około 100 zmiennych postaci w obie strony, w mieście ponad 300 razy na klatkę. Teraz robi to sama aplikacja, na komputerze około 40 razy szybciej.
+- **Plecak bohatera (nowy APK).** Cały plecak był czytany od nowa kilka razy na klatkę (około 4,5 ms). Teraz tylko wtedy, gdy coś się w nim zmieniło.
+- SI, reakcje i częstość obliczeń są bez zmian.
+- **Log.** `[measure]` zapisuje się też od razu, gdy gra zwalnia, i podaje, o co skrypty pytają wtyczki najczęściej. Czerwone komunikaty gry trafiają do logu: `[red] …`.
+
 ### 0.11.8: szkielety mają ciała, krwiopijca milczy, szybsze wtyczki
-**Szkielety i krwiopijca: wystarczy zip. Przyspieszenie: potrzebny nowy APK.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+**Szkielety i krwiopijca: wystarczy zip. Przyspieszenie: potrzebny nowy APK.** Szkielety i krwiopijca potwierdzone w grze.
 - **Szkielety bez ciała.** New Balance zakłada im hełm jako drugi pancerz. Na PC mieszczą się oba, u nas hełm zdejmował zbroję i zostawała sama czaszka z mieczem. Teraz hełm trafia na głowę, a zbroja zostaje. Naprawia się też w starych zapisach. W logu: `[helmet] …`.
 - Uwaga: wraz ze zbroją szkielety traciły jej ochronę. Teraz ją mają, więc są twardsze, tak jak na PC.
 - **Bohater gadał jako krwiopijca.** Wtyczka pyta grę, czy bohater jest przemieniony, a gra nie odpowiadała, więc skrypty traktowały krwiopijcę jak człowieka: okrzyki w walce, style broni, pasek wytrzymałości. Teraz odpowiada. Ludzki głos jest też wyłączony na czas przemiany.

@@ -1060,12 +1060,21 @@ function begin() {
     report();
 }
 
+/// The red messages of the scripts, each once: a player sees one for a moment and cannot say what it was
+const redTexts = new Set();
+function redText(text) {
+    if (typeof text !== "string" || redTexts.has(text) || redTexts.size >= 50) return;
+    redTexts.add(text);
+    console.log(`[red] the scripts write in red: ${text}`);
+}
+
 /// A function of a plugin that the scripts of the game call. The first ones come while the world is loaded
 function scriptCall(name, args) {
     if (runtime === null) return undefined;
     begin();
     if (typeof world === "undefined" || world.name() === "") runtime.loading();
-    const answer = runtime.externals.run(name, args);
+    if (name === "AI_PRINTRED") redText(args[0]);
+    const answer = measure.script(name, () => runtime.externals.run(name, args));
     deathTalk.asked(name, args, answer);
     return answer;
 }
@@ -1266,6 +1275,7 @@ function frame(dt) {
 
 const brokenParts = new Set();
 events.on("tick", e => {
+    measure.picture(e && e.dt || 0);
     if (runtime !== null && inWorld !== "") for (const [name, m] of Object.entries(made)) {
         // one that fails is said once, and the plugins go on without it
         try { m.tick(e && e.dt || 0); } catch (err) { if (!brokenParts.has(name)) { brokenParts.add(name); console.warn(`the part ${name}: ${err === null ? "the memory of the mods is full" : err.message || err}`); } }

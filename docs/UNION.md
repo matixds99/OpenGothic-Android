@@ -86,7 +86,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/wisp.js` | the wisp of `Union_Ognik`, made of the effects and the items of OpenGothic with the numbers of the plugin |
 | `mods/union/lib/worn.js` | the helmet, the trophy and the artifact of the hero: they wait while he is a creature (the place `oCNpc::CopyTransformSpellInvariantValuesTo`), and are put on his model again after it and after a teleport |
 | `mods/union/lib/npchelmets.js` | a helmet that the scripts put on a character as its armor (the skeletons of New Balance) goes on its head, the armor stays on |
-| `mods/union/lib/measure.js` | the line `[measure]` of the log: what a frame of the plugins costs and which functions of the engine take most (`union.measure`) |
+| `mods/union/lib/measure.js` | the line `[measure]` of the log: what a frame of the plugins costs and which functions of the engine take most (`union.measure`), and what the scripts of the game ask the plugins |
 | `mods/union/lib/summons.js` | the summoned creatures of the hero (`aivar[91]` is `RX_SUMMON_ID`) go when he becomes a creature, in another world and after a savegame is loaded, with the rules of New Balance |
 | `mods/union/lib/blasts.js` | the blast of a spell: how far it goes and whom it spares |
 | `mods/union/lib/blink.js` | the Blink (`ITRU_BLINK`, `ITSC_BLINK`): two quick taps on the world show the place, the rules are the ones of the plugin, which has the mouse for it |
@@ -433,7 +433,7 @@ this function or of this range may run), `event(name, number)` → the new patch
 `file(name, content)` (a file that the plugins find in any folder, it is not on the disk), `isPatched(address, size)`, `alloc(size)`, `free(address)`, `str(address[, text])`, `u8`, `u16`, `u32`, `i32`, `f32` `(address[, value])`.
 `watch(symbol, address, count)` puts the numbers of a variable of the scripts to an address, `pull()` and `push()` carry what has changed to the
 memory and back, `restore()` forgets what a plugin has written before it failed, `ints(address, count)` reads many numbers at once. `measure(on)` begins or ends to measure the plugins and gives what was
-measured until now: `{instructions, answers, ms, by: [[address, count, ms], ...]}`, `null` when it was off. `version` is 7 (6: no `measure`, 5: no `callFast`, 4: no fastcall).
+measured until now: `{instructions, answers, ms, by: [[address, count, ms], ...]}`, `null` when it was off. `union.follow(address, npc, count, back)`: the variables of a character (AIVAR) that stand at the address; what the game has changed goes there, with `back` what a plugin has changed there goes to the game → how many, `null`: the character is not there. `union.follow(address)`: not any more. `version` is 8 (7: no `follow`, 6: no `measure`, 5: no `callFast`, 4: no fastcall).
 What a plugin does wrong is an `Error`.
 
 The process of the last `open()` and the scripts of Ikarus have one memory, as on the PC (new APK, docs/IKARUS.md, "The addresses"): `u32`,

@@ -398,11 +398,16 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     const spawnManager = () => { if (spawns === 0) spawns = union.alloc(0x40); return spawns; };
     const settingsOf = { find: () => undefined };             // options.js
     const attributesOf = c => [c.health, c.maxHealth, c.mana, c.maxMana, c.strength, c.dexterity];
+    const FOLLOWED = "followed";                             // the app knows which AIVAR are in the memory (union.follow)
     const paintedAt = new Map(), vars = new Map();           // address -> the frame; the AIVAR that are in the memory
     let frameNo = 0;
     const varsOf = c => c.aiVars ? c.aiVars().slice(0, engine.npc.aiVarCount) : Array.from({ length: engine.npc.aiVarCount }, (_, i) => c.aiVar(i) || 0);
+    // the app does it itself (union.version 8): in a town the scripts ask the plugins 300 times in a frame, with a hundred numbers there and back
+    const follows = union.version >= 8 && typeof union.follow === "function";
+    const unfollow = ptr => { vars.delete(ptr); if (follows) union.follow(ptr + N.aiscriptvars); };
     function paintVars(ptr, c) {
         if (!c.aiVar) return;
+        if (follows && union.follow(ptr + N.aiscriptvars, c, engine.npc.aiVarCount) !== null) { vars.set(ptr, FOLLOWED); return; }
         const now = varsOf(c), old = vars.get(ptr);
         for (let i = 0; i < now.length; ++i) if (old === undefined || old[i] !== now[i]) u32(ptr + N.aiscriptvars + i * 4, now[i]);
         vars.set(ptr, now);
@@ -575,7 +580,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         takeChances(ptr, c);
         // only for the ones that are painted whole
         const old = vars.get(ptr);
-        if (old !== undefined && c.setAiVar) {
+        if (old === FOLLOWED) acts += union.follow(ptr + N.aiscriptvars, c, engine.npc.aiVarCount, true) || 0;
+        else if (old !== undefined && c.setAiVar) {
             const now = union.ints(ptr + N.aiscriptvars, old.length);
             for (let i = 0; i < now.length; ++i) if (now[i] !== old[i]) { old[i] = now[i]; ++acts; c.setAiVar(i, now[i]); }
         }
@@ -616,11 +622,21 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
     }
 
     // --- the bag of the hero, it is asked for only when a plugin wants it
-    let bagAt = -1, bagItems = [];
+    // A bag with hundreds of things took 4.5 ms of a frame, and again after each function of the scripts that a plugin calls. While nothing in it
+    // has changed (focus.stamp of the app) only the flags are written again (a plugin changes them) and what is worn. All of it
+    // once in BAG_WHOLE ms, and when a plugin has taken or given something
+    const BAG_WHOLE = 1000;
+    let bagAt = -1, bagItems = [], bagStamp, bagWhole = 0;
     function heroBag() {
         if (bagAt === frameNo || !game.focus || !game.focus.items) return bagItems;
         bagAt = frameNo;
-        bagItems = game.focus.items(true).map(i => ({ ...i, ptr: itemObject(i, "hero") }));
+        const stamp = typeof game.focus.stamp === "function" ? game.focus.stamp() : undefined, now = Date.now();
+        if (stamp !== undefined && stamp === bagStamp && now - bagWhole < BAG_WHOLE && bagItems.length > 0) {
+            for (const i of bagItems) if (i.equipped) itemObject(i, "hero"); else u32(i.ptr + I.flags, i.bits);
+            return bagItems;
+        }
+        bagStamp = stamp; bagWhole = now;
+        bagItems = game.focus.items(true).map(i => { const ptr = itemObject(i, "hero"); return { ...i, ptr, bits: shadowOf(ptr).get(I.flags) }; });
         if (heroPtr !== 0) fillList(heroPtr + N.inventory2 + V.inventory, bagItems.map(i => i.ptr));
         return bagItems;
     }
@@ -1206,7 +1222,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             c.removeItem(i.instance, Math.max(1, n | 0));
             if (held !== null) held.moved.push([c, i.instance, -Math.min(i.count, Math.max(1, n | 0))]);
             ++acts;
-            bagAt = -1;
+            bagAt = -1; bagStamp = undefined;
             return i.ptr;
         };
         answer("oCNpc::RemoveFromInv", "oCItem *", (self, item, n) => items.has(item) ? take(self, find(self, i => sameName(i, items.get(item).instance)), n) : 0);
@@ -1217,7 +1233,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             const c = character(self);
             if (!c || !c.addItem || instance === "") return;
             c.addItem(instance, Math.max(1, n | 0));
-            bagAt = -1; ++acts;
+            bagAt = -1; bagStamp = undefined; ++acts;
             if (held !== null) held.moved.push([c, instance, Math.max(1, n | 0)]);
             else if (c.isPlayer === true && gifts < 40) { ++gifts; log(`[bag] a plugin gives the hero ${instance} x${Math.max(1, n | 0)}`); }
         };
@@ -1686,7 +1702,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
                 u32(ptr + N.interactItem, 0);
                 if (ran()) for (const place of mine.placed) place();
                 else for (const [c, instance, n] of mine.moved.reverse()) if (n > 0) c.removeItem(instance, n); else c.addItem(instance, -n);
-                bagAt = -1;
+                bagAt = -1; bagStamp = undefined;
             }
         },
         wornMelee: self => wornMelee(self), wornRanged: self => wornRanged(self),
@@ -1777,19 +1793,20 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         /// Another world: what was around is gone. The characters stay that are there (`there`), the scripts have worked with them already
         leave(there) {
             speeds.clear();                                  // the characters of the game may be new objects with the normal speed
-            mobs.clear(); around = []; fighters = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear();
+            mobs.clear(); around = []; fighters = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; bagStamp = undefined; collectLater.clear();
             if (!there) return;
             for (const [key, ptr] of [...people]) {
                 const c = who.get(ptr);
                 if (c !== undefined && c.valid !== false && (c.serial === undefined ? c.id : c.serial) === key) continue;
                 people.delete(key);
                 unbind(ptr);
-                for (const m of [who, written, paintedAt, vars, shadows, fights, chances]) m.delete(ptr);
+                for (const m of [who, written, paintedAt, shadows, fights, chances]) m.delete(ptr);
+                unfollow(ptr);
                 for (const at of [N.anictrl, N.human_ai]) union.free(u32(ptr + at));
             }
         },
         /// all of them are made again
-        forget() { for (const ptr of [...bound.keys()]) unbind(ptr); people.clear(); who.clear(); speeds.clear(); written.clear(); fights.clear(); chances.clear(); paintedAt.clear(); vars.clear(); mobs.clear(); around = []; fighters = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; collectLater.clear(); }
+        forget() { for (const ptr of [...bound.keys()]) unbind(ptr); people.clear(); who.clear(); speeds.clear(); written.clear(); fights.clear(); chances.clear(); paintedAt.clear(); for (const p of [...vars.keys()]) unfollow(p); mobs.clear(); around = []; fighters = []; next = 0; since = EVERY; heroPtr = focused = focusedNpc = 0; bagAt = -1; bagItems = []; bagStamp = undefined; collectLater.clear(); }
     };
 }
 
