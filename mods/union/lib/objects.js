@@ -20,6 +20,7 @@ const NEAR = 3000, SOME = 4, EVERY = 500, FIGHTERS = 3;      // cm around the he
 
 /// oCGame::TriggerChangeLevel, not in the tables (no plugin calls it by its address)
 const CHANGE_LEVEL = { G1: 0x63D480, G2: 0x6C7AF0 };
+const EXIT_SESSION = 0x425790;             // CGameManager::ExitSession() of Gothic 2
 
 /// `game` has the objects of the game: {player, npcs, focus}. `makeText(ptr, text)` makes a zSTRING, `textOf(ptr)` reads one,
 /// `symbol(name)` looks into the scripts, `weaponMode(who)` is oCNpc::fmode, `effect(name, from, to)` lets the game play an effect (lib/scriptfx.js)
@@ -1329,6 +1330,8 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         answer("oCGame::GetHeroStatus", "", () => 0);
         // oCGame::TriggerChangeLevel(world, place), a virtual function: a script of a mod sends the hero to another world with it
         union.define(CHANGE_LEVEL[gothic], { args: 2 }, (self, level, place) => { changeLevel(textOf(level), textOf(place)); return 0; });
+        // the end of the credits of New Balance: the plugin sends the player back to the main menu
+        if (gothic === "G2") union.define(EXIT_SESSION, { args: 0 }, () => { if (settingsOf.exit) settingsOf.exit(); return 0; });
         answer("oCNpc::ClearVobList", "", self => { u32(self + N.vobList + 8, 0); return 0; });
         // who is around: {the array, the place in it, the count}
         const lists = new Map();

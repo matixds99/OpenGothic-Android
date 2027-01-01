@@ -33,6 +33,18 @@ const classBases = gothic => { const f = (tables[gothic] || {}).fields; return f
 /// npc.weaponState -> the weapon mode of the engine, which has a dagger at 2
 const weaponMode = who => who.weaponState < 2 ? who.weaponState : who.weaponState + 1;
 
+/// CGameManager::ExitSession of a plugin: after the credits the game goes back to the main menu. The plugin of New Balance calls it for a second "New
+/// game" too, where the original has to be started again and this game does not: nothing happens then
+function endOfCredits({ symbol, call, log }) {
+    return () => {
+        const titles = symbol("RX_TITLESSTARTED");
+        if (!titles || titles.value !== 1) return false;
+        log("the credits are over: back to the main menu");
+        call("UNION_EXIT_SESSION");
+        return true;
+    };
+}
+
 /// `symbol(name)` looks into the scripts of the game: {index, value} or null. `watch(name, fn)` is scripts.watch, `wrap(name, fn)`
 /// places.wrap (false without them).
 /// `exists(name)`: the game has a file of the name, in its volumes or its folders (the files of the engine, lib/files.js)
@@ -102,6 +114,7 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
         fly: flight => flights.begin(flight) } });
     objects.settings.launch = shots.launch;
     objects.settings.sound = sound;
+    objects.settings.exit = endOfCredits({ symbol, call: scriptCall, log });
     objects.settings.playEverywhere = shots.playEverywhere;
     /// the characters around the hero with him, and the ray of the game
     const around = cm => world.npcs && world.npcs.nearby ? [...world.npcs.nearby(cm), ...(hero ? [hero] : [])] : [];
@@ -375,3 +388,4 @@ function createRuntime({ union: process, engine, log, symbol, display, store, go
 }
 
 exports.createRuntime = createRuntime;
+exports.endOfCredits = endOfCredits;

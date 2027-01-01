@@ -16,6 +16,7 @@ const CALL_AGAIN = 30, CALL_SOONER = 15;        // s between two calls of the cr
 const COMBO = { left: 25, after: 150, blow: 75 };
 const NEAR = 600, PLACE = 180;          // cm: a creature that has come, how far from the hero it is put
 const SCENE = "RX_ISCUTSCENEACTIVE", SKIP = "SCRIPT_USE_BUTTON_CUTSCENE";
+const CREDITS = "RX_TITLESSTARTED", ESCAPE = 1;      // the credits at the end run (the game is over after them); the plugin leaves them out with Escape
 const LEAST = 520, TEXT_PART = 0.5;     // of 8192: the least height of a row for a finger, how much of it the letters take
 
 // what the plugin takes itself (its Gothic_Keys.ini is seldom there, and nobody changes the keys of a keyboard on a phone)
@@ -127,9 +128,12 @@ function createHotkeys({ setting, press, quiet = press, bound = () => [], hasWin
         return h !== null && h.valid !== false && Number(call(SCENE)) === 1;
     }
 
+    /// the credits at the end of the game: the plugin asks for Escape itself, the scripts do not know it
+    const hasCredits = () => wanted("skip") && variable(CREDITS) === 1 && hero() !== null;
+
     function look() {
         const h = hero(), out = [];
-        if (hasScene()) { endCombo(); panel = null; list = [{ slot: 0, id: "skip", text: t("skip"), on: true }]; return; }
+        if (hasCredits() || hasScene()) { endCombo(); panel = null; list = [{ slot: 0, id: "skip", text: t("skip"), on: true }]; return; }
         if (alive(h)) {
             if (wanted("sprint") && has("B_HOTKEY_SPRINT") && keysOf("KEY_SPRINT") !== null) out.push({ slot: 0, id: "sprint", text: t("sprint"), on: variable("SPRINT_ACTIVE") === 1 });
             const kind = wanted("ammo") ? weaponOf(h) : null;
@@ -289,7 +293,7 @@ function createHotkeys({ setting, press, quiet = press, bound = () => [], hasWin
             return out;
         },
         press(id) {
-            if (id === "skip") { if (hasScene()) { note("the scene is left out"); call(SKIP); } }
+            if (id === "skip") { if (hasCredits()) { note("the credits are left out"); quiet([ESCAPE]); } else if (hasScene()) { note("the scene is left out"); call(SKIP); } }
             else if (id === "sprint") sprint();
             else if (id === "snc") grow();
             else if (id === "combo") { if (combo !== null) combo.again = true; else if (hold !== null && armed(hero())) startCombo(); }

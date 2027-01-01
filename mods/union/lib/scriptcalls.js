@@ -45,7 +45,9 @@ const CALLS = {
     UNION_ITEM_FUNCTION: ["int", "var int instance, var int which", "if (Npc_GetInvItem(hero, instance) == -1) { return 0; }; if (which == 0) { return item.on_equip; }; if (which == 1) { return item.on_unequip; }; return item.on_state[0];",
         ["HERO", "ITEM", "NPC_GETINVITEM", "C_ITEM.ON_EQUIP", "C_ITEM.ON_UNEQUIP", "C_ITEM.ON_STATE"]],
     UNION_HERO_NAME: ["void", "var C_NPC a, var string text", "a.name = text;", ["C_NPC.NAME"]],
-    UNION_TALENT_VALUE: ["void", "var C_NPC a, var int talent, var int value", "Npc_SetTalentValue(a, talent, value);", ["NPC_SETTALENTVALUE"]]
+    UNION_TALENT_VALUE: ["void", "var C_NPC a, var int talent, var int value", "Npc_SetTalentValue(a, talent, value);", ["NPC_SETTALENTVALUE"]],
+    // the end of the credits of New Balance: back to the main menu, when the frame of the game is over
+    UNION_EXIT_SESSION: ["void", "", "ExitSession();", ["EXITSESSION"]]
 };
 
 /// the functions for the scripts that are being loaded, "" for the ones that they cannot have. `sc`: the Script of compiler.js

@@ -48,6 +48,8 @@ const { createMovers } = require("./lib/movers.js");
 const { createMoverParts } = require("./lib/moverparts.js");
 const { createEngineWays } = require("./lib/engineways.js");
 const { createGuides } = require("./lib/guides.js");
+const { createRitual } = require("./lib/ritual.js");
+const { createRavenGhosts } = require("./lib/ravenghosts.js");
 const { createHitRules } = require("./lib/hitrules.js");
 const { createSight } = require("./lib/sight.js");
 const { createFightReach } = require("./lib/fightreach.js");
@@ -605,6 +607,9 @@ const pluginsRun = () => runtime !== null && inWorld !== "", ruleCall = typeof s
 const guides = createGuides({
     npcs: ruledNpcs, world: ruledWorld, first: rulesAt.first, hero, call: ruleCall, ready: () => pluginsRun() && !lego.has(), log: t => console.log(t)
 });
+// the mages at the ritual of the Eye of Innos (lib/ritual.js), the ghosts that walk to Raven at the end of his fight (lib/ravenghosts.js)
+const ritual = createRitual({ before: rulesAt.before, ready: () => pluginsRun() && !lego.has(), log: t => console.log(t) });
+const ravenGhosts = createRavenGhosts({ npcs: ruledNpcs, number: name => number(name), ready: () => pluginsRun() && !lego.has() && gameGoes(), log: t => console.log(t) });
 createHitRules({ around: rulesAt.around, own: rulesAt.own, number: name => number(name), call: ruleCall, ready: pluginsRun, gothic: GothicJS.game, log: t => console.log(t) });
 // a low animal sees the hero from the top of its body, not from the head at the ground (lib/sight.js)
 createSight({ around: rulesAt.around, first: rulesAt.first, ray: typeof world === "undefined" || typeof world.ray !== "function" ? null : (...a) => world.ray(...a), log: t => console.log(t) });
@@ -1251,6 +1256,7 @@ events.on("tick", e => {
     const picture = frame(e && e.dt || 0), ofPlugins = picture.slice();
     movers.tick();
     guides.tick();
+    ravenGhosts.tick();
     if (doors !== null) doors.tick(e && e.dt || 0);
     trails.tick();
     farNpcs.want(runtime !== null || lego.has());
@@ -1354,6 +1360,8 @@ events.on("game:loading", e => {
     // the other world has its own movers, and its materials are as in the data
     movers.leave();
     guides.newGame();
+    ritual.newGame();
+    ravenGhosts.newGame();
     trails.enter();
     worldVobs.reset();
 });

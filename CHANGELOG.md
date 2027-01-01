@@ -3,6 +3,13 @@
 Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu JavaScript, na Androidzie.
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
+## 1.01.2027
+### 0.11.6: rytuał Oka Innosa, duchy przy Kruku, napisy końcowe
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Rytuał Oka Innosa.** Magowie stoją w kręgu i patrzą w środek, a gra wymagała, żeby Vatras zobaczył bohatera. Gdy stało się za nim, nie zaczynał rozmowy. Teraz mag z kręgu zauważa bohatera z 5 m, także za plecami. Pętla kręgu nie czeka już w każdym obrocie do 3 s, więc magowie częściej rzucają swoje efekty.
+- **„Duch Baldara” w walce z Krukiem.** Walka idzie dalej dopiero, gdy wszystkie osiem duchów podejdzie do Kruka na 3 m. Duch, który przez 12 s nie zbliżył się ani o metr, jest stawiany obok niego. Duchów, które idą same, mod nie rusza. W logu: `[raven] …`.
+- **Napisy końcowe.** Po napisach gra wraca do menu głównego (wcześniej zostawała w świecie). W czasie napisów jest przycisk „POMIŃ”.
+
 ## 31.12.2026
 ### 0.11.5: przemiana bez korony na ogonie i bez napisu o nagości, korona nie spada
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.

@@ -55,6 +55,8 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/options.js` | zCOption, the settings of the plugins. The player changes them in the options of the game (*Ustawienia → Pluginy*), all of them are in the tab Union too |
 | `mods/union/lib/pages.js` | the page *Pluginy* in the options of the game: the list of the plugins, on and off, their settings |
 | `mods/union/lib/focusinfo.js` | what `oCGame::UpdatePlayerStatus` of the original shows (OpenGothic has no such function): the color and the signs of the name in the focus, the health over it and as a number, the bar of the stagger, the frame of the bar of a rare enemy (AIVAR 94), the bars of the hero, and with which weapons the game does not turn him to the enemy. Only for settings that a plugin has asked for (`options.current`) |
+| `mods/union/lib/ritual.js` | the mages at the ritual of the Eye of Innos (`ZS_CIRCLE`) notice the hero behind their backs, and their loop does not wait |
+| `mods/union/lib/ravenghosts.js` | the ghosts that have to walk to Raven at the end of his fight: one that is stuck is put beside him |
 | `mods/union/lib/guides.js` | a guide of the scripts (`ZS_Guide_Player`) waits for the hero who stays behind |
 | `mods/union/lib/hitrules.js` | rules of the hits: the bosses are not thrown, a jump back saves only the one with a weapon for one or two hands (Gothic 2), the traps and the zones that hurt, the focus of a fight |
 | `mods/union/lib/keysfile.js` | `System/Gothic_Keys.ini`, the keys that New Balance reads itself: on a phone the plugin gets it with the keys of the buttons (`union.file`), other work on the same keys is `DISABLED` |

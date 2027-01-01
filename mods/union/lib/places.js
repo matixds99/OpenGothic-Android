@@ -8,7 +8,7 @@ const PLAIN = Symbol("the game alone");
 /// `places`: the object of the game, null in an older APK. `told(name, self, args, ms)`: how long a place took (lib/slowlog.js)
 function createPlaces(places, { told = null, clock = () => Date.now() } = {}) {
     let names = null;
-    const hooks = new Map(), own = new Map(), first = new Map(), around = new Map();
+    const hooks = new Map(), own = new Map(), first = new Map(), around = new Map(), early = new Map();
     const able = places !== null && typeof places.wrap === "function";
     function has(name) {
         if (!able) return false;
@@ -16,7 +16,9 @@ function createPlaces(places, { told = null, clock = () => Date.now() } = {}) {
         return names.has(name.toLowerCase());
     }
     function put(name) {
-        const key = name.toLowerCase(), h = hooks.get(key), o = own.get(key), f = first.get(key), a = around.get(key);
+        const key = name.toLowerCase(), h = hooks.get(key), o = own.get(key), rule = first.get(key), e = early.get(key), a = around.get(key);
+        // the one of `before` is asked before the one of `first`
+        const f = e === undefined ? rule : rule === undefined ? e : (self, args) => { const r = e(self, args); return r === undefined ? rule(self, args) : r; };
         if (o === undefined && f === undefined && a === undefined) { places.wrap(name, h === undefined ? null : h); return true; }
         const work = (self, args, engine) => {
             // the numbers that a hook has changed are the ones of the next
@@ -59,6 +61,8 @@ function createPlaces(places, { told = null, clock = () => Date.now() } = {}) {
         own: into(own),
         /// before the hooks: fn(self, args), undefined goes on, PLAIN: the game does it, the hooks are not asked
         first: into(first),
+        /// the same, asked before the one of `first`: for a rule that stays while the one of `first` comes and goes
+        before: into(early),
         /// under everything else, next to the game: fn(self, args, original), undefined for the game itself. original([values]) changes the numbers
         around: into(around)
     };
