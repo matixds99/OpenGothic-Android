@@ -44,6 +44,8 @@ const CALLS = {
     // the functions of an item: 0 ON_EQUIP, 1 ON_UNEQUIP, 2 the first ON_STATE; ITEM is this item afterwards (lib/worn.js)
     UNION_ITEM_FUNCTION: ["int", "var int instance, var int which", "if (Npc_GetInvItem(hero, instance) == -1) { return 0; }; if (which == 0) { return item.on_equip; }; if (which == 1) { return item.on_unequip; }; return item.on_state[0];",
         ["HERO", "ITEM", "NPC_GETINVITEM", "C_ITEM.ON_EQUIP", "C_ITEM.ON_UNEQUIP", "C_ITEM.ON_STATE"]],
+    // other flags for a thing in the bag of the hero, 1: it is there (lib/usedjewels.js)
+    UNION_ITEM_FLAGS: ["int", "var int instance, var int flags", "if (Npc_GetInvItem(hero, instance) == -1) { return 0; }; item.flags = flags; return 1;", ["HERO", "ITEM", "NPC_GETINVITEM", "C_ITEM.FLAGS"]],
     UNION_HERO_NAME: ["void", "var C_NPC a, var string text", "a.name = text;", ["C_NPC.NAME"]],
     UNION_TALENT_VALUE: ["void", "var C_NPC a, var int talent, var int value", "Npc_SetTalentValue(a, talent, value);", ["NPC_SETTALENTVALUE"]],
     // the end of the credits of New Balance: back to the main menu, when the frame of the game is over

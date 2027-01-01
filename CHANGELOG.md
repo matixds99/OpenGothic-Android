@@ -4,6 +4,13 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 1.01.2027
+### 0.11.7: pierścienie teleportacji i śpiwór działają
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Pierścień teleportacji szedł na palec i nic się nie działo.** W New Balance ma flagę pierścienia, ale nie ma funkcji zakładania, tylko funkcję użycia (jak mapa). Gra patrzyła na samą flagę. Teraz taki przedmiot jest używany. Dotyczy wszystkich pierścieni teleportacji w skryptach, także z koła szybkiego wyboru.
+- **Śpiwór** miał to samo: flaga pasa, więc był zakładany zamiast rozkładany.
+- Pierścień, który już siedzi na palcu: pierwsze stuknięcie go zdejmuje, drugie teleportuje.
+- Zwykłe pierścienie, amulety i pasy zakłada się jak dotąd. W logu: `[use] … is used and not put on`.
+
 ### 0.11.6: rytuał Oka Innosa, duchy przy Kruku, napisy końcowe
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Rytuał Oka Innosa.** Magowie stoją w kręgu i patrzą w środek, a gra wymagała, żeby Vatras zobaczył bohatera. Gdy stało się za nim, nie zaczynał rozmowy. Teraz mag z kręgu zauważa bohatera z 5 m, także za plecami. Pętla kręgu nie czeka już w każdym obrocie do 3 s, więc magowie częściej rzucają swoje efekty.

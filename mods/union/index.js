@@ -50,6 +50,7 @@ const { createEngineWays } = require("./lib/engineways.js");
 const { createGuides } = require("./lib/guides.js");
 const { createRitual } = require("./lib/ritual.js");
 const { createRavenGhosts } = require("./lib/ravenghosts.js");
+const { createUsedJewels } = require("./lib/usedjewels.js");
 const { createHitRules } = require("./lib/hitrules.js");
 const { createSight } = require("./lib/sight.js");
 const { createFightReach } = require("./lib/fightreach.js");
@@ -610,6 +611,8 @@ const guides = createGuides({
 // the mages at the ritual of the Eye of Innos (lib/ritual.js), the ghosts that walk to Raven at the end of his fight (lib/ravenghosts.js)
 const ritual = createRitual({ before: rulesAt.before, ready: () => pluginsRun() && !lego.has(), log: t => console.log(t) });
 const ravenGhosts = createRavenGhosts({ npcs: ruledNpcs, number: name => number(name), ready: () => pluginsRun() && !lego.has() && gameGoes(), log: t => console.log(t) });
+// the rings of teleportation and the sleeping bag: used, not put on (lib/usedjewels.js)
+createUsedJewels({ before: rulesAt.before, around: rulesAt.around, call: ruleCall, symbol: name => symbol(name), ready: () => pluginsRun() && !lego.has(), log: t => console.log(t) });
 createHitRules({ around: rulesAt.around, own: rulesAt.own, number: name => number(name), call: ruleCall, ready: pluginsRun, gothic: GothicJS.game, log: t => console.log(t) });
 // a low animal sees the hero from the top of its body, not from the head at the ground (lib/sight.js)
 createSight({ around: rulesAt.around, first: rulesAt.first, ray: typeof world === "undefined" || typeof world.ray !== "function" ? null : (...a) => world.ray(...a), log: t => console.log(t) });
