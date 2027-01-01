@@ -1,20 +1,12 @@
 #include "x86cpu.h"
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <limits>
 #include <type_traits>
 
 using namespace Union;
-
-// the quick path is one function: without this a compiler makes calls of its small parts
-#if defined(__GNUC__) || defined(__clang__)
-#define UNION_INLINE   inline __attribute__((always_inline))
-#define UNION_INLINE_L __attribute__((always_inline))
-#else
-#define UNION_INLINE   inline
-#define UNION_INLINE_L
-#endif
 
 void X86Cpu::unknown(const char* what) const {
   std::string s = std::string("unknown instruction (")+what+") at "+hex(begin)+":";
@@ -52,7 +44,7 @@ template<class T>
 UNION_INLINE void X86Cpu::szp(T v) {
   s.zf = v==0;
   s.sf = (v>>(sizeof(T)*8-1))&1;
-  s.pf = (std::popcount(uint8_t(v))&1)==0;
+  s.pb = uint8_t(v);
   }
 
 template<class T>
@@ -99,7 +91,7 @@ UNION_INLINE bool X86Cpu::cond(uint8_t c) const {
     case 2: r = s.zf; break;
     case 3: r = s.cf || s.zf; break;
     case 4: r = s.sf; break;
-    case 5: r = s.pf; break;
+    case 5: r = s.pf(); break;
     case 6: r = s.sf!=s.of; break;
     case 7: r = s.zf || s.sf!=s.of; break;
     }
@@ -227,18 +219,237 @@ UNION_INLINE bool X86Cpu::quick(const uint8_t* p) {
         else         s.r[reg] = mod==3 ? (s.r[rm]&0xFFFF)    : mem.read<uint16_t>(ea);
         return true;
         }
+      ++q;
+      if(o2>=0x90 && o2<=0x9F) {                // setcc
+        decode(); done();
+        const uint8_t v = cond(o2&15) ? 1 : 0;
+        if(mod==3) setReg<uint8_t>(rm,v); else mem.write<uint8_t>(ea,v);
+        return true;
+        }
+      if(o2>=0x40 && o2<=0x4F) {                // cmovcc reads its memory always
+        decode(); done();
+        const uint32_t v = load();
+        if(cond(o2&15))
+          s.r[reg] = v;
+        return true;
+        }
+      switch(o2) {
+        case 0xBE: decode(); done(); s.r[reg] = uint32_t(int32_t(int8_t(mod==3 ? getReg<uint8_t>(rm) : mem.read<uint8_t>(ea)))); return true;
+        case 0xBF: decode(); done(); s.r[reg] = uint32_t(int32_t(int16_t(mod==3 ? uint16_t(s.r[rm])   : mem.read<uint16_t>(ea)))); return true;
+        case 0xAF: {
+          decode(); done();
+          const int64_t w = int64_t(int32_t(s.r[reg]))*int32_t(load());
+          s.r[reg] = uint32_t(w);
+          s.cf = s.of = w!=int32_t(w);
+          return true;
+          }
+        case 0x1F: decode(); done(); return true;
+        case 0x10: case 0x28: decode(); done(); s.xmm[reg] = mod==3 ? s.xmm[rm] : mem.read<Xmm>(ea); return true;
+        case 0x11: case 0x29: decode(); done(); if(mod==3) s.xmm[rm] = s.xmm[reg]; else mem.write<Xmm>(ea,s.xmm[reg]); return true;
+        case 0x57: {
+          decode(); done();
+          const Xmm v = mod==3 ? s.xmm[rm] : mem.read<Xmm>(ea);
+          s.xmm[reg].q[0] ^= v.q[0];
+          s.xmm[reg].q[1] ^= v.q[1];
+          return true;
+          }
+        default: return false;
+        }
+      }
+    case 0x01: case 0x09: case 0x21: case 0x29: case 0x31: {
+      decode(); done();
+      const uint32_t r = aluNow<uint32_t>(op>>3,load(),s.r[reg]);
+      if(mod==3) s.r[rm] = r; else mem.write<uint32_t>(ea,r);
+      return true;
+      }
+    case 0x38: decode(); done(); aluNow<uint8_t>(7,mod==3 ? getReg<uint8_t>(rm) : mem.read<uint8_t>(ea),getReg<uint8_t>(reg)); return true;
+    case 0x3A: decode(); done(); aluNow<uint8_t>(7,getReg<uint8_t>(reg),mod==3 ? getReg<uint8_t>(rm) : mem.read<uint8_t>(ea)); return true;
+    case 0x32: { decode(); done(); const uint8_t r = aluNow<uint8_t>(6,getReg<uint8_t>(reg),mod==3 ? getReg<uint8_t>(rm) : mem.read<uint8_t>(ea)); setReg<uint8_t>(reg,r); return true; }
+    case 0x05: case 0x0D: case 0x25: case 0x2D: case 0x35: s.eip = from+5; s.r[EAX] = aluNow<uint32_t>(op>>3,s.r[EAX],u32(p+1)); return true;
+    case 0x3D: s.eip = from+5; aluNow<uint32_t>(7,s.r[EAX],u32(p+1));             return true;
+    case 0xA9: s.eip = from+5; aluNow<uint32_t>(4,s.r[EAX],u32(p+1));             return true;
+    case 0x3C: s.eip = from+2; aluNow<uint8_t>(7,uint8_t(s.r[EAX]),p[1]);         return true;
+    case 0xA8: s.eip = from+2; aluNow<uint8_t>(4,uint8_t(s.r[EAX]),p[1]);         return true;
+    case 0x81: {
+      decode();
+      const uint32_t i = u32(q);
+      q += 4;
+      done();
+      const uint32_t r = aluNow<uint32_t>(reg,load(),i);
+      if(reg!=7) {
+        if(mod==3) s.r[rm] = r; else mem.write<uint32_t>(ea,r);
+        }
+      return true;
+      }
+    case 0x80: {
+      decode();
+      const uint8_t i = *q++;
+      done();
+      const uint8_t r = aluNow<uint8_t>(reg,mod==3 ? getReg<uint8_t>(rm) : mem.read<uint8_t>(ea),i);
+      if(reg!=7) {
+        if(mod==3) setReg<uint8_t>(rm,r); else mem.write<uint8_t>(ea,r);
+        }
+      return true;
+      }
+    case 0xC6: {
+      decode();
+      if(reg!=0)
+        return false;
+      const uint8_t i = *q++;
+      done();
+      if(mod==3) setReg<uint8_t>(rm,i); else mem.write<uint8_t>(ea,i);
+      return true;
+      }
+    case 0xF6: {
+      decode();
+      if(reg!=0)
+        return false;
+      const uint8_t i = *q++;
+      done();
+      aluNow<uint8_t>(4,mod==3 ? getReg<uint8_t>(rm) : mem.read<uint8_t>(ea),i);
+      return true;
+      }
+    case 0xF7: {
+      decode();
+      if(reg==0) {
+        const uint32_t i = u32(q);
+        q += 4;
+        done();
+        aluNow<uint32_t>(4,load(),i);
+        return true;
+        }
+      if(reg!=2 && reg!=3)
+        return false;
+      done();
+      const uint32_t r = reg==2 ? ~load() : aluNow<uint32_t>(5,0,load());
+      if(mod==3) s.r[rm] = r; else mem.write<uint32_t>(ea,r);
+      return true;
+      }
+    case 0xC1: {
+      decode();
+      const uint8_t n = *q++;
+      done();
+      const uint32_t r = shift<uint32_t>(reg,load(),n);
+      if(mod==3) s.r[rm] = r; else mem.write<uint32_t>(ea,r);
+      return true;
+      }
+    case 0x69: case 0x6B: {
+      decode();
+      const int64_t b = op==0x6B ? int64_t(int8_t(*q)) : int64_t(int32_t(u32(q)));
+      q += op==0x6B ? 1 : 4;
+      done();
+      const int64_t w = int64_t(int32_t(load()))*b;
+      s.r[reg] = uint32_t(w);
+      s.cf = s.of = w!=int32_t(w);
+      return true;
+      }
+    case 0xFF: {
+      decode();
+      if(reg==3 || reg==5 || reg==7)
+        return false;
+      done();
+      const uint32_t v = load();
+      switch(reg) {
+        case 0: case 1: {
+          const bool     c = s.cf;
+          const uint32_t r = aluNow<uint32_t>(reg==0 ? 0 : 5,v,1);
+          if(mod==3) s.r[rm] = r; else mem.write<uint32_t>(ea,r);
+          s.cf = c;
+          return true;
+          }
+        case 2:  branch(v,true);  return true;
+        case 4:  branch(v,false); return true;
+        default: push(v);         return true;
+        }
+      }
+    case 0xA1: s.eip = from+5; s.r[EAX] = mem.read<uint32_t>(u32(p+1));           return true;
+    case 0xA3: s.eip = from+5; mem.write<uint32_t>(u32(p+1),s.r[EAX]);            return true;
+    case 0x90: s.eip = from+1;                                                    return true;
+    case 0x99: s.eip = from+1; s.r[EDX] = (s.r[EAX]>>31) ? 0xFFFFFFFFu : 0;       return true;
+    case 0xB0: case 0xB1: case 0xB2: case 0xB3: case 0xB4: case 0xB5: case 0xB6: case 0xB7: s.eip = from+2; setReg<uint8_t>(op&7,p[1]); return true;
+    case 0xC2: s.eip = from+3; ret(uint32_t(p[1])|(uint32_t(p[2])<<8));           return true;
+    case 0xC9: s.eip = from+1; s.r[ESP] = s.r[EBP]; s.r[EBP] = pop();             return true;
+    case 0x64:                                  // the list of the handlers of C++, at the beginning and the end of a function
+      if(p[1]==0xA1) { s.eip = from+6; s.r[EAX] = mem.read<uint32_t>(u32(p+2)+fsBase);  return true; }
+      if(p[1]==0xA3) { s.eip = from+6; mem.write<uint32_t>(u32(p+2)+fsBase,s.r[EAX]);   return true; }
+      if(p[1]==0x89 || p[1]==0x8B) {
+        ++q;
+        decode(); done();
+        if(mod==3)
+          s.r[p[1]==0x89 ? rm : reg] = s.r[p[1]==0x89 ? reg : rm];
+        else if(p[1]==0x89)
+          mem.write<uint32_t>(ea+fsBase,s.r[reg]);
+        else
+          s.r[reg] = mem.read<uint32_t>(ea+fsBase);
+        return true;
+        }
       return false;
+    case 0xF3: {                                // the numbers with a point, as the compiler counts with them
+      if(p[1]==0xC3) { s.eip = from+2; ret(0); return true; }
+      if(p[1]!=0x0F)
+        return false;
+      q += 2;
+      switch(p[2]) {
+        case 0x10:
+          decode(); done();
+          if(mod==3) s.xmm[reg].d[0] = s.xmm[rm].d[0];
+          else { const uint32_t v = mem.read<uint32_t>(ea); s.xmm[reg] = Xmm{}; s.xmm[reg].d[0] = v; }
+          return true;
+        case 0x11: decode(); done(); if(mod==3) s.xmm[rm].d[0] = s.xmm[reg].d[0]; else mem.write<uint32_t>(ea,s.xmm[reg].d[0]); return true;
+        case 0x7E: { decode(); done(); const uint64_t v = mod==3 ? s.xmm[rm].q[0] : mem.read<uint64_t>(ea); s.xmm[reg].q[0] = v; s.xmm[reg].q[1] = 0; return true; }
+        case 0x58: case 0x59: case 0x5C: case 0x5E: {
+          decode(); done();
+          const float b = mod==3 ? s.xmm[rm].f[0] : mem.read<float>(ea);
+          float&      a = s.xmm[reg].f[0];
+          a = p[2]==0x58 ? a+b : p[2]==0x59 ? a*b : p[2]==0x5C ? a-b : a/b;
+          return true;
+          }
+        default: return false;
+        }
+      }
+    case 0x66: {
+      if(p[1]!=0x0F)
+        return false;
+      q += 2;
+      switch(p[2]) {
+        case 0x1F: decode(); done(); return true;
+        case 0x6E: { decode(); done(); const uint32_t v = load(); s.xmm[reg] = Xmm{}; s.xmm[reg].d[0] = v; return true; }
+        case 0xD6:
+          decode(); done();
+          if(mod==3) { s.xmm[rm].q[0] = s.xmm[reg].q[0]; s.xmm[rm].q[1] = 0; } else mem.write<uint64_t>(ea,s.xmm[reg].q[0]);
+          return true;
+        case 0xEF: {
+          decode(); done();
+          const Xmm v = mod==3 ? s.xmm[rm] : mem.read<Xmm>(ea);
+          s.xmm[reg].q[0] ^= v.q[0];
+          s.xmm[reg].q[1] ^= v.q[1];
+          return true;
+          }
+        default: return false;
+        }
       }
     default: return false;
     }
   }
 
 void X86Cpu::run(ptr32_t stop, uint64_t budget) {
+  // also when a Fault ends it
+  struct Count {
+    uint64_t&       all;
+    const uint64_t& left;
+    uint64_t        from;
+    ~Count() { all += from-left; }
+    } count{worked,budget,budget};
   while(s.eip!=stop) {
-    if(budget--==0)
+    if(budget==0)
       throw Fault("the plugin works too long, at "+hex(s.eip));
+    --budget;
     const uint32_t off = s.eip&(GuestMem::PageSize-1);
-    if((s.eip>>GuestMem::PageBits)!=codePage || off>GuestMem::PageSize-16 || !quick(code+off))
+    if((s.eip>>GuestMem::PageBits)!=codePage) {
+      code     = mem.page(s.eip);
+      codePage = code==nullptr ? uint32_t(-1) : s.eip>>GuestMem::PageBits;
+      }
+    if(code==nullptr || off>GuestMem::PageSize-16 || !quick(code+off))
       step();
     }
   }
@@ -331,11 +542,11 @@ T X86Cpu::shift(uint8_t op, T a, uint32_t n) {
   }
 
 uint32_t X86Cpu::eflags() const {
-  return 0x202u|(s.cf?1u:0)|(s.pf?4u:0)|(s.af?0x10u:0)|(s.zf?0x40u:0)|(s.sf?0x80u:0)|(s.df?0x400u:0)|(s.of?0x800u:0);
+  return 0x202u|(s.cf?1u:0)|(s.pf()?4u:0)|(s.af?0x10u:0)|(s.zf?0x40u:0)|(s.sf?0x80u:0)|(s.df?0x400u:0)|(s.of?0x800u:0);
   }
 
 void X86Cpu::setEflags(uint32_t f) {
-  s.cf = f&1; s.pf = f&4; s.af = f&0x10; s.zf = f&0x40; s.sf = f&0x80; s.df = f&0x400; s.of = f&0x800;
+  s.cf = f&1; s.pb = (f&4) ? 0 : 1; s.af = f&0x10; s.zf = f&0x40; s.sf = f&0x80; s.df = f&0x400; s.of = f&0x800;
   }
 
 void X86Cpu::branch(ptr32_t to, bool call) {
@@ -464,6 +675,33 @@ void X86Cpu::strings(uint8_t op) {
     return;
     }
   const bool test = (op&0xFE)==0xA6 || (op&0xFE)==0xAE;
+  if(const uint8_t k = op&0xFE; !s.df && (k==0xA4 || k==0xAA)) {
+    // forward, a page of the two at a time: the same as one after the other when what is read is not what was just written
+    while(s.r[ECX]!=0) {
+      const uint32_t left  = GuestMem::PageSize-std::max(di&(GuestMem::PageSize-1),k==0xA4 ? (si+segment)&(GuestMem::PageSize-1) : 0u);
+      const uint32_t count = std::min<uint32_t>(s.r[ECX],left/uint32_t(sizeof(T))), bytes = count*uint32_t(sizeof(T));
+      const bool     apart = k==0xAA || di-(si+segment)>=bytes;
+      if(count<4 || !apart || !mem.isMappedHere(di) || (k==0xA4 && !mem.isMappedHere(si+segment))) {
+        one();
+        --s.r[ECX];
+        continue;
+        }
+      uint8_t buf[GuestMem::PageSize];
+      if(k==0xA4) {
+        mem.copyOut(buf,si+segment,bytes);
+        si += bytes;
+        }
+      else {
+        const T v = getReg<T>(EAX);
+        for(uint32_t i=0; i<count; ++i)
+          std::memcpy(buf+i*sizeof(T),&v,sizeof(T));
+        }
+      mem.copyIn(di,buf,bytes);
+      di        += bytes;
+      s.r[ECX]  -= count;
+      }
+    return;
+    }
   while(s.r[ECX]!=0) {
     one();
     --s.r[ECX];
@@ -892,7 +1130,7 @@ void X86Cpu::fpu(uint8_t op) {
       if(op==0xDB && m.reg==4 && i==2) return;                              // fnclex
       if(op==0xDB && m.reg==4 && i==3) { s.cw = 0x037F; s.cc = 0; s.top = 0; s.tag = 0; return; }
       if(m.reg<4) {                           // fcmovcc
-        const bool c = m.reg==0 ? s.cf : m.reg==1 ? s.zf : m.reg==2 ? (s.cf || s.zf) : s.pf;
+        const bool c = m.reg==0 ? s.cf : m.reg==1 ? s.zf : m.reg==2 ? (s.cf || s.zf) : s.pf();
         if(c==(op==0xDA)) st(0) = st(i);
         return;
         }
@@ -902,7 +1140,7 @@ void X86Cpu::fpu(uint8_t op) {
       if(op==0xDF && m.reg==4 && i==0) { setReg<uint16_t>(EAX,uint16_t(s.cc|(s.top<<11))); return; }
       if(m.reg==5 || m.reg==6) {              // fucomi(p), fcomi(p)
         compareFloat(st(0),st(i));
-        s.cf = s.cc&0x0100; s.pf = s.cc&0x0400; s.zf = s.cc&0x4000; s.of = s.sf = s.af = false;
+        s.cf = s.cc&0x0100; s.pb = (s.cc&0x0400) ? 0 : 1; s.zf = s.cc&0x4000; s.of = s.sf = s.af = false;
         if(op==0xDF) fpop();
         return;
         }
@@ -983,7 +1221,7 @@ bool X86Cpu::sse(uint8_t op) {
       const Xmm    v = rmXmm(m,form==0 ? 4 : 8);
       const double a = form==0 ? double(d.f[0]) : d.g[0], b = form==0 ? double(v.f[0]) : v.g[0];
       const bool   n = std::isnan(a) || std::isnan(b);
-      s.zf = n || a==b; s.pf = n; s.cf = n || a<b; s.of = s.sf = s.af = false;
+      s.zf = n || a==b; s.pb = n ? 0 : 1; s.cf = n || a<b; s.of = s.sf = s.af = false;
       return true;
       }
     case 0x50: {

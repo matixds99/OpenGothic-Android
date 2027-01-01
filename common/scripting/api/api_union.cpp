@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <chrono>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -87,6 +88,42 @@ struct State {
     std::vector<uint32_t> last;                 // what was there after the last exchange
     };
   std::vector<Watch>         watches;
+  /// union.measure: what the plugins do and what the answers of the mod cost
+  struct Cost {
+    uint32_t count = 0;
+    double   ms    = 0;
+    };
+  bool                       measured = false;
+  uint32_t                   nested   = 0;      // an answer may call a plugin that asks again: its time is counted once
+  uint64_t                   worked   = 0;      // the instructions before it was turned on
+  Cost                       all;
+  std::map<uint32_t,Cost>    costs;             // by the address
+  };
+
+/// the time of one answer, only while it is measured
+struct Stopwatch final {
+  Stopwatch(State& s, uint32_t address):s(s), address(address), on(s.measured) {
+    if(!on)
+      return;
+    ++s.nested;
+    begin = std::chrono::steady_clock::now();
+    }
+  ~Stopwatch() {
+    if(!on)
+      return;
+    const double ms = std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();
+    auto& c = s.costs[address];
+    ++c.count;
+    c.ms += ms;
+    ++s.all.count;
+    if(--s.nested==0)
+      s.all.ms += ms;
+    }
+
+  State&   s;
+  uint32_t address;
+  bool     on;
+  std::chrono::steady_clock::time_point begin;
   };
 
 std::string upperName(std::string path) {
@@ -305,15 +342,18 @@ JSValue define(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     auto& vm = process(ctx);
     auto& s  = state(ctx);
     const size_t index = s.answers.size();
-    vm.define(address,cdeclCall ? 0 : uint32_t(args)*4,[ctx,st = &s,index,args,cdeclCall,fastCall,isFloat](Cpu& cpu) -> uint32_t {
-      std::vector<JSValue> a;
+    vm.define(address,cdeclCall ? 0 : uint32_t(args)*4,[ctx,st = &s,index,address,args,cdeclCall,fastCall,isFloat](Cpu& cpu) -> uint32_t {
+      // thousands in a frame: no memory is asked for
+      const Stopwatch watch(*st,address);
+      JSValue a[18];
+      int     n = 0;
       if(!cdeclCall)
-        a.push_back(JS_NewUint32(ctx,cpu.s.r[Cpu::ECX]));
+        a[n++] = JS_NewUint32(ctx,cpu.s.r[Cpu::ECX]);
       if(fastCall && !cdeclCall)
-        a.push_back(JS_NewUint32(ctx,cpu.s.r[Cpu::EDX]));
+        a[n++] = JS_NewUint32(ctx,cpu.s.r[Cpu::EDX]);
       for(int i=0; i<args; ++i)
-        a.push_back(JS_NewUint32(ctx,cpu.arg(uint32_t(i))));
-      JSValue r = JS_Call(ctx,st->answers[index],JS_UNDEFINED,int(a.size()),a.data());
+        a[n++] = JS_NewUint32(ctx,cpu.arg(uint32_t(i)));
+      JSValue r = JS_Call(ctx,st->answers[index],JS_UNDEFINED,n,a);
       if(JS_IsException(r))
         throw Union::Fault(js::exception(ctx));
       if(isFloat) {
@@ -327,6 +367,41 @@ JSValue define(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
       });
     s.answers.push_back(JS_DupValue(ctx,argv[2]));
     return JS_UNDEFINED;
+    });
+  }
+
+/// union.measure(on): begins to measure, or ends it. Gives what was measured since it was turned on, null when it was off:
+/// {instructions, answers, ms, by: [[address, count, ms], ...]}, the answers that took most first. `ms` has no time twice, an answer that lets
+/// a plugin work has the time of the plugin in it
+JSValue measure(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  return guarded(ctx,[&] {
+    auto&   vm  = process(ctx);
+    auto&   s   = state(ctx);
+    JSValue ret = JS_NULL;
+    if(s.measured) {
+      std::vector<std::pair<uint32_t,State::Cost>> by(s.costs.begin(),s.costs.end());
+      std::sort(by.begin(),by.end(),[](const auto& a, const auto& b) { return a.second.ms>b.second.ms; });
+      if(by.size()>20)
+        by.resize(20);
+      JSValue list = JS_NewArray(ctx);
+      for(uint32_t i=0; i<by.size(); ++i) {
+        JSValue one = JS_NewArray(ctx);
+        JS_SetPropertyUint32(ctx,one,0,JS_NewUint32 (ctx,by[i].first));
+        JS_SetPropertyUint32(ctx,one,1,JS_NewUint32 (ctx,by[i].second.count));
+        JS_SetPropertyUint32(ctx,one,2,JS_NewFloat64(ctx,by[i].second.ms));
+        JS_SetPropertyUint32(ctx,list,i,one);
+        }
+      ret = JS_NewObject(ctx);
+      JS_SetPropertyStr(ctx,ret,"instructions",JS_NewFloat64(ctx,double(vm.cpu.worked-s.worked)));
+      JS_SetPropertyStr(ctx,ret,"answers",     JS_NewUint32 (ctx,s.all.count));
+      JS_SetPropertyStr(ctx,ret,"ms",          JS_NewFloat64(ctx,s.all.ms));
+      JS_SetPropertyStr(ctx,ret,"by",          list);
+      }
+    s.measured = argc>0 && JS_ToBool(ctx,argv[0])==1;
+    s.worked   = vm.cpu.worked;
+    s.all      = State::Cost();
+    s.costs.clear();
+    return ret;
     });
   }
 
@@ -644,13 +719,14 @@ void api::installUnion(JSContext* ctx) {
   JSValue o      = JS_NewObject(ctx);
   // 2: the streams of the C++ library and texts without the core. 3: the variables of the scripts (watch), and the object `scripts`.
   // 4: the scripts may call a mod from the thread that loads a world
-  // 5: union.define with fastcall. 6: union.callFast
-  JS_SetPropertyStr(ctx,o,"version",JS_NewInt32(ctx,6));
+  // 5: union.define with fastcall. 6: union.callFast. 7: union.measure
+  JS_SetPropertyStr(ctx,o,"version",JS_NewInt32(ctx,7));
   js::fn(ctx,o,"open",     open,     0);
   js::fn(ctx,o,"list",     list,     0);
   js::fn(ctx,o,"load",     load,     1);
   js::fn(ctx,o,"define",   define,   3);
   js::fn(ctx,o,"allow",    allow,    1);
+  js::fn(ctx,o,"measure",  measure,  1);
   js::fn(ctx,o,"event",    event,    2);
   js::fn(ctx,o,"failures", failures, 1);
   js::fn(ctx,o,"cursor",   cursor,   2);

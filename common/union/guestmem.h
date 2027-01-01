@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <set>
@@ -10,11 +11,23 @@
 #include <unordered_map>
 #include <utility>
 #include <memory>
+#include <new>
 
 #include "sharedmemory.h"
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+// the quick path of the processor is one function: without this a compiler makes calls of its small parts
+#if defined(__GNUC__) || defined(__clang__)
+#define UNION_INLINE   inline __attribute__((always_inline))
+#define UNION_INLINE_L __attribute__((always_inline))
+#define UNION_NOINLINE __attribute__((noinline))
+#else
+#define UNION_INLINE   inline
+#define UNION_INLINE_L
+#define UNION_NOINLINE
+#endif
 
 /// The plugins of Union are programs of x86 for Windows. They run here in an address space of their own: they can reach
 /// only the memory that was given to them, a wrong address is a Fault of the plugin and not of the game.
@@ -37,7 +50,10 @@ class GuestMem final {
     static constexpr uint32_t PageBits = 12;
     static constexpr uint32_t PageSize = 1u<<PageBits;
 
-    GuestMem():dir(1024) {}
+    GuestMem():dir(1024), flat(static_cast<uint8_t**>(std::calloc(size_t(1)<<20,sizeof(uint8_t*)))) {
+      if(flat==nullptr)
+        throw std::bad_alloc();
+      }
 
     /// The memory of the game's process: an address of Ikarus that is not here goes to the memory of Ikarus (SharedMemory). Only
     /// the process that union.open() has made, the others (the tests, the tools) have their memory alone.
@@ -55,6 +71,7 @@ class GuestMem final {
         auto& pg = t->page[p&1023];
         if(pg==nullptr)
           pg = std::make_unique<uint8_t[]>(PageSize);
+        flat.get()[p] = pg.get();
         }
       }
 
@@ -87,21 +104,15 @@ class GuestMem final {
       return true;
       }
 
+    /// nearly every access is inside of one page of the plugins: this part is small enough to stand where it is used
     template<class T>
-    T read(ptr32_t a) const {
-      T v;
+    UNION_INLINE T read(ptr32_t a) const {
+      const uint8_t* p   = find(a);
       const uint32_t off = a&(PageSize-1);
-      if(off+sizeof(T)<=PageSize) {
-        const uint8_t* p = find(a);
-        if(p==nullptr) {
-          if(!(shared && ownedByIkarus(a) && SharedMemory::ikarusRead(a,&v,sizeof(T))))
-            fail("read",a);
-          return v;
-          }
-        std::memcpy(&v,p+off,sizeof(T));
-        return v;
-        }
-      copyOut(&v,a,sizeof(T));
+      if(p==nullptr || off+sizeof(T)>PageSize) [[unlikely]]
+        return readFar<T>(a);
+      T v;
+      std::memcpy(&v,p+off,sizeof(T));
       return v;
       }
 
@@ -114,19 +125,14 @@ class GuestMem final {
       }
 
     template<class T>
-    void write(ptr32_t a, const T& v) {
+    UNION_INLINE void write(ptr32_t a, const T& v) {
+      uint8_t*       p   = find(a);
       const uint32_t off = a&(PageSize-1);
-      if(off+sizeof(T)<=PageSize) {
-        uint8_t* p = find(a);
-        if(p==nullptr) {
-          if(!(shared && ownedByIkarus(a) && SharedMemory::ikarusWrite(a,&v,sizeof(T))))
-            fail("write",a);
-          return;
-          }
-        std::memcpy(p+off,&v,sizeof(T));
+      if(p==nullptr || off+sizeof(T)>PageSize) [[unlikely]] {
+        writeFar<T>(a,v);
         return;
         }
-      copyIn(a,&v,sizeof(T));
+      std::memcpy(p+off,&v,sizeof(T));
       }
 
     void copyOut(void* dst, ptr32_t a, uint32_t size) const {
@@ -197,18 +203,29 @@ class GuestMem final {
   private:
     static bool ownedByIkarus(ptr32_t a) { return SharedMemory::ownerOf(a)==SharedMemory::Owner::Ikarus; }
 
+    /// over the end of a page, of Ikarus, or wrong
+    template<class T>
+    UNION_NOINLINE T readFar(ptr32_t a) const {
+      T v;
+      copyOut(&v,a,sizeof(T));
+      return v;
+      }
+    template<class T>
+    UNION_NOINLINE void writeFar(ptr32_t a, const T& v) { copyIn(a,&v,sizeof(T)); }
+
     struct Table { std::unique_ptr<uint8_t[]> page[1024]; };
 
-    uint8_t* find(ptr32_t a) const {
-      auto& t = dir[a>>22];
-      return t==nullptr ? nullptr : t->page[(a>>PageBits)&1023].get();
-      }
+    uint8_t* find(ptr32_t a) const { return flat.get()[a>>PageBits]; }
 
     [[noreturn]] static void fail(const char* what, ptr32_t a) {
       throw Fault(std::string("wrong ")+what+" at "+hex(a));
       }
 
+    struct Free { void operator()(uint8_t** p) const { std::free(p); } };
+
     std::vector<std::unique_ptr<Table>> dir;
+    /// the same pages in one list: every access of a plugin looks here. Only the parts of it that are used take memory (calloc)
+    std::unique_ptr<uint8_t*,Free>      flat;
   };
 
 /// malloc of the plugins

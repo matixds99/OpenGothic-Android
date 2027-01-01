@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bit>
 #include <functional>
 #include <memory>
 #include <type_traits>
@@ -28,7 +29,8 @@ class X86Cpu final {
     struct State {
       uint32_t r[8] = {};
       uint32_t eip  = 0;
-      bool     cf = false, pf = false, af = false, zf = false, sf = false, of = false, df = false;
+      bool     cf = false, af = false, zf = false, sf = false, of = false, df = false;
+      uint8_t  pb   = 1;            // the last byte with a parity: who asks for it counts its bits, hardly anybody does
       double   st[8] = {};
       uint8_t  top  = 0;
       uint8_t  tag  = 0;            // a bit for every register that is in use
@@ -36,6 +38,8 @@ class X86Cpu final {
       uint16_t cc   = 0;            // C0..C3 of the status word
       Xmm      xmm[8] = {};
       uint32_t mxcsr = 0x1F80;
+
+      bool     pf() const { return (std::popcount(pb)&1)==0; }
       };
 
     /// An answer of the host. A copy is the same answer: a run holds one, because the function may register others (also at its own
@@ -79,6 +83,9 @@ class X86Cpu final {
 
     /// runs until eip is `stop`; a Fault after `budget` instructions
     void     run(ptr32_t stop, uint64_t budget = 20'000'000);
+
+    /// the instructions of all runs until now
+    uint64_t worked = 0;
 
     void     push(uint32_t v) { s.r[ESP]-=4; mem.write<uint32_t>(s.r[ESP],v); }
     void     dropPart() { parts.pop_back(); partEnd = parts.empty() ? 0 : parts.back().r[ESP]-4; }
