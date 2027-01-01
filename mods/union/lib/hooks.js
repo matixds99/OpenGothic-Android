@@ -1205,6 +1205,13 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
         if (turnAt.size > 300) for (const [k, t] of turnAt) if (begin - t > 5000) turnAt.delete(k);
     }
 
+    /// New Balance puts in only pictures with a number (LOADING_OLDWORLD_01), and its LOADING.TGA is empty: a savegame of a world that has one
+    /// picture (LOADING_ORCCITY) was loaded with a black screen. The game takes this one when it has it, else LOADING.TGA stays
+    function ownPicture(e) {
+        const world = String(e.world || "").replace(/\.ZEN$/i, "").toUpperCase();
+        return world === "" || String(e.picture || "").toUpperCase() !== "LOADING.TGA" ? e.picture : `LOADING_${world}.TGA`;
+    }
+
     /// game:loading {world, gameStart, picture}: the hooks of oCGame::OpenLoadscreen may put another picture into the window
     function loading(e) {
         const s = byName.get("oCGame::OpenLoadscreen");
@@ -1233,6 +1240,7 @@ function createHooks({ made = {}, symbols = null, shots = null, union, gothic, o
                 e.picture = back;
             }
         });
+        e.picture = ownPicture(e);
     }
 
     /// a change of the code of a plugin at a place that the game asks

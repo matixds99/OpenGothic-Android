@@ -4,6 +4,10 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 1.01.2027
+### 0.11.11: obrazek przy wczytywaniu zapisu z miasta i kopalni orków
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Czarny ekran wczytywania.** New Balance wybiera obrazek tylko z numerowanych (`LOADING_OLDWORLD_01`…), a miasto i kopalnia orków mają po jednym bez numeru. Przy wczytaniu zapisu stamtąd zostawał pusty `LOADING.TGA`: sam pasek na czarnym tle. Teraz pojawia się obrazek tego świata.
+
 ### 0.11.10: bez fałszywego ostrzeżenia w kopalni orków
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Czerwony napis o uszkodzonych obiektach kopalni orków.** To był fałszywy alarm. New Balance sprawdza, czy jeden obiekt kopalni stoi na swoim miejscu, a mod odpowiadał, że go nie ma. Teraz podaje jego prawdziwe położenie. Gdyby kopalnia naprawdę była uszkodzona, napis dalej się pojawi. W logu: `[world] a plugin looks for MOB_EVT_TRAILER_17 …`.

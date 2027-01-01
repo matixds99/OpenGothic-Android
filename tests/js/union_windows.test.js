@@ -198,3 +198,22 @@ test("the log tells once what is on a page", () => {
     assert.equal(pages.length, 1);
     assert.ok(pages[0].includes('page 0: 2 texts, "Poziom" ffffffff at 3000,3000'), pages[0]);
 });
+
+test("the picture of the loading: the plugin gives one with a number, else the one picture of the world instead of the empty LOADING.TGA", () => {
+    const of = (given, e) => {
+        const words = new Map(), made = createHooks({
+            union: { version: 6, isPatched: () => true, alloc: () => 0x5000, free() { }, u32: (a, v) => v === undefined ? words.get(a) || 0 : words.set(a, v), i32: () => 0, str: () => "", ints: () => [], define() { },
+                call(at, game) { words.set(game + SITES.G2.fields.oCGame_load_screen, 0x7000); } },
+            gothic: "G2", objects: { engineObject: () => 0x1000, gamePtr: () => 0x2000, collectOf() { }, paint: () => 0 }, views: { hasWindow: () => false, backOf: () => given || String(e.picture).toUpperCase(), make: () => 0x7000 },
+            makeText() { }, answers: new Map(), watch: () => true, wrap: () => true, guarded: (place, value, fn) => fn(), log() { }
+        });
+        if (given !== null) { made.define(); made.refresh(); }
+        made.loading(e);
+        return e.picture;
+    };
+    assert.equal(of("LOADING_OLDWORLD_03.TGA", { world: "OLDWORLD.ZEN", picture: "LOADING.TGA" }), "LOADING_OLDWORLD_03.TGA");
+    assert.equal(of("", { world: "ORCCITY.ZEN", picture: "LOADING.TGA" }), "LOADING_ORCCITY.TGA");
+    assert.equal(of("", { world: "ORCCITY.ZEN", picture: "LOADING_OWN.TGA" }), "LOADING_OWN.TGA", "the scripts have another one");
+    assert.equal(of("", { world: "", picture: "LOADING.TGA" }), "LOADING.TGA");
+    assert.equal(of(null, { world: "ORCCITY.ZEN", picture: "LOADING.TGA" }), "LOADING.TGA", "no plugin for it: the game as it is");
+});
