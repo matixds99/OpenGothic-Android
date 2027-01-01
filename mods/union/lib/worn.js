@@ -203,7 +203,7 @@ function createWorn({ hero, call, scripts, itemData, savegame, pictures = () => 
             show();
             // a creature: the bag is empty until the spell ends, and nothing of it is sold
             if (creature(h)) {
-                if (!changed) { changed = true; drawn = ""; log(`[worn] the hero is a creature (${h.instance}): ${wornNames().join(", ") || "nothing"} waits for him`); }
+                if (!changed) { changed = true; drawn = ""; log(`[worn] the hero is a creature (${h.instance}): ${wornNames().join(", ") || "nothing"} waits for him`); call("UNION_SILENT", h); }
                 was = null;
                 dressed();
                 return;

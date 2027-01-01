@@ -96,3 +96,18 @@ test("a plugin asks a companion that is gone for its name: the one that its obje
     assert.strictEqual(ask("oCNpc::GetInstanceName"), "SUMMONED_WOLF");
     assert.strictEqual(ask("oCNpc::GetName"), "");
 });
+
+test("a plugin is told that the hero is a creature: only he, only for this question, not as a human", () => {
+    const tables = require("../../mods/union/lib/tables.js"), engines = require("../../mods/union/lib/engines.js");
+    for (const gothic of ["G2", "G1"]) {
+        const at = new Map(), union = { ...memory(), i32: () => 0, u16: () => 0, str: () => "", ints: () => [], allow() { }, isPatched: () => false, define: (a, how, fn) => at.set(a, fn) };
+        const hero = Object.assign(character(1), { isPlayer: true, instance: "PC_HERO", guild: 1, name: "", armor: "", animation: () => [] }), game = { player: hero };
+        const objects = createObjects({ union, gothic, engine: engines[gothic], game, makeText() { }, setText() { }, textOf: () => "", symbol: n => n === "GIL_SEPERATOR_HUM" ? { value: 21 } : null, weaponMode: () => 0, log() { }, sound: null, nameOf: () => "", script: () => undefined, particles: () => [] });
+        objects.define();
+        const ask = (who, bits) => at.get(tables[gothic].functions["oCNpc::HasBodyStateModifier"][0][0])(objects.npcObject(who), bits);
+        objects.refresh(20, {});
+        assert.equal(ask(hero, 0x1000), 0);
+        Object.assign(hero, { instance: "BLOODFLY_RUNE", guild: 35 });
+        assert.deepEqual([ask(hero, 0x1000), ask(hero, 0x400), ask(Object.assign(character(2), { instance: "BLOODFLY", guild: 35 }), 0x1000)], [1, 0, 0]);
+    }
+});

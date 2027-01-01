@@ -42,6 +42,8 @@ const { createBars } = require("./lib/bars.js");
 const { createPlaces, PLAIN } = require("./lib/places.js");
 const { createSlowLog, watchMemory } = require("./lib/slowlog.js");
 const { createWorn, nakedScript } = require("./lib/worn.js");
+const { createNpcHelmets } = require("./lib/npchelmets.js");
+const { createMeasure, functionNames } = require("./lib/measure.js");
 const { hookLines } = require("./lib/hooklist.js");
 const { createWorldVobs } = require("./lib/worldvobs.js");
 const { createMovers } = require("./lib/movers.js");
@@ -419,6 +421,13 @@ const worn = typeof scripts === "undefined" || typeof savegame === "undefined" ?
     exists: name => typeof screen !== "undefined" && typeof screen.hasImage === "function" && screen.hasImage(name), trophy: () => number("ITEM_TROPHY"), settled: () => !isGameMade(),
     creature: h => isChanged(h, firstCreature()), variable: name => number(name), log: t => console.log(t)
 });
+/// what the plugins cost, for the log (lib/measure.js)
+const measure = createMeasure({ union: typeof union === "undefined" ? null : union, log: t => console.log(t),
+    fights: () => { const h = hero(); return h !== null && h.weaponState !== 0; }, nameOf: functionNames(GothicJS.game) });
+/// the helmets of the others (lib/npchelmets.js): a helmet does not take the armor of a skeleton or a paladin off
+const npcHelmets = worn === null || typeof npcs === "undefined" ? null : createNpcHelmets({
+    npcs, call: createScriptCalls({ scripts, log: t => console.warn(t) }), scripts, savegame, itemData: () => runtime === null ? null : runtime.itemData, world: () => inWorld, log: t => console.log(t)
+});
 let asksWorn = false;
 function keepsPlaces() {
     if (asksWorn || worn === null) return;
@@ -428,7 +437,11 @@ function keepsPlaces() {
         try { return !isGameMade() ? worn[method](self, args) : method === "equipItem" ? worn.making(self, args) : undefined; } catch (e) { console.warn(`what the hero wears: ${e.message}`); return undefined; }
     };
     atPlace.first("oCNpc::Equip", ask("equip"));
-    atPlace.first("oCNpc::EquipItem", ask("equipItem"));
+    const askHero = ask("equipItem");
+    atPlace.first("oCNpc::EquipItem", (self, args) => {
+        if (runtime !== null && npcHelmets !== null) try { if (npcHelmets.equipItem(self, args) === 1) return 1; } catch (e) { console.warn(`the helmet of a character: ${e.message}`); }
+        return askHero(self, args);
+    });
     atPlace.first("oCNpc::CopyTransformSpellInvariantValuesTo", self => {
         if (runtime !== null && self !== null && self.isPlayer === true) try { worn.turns(); } catch (e) { console.warn(`what the hero wears: ${e.message}`); }
         return undefined;
@@ -1186,6 +1199,8 @@ function frame(dt) {
         if (falls !== null) falls.enter();
         for (const m of Object.values(made)) { m.enter(); if (m.apply) m.apply(); }
         if (worn !== null) worn.enter();
+        if (npcHelmets !== null) npcHelmets.enter();
+        measure.stop();
         worldVobs.enter();
         movers.enter();
         if (summons !== null) summons.enter();
@@ -1209,7 +1224,7 @@ function frame(dt) {
     }
     if (name === "") { lastPicture = []; return []; }
     instanceVars.tick();
-    { const still = !!(world.isPaused && world.isPaused()); if (worn !== null && !still) worn.tick(dt); if (summons !== null) summons.tick(dt, !still); if (summonedWisp !== null) summonedWisp.tick(dt, !still); if (locks !== null) locks.tick(dt, !still); }
+    { const still = !!(world.isPaused && world.isPaused()); if (worn !== null && !still) { worn.tick(dt); npcHelmets !== null && npcHelmets.tick(dt); } if (summons !== null) summons.tick(dt, !still); if (summonedWisp !== null) summonedWisp.tick(dt, !still); if (locks !== null) locks.tick(dt, !still); }
     // The plugins are made for about 60 frames in a second. A phone with 90 or 120 would run them twice as often for nothing: the frames between
     // show the same picture again. A big plugin on a slow phone gets a third of the time and not all of it
     owed += dt;
@@ -1219,7 +1234,8 @@ function frame(dt) {
     ran = true;
     const passed = owed, start = Date.now();
     owed = 0;
-    if (!refresh(passed)) { lastPicture = []; return []; }
+    measure.before();
+    if (!refresh(passed)) { measure.stop(); lastPicture = []; return []; }
     runtime.views.begin();
     windows.before();
     helpWindow.before();
@@ -1242,6 +1258,7 @@ function frame(dt) {
     helpWindow.after(lastPicture);
     runtime.pointer.next();
     rhythm.done(lastPicture, passed);
+    measure.after();
     cost += (Math.min(200, Date.now() - start) - cost) * 0.05;
     if (!told && frames >= 600) { told = true; console.log(`the plugins that run as DLL take ${cost.toFixed(1)} ms of a frame`); }
     return lastPicture.slice();

@@ -39,6 +39,11 @@ const CALLS = {
     UNION_HIT_CHANCE: ["void", "var C_NPC a, var int talent, var int value", Array.from({ length: HIT_CHANCES }, (_, i) => `if (talent == ${i}) { a.hitchance[${i}] = value; };`).join(" "), ["C_NPC.HITCHANCE"]],
     // the number of its voice, for the sounds SVM_<voice>_... (oCNpc::OnDamage_Sound)
     UNION_VOICE: ["int", "var C_NPC a", "return a.voice;", ["C_NPC.VOICE"]],
+    // a creature does not cry with the voice of the hero (lib/worn.js). The game gives him back what he had when the spell ends
+    UNION_SILENT: ["void", "var C_NPC a", "a.voice = 0;", ["C_NPC.VOICE"]],
+    // the armors in a bag (2 is INV_ARMOR), one after the other: 0 there is no more, -1 it is not for the body (lib/npchelmets.js)
+    UNION_BODY_ARMOR: ["int", "var C_NPC a, var int number", "if (Npc_GetInvItemBySlot(a, 2, number) == 0) { return 0; }; if ((item.wear & 1) == 0) { return -1; }; return Hlp_GetInstanceID(item);", ["ITEM", "NPC_GETINVITEMBYSLOT", "HLP_GETINSTANCEID", "C_ITEM.WEAR"]],
+    UNION_WEAR: ["void", "var C_NPC a, var int instance", "EquipItem(a, instance);", ["EQUIPITEM"]],
     // a character has no attitude of its own any more: the game asks its guild (-1 is ATT_NULL of OpenGothic), see lib/attitudes.js
     UNION_GUILD_ATTITUDE: ["void", "var C_NPC a", "Npc_SetAttitude(a, -1); Npc_SetTempAttitude(a, -1);", ["NPC_SETATTITUDE", "NPC_SETTEMPATTITUDE"]],
     // the functions of an item: 0 ON_EQUIP, 1 ON_UNEQUIP, 2 the first ON_STATE; ITEM is this item afterwards (lib/worn.js)

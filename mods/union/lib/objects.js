@@ -9,6 +9,7 @@ const tables = require("./tables.js");
 const LAYOUTS = Object.fromEntries(Object.entries(require("./sites.js")).map(([game, s]) => [game, s.objects || {}]));
 const { defineVobSearch } = require("./worldsearch.js");
 const { entryOf } = require("./calls.js");
+const { isChanged } = require("./summons.js");
 
 // zTVobType
 const VOB = { npc: 130, item: 129, mob: 133, inter: 134, door: 137, container: 136 };
@@ -16,6 +17,7 @@ const MOB_CLASS = m => m.container ? "oCMobContainer" : m.door ? "oCMobDoor" : "
 const DEXTERITY = 5, BOW_DRAWN = 4, CROSSBOW_DRAWN = 5;             // npc.weaponState
 const WEAPONS = ["", "FIST", "1H", "1H", "2H", "BOW", "CBOW", "MAG", "", ""];   // the kinds of oCNpc::fmode in the names of the animations
 const BODY = { mask: 0x1F, unconscious: 22, dead: 23 };      // BS_* without the flags
+const TRANSFORMED = 1 << 12;                                 // BS_MOD_TRANSFORMED
 const NEAR = 3000, SOME = 4, EVERY = 500, FIGHTERS = 3;      // cm around the hero; characters in a frame; ms between two looks around; these are there in every frame
 
 /// oCGame::TriggerChangeLevel, not in the tables (no plugin calls it by its address)
@@ -1170,6 +1172,9 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
             // what he does now: he swims, jumps, sprints, aims. As in the game the highest one of the layers
             return (c.animation ? c.animation() || [] : []).reduce((most, a) => Math.max(most, (a[3] | 0) & BODY.mask), 0);
         });
+        // a spell has made a creature of the hero: only then the plugin sets HEROTRANS of the scripts, and the scripts do not take him for a human any
+        // more (his shouts in a fight, the styles of his weapons, his stamina, what the others say to him, the time of a scroll)
+        answer("oCNpc::HasBodyStateModifier", "", (self, bits) => bool((bits & TRANSFORMED) !== 0 && isHero(self) && character(self) && isChanged(character(self), lastHuman())));
         answer("oCNpc::HasTorch", "", self => bool(character(self) && character(self).torch));
         answer("oCNpc::IsSelfPlayer", "", self => bool(isHero(self)));
         answer("oCNpc::GetInstanceName", "", (self, at) => give(at, instanceOf(self)));

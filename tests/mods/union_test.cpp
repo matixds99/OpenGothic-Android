@@ -706,6 +706,13 @@ check("its value", [externals.run("DOUBLE", [20]), externals.run("DOUBLE", [-1])
 check("one that fails", [externals.run("BROKEN", []), externals.run("BROKEN", []), failed, externals.count("T.DLL"), externals.used("T.DLL")], [undefined, undefined, ["BROKEN"], 1, 1]);
 // a function of the scripts that a plugin calls: a text is on the stack itself
 check("a call of the scripts", [union.u32(union.call(parser.callFunc, 0, parser.object, 20, 3, 0, 0, union.u32(string("abc") + 8), 3, 3)), called], [9, [[20, 3, "abc"]]]);
+// what the plugins cost: nothing is measured before it is turned on and after it is turned off
+check("not measured", union.measure(true), null);
+union.call(0x7938D0, parser.object, string("Count"));
+union.call(0x7938D0, parser.object, string("Self"));
+const cost = union.measure(false), asked = cost.by.find(([a]) => a === 0x7938D0);
+check("measured", [asked[1], cost.instructions > 0, cost.answers >= 2, cost.ms >= 0 && asked[2] >= 0], [2, true, true, true]);
+check("not measured any more", union.measure(false), null);
 console.log("externals: ok");
 )js";
 
@@ -978,15 +985,16 @@ int main(int argc, char** argv) {
     };
   restart({{"CANUSE.DLL",fakeDll(CanUse)}});
   CHECK(logged("CANUSE.DLL: works") && logged("the hook of oCNpc::CanUse runs when the game does the same"));
-  CHECK(evaluate("Object.keys(wrapped).join()")=="oCNpc::CanUse");
+  // oCNpc::EquipItem is asked by the module itself: the rings that are used, what the hero wears, the helmets of the others
+  CHECK(evaluate("Object.keys(wrapped).sort().join()")=="oCNpc::CanUse,oCNpc::EquipItem");
   // the game says no (the conditions): it has checked them once, and the hook says yes
   CHECK(evaluate("asked('oCNpc::CanUse', 0)")=="1 1");
   // EquipItem: the hook does not call the original, nothing is put on
   restart({{"EQUIP.DLL",fakeDll(Equip)}});
   CHECK(evaluate("Object.keys(wrapped).join()")=="oCNpc::EquipItem");
   CHECK(evaluate("asked('oCNpc::EquipItem', 1)")=="0 0");
-  // a character that is not there: the game does it as without the plugins
-  CHECK(evaluate("String(wrapped['oCNpc::EquipItem'](null, [sword], () => 1))")=="undefined");
+  // a character that is not there: the game does it once, as without the plugins
+  CHECK(evaluate("let alone = 0; String(wrapped['oCNpc::EquipItem'](null, [sword], () => { ++alone; return 1; })) + ' ' + alone")=="1 1");
   // EquipArmor of a plugin that puts the armor on itself by oCNpc::EquipItem: the game does it (the category is among the flags of the
   // item, it has its instance); a thing that is not an armor is not put on by the hook
   restart({{"ARMOR.DLL",fakeDll(EquipArmor)}});
@@ -1038,7 +1046,7 @@ int main(int argc, char** argv) {
   CHECK(logged("the hook of oCInformationManager::OnTradeBegin runs when the game does the same"));
   CHECK(evaluate("let trades = 0; String(wrapped['oCInformationManager::OnTradeBegin'](null, [], () => { ++trades; return 0; })) + ' ' + trades")=="0 0");
   restart({});
-  CHECK(evaluate("Object.keys(wrapped).join()")=="");
+  CHECK(evaluate("Object.keys(wrapped).join()")=="oCNpc::EquipItem");        // what the module asks itself
   host.binder = plain;
   }
 

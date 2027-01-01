@@ -21,7 +21,7 @@ const ITEMS = {
     CLAW: { category: 1, flags: 0, on: 0, off: 0, use: 111 }
 };
 function game({ bone = "ZS_HELMET", settled = () => true, more = {} } = {}) {
-    const bag = new Map(Object.keys(ITEMS).map(n => [n, 1])), saved = new Map(), calls = [], drawn = new Map(), names = Object.keys(ITEMS);
+    const bag = new Map(Object.keys(ITEMS).map(n => [n, 1])), saved = new Map(), calls = [], silent = [], drawn = new Map(), names = Object.keys(ITEMS);
     let pictures = [], self = "nobody";
     const h = { valid: true, isPlayer: true, serial: 1, instance: "PC_HERO", armor: "MAIL", health: 40, maxHealth: 40, mana: 10, maxMana: 10, strength: 10, dexterity: 10, protection: [0, 0, 0, 0, 0, 0, 0, 0],
         itemCount: n => bag.get(n) || 0, addItem: (n, c) => { bag.set(n, (bag.get(n) || 0) + c); return true; }, removeItem: (n, c) => { bag.set(n, bag.get(n) - c); },
@@ -29,11 +29,11 @@ function game({ bone = "ZS_HELMET", settled = () => true, more = {} } = {}) {
         setDecor(slot, n) { if (slot !== bone) return false; if (n === "") return drawn.delete(slot); drawn.set(slot, n); return true; } };
     const scripts = { symbol: n => n === "UNION_ITEM_FUNCTION" ? { index: 1 } : names.includes(n) ? { index: 50 + names.indexOf(n) } : null,
         instance(n, who) { if (who === undefined) return self; self = who; return true; }, call(f, ...a) { calls.push([f, self === h, ...a]); } };
-    const worn = createWorn({ ...more, settled, hero: () => h, scripts, call: (n, index, which) => { const i = ITEMS[names[index - 50]]; return [i.on, i.off, i.use || 0][which]; },
+    const worn = createWorn({ ...more, settled, hero: () => h, scripts, call: (n, index, which) => { if (n === "UNION_SILENT") { silent.push(index === h); return null; } const i = ITEMS[names[index - 50]]; return [i.on, i.off, i.use || 0][which]; },
         itemData: () => ({ of: index => { const i = ITEMS[names[index - 50]]; return { fields: [["PROTECTION", i.protection || []], ["CHANGE_ATR", i.atr || []], ["CHANGE_VALUE", i.value || []]].flatMap(([field, all]) => all.map(number => ({ field, number }))) }; } }),
         savegame: { get: (k, d) => saved.has(k) ? JSON.parse(saved.get(k)) : d, set: (k, v) => saved.set(k, JSON.stringify(v)) }, pictures: l => { pictures = l; } });
     const item = (n, more) => ({ instance: n, condAtr: [0, 0, 0], condValue: [0, 0, 0], ...ITEMS[n], ...more });
-    return { h, bag, calls, drawn, worn, item, scripts, use: (n, more) => worn.equip(h, [item(n, more)]), self: () => self, pictures: () => pictures.flatMap(p => p.instances) };
+    return { h, bag, calls, silent, drawn, worn, item, scripts, use: (n, more) => worn.equip(h, [item(n, more)]), self: () => self, pictures: () => pictures.flatMap(p => p.instances) };
 }
 
 test("a crown is worn with the armor: its scripts, its protection and mana, taken off again", () => {
@@ -110,6 +110,7 @@ test("the hero is a creature for a while: nothing on its bones, nothing is taken
     for (let i = 0; i < 5; ++i) g.worn.tick(600);
     assert.equal(g.worn.equip(g.h, [g.item("CROWN")]), undefined);
     assert.deepEqual([told, g.worn.helmet(), g.worn.isWorn("TUSK"), g.worn.isWorn("CLAW"), g.calls.length, g.bag.size], [1, "CROWN", true, true, calls, 0]);
+    assert.deepEqual(g.silent, [true], "it does not cry with the voice of the hero, told once");
     Object.assign(g.h, { guild: 1, instance: "PC_HERO", armor: "MAIL", maxMana: mana, setDecor }); for (const [k, v] of bag) g.bag.set(k, v);
     g.worn.tick(600);
     assert.deepEqual([g.drawn.get("ZS_HELMET"), g.h.maxMana, g.calls.length], ["CROWN", mana, calls]);

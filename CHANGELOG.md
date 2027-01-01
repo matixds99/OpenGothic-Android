@@ -4,6 +4,15 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 1.01.2027
+### 0.11.8: szkielety mają ciała, krwiopijca milczy, szybsze wtyczki
+**Szkielety i krwiopijca: wystarczy zip. Przyspieszenie: potrzebny nowy APK.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Szkielety bez ciała.** New Balance zakłada im hełm jako drugi pancerz. Na PC mieszczą się oba, u nas hełm zdejmował zbroję i zostawała sama czaszka z mieczem. Teraz hełm trafia na głowę, a zbroja zostaje. Naprawia się też w starych zapisach. W logu: `[helmet] …`.
+- Uwaga: wraz ze zbroją szkielety traciły jej ochronę. Teraz ją mają, więc są twardsze, tak jak na PC.
+- **Bohater gadał jako krwiopijca.** Wtyczka pyta grę, czy bohater jest przemieniony, a gra nie odpowiadała, więc skrypty traktowały krwiopijcę jak człowieka: okrzyki w walce, style broni, pasek wytrzymałości. Teraz odpowiada. Ludzki głos jest też wyłączony na czas przemiany.
+- Uwaga: przemiana ze zwoju ma teraz limit czasu, tak jak na PC (inteligencja + 2 × poziom + 120 sekund, potem ubywa zdrowia).
+- **Spadki klatek (nowy APK).** Około połowy czasu klatki z wtyczkami zajmuje wykonywanie kodu `UNION_ABI.DLL`. Ten kod wykonuje się teraz szybciej: na komputerze zwykle o 15–35%. Wyniki są takie same (30 tysięcy uruchomień funkcji wtyczki, stary i nowy sposób). Częstość obliczeń, SI i reakcje w walce są bez zmian.
+- **Pomiar w logu (nowy APK).** Linia `[measure] …` raz na minutę i osobno w walce: ile trwa klatka wtyczek i które funkcje kosztują najwięcej.
+
 ### 0.11.7: pierścienie teleportacji i śpiwór działają
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Pierścień teleportacji szedł na palec i nic się nie działo.** W New Balance ma flagę pierścienia, ale nie ma funkcji zakładania, tylko funkcję użycia (jak mapa). Gra patrzyła na samą flagę. Teraz taki przedmiot jest używany. Dotyczy wszystkich pierścieni teleportacji w skryptach, także z koła szybkiego wyboru.
