@@ -784,7 +784,7 @@ function createObjects({ itemData = null, setText = null, union, gothic, engine,
         for (const [address, args, isFloat] of silent) union.define(address, { args, float: isFloat === 1 }, () => 0);
         // oCWorld::SearchVobByName: the free points and the way points of the world (lib/worldsearch.js, the plugin of New Balance)
         defineVobSearch({
-            union, gothic, vtable: vtables.oCWorld, world: () => game.world || null, textOf,
+            union, gothic, vtable: vtables.oCWorld, world: () => game.world || null, textOf, log,
             newVob: (name, p) => {
                 const v = make("zCVob", I.size);
                 const s = shadowOf(v);

@@ -4,8 +4,12 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 1.01.2027
+### 0.11.10: bez fałszywego ostrzeżenia w kopalni orków
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Czerwony napis o uszkodzonych obiektach kopalni orków.** To był fałszywy alarm. New Balance sprawdza, czy jeden obiekt kopalni stoi na swoim miejscu, a mod odpowiadał, że go nie ma. Teraz podaje jego prawdziwe położenie. Gdyby kopalnia naprawdę była uszkodzona, napis dalej się pojawi. W logu: `[world] a plugin looks for MOB_EVT_TRAILER_17 …`.
+
 ### 0.11.9: szybciej w mieście orków
-**Przyspieszenie: potrzebny nowy APK i ten zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+**Przyspieszenie: potrzebny nowy APK i ten zip.** W grze: miasto orków 22 ms na klatkę zamiast 52–55.
 - **Spadki klatek w mieście orków (nowy APK).** Log pokazał dwa koszty. Przy każdym pytaniu skryptów do wtyczki mod przepisywał około 100 zmiennych postaci w obie strony, w mieście ponad 300 razy na klatkę. Teraz robi to sama aplikacja, na komputerze około 40 razy szybciej.
 - **Plecak bohatera (nowy APK).** Cały plecak był czytany od nowa kilka razy na klatkę (około 4,5 ms). Teraz tylko wtedy, gdy coś się w nim zmieniło.
 - SI, reakcje i częstość obliczeń są bez zmian.

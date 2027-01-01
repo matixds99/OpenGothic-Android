@@ -525,7 +525,8 @@ into a dialog come with `oCInfoManager::GetInformation(int)` (G2 `0x702910`, G1 
 The plugins see the world of OpenGothic: `oCWorld::SearchVobByName` (`lib/worldsearch.js`, since 0.9.8) answers with a vob at a point of the world
 (a waypoint, a freepoint, a start point) of that name. `UNION_ABI` of New Balance looks for `FP_SWEEP_MANSION_005` and `FP_NW_NEWFORT_004` in
 Khorinis and tells the scripts (`RX_CheckNwVobs`) that the file of the world is wrong when there are none: the red text "the file with the location
-Khorinis does not fit the modification" of 0.9.7.
+Khorinis does not fit the modification" of 0.9.7. Since 0.11.10 `MOB_EVT_TRAILER_17` too, an object of the mine of the orcs: the plugin (`0x100C0EA0`)
+writes "the objects of the mine are damaged" when it is not at its place. Other objects have no answer: what a plugin writes into a copy would be lost.
 
 `node --test tests/js/*.test.js` tests the compiler, the loader and the `.patch` files with a small machine of Daedalus (`tests/js/daedalus_machine.js`).
 

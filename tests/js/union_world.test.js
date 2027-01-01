@@ -42,3 +42,18 @@ test("SearchVobByName: nothing without a world, nothing when the table holds ano
     assert.equal(other.answers.size, 0, "another program: the function of the program stays");
     assert.equal(defineVobSearch({ union: other, gothic: "G3", vtable, world: () => null, textOf: () => "", newVob: () => 1 }), false);
 });
+
+test("SearchVobByName: the object of the mine of the orcs is where it is in the game, other objects have no answer", () => {
+    const vtable = 0x83E174, [slot, address] = SEARCH.G2, union = fakeUnion(new Map([[vtable + slot * 4, address]])), made = [], log = [];
+    const at = { kind: "mob", x: 2093.6, y: -2620, z: -484.2 };
+    let there = true, name = "MOB_EVT_TRAILER_17";
+    defineVobSearch({ union, gothic: "G2", vtable, world: () => ({ waypoint: () => null, vob: n => there && (n === "MOB_EVT_TRAILER_17" || n === "CHEST") ? { ...at } : null }), textOf: () => name,
+        newVob: (n, p) => { made.push([n, p.x, p.y, p.z]); return made.length * 0x10; }, log: t => log.push(t) });
+    const ask = () => union.answers.get(address).fn(0, 1);
+    assert.equal(ask(), 0x10); assert.equal(ask(), 0x10);
+    assert.deepEqual(made, [["MOB_EVT_TRAILER_17", 2093.6, -2620, -484.2]]);
+    at.x = 3000; assert.equal(ask(), 0x20, "it has been moved: the plugin sees that");
+    there = false; assert.equal(ask(), 0);
+    there = true; name = "CHEST"; assert.equal(ask(), 0);
+    assert.deepEqual(log, ["[world] a plugin looks for MOB_EVT_TRAILER_17: it is at 2093.6 -2620.0 -484.2"]);
+});
