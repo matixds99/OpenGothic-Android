@@ -713,6 +713,25 @@ union.call(0x7938D0, parser.object, string("Self"));
 const cost = union.measure(false), asked = cost.by.find(([a]) => a === 0x7938D0);
 check("measured", [asked[1], cost.instructions > 0, cost.answers >= 2, cost.ms >= 0 && asked[2] >= 0], [2, true, true, true]);
 check("not measured any more", union.measure(false), null);
+// the variables of a character: the game's go to the plugin, what the plugin has changed goes to the game, a word that nobody has changed stays
+const npc = { vars: 1 }, vars = union.alloc(16);
+check("followed back before the first time", union.follow(vars, npc, 4, true), 0);
+check("followed", [union.follow(vars, npc, 4), union.ints(vars, 4)], [4, [1, 2, 3, 4]]);
+union.u32(vars + 4, 20);
+check("a word of the plugin stays", [union.follow(vars, npc, 4), union.i32(vars + 4)], [0, 20]);
+check("it goes to the game once", [union.follow(vars, npc, 4, true), union.follow(vars, npc, 4, true)], [1, 0]);
+union.follow(vars);
+check("as new", union.follow(vars, npc, 4), 4);
+check("the game has it", union.i32(vars + 4), 20);
+check("nobody", union.follow(vars, {}, 4), null);
+{
+    const other = { vars: 2 }, at = union.alloc(400), game = Array.from({ length: 100 }, (_, i) => i), kept = new Map();
+    const js = () => { const now = game.slice(0, 100), old = kept.get(at); for (let i = 0; i < now.length; ++i) if (old === undefined || old[i] !== now[i]) union.u32(at + i * 4, now[i]); kept.set(at, now);
+        const mem = union.ints(at, 100), o = kept.get(at); for (let i = 0; i < mem.length; ++i) if (mem[i] !== o[i]) o[i] = mem[i]; };
+    const time = f => { const t = Date.now(); for (let i = 0; i < 20000; ++i) f(); return (Date.now() - t) / 20; };
+    const a = time(js), b = time(() => { union.follow(at, other, 100); union.follow(at, other, 100, true); });
+    console.log(`the variables of a character there and back: ${a} us in JavaScript, ${b} us in the app`);
+}
 console.log("externals: ok");
 )js";
 
@@ -1151,6 +1170,15 @@ int main(int argc, char** argv) {
   // the windows of the interface (zCView): a plugin makes one, puts a picture and texts in it and draws it
   // the script functions of a plugin; COUNT is 5 in the scripts, LIST has {0,0,-4}
   std::map<uint32_t,int32_t> variables = {{7*8,5},{8*8+2,-4}};
+  int32_t vars[2][100] = {{1,2,3,4}};
+  host.unionVars = [&](JSContext* ctx, JSValueConst npc, size_t& n) -> int32_t* {
+    JSValue v  = JS_GetPropertyStr(ctx,npc,"vars");
+    int32_t id = 0;
+    JS_ToInt32(ctx,&id,v);
+    JS_FreeValue(ctx,v);
+    n = 100;
+    return id==1 || id==2 ? vars[id-1] : nullptr;
+    };
   host.unionValue = [&](uint32_t s, uint32_t at, uint32_t& v, bool write) { auto& x = variables[s*8+at]; if(write) x = int32_t(v); else v = uint32_t(x); return true; };
   std::ofstream(root/"mods"/"union"/"index.js",std::ios::binary) << externalScript;
   host.clearLog();

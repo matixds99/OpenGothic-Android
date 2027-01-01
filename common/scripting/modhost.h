@@ -241,6 +241,8 @@ class ModHost final {
     std::function<uint64_t()>                                       unionClock;
     /// a number of a variable of the scripts of the game (its 32 bits), read or written. false: there is none
     std::function<bool(uint32_t symbol, uint32_t at, uint32_t& bits, bool write)> unionValue;
+    /// the variables of a character of the scripts (AIVAR) and how many there are, nullptr: it is not there
+    std::function<int32_t*(JSContext* ctx, JSValueConst npc, size_t& count)> unionVars;
     std::function<std::vector<UnionFile>()>                        unionScripts;   // the .D and .SRC files of System/Autorun, unionRead reads the .D too
     std::function<std::vector<UnionFile>()>                        unionNinja;     // the patches of Ninja (Ninja/<NAME> in a volume)
     std::function<std::vector<UnionFile>()>                        unionPatches;   // the .patch files of Union

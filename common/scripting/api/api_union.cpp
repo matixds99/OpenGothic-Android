@@ -88,6 +88,7 @@ struct State {
     std::vector<uint32_t> last;                 // what was there after the last exchange
     };
   std::vector<Watch>         watches;
+  std::map<uint32_t,std::vector<int32_t>> followed;        // union.follow: what was there after the last exchange, by the address
   /// union.measure: what the plugins do and what the answers of the mod cost
   struct Cost {
     uint32_t count = 0;
@@ -216,6 +217,7 @@ JSValue open(JSContext* ctx, JSValueConst, int, JSValueConst*) {
     for(auto& f:s.answers)
       JS_FreeValue(ctx,f);
     s.answers.clear();
+    s.followed.clear();
     s.watches.clear();
     PluginsMemory::inst().close(s.vm.get());
     s.vm = std::move(vm);
@@ -367,6 +369,51 @@ JSValue define(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
       });
     s.answers.push_back(JS_DupValue(ctx,argv[2]));
     return JS_UNDEFINED;
+    });
+  }
+
+/// union.follow(address, npc, count, back): the variables of a character (AIVAR) that stand at the address. What the game has changed since the
+/// last time goes there, with `back` what a plugin has changed there goes to the game. How many, null: the character is not there.
+/// union.follow(address): not followed any more
+JSValue follow(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+  return guarded(ctx,[&] {
+    auto&          mem     = process(ctx).mem;
+    auto&          s       = state(ctx);
+    const uint32_t address = argument(ctx,argc,argv,0);
+    if(argc<2) {
+      s.followed.erase(address);
+      return JS_UNDEFINED;
+      }
+    const auto& vars = ModHost::inst().unionVars;
+    size_t      have = 0;
+    int32_t*    game = vars ? vars(ctx,argv[1],have) : nullptr;
+    if(game==nullptr)
+      return JS_NULL;
+    const bool   back  = argc>3 && JS_ToBool(ctx,argv[3])==1;
+    const size_t count = std::min<size_t>({argument(ctx,argc,argv,2),have,1024});
+    auto&        last  = s.followed[address];
+    const bool   fresh = last.size()!=count;
+    uint32_t     n     = 0;
+    if(fresh && back)
+      return JS_NewUint32(ctx,0);
+    if(back) {
+      int32_t now[1024];
+      mem.copyOut(now,address,uint32_t(count*4));
+      for(size_t i=0; i<count; ++i)
+        if(now[i]!=last[i]) {
+          last[i] = game[i] = now[i];
+          ++n;
+          }
+      return JS_NewUint32(ctx,n);
+      }
+    last.resize(count);
+    for(size_t i=0; i<count; ++i)
+      if(fresh || game[i]!=last[i]) {
+        last[i] = game[i];
+        mem.write<int32_t>(address+uint32_t(i*4),game[i]);
+        ++n;
+        }
+    return JS_NewUint32(ctx,n);
     });
   }
 
@@ -719,14 +766,15 @@ void api::installUnion(JSContext* ctx) {
   JSValue o      = JS_NewObject(ctx);
   // 2: the streams of the C++ library and texts without the core. 3: the variables of the scripts (watch), and the object `scripts`.
   // 4: the scripts may call a mod from the thread that loads a world
-  // 5: union.define with fastcall. 6: union.callFast. 7: union.measure
-  JS_SetPropertyStr(ctx,o,"version",JS_NewInt32(ctx,7));
+  // 5: union.define with fastcall. 6: union.callFast. 7: union.measure. 8: union.follow
+  JS_SetPropertyStr(ctx,o,"version",JS_NewInt32(ctx,8));
   js::fn(ctx,o,"open",     open,     0);
   js::fn(ctx,o,"list",     list,     0);
   js::fn(ctx,o,"load",     load,     1);
   js::fn(ctx,o,"define",   define,   3);
   js::fn(ctx,o,"allow",    allow,    1);
   js::fn(ctx,o,"measure",  measure,  1);
+  js::fn(ctx,o,"follow",   follow,   4);
   js::fn(ctx,o,"event",    event,    2);
   js::fn(ctx,o,"failures", failures, 1);
   js::fn(ctx,o,"cursor",   cursor,   2);

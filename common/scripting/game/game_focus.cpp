@@ -114,6 +114,23 @@ JSValue itemsOf(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   return JS_NewArray(ctx);
   }
 
+/// focus.stamp(): a number that is another one when something in the bag of the player has changed: what is there, how many, what is worn.
+/// A mod that keeps the list of focus.items(true) asks for the list again only then
+JSValue stampOf(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+  auto* pl = Gothic::inst().player();
+  if(pl==nullptr)
+    return JS_NewInt32(ctx,0);
+  uint64_t   h   = 1469598103934665603ull;
+  const auto add = [&h](uint64_t v) { h = (h^v)*1099511628211ull; h ^= h>>32; };
+  for(auto it=pl->inventory().iterator(Inventory::T_Inventory); it.isValid(); ++it) {
+    add(it->clsId());
+    add(it.count());
+    add((uint64_t(uint32_t(it->mainFlag()))<<32) | uint32_t(it->itemFlag()));
+    add(it.isEquipped() ? 1 : 2);
+    }
+  return JS_NewFloat64(ctx,double(h>>12));
+  }
+
 /// focus.unlock(): the lock of the chest or of the door in the focus is open, as after the code of a lockpick
 JSValue unlock(JSContext* ctx, JSValueConst, int, JSValueConst*) {
   auto* pl = Gothic::inst().player();
@@ -234,6 +251,7 @@ void game::installFocus(JSContext* ctx) {
   js::fn(ctx,focus,"get",    get,    0);
   js::fn(ctx,focus,"aiming", aiming, 0);
   js::fn(ctx,focus,"items",  itemsOf,1);
+  js::fn(ctx,focus,"stamp",  stampOf,0);
   js::fn(ctx,focus,"unlock", unlock, 0);
   js::fn(ctx,focus,"locks",  locks,  1);
   js::fn(ctx,focus,"loot",   loot,   1);

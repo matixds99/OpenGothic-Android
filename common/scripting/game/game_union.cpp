@@ -114,6 +114,11 @@ void game::setupUnion(ModHost& host) {
     };
 
   host.unionValue = scriptValue;
+  host.unionVars  = [](JSContext* ctx, JSValueConst obj, size_t& count) -> int32_t* {
+    auto* npc = resolveNpc(ctx,obj);
+    count = zenkit::INpc::aivar_count;
+    return npc==nullptr ? nullptr : &npc->handle().aivar[0];
+    };
 
   host.unionResource = [](const std::string& name) { return !name.empty() && Resources::hasFile(upper(name)); };
 
