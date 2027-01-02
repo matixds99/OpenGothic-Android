@@ -79,6 +79,7 @@ const { createHotkeys, NORMAL: HOTKEY_KEYS } = require("./lib/hotkeys.js");
 const { createWheel, wheelScript } = require("./lib/wheel.js");
 const { createItemUse } = require("./lib/itemuse.js");
 const { createNbWindow, nbScript } = require("./lib/nbwindow.js");
+const { createNbTools, toolScript } = require("./lib/nbtools.js");
 const { createNbSize } = require("./lib/nbsize.js");
 const { createFollowers } = require("./lib/followers.js");
 const { createBarPlaces } = require("./lib/barplace.js");
@@ -349,7 +350,7 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return RULED ? [wheelScript(sc)] : [wheelScript(sc), wayScript(sc)]; watchAttitudes(); return [wheelScript(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), nbScript(sc), nakedScript(sc), lockScript(sc), humanGuilds(sc), wayScript(sc), falls === null ? "" : falls.script(sc)]; } });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return RULED ? [wheelScript(sc)] : [wheelScript(sc), wayScript(sc)]; watchAttitudes(); return [wheelScript(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), nbScript(sc), toolScript(sc), nakedScript(sc), lockScript(sc), humanGuilds(sc), wayScript(sc), falls === null ? "" : falls.script(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) autorun = null;
     if (autorun !== null) plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
@@ -666,7 +667,7 @@ atPlace.first("CGameManager::Write_Savegame", () => { if (runtime !== null && in
 const statWindow = createStatWindow({ value: settingOf, set: values => { for (const [key, v] of Object.entries(values)) setSetting(`UNION.${key}`, v); } });
 
 /// the buttons for the keys of the plugins (lib/hotkeys.js); the player may turn each of them off
-const HOTKEYS = "KEYS", NB = "NB", HOTKEY_SETTINGS = { sprint: "bButtonSprint", nb: "bButtonNB", combo: "bButtonCombo", skip: "bButtonSkip" };
+const HOTKEYS = "KEYS", NB = "NB", HOTKEY_SETTINGS = { sprint: "bButtonSprint", nb: "bButtonNB", summons: "bButtonSummons", combo: "bButtonCombo", skip: "bButtonSkip" };
 const wantedKeys = new Map();           // the search goes through all the settings of the plugins: once, until one of them changes
 const hotkeyWanted = name => {
     if (!wantedKeys.has(name)) { const v = settingOf("Union", HOTKEY_SETTINGS[name]); wantedKeys.set(name, v === null || v === undefined || Number(v) !== 0); }
@@ -752,8 +753,8 @@ const helpWindow = createHelpWindow({
 events.on("world:change", () => { windows.newGame(); helpWindow.newGame(); if (locks !== null) locks.newGame(); });
 /// their switches are with the plugin that has the keys
 const HOTKEY_LABELS = {
-    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], nb: ["Przycisk: NB", "okno New Balance: SnC, amunicja, przywołańcy, celowanie, mikstury, druid"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"], skip: ["Przycisk: pomiń", "rejs łodzią i inne sceny, które mod pozwala pominąć"] },
-    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], nb: ["Button: NB", "the window of New Balance: SnC, ammunition, summons, targeting, potions, druid"], combo: ["Button: combo", "one tap: a step to the left and a blow, with a weapon in the hand"], skip: ["Button: skip", "the voyage and the other scenes that the mod lets you leave out"] }
+    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], nb: ["Przycisk: NB", "okno New Balance: styl walki, amunicja, mikstury, celowanie, narzędzia, przepisy, druid"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców, widać go tylko przy żywych stworach"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"], skip: ["Przycisk: pomiń", "rejs łodzią i inne sceny, które mod pozwala pominąć"] },
+    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], nb: ["Button: NB", "the window of New Balance: style of fighting, ammunition, potions, targeting, tools, recipes, druid"], summons: ["Button: summons", "the orders for the summoned creatures, only while there are some"], combo: ["Button: combo", "one tap: a step to the left and a blow, with a weapon in the hand"], skip: ["Button: skip", "the voyage and the other scenes that the mod lets you leave out"] }
 };
 const hotkeyRows = name => hotkeys === null || name.toUpperCase() !== "UNION_ABI.DLL" ? [] : Object.entries(HOTKEY_LABELS[language] || HOTKEY_LABELS.en).map(([id, [label, hint]]) => (
     { id: `hotkey ${id}`, type: "switch", label, hint, value: hotkeyWanted(id), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }));
@@ -780,10 +781,12 @@ const CALM = ["AST", "bHideBadFocus"];   // the setting of the plugin for LSHIFT
 const nbCall = (name, ...args) => { try { return scriptsOf().symbol(name) === null ? undefined : scriptsOf().call(name, ...args); } catch (e) { console.warn(`${name}: ${e.message}`); return undefined; } };
 const nbSize = createNbSize({ value: settingOf, set: values => { for (const [key, v] of Object.entries(values)) setSetting(`UNION.${key}`, v); } });
 const nb = hotkeys === null || typeof screen === "undefined" || typeof focus === "undefined" ? null : createNbWindow({
-    screen, language: () => language, hero, keys: hotkeys, bag: () => wornFocus.items(true), variable: number, call: nbCall, factor: nbSize.factor, wanted: () => hotkeyWanted("nb"), say: t => screen.print(t), log: t => console.log(t),
+    screen, language: () => language, hero, keys: hotkeys, bag: () => wornFocus.items(true), variable: number, call: nbCall, factor: nbSize.factor, wanted: hotkeyWanted, say: t => screen.print(t), log: t => console.log(t),
     uses: createItemUse({ screen, hero, call: nbCall, indexOf: name => { const s = scriptsOf().symbol(name); return s === null || s === undefined ? null : s.index; }, refuse: () => screen.print(language === "pl" ? "Teraz nie można." : "Not possible now.") }),
     text: name => { const s = scriptsOf(); return s.symbol(name) === null ? null : s.text(name); },
     calm: { exists: () => runtime !== null && runtime.options.asked(...CALM), get: () => runtime !== null && Number(runtime.options.find(...CALM) || 0) !== 0, set: on => setSetting(CALM.join("."), on ? 1 : 0) },
+    tools: createNbTools({ hero, variable: number, has: name => scriptsOf().symbol(name) !== null, call: nbCall, log: t => console.log(`[nb] ${t}`) }),
+    recipes: { exists: () => scriptsOf().symbol("REFRESHCRAFTMENUDATA") !== null, open: () => windows.ask("KEY_CRAFTREC") },
     describe: () => { windows.ask("KEY_OPEN_DRUID_MENU"); }
 });
 if (nb !== null) {
@@ -797,7 +800,7 @@ if (wheel !== null) {
 if (typeof touch !== "undefined" && touch.buttons) events.on("touch:button", e => {
     const at = e.id.indexOf(" "), file = e.id.slice(0, at), a = addons.find(x => x.file === file);
     if (file === "WHEEL" && wheel !== null) { if (nb !== null) nb.close(); wheel.press(); }
-    else if (file === NB && nb !== null) { if (wheel !== null) wheel.close(); nb.press(); }
+    else if (file === NB && nb !== null) { if (wheel !== null) wheel.close(); nb.press(e.id.slice(at + 1)); }
     else if (file === HOTKEYS && hotkeys !== null) hotkeys.press(e.id.slice(at + 1));
     else if (a !== undefined) a.run.press(e.id.slice(at + 1));
 });

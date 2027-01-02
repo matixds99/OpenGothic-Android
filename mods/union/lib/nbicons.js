@@ -38,7 +38,33 @@ const mirrored = f => (x, y) => f(x, y) || f(SIDE - x, y);
 const without = (f, ...holes) => both(f, not(any(...holes)));
 const flame = (x, y, s) => any(disc(x, y, 3.2 * s), polygon([x - 3.1 * s, y - 0.8 * s], [x + 1.2 * s, y - 9 * s], [x + 3.1 * s, y - 0.6 * s]));
 
+const sword = (x, y, s) => any(polygon([x - 2.6 * s, y + 24 * s], [x - 2.6 * s, y + 4 * s], [x, y - 1 * s], [x + 2.6 * s, y + 4 * s], [x + 2.6 * s, y + 24 * s]), box(x - 8 * s, y + 25 * s, x + 8 * s, y + 28.4 * s), box(x - 1.5 * s, y + 28 * s, x + 1.5 * s, y + 36 * s), disc(x, y + 37.5 * s, 2.5 * s));
+/// turned around the middle
+const turned = (f, degrees) => { const c = Math.cos(degrees * Math.PI / 180), d = Math.sin(degrees * Math.PI / 180); return (x, y) => f(28 + (x - 28) * c + (y - 28) * d, 28 - (x - 28) * d + (y - 28) * c); };
+/// a style of fighting: the more stars, the better
+const style = n => any(sword(28, 1, 1.02), ...Array.from({ length: 4 }, (_, i) => i <= n ? disc(11.5 + i * 11, 50.5, 4) : ring(11.5 + i * 11, 50.5, 3.3, 1.4)));
+const frameOf = (a, b) => without(polygon(...a), polygon(...b));
+
 const SHAPES = {
+    // the arrows beside the window
+    next: frameOf([[10, 2], [52, 28], [10, 54]], [[15, 11], [42.5, 28], [15, 45]]),
+    previous: frameOf([[46, 2], [4, 28], [46, 54]], [[41, 11], [13.5, 28], [41, 45]]),
+    // two swords, crossed
+    weapon: any(turned(sword(28, 2, 1.28), 42), both(turned(sword(28, 2, 1.28), -42), not(turned(box(23, 0, 33, 33), 42)))),
+    style0: style(0), style1: style(1), style2: style(2), style3: style(3),
+    // a hammer and a torch would be two: a bag with its strap
+    tools: without(any(both(ring(28, 15, 9, 4), box(0, 0, 56, 16)), polygon([12, 15], [44, 15], [51, 47], [47, 53], [9, 53], [5, 47])), limb([7, 31, 1.1], [22, 34, 1.1]), limb([34, 34, 1.1], [49, 31, 1.1]), both(box(22, 28, 34, 41), not(box(24.5, 30.5, 31.5, 38.5)))),
+    // a scroll with lines
+    recipes: without(any(box(13, 7, 43, 49), limb([9, 7, 4], [47, 7, 4]), limb([9, 49, 4], [47, 49, 4])), ...[17, 23, 29, 35, 41].map((y, i) => stroke(18, y, i === 4 ? 30 : 38, y, 2.4))),
+    // a sun
+    gods: any(disc(28, 28, 10), ...Array.from({ length: 8 }, (_, i) => turned(polygon([28, 1], [32, 13.5], [24, 13.5]), i * 45))),
+    torch: any(flame(28, 21, 2.2), polygon([21, 27], [35, 27], [33, 34], [23, 34]), limb([28, 34, 2.8], [28, 53, 2.2])),
+    lantern: any(both(ring(28, 11, 8, 3), box(0, 0, 56, 12)), polygon([20, 10], [36, 10], [40, 18], [16, 18]), without(box(15, 20, 41, 45), box(19, 24, 37, 42)), flame(28, 37, 1.35), box(13, 46, 43, 52)),
+    sharp: any(turned(sword(28, 2, 1.1), 40), turned(box(7, 38, 45, 48), -12)),
+    sleep: any(both(disc(28, 30, 50), box(4, 36, 52, 47)), limb([12, 32, 5], [18, 32, 5]), limb([5, 24, 1.8], [5, 52, 1.8]), stroke(51, 42, 51, 53, 3.6), polygon([22, 35], [24, 28], [50, 31], [52, 36]), stroke(31, 5, 39, 5, 2.4), stroke(39, 5, 31, 14, 2.4), stroke(31, 14, 39, 14, 2.4), stroke(43, 13, 49, 13, 2), stroke(49, 13, 43, 20, 2), stroke(43, 20, 49, 20, 2)),
+    fish: any(stroke(4, 52, 44, 4, 3.2), stroke(44, 4, 44, 27, 1.4), both(disc(34, 39, 13), disc(34, 48, 15)), polygon([44, 42], [54, 34], [53, 51])),
+    // one who stands up from the ground
+    raise: any(polygon([28, 0], [37, 12], [31, 12], [31, 18], [25, 18], [25, 12], [19, 12]), disc(28, 26, 5.5), limb([28, 36, 5], [28, 44, 4]), limb([25, 35, 2.5], [14, 29, 2]), limb([31, 35, 2.5], [42, 29, 2]), both(disc(28, 62, 20), box(0, 0, 56, 53))),
     // a line that grows
     snc: any(stroke(5, 44, 20, 29, 6), stroke(20, 29, 31, 38, 6), stroke(31, 38, 46, 15, 6), triangle(52, 6, 36, 13, 50, 23)),
     // an arrow with its feathers

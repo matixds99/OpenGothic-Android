@@ -4,6 +4,14 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 2.01.2027
+### 0.11.15: przycisk STWORY osobno, styl walki, narzędzia i strzałka w oknie NB
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Przycisk STWORY** jest znowu osobno na ekranie. Od razu otwiera rozkazy, bez kafelków. Widać go tylko przy żywych przywołańcach, a wyłącza się go przy wtyczce jako „Przycisk: stwory”. Kafelek przywołańców zniknął z okna NB.
+- **Styl walki**: nowicjusz, wprawny, ekspert albo mistrz dla założonej broni białej. Szary styl mówi, ile procent walki brakuje.
+- **Narzędzia**: pochodnia, latarnia, osełka, śpiwór, wędka i zwój wskrzeszenia.
+- **Przepisy** i **Dary bogów** otwierają okna New Balance, które na komputerze są pod C i Ctrl+F1.
+- Na stronie jest 6 kafelków. Dalej prowadzi strzałka z boku okna albo przesunięcie palcem. Tak samo działają strony mikstur. Szare kafelki są na końcu.
+
 ### 0.11.14: kafelek druida wyszarzony dla innych klas
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - W oknie NB kafelek DRUID jest szary z podpisem „nie grasz druidem”. Włącza się sam, gdy bohater pójdzie drogą druida albo pozna przemianę.

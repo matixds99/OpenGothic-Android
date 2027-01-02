@@ -22,6 +22,10 @@ const WINDOWS = [{
     menu: "MENU_STATUS", key: "KEY_MAINSTATS", normal: "B", script: "REFRESHSTATUSMENUDATA", frame: /^ASTMENU(\.TGA)?$/, page: /^ASTBACKINFO(\d+)(\.TGA)?$/,
     tabs: { count: 5, first: 0.162, step: 0.167, top: 0.08, bottom: 0.31 }, keys: { previous: 0xCB, next: 0xCD, up: 0xC8, down: 0xD0, fast: SHIFT }
 }, {
+    // the recipes that the hero knows: made like the statistics, only the button NB opens it
+    menu: "", key: "KEY_CRAFTREC", normal: "C", script: "REFRESHCRAFTMENUDATA", frame: /^ASTCRFT(\.TGA)?$/, page: /^ASTCRFTINFO(\d+)(\.TGA)?$/,
+    tabs: { count: 5, first: 0.162, step: 0.167, top: 0.08, bottom: 0.31 }, keys: { previous: 0xCB, next: 0xCD, up: 0xC8, down: 0xD0, fast: SHIFT }
+}, {
     // `list`: no tabs; the first thing of the list has no picture of its own, so the window is known by its paper when it was asked for
     menu: "", key: "KEY_OPEN_DRUID_MENU", normal: "LSHIFT + P", script: "RX_DRUID_CURRENTTRFINDEX", frame: /^LOG_PAPER(\.TGA)?$/, page: /^NB_DRUID_[A-Z]+(\.TGA)?$/,
     list: true, keys: { up: 0xC8, down: 0xD0, choose: 0x21 }

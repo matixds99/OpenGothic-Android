@@ -19,7 +19,7 @@ const SCENE = "RX_ISCUTSCENEACTIVE", SKIP = "SCRIPT_USE_BUTTON_CUTSCENE";
 const CREDITS = "RX_TITLESSTARTED", ESCAPE = 1;      // the credits at the end run (the game is over after them); the plugin leaves them out with Escape
 
 // what the plugin takes itself (its Gothic_Keys.ini is seldom there, and nobody changes the keys of a keyboard on a phone)
-const NORMAL = { KEY_SPRINT: "GRAVE ACCENT", KEY_ATTACK_SUMMONS: "G", KEY_SUMMON_CHANGEMOD: "LSHIFT + R", KEY_SUMMON_TELEPORT: "LSHIFT + E", KEY_RESET_SUMMONS: "LSHIFT + G", KEY_SHOW_SNC: "LSHIFT + Z" };
+const NORMAL = { KEY_SPRINT: "GRAVE ACCENT", KEY_ATTACK_SUMMONS: "G", KEY_SUMMON_CHANGEMOD: "LSHIFT + R", KEY_SUMMON_TELEPORT: "LSHIFT + E", KEY_RESET_SUMMONS: "LSHIFT + G", KEY_SHOW_SNC: "LSHIFT + Z", KEY_KARMA_MENU: "LCTRL + F1" };
 
 const TEXTS = {
     pl: {
@@ -54,7 +54,7 @@ const SUMMONS = { attack: "KEY_ATTACK_SUMMONS", mode: "KEY_SUMMON_CHANGEMOD", te
 /// `bound()`: [name, text] of the keys that the plugins have asked for. `hasWindow()`: a plugin shows a window; `why()`: for the log, what may have kept it closed
 function createHotkeys({ setting, press, quiet = press, bound = () => [], hasWindow = () => false, why = () => "", call, has, variable, hero, around, focus, attack, language, say, hold = null, phone = false, wanted = () => true, log = () => { } }) {
     const t = key => (TEXTS[language()] || TEXTS.en)[key];
-    let list = [], since = Infinity, told = 0, clock = 0, callAt = 0, later = [], combo = null, window = false, before = false, grown = false;
+    let list = [], since = Infinity, told = 0, clock = 0, callAt = 0, later = [], combo = null, window = false, before = false, grown = false, opened = "";
 
     const textOf = name => { const own = setting(name); return own === undefined || own === null ? NORMAL[name] : own; };
     const keysOf = name => combinationOf(textOf(name), phone);
@@ -152,18 +152,19 @@ function createHotkeys({ setting, press, quiet = press, bound = () => [], hasWin
     const check = fn => later.push({ at: clock + PATIENCE, fn });
     /// The window of SnC: the loop of the plugin looks for its key, the scripts have nothing to do with it. They got it too, and the one that opens
     /// locks took it: "Nie znam się na otwieraniu zamków!" and no window
-    function grow() {
-        const name = "KEY_SHOW_SNC", keys = keysOf(name);
+    const title = name => name === "KEY_SHOW_SNC" ? "SnC" : name;
+    function grow(name = "KEY_SHOW_SNC") {
+        const keys = keysOf(name);
         if (keys === null) return;
         before = hasWindow();
         quiet(keys);
-        window = true;
+        window = true; opened = name;
         note(`${name} (${textOf(name)}): for the loop of the plugin`);
         check(() => {
             if (!window) return;
             window = false;
             const same = bound().filter(([other, text]) => other !== name && String(combinationOf(text, phone)) === String(keys)).map(([other]) => other);
-            note(`the window of SnC has not opened; the same key: ${same.join(", ") || "none"}; ${why()}`);
+            note(`the window of ${title(name)} has not opened; the same key: ${same.join(", ") || "none"}; ${why()}`);
         });
     }
     const COMMANDS = {
@@ -234,16 +235,18 @@ function createHotkeys({ setting, press, quiet = press, bound = () => [], hasWin
     };
 
     return {
-        ammo, summons, growth: { exists: () => variable("RX_FMODE") !== null, can: grows, open: grow },
+        ammo, summons, growth: { exists: () => variable("RX_FMODE") !== null, can: grows, open: () => grow() },
+        /// the gifts of Innos, Adanos and Beliar: also a window with a mouse that only the loop of the plugin opens
+        gods: { exists: () => variable("RX_ISKARMAUPDATE") !== null && keysOf("KEY_KARMA_MENU") !== null, open: () => grow("KEY_KARMA_MENU") },
         hasAmmo: () => Object.values(AMMO).some(a => has(a.equip)),
         /// k: one of ammo().list
         chooseAmmo: (kind, k) => choose(kind, k),
         /// `free`: a world is there and no window of a plugin has the screen
         tick(dt, free) {
             // "Absolute SnC" shows a page without a mouse: it is known by the window alone
-            if (grown && !hasWindow()) { grown = false; note("the window of SnC is closed"); }
-            if (window && !before && hasWindow()) { window = false; grown = true; note("the window of SnC is open"); }
-            if (!free) { if (window) { window = false; note("the window of SnC is open"); } endCombo(); list = []; since = Infinity; return; }
+            if (grown && !hasWindow()) { grown = false; note(`the window of ${title(opened)} is closed`); }
+            if (window && !before && hasWindow()) { window = false; grown = true; note(`the window of ${title(opened)} is open`); }
+            if (!free) { if (window) { window = false; note(`the window of ${title(opened)} is open`); } endCombo(); list = []; since = Infinity; return; }
             clock += dt;
             runCombo(dt);
             const due = later.filter(x => x.at <= clock);

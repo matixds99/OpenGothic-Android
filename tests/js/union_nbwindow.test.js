@@ -3,19 +3,22 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createNbWindow, nbScript } = require("../../mods/union/lib/nbwindow.js");
+const { createNbTools, toolScript } = require("../../mods/union/lib/nbtools.js");
 const { createItemUse } = require("../../mods/union/lib/itemuse.js");
 const { createWindows } = require("../../mods/union/lib/windows.js");
 
 const POTION = 1 << 7;
 function game(size = { width: 2400, height: 1080 }) {
-    const g = { said: [], did: [], used: [], on: true, skips: false, there: { snc: true, ammo: true, summons: true, calm: true }, grows: true, weapon: null, target: null, wait: 0, creatures: [], logs: [],
+    const g = { said: [], did: [], used: [], on: true, skips: false, orders: true, fns: {}, there: { gods: false, recipes: false, snc: true, ammo: true, summons: true, calm: true }, grows: true, weapon: null, target: null, wait: 0, creatures: [], logs: [],
         vars: { RX_DRUID_CURRENTTRFINDEX: 0, RX_DRUID_TRF_2: 1 }, things: [{ instance: "ITPO_HEALTH", name: "x", description: "Esencja lecznicza", count: 5, category: POTION, flags: 0, useFunction: "U" }, { instance: "ITMI_ORE", name: "Ruda", count: 9, category: 1, flags: 0 }] };
     g.hero = { valid: true, compatibilityState: {}, animation: () => [["S_RUN", 0, 0, 0]], itemCount: n => g.things.find(i => i.instance === n).count, useItem(n) { g.used.push(n); --g.things.find(i => i.instance === n).count; g.nb.used(); return true; } };
     const screen = { models: true, size: () => size, hasImage: () => true, textSize: x => ({ width: x.length * 60, height: 230 }) }, call = (n, ...a) => { g.did.push([n, ...a]); if (n === "UNION_DRUID_SHAPE") g.vars.RX_DRUID_CURRENTTRFINDEX = a[0]; return n === "UNION_ITEM_LOOK" ? "1|0|0|0|P.3DS" : undefined; };
     g.nb = createNbWindow({
-        screen, language: () => "pl", hero: () => g.hero, bag: () => g.things, variable: n => g.vars[n] === undefined ? null : g.vars[n], text: n => `<${n}>`, call, wanted: () => g.on, say: t => g.said.push(t), log: t => g.logs.push(t),
+        screen, language: () => "pl", hero: () => g.hero, bag: () => g.things, variable: n => g.vars[n] === undefined ? null : g.vars[n], text: n => `<${n}>`, call, wanted: id => id === "nb" ? g.on : g.orders,
+        tools: createNbTools({ hero: () => g.hero, variable: n => g.vars[n] === undefined ? null : g.vars[n], has: n => g.fns[n] !== undefined, call: (n, ...a) => { g.did.push([n, ...a]); return g.fns[n] && g.fns[n](...a); } }),
+        recipes: { exists: () => g.there.recipes, open: () => g.did.push(["recipes"]) }, say: t => g.said.push(t), log: t => g.logs.push(t),
         uses: createItemUse({ screen, hero: () => g.hero, call, indexOf: () => 7, refuse: () => g.said.push("no") }),
-        keys: { hasAmmo: () => g.there.ammo, ammo: () => g.weapon, chooseAmmo: (kind, k) => g.did.push([kind, k.item]), growth: { exists: () => g.there.snc, can: () => g.grows, open: () => g.did.push(["snc"]) },
+        keys: { hasAmmo: () => g.there.ammo, ammo: () => g.weapon, chooseAmmo: (kind, k) => g.did.push([kind, k.item]), growth: { exists: () => g.there.snc, can: () => g.grows, open: () => g.did.push(["snc"]) }, gods: { exists: () => g.there.gods, open: () => g.did.push(["gods"]) },
             summons: { exist: () => g.there.summons, list: () => g.creatures, can: () => true, isPassive: () => false, wait: () => g.wait, target: () => g.target, do: w => g.did.push(["order", w]) } },
         calm: { exists: () => g.there.calm, get: () => g.skips, set: on => { g.skips = on; } }, describe: () => g.did.push(["describe"])
     });
@@ -32,8 +35,8 @@ test("the button is there in a game that has something of New Balance, and only 
     const g = game(); g.tick();
     assert.deepEqual(g.nb.buttons(false), [{ slot: 5, id: "nb", text: "NB", on: false }]);
     assert.deepEqual(g.nb.tick(16, true), [], "nothing is drawn while it is closed");
-    g.hero.dead = true; g.tick(); assert.deepEqual(g.nb.buttons(false), []); assert.equal(g.nb.buttons(true).length, 1, "the editor of the buttons");
-    g.hero.dead = false; g.on = false; g.tick(); assert.deepEqual([g.nb.buttons(false), g.nb.buttons(true)], [[], []]);
+    g.hero.dead = true; g.tick(); assert.deepEqual(g.nb.buttons(false), []); assert.equal(g.nb.buttons(true).length, 2, "the editor of the buttons");
+    g.hero.dead = false; g.on = g.orders = false; g.tick(); assert.deepEqual([g.nb.buttons(false), g.nb.buttons(true)], [[], []]);
     const plain = game(); for (const k of Object.keys(plain.there)) plain.there[k] = false; plain.vars = {};
     plain.tick(); plain.tick(); plain.tick(); assert.deepEqual([plain.nb.buttons(false), plain.nb.buttons(true)], [[], []], "potions alone are no reason");
     g.on = true; g.open(); assert.ok(g.nb.isOpen()); g.nb.tick(16, false); assert.ok(!g.nb.isOpen(), "a window of the game");
@@ -52,15 +55,16 @@ test("its parts; what the scripts do not have is not there, and the picture stay
             }
         };
         g.open();
-        assert.deepEqual(["SnC", "BEŁTY", "PRZYWOŁAŃCY", "CELOWANIE", "MIKSTURY", "DRUID"].filter(t => !g.texts().includes(t)), []);
+        assert.deepEqual(["SnC", "BEŁTY", "CELOWANIE", "MIKSTURY", "DRUID"].filter(t => !g.texts().includes(t)), []);
         check("the tiles");
-        for (const part of ["BEŁTY", "PRZYWOŁAŃCY", "CELOWANIE", "MIKSTURY", "DRUID"]) {
+        g.nb.press("summons"); assert.ok(g.texts().includes("PRZYWOŁAŃCY")); check("the orders"); g.nb.press("summons");
+        g.open(); for (const part of ["BEŁTY", "CELOWANIE", "MIKSTURY", "DRUID"]) {
             g.tap(part);
             check(part);
         }
     }
-    const g = game(); g.there.snc = g.there.summons = false; delete g.vars.RX_DRUID_CURRENTTRFINDEX; g.open();
-    const t = g.texts(); assert.ok(t.includes("AMUNICJA") && t.includes("CELOWANIE") && !t.includes("SnC") && !t.includes("PRZYWOŁAŃCY") && !t.includes("DRUID"));
+    const g = game(); g.there.snc = false; delete g.vars.RX_DRUID_CURRENTTRFINDEX; g.open();
+    const t = g.texts(); assert.ok(t.includes("AMUNICJA") && t.includes("CELOWANIE") && !t.includes("SnC") && !t.includes("DRUID"));
 });
 
 test("SnC opens the window of the plugin; where it is off its tile is grey", () => {
@@ -78,11 +82,15 @@ test("arrows, potions, creatures, calm creatures and the shapes: one tap each", 
     g.tap("lecznicza"); assert.deepEqual([g.used, g.nb.isOpen()], [["ITPO_HEALTH"], false]);
     g.hero.casting = true; g.open("MIKSTURY"); g.tap("lecznicza"); assert.deepEqual([g.used.length, g.said], [1, ["Teraz nie można."]]); g.hero.casting = false;
 
-    g.tap("PRZYWOŁAŃCY"); assert.ok(g.texts().includes("Nie masz teraz żadnego przywołańca."));
-    g.creatures = [{ name: "Golem", health: 20, maxHealth: 100 }]; g.did.length = 0;
+    g.nb.close(); g.tick(); assert.equal(g.nb.buttons(false).length, 1, "no creature, no button for it"); assert.equal(g.nb.buttons(true).length, 2);
+    g.creatures = [{ name: "Golem", health: 20, maxHealth: 100 }]; g.did.length = 0; g.tick();
+    assert.deepEqual(g.nb.buttons(false)[1], { slot: 2, id: "summons", text: "STWORY", on: false });
+    g.orders = false; g.tick(); assert.equal(g.nb.buttons(false).length, 1); g.orders = true; g.tick();
+    g.nb.press("summons"); assert.ok(g.nb.buttons(false)[1].on && !g.nb.buttons(false)[0].on && !g.texts().includes("<"), "its orders at once");
     g.tap("ATAK"); assert.ok(g.nb.isOpen(), "no target yet");
     g.tap("AKTYWNI"); g.target = { name: "Wilk" }; assert.ok(g.texts().includes("na twój cel: Wilk")); g.tap("ATAK"); assert.ok(!g.nb.isOpen());
-    g.wait = 12; g.open("PRZYWOŁAŃCY"); assert.ok(g.texts().includes("za 12 s")); g.tap("ODEŚLIJ");
+    g.wait = 12; g.nb.press("summons"); assert.ok(g.texts().includes("za 12 s")); g.nb.press(); assert.ok(g.texts().includes("NEW BALANCE"), "the other button"); g.nb.press("summons"); g.tap("ODEŚLIJ"); assert.ok(!g.nb.isOpen());
+    g.nb.press("summons"); assert.ok(g.nb.back() && !g.nb.isOpen(), "the button back does not go to the tiles"); g.on = false; g.tick(); g.nb.press("summons"); assert.ok(g.texts().includes("ATAK"), "without the button NB"); g.nb.close(); g.on = true; g.open();
     assert.deepEqual(g.did.filter(d => d[0] === "order").map(d => d[1]), ["attack", "mode", "attack", "reset"]);
 
     g.tap("CELOWANIE"); g.tap("POMIJAJ"); assert.equal(g.skips, true); g.tap("NAMIERZAJ"); assert.equal(g.skips, false);
@@ -104,7 +112,9 @@ test("the finger: the one that has opened it, one that slides away, beside the w
     g.things = Array.from({ length: 19 }, (_, i) => ({ instance: `P${i}`, name: `M${i}`, count: 1, category: POTION, flags: 0, useFunction: "U" }));
     g.open("MIKSTURY"); assert.ok(g.texts().includes("1 / 2")); g.tap("M7");
     assert.deepEqual(g.used, ["P7"]);
-    g.open("MIKSTURY"); const next = g.tick().filter(p => p.text === ">").pop(); tapAt(next.x + 5, next.y + 5); g.tick(); tapAt(next.x + 5, next.y + 5);
+    // the arrow is beside the window; the last page has none to the right, so a finger there is one beside the window
+    g.open("MIKSTURY"); const right = () => { const all = g.tick().filter(p => p.fill && p.color === 0xF014161B), x = Math.max(...all.map(p => p.x + p.width)); return x; };
+    const place = right() - 200; tapAt(place, 4096);
     assert.ok(g.texts().includes("2 / 2") && g.texts().includes("M18"));
 });
 
@@ -161,4 +171,42 @@ test("the strips of a round corner and of an icon lie on whole pixels, without a
     }
     const rows = [...seen.keys()].sort((a, b) => a - b);
     assert.ok(rows.length > 900 && rows.every((y, i) => i === 0 || y === rows[i - 1] + 1) && [...seen.values()].every(n => n === 1));
+});
+
+test("more than six tiles: an arrow beside the window, a finger that wipes, and the grey tiles last", () => {
+    const g = game(); g.there.recipes = g.there.gods = true; g.grows = false; g.fns.RX_QUICKPANEL_TORCH = () => { }; g.open();
+    let t = g.texts(); assert.ok(t.includes("1 / 2") && t.includes("PRZEPISY") && !t.includes("SnC") && !t.includes("DRUID"), t.join());
+    const wipe = (from, to) => { g.nb.touch({ x: from, y: 4000, phase: "down" }); g.nb.touch({ x: to, y: 4050, phase: "move" }); g.nb.touch({ x: to, y: 4050, phase: "up" }); };
+    wipe(5000, 3000); t = g.texts(); assert.ok(t.includes("2 / 2") && t.includes("SnC") && t.includes("DRUID") && !t.includes("PRZEPISY"));
+    wipe(5000, 3000); assert.ok(g.texts().includes("2 / 2"), "there is no third one");
+    g.open("DRUID"); g.nb.back(); assert.ok(g.texts().includes("2 / 2"), "back to the same page"); wipe(3000, 5000); assert.ok(g.texts().includes("1 / 2"));
+    g.tap("PRZEPISY"); assert.deepEqual([g.did.pop(), g.nb.isOpen()], [["recipes"], false]);
+    g.open(); wipe(3000, 3200); assert.ok(g.nb.isOpen() && g.texts().includes("1 / 2"), "too short");
+});
+
+test("the style of fighting: what the skill and the growth allow, and the scripts do it", () => {
+    const g = game(); Object.assign(g.vars, { RX_LASTANIM_1H: 1, RX_LASTANIM_2H: 0, EQUIPEDINDEX_1H: 0, EQUIPEDINDEX_2H: 0 }); let full = 0, panel = 0, works = true;
+    Object.assign(g.fns, { UNION_FIGHT: () => "0 10 64 95 0 0", UNION_QUICKPANEL: n => { panel = n; }, RX_QUICKPANEL_CHANGEANIM: () => { if (works) g.vars[g.vars.EQUIPEDINDEX_1H === 1 ? "RX_LASTANIM_1H" : "RX_LASTANIM_2H"] = panel; }, RX_ISFULLSNC: () => full, RX_GETLEARNEDANIMLEVEL_ASNC: () => 1 });
+    g.open("STYL WALKI"); assert.ok(g.texts().includes("Załóż broń białą."));
+    g.vars.EQUIPEDINDEX_1H = 1; let t = g.texts(); assert.ok(t.includes("Broń jednoręczna: 64%") && t.includes("od 90%") && t.includes("używany"), t.join());
+    g.tap("MISTRZ"); assert.deepEqual([g.vars.RX_LASTANIM_1H, g.said.pop()], [1, "od 90%"]);
+    g.tap("EKSPERT"); assert.deepEqual([g.vars.RX_LASTANIM_1H, g.said.length, g.nb.isOpen()], [2, 0, true]);
+    works = false; g.tap("NOWICJUSZ"); assert.deepEqual([g.vars.RX_LASTANIM_1H, g.said.pop()], [2, "Teraz nie można."], "in a blow"); works = true;
+    full = 1; g.vars.RX_LASTANIM_1H = 1; t = g.texts(); assert.ok(t.some(x => x.startsWith("jeszcze")), t.join()); g.tap("EKSPERT"); assert.deepEqual([g.vars.RX_LASTANIM_1H, g.said.pop()], [1, "jeszcze nienauczony"]);
+    g.vars.EQUIPEDINDEX_1H = 0; g.vars.EQUIPEDINDEX_2H = 1; full = 0; assert.ok(g.texts().includes("Broń dwuręczna: 95%")); g.tap("MISTRZ"); assert.equal(g.vars.RX_LASTANIM_2H, 3);
+    g.vars.AIV_ORCWEAPONEQUIP = 1; assert.ok(g.texts().includes("Załóż broń białą."));
+    g.vars.AIV_ORCWEAPONEQUIP = 0; Object.assign(g.fns, { RX_ISEXP1SCRIPTSACTIVE: () => 1, GETQUICKPANEL_WEAPONANIMCHOICE: (one, n) => `Wybrano: Miecz, poziom ${n}`, RX_QUICKPANEL_CHANGEANIMNEW: () => { g.vars.RX_LASTANIM_2H = panel; } }); g.vars.ANIM_2H_INDEX_02 = 2;
+    t = g.texts(); assert.ok(t.includes("PODSTAWOWY") && !t.includes("MISTRZ")); g.tap(t.find(x => x.endsWith("poziom 2") || x === "poziom 2" || x.includes("Miecz"))); assert.equal(g.vars.RX_LASTANIM_2H, 2);
+});
+
+test("the tools: only what is in the bag, not in the water and not with a weapon in the hand", () => {
+    const g = game(); for (const n of ["TORCH", "LIGHTER", "WEAPONSHARP", "SLEEPBAG", "FISHING", "RESSURECT"]) g.fns[`RX_QUICKPANEL_${n}`] = () => { };
+    g.things.push({ instance: "ITLSTORCH", name: "Pochodnia", count: 4, category: 1, flags: 0 }, { instance: "ITMI_SLEEPSACK", name: "x", count: 1, category: 1, flags: 0 }); g.hero.weaponState = 0;
+    const last = () => g.did.filter(d => d[0].startsWith("RX_Q")).map(d => d[0]);
+    g.open("NARZĘDZIA"); g.tap("WĘDKA"); assert.deepEqual([g.said.pop(), last()], ["WĘDKA: nie masz", []]);
+    g.tap("POCHODNIA"); assert.deepEqual([last(), g.nb.isOpen()], [["RX_QUICKPANEL_TORCH"], false]);
+    g.hero.weaponState = 3; g.open("NARZĘDZIA"); g.tap("ŚPIWÓR"); assert.deepEqual([g.said.pop(), last().length], ["Najpierw schowaj broń.", 1]);
+    g.hero.weaponState = 0; g.hero.animation = () => [["S_SWIM", 0, 0, 5]]; g.tap("ŚPIWÓR"); assert.deepEqual([g.said.pop(), last().length], ["Teraz nie można.", 1]);
+    const sc = names => ({ find: n => names.includes(n) ? {} : null });
+    assert.match(toolScript(sc(["RX_QUICKPANELSUBINDEX"])), /UNION_QUICKPANEL\(var int n\)/); assert.equal(toolScript(sc([])), "");
 });

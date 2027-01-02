@@ -102,7 +102,8 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/gains.js` | "+2 Siła" on the screen after a potion, a book or a plant that raises an attribute for good, when the scripts say nothing themselves; the experience and the learning points go to the log |
 | `mods/union/lib/wheel.js` | the quick wheel: nine things of the bag that the player has chosen, with a button of its own |
 | `mods/union/lib/itemuse.js` | a thing of the bag that a window of this mod uses (the wheel, the window NB): the hero takes it as from the bag, and its picture |
-| `mods/union/lib/nbwindow.js` | the window NB: a tile for SnC, the ammunition, the summoned creatures, the targeting of calm creatures, the potions and the shapes of a druid |
+| `mods/union/lib/nbwindow.js` | the window NB: tiles for the style of fighting, the ammunition, the potions, the targeting of calm creatures, the tools, the recipes, the gifts of the gods, SnC and the shapes of a druid; the orders for the summoned creatures, with a button of their own |
+| `mods/union/lib/nbtools.js` | what New Balance has in its quick menu: the style of fighting with the weapon and the tools of the bag |
 | `mods/union/lib/nbicons.js` | the icons of it, drawn of plates of one color |
 | `mods/union/lib/nbsize.js` | the page *Okno NB*: its size |
 | `mods/union/lib/followers.js` | a summoned creature that cannot come after the hero is put behind him |
@@ -261,13 +262,13 @@ A tap while it runs is one more after it. The weapon put away, a window, a menu 
 | Button | There when | What it does |
 |---|---|---|
 | sprint | the scripts have `B_HOTKEY_SPRINT` | presses `KEY_SPRINT`; lit while `SPRINT_ACTIVE` is 1. When no plugin asks for the key in `HandleEvent`, it calls `B_HOTKEY_SPRINT` |
-| NB: summons | a living creature with aivar 91 = `RX_SUMMON_ID` is within 60 m | four cards: `KEY_ATTACK_SUMMONS`, `KEY_SUMMON_CHANGEMOD`, `KEY_SUMMON_TELEPORT`, `KEY_RESET_SUMMONS`. The plugin keeps its own list of the creatures, and not every creature of this engine is in it: what has not happened after 300 ms is done by the module |
+| summons (the third place) | a living creature with aivar 91 = `RX_SUMMON_ID` is within 60 m | four cards: `KEY_ATTACK_SUMMONS`, `KEY_SUMMON_CHANGEMOD`, `KEY_SUMMON_TELEPORT`, `KEY_RESET_SUMMONS`. The plugin keeps its own list of the creatures, and not every creature of this engine is in it: what has not happened after 300 ms is done by the module |
 | NB: SnC | `RX_FMODE` of the scripts is not 0 (the hero grows from the damage that he does) | presses `KEY_SHOW_SNC` (`LSHIFT + Z`), the window of the plugin. Only its loop gets the key: not `HandleEvent` of the scripts, not a script that asks with `RX_KeyPressed`, not a hook that the engine runs before the loop, any of them could use it up. "Absolute SnC" (`isOldSnc`) has another window, without a mouse: it is known by the window alone, a finger is its mouse and "back" closes it. When no window comes, the log says why (who asked for the key, `singleStep`, the state of the hero) |
 | NB: arrows, bolts | the hero wears a bow or a crossbow and the scripts have `EQUIPARROW`, `EQUIPBOLT` | a list of the kinds with their numbers, calls the function of the scripts |
 
 `pointer.press(keys, event)` holds the keys down until the next frame of the plugins is over, with every other modifier up; the hooks of `HandleEvent`
 get the key first. A key that a plugin has used (it clears the byte of the key itself) is up until the next press. Another key: `KEY_SPRINT` and the
-others in `[KEYS]` of `Gothic.ini`; a button is turned off by `bButtonSprint`, `bButtonNB`, `bButtonCombo`, `bButtonSkip` = 0 in `[Union]` or in the page of
+others in `[KEYS]` of `Gothic.ini`; a button is turned off by `bButtonSprint`, `bButtonNB`, `bButtonSummons`, `bButtonCombo`, `bButtonSkip` = 0 in `[Union]` or in the page of
 `UNION_ABI.DLL`. The log has `[button]` lines.
 
 ### Savegames from before an update of the modification
@@ -282,10 +283,14 @@ through `worlds/<name>.symmap`. The log has `[save]` lines.
 
 ### The window NB
 
-`lib/nbwindow.js`: one button (the sixth place) instead of the ones for SnC, the ammunition and the summoned creatures. It opens with tiles; "back" goes to the tiles and from them out. It is there
+`lib/nbwindow.js`: one button (the sixth place) for what the plugin has behind many keys. It opens with tiles, six on a page: an arrow beside the window or a finger that wipes to the side turns the page, also of a full bag of potions. The summoned creatures have a button of their own, which opens their orders at once; "back" goes to the tiles and from them out. It is there
 when the scripts or the plugins have at least one thing of it besides the potions. The tile of SnC is grey where `RX_FMODE` is 0, the one of the druid where `RX_ISDRUIDWAY` is not 1 and no shape is known.
 
 - calm creatures: `[AST] bHideBadFocus`, what `KEY_NOFOCUS_PEACEFUL_NPC_IN_FIGHT` (`LSHIFT + H`) turns. It is set as a setting of the player, the plugin reads it again at once and it stays
+- style of fighting (`lib/nbtools.js`): `RX_QUICKPANEL_CHANGEANIM` takes the number from `RX_QUICKPANELSUBINDEX`, written by `UNION_QUICKPANEL`. Skill 30, 60, 90 for the styles 1, 2, 3; with `RX_ISFULLSNC`
+  also `RX_GETLEARNEDANIMLEVEL_ASNC`. `RX_LASTANIM_1H` and `_2H` say which one is used. With the addition of the plugin where the player puts the styles together (`RX_ISEXP1SCRIPTSACTIVE`) it is `RX_QUICKPANEL_CHANGEANIMNEW`
+- tools: `RX_QUICKPANEL_TORCH`, `_LIGHTER`, `_WEAPONSHARP`, `_SLEEPBAG`, `_FISHING`, `_RESSURECT`
+- recipes: `KEY_CRAFTREC` (`C`), a window like the statistics (`lib/windows.js`). Gifts of the gods: `KEY_KARMA_MENU` (`LCTRL + F1`), a window with a mouse, opened as the one of SnC
 - druid: the shape of the rune is the variable `RX_DRUID_CURRENTTRFINDEX`, written by `UNION_DRUID_SHAPE` (put into the scripts when they are loaded), learned ones have `RX_DRUID_TRF_1`..`9` = 1.
   *OPISY PRZEMIAN* opens the window of the plugin (`KEY_OPEN_DRUID_MENU`); in it a finger up or down goes through the list and a tap chooses
 - the size of the window is `[Union] iNbWindowSize` (60 to 140 percent), the one of the button is in the editor of the buttons
@@ -319,7 +324,7 @@ after it. During it, for a new game, `options.starting` keeps every setting that
 ### A window that is used with the arrows
 
 Some windows of the plugins have no mouse. `lib/windows.js` has a table of them: the menu of the game that the window stands in for, its key, the pictures it
-is known by and the keys it is used with. There are two rows, the statistics of New Balance (`KEY_MAINSTATS`, normally `B`) and the shapes of a druid, which only the window NB opens. When the game is about to open
+is known by and the keys it is used with. There are three rows, the statistics of New Balance (`KEY_MAINSTATS`, normally `B`), and two that only the window NB opens: the recipes and the shapes of a druid. When the game is about to open
 `MENU_STATUS` (`menu:open`) and the scripts have `REFRESHSTATUSMENUDATA`, the menu stays closed and the plugin gets its key. The plugin has its own
 conditions (no weapon in the hand, no mob). When its window does not come in 40 frames, the next press opens the menu of the game. A finger is turned into keys:
 
