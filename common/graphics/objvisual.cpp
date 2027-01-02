@@ -233,7 +233,7 @@ void ObjVisual::setObjMatrix(const Tempest::Matrix4x4& obj) {
       break;
     case M_Mdl:
       mdl.view.setObjMatrix(obj,true);
-      mdl.physic.setObjMatrix(obj);
+      syncPhysics(obj);
       break;
     case M_Mesh:
       mesh.view.setObjMatrix(obj);
@@ -294,7 +294,7 @@ void ObjVisual::setShown(bool show, int collide, World& world, const Tempest::Ma
       if(collide>0 && mdl.physic.isEmpty()) {
         mdl.physic = PhysicMesh(*mdl.proto,*world.physic(),true);
         mdl.physic.setSkeleton(mdl.proto->skeleton.get());
-        mdl.physic.setObjMatrix(obj);
+        syncPhysics(obj);
         }
       break;
       }
@@ -380,6 +380,14 @@ void ObjVisual::processLayers(World& world) {
   if(type==M_Mdl) {
     mdl.view.processLayers(world);
     }
+  }
+
+/// The collision of a model is where the model is drawn. The pose leaves out the translation of the root of the skeleton, the matrices of the skeleton
+/// itself have it: a decoration (GRAVE_ORCOBERST_FULL1.MDS, the table of the orcs in their town) had its collision beside it
+void ObjVisual::syncPhysics(const Tempest::Matrix4x4& obj) {
+  if(mdl.proto!=nullptr && mdl.proto->skeleton!=nullptr)
+    mdl.physic.setPose(mdl.view.pose()); else
+    mdl.physic.setObjMatrix(obj);
   }
 
 void ObjVisual::syncPhysics() {

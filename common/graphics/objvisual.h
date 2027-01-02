@@ -54,6 +54,8 @@ class ObjVisual {
       M_Bundle,
       };
 
+    void syncPhysics(const Tempest::Matrix4x4& obj);
+
     struct Mdl {
       PhysicMesh       physic;
       MdlVisual        view;
