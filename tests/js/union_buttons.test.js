@@ -84,38 +84,19 @@ function game(extra = {}) {
     g.h = createHotkeys(g.options);
     g.tick = (ms = 400) => g.h.tick(ms, true);
     g.ids = () => { g.tick(); return g.h.buttons().map(b => b.id); };
-    g.tap = text => {
-        const at = g.tick().find(p => p.text === text);
-        assert.ok(at, `${text} is in the list`);
-        g.h.touch({ x: at.x + 10, y: at.y + 10, phase: "down" }); g.h.touch({ x: at.x + 10, y: at.y + 10, phase: "up" });
-    };
     return g;
 }
 
-test("the buttons are there only for what the scripts have and the hero can use now", () => {
+test("the buttons are there only for what the scripts have and the hero can use now; the others are behind NB", () => {
     const g = game();
+    g.hero.rangedItem = "ITRW_BOW"; g.hero.ammo = { instance: "ITRW_ARROW", count: 5, crossbow: false }; g.others = [g.creature(7)]; g.vars.RX_FMODE = 1;
     assert.deepEqual(g.ids(), ["sprint"]);
-    g.hero.rangedItem = "ITRW_BOW"; g.hero.ammo = { instance: "ITRW_ARROW", count: 5, crossbow: false }; g.others = [g.creature(7)];
-    assert.deepEqual(g.ids(), ["sprint", "ammo", "summons"]);
-    assert.deepEqual(g.h.buttons().map(b => [b.slot, b.text, b.on]), [[0, "BIEG", false], [1, "STRZAŁY", false], [2, "STWORY", false]]);
-    g.hero.ammo.crossbow = true;
-    g.tick();
-    assert.equal(g.h.buttons()[1].text, "BEŁTY");
-    g.off.add("summons"); g.off.add("sprint");
-    assert.deepEqual(g.ids(), ["ammo"]);
-    g.off.clear();
-    g.hero.rangedItem = "ITRW_SHADOWBOW"; g.others = [g.creature(8, { instance: "PET_JINA" }), g.creature(9, { dead: true }), g.creature(10, { aiVar: () => 0 })];
-    assert.deepEqual(g.ids(), ["sprint"], "a bow with its own arrows, a pet, a dead one, a stranger");
-    g.hero.dead = true;
-    assert.deepEqual(g.ids(), []);
-    g.hero.dead = false;
-    assert.deepEqual(g.h.tick(400, false), []);
+    assert.deepEqual(g.h.buttons().map(b => [b.slot, b.text, b.on]), [[0, "BIEG", false]]);
+    g.off.add("sprint"); assert.deepEqual(g.ids(), []);
+    g.off.clear(); g.hero.dead = true; assert.deepEqual(g.ids(), []);
+    g.hero.dead = false; g.h.tick(400, false);
     assert.deepEqual(g.h.buttons(), [], "a window, a menu");
-    // the game itself, without a mod
-    const plain = game({ functions: new Set() });
-    for (const k of Object.keys(plain.vars)) delete plain.vars[k];
-    plain.hero.rangedItem = "ITRW_BOW"; plain.hero.ammo = { instance: "ITRW_ARROW", count: 5, crossbow: false }; plain.others = [plain.creature(7)];
-    assert.deepEqual(plain.ids(), []);
+    g.functions.clear(); assert.deepEqual(g.ids(), [], "the game itself, without a mod");
 });
 
 test("the sprint: the key of the plugin, the function of the scripts only when nobody has asked for the key", () => {
@@ -132,57 +113,50 @@ test("the sprint: the key of the plugin, the function of the scripts only when n
     assert.deepEqual(g.ids(), []);
 });
 
-test("the kinds of arrows: the list, the choice, what the hero does not have", () => {
+test("the kinds of arrows: what the weapon of the hero can shoot, the choice, what the hero does not have", () => {
     const g = game();
+    assert.deepEqual([g.h.ammo(), g.h.hasAmmo()], [null, true]);
     g.hero.rangedItem = "ITRW_BOW"; g.hero.ammo = { instance: "ITRW_ARROW", count: 5, crossbow: false };
-    g.tick();
-    g.h.press("ammo");
-    assert.ok(g.h.isOpen());
-    const texts = g.tick().filter(p => p.text !== undefined).map(p => p.text);
-    assert.deepEqual(texts, ["Zwykłe", "5", "Ogniste", "0", "Magiczne", "7", "ZAMKNIJ"], "the kinds that the scripts have");
-    g.tap("Magiczne");
-    assert.deepEqual(g.calls, [["EQUIPARROW", 2, 0, 1]]);
-    assert.ok(!g.h.isOpen());
-    g.h.press("ammo"); g.tap("Magiczne");
-    g.h.press("ammo"); g.tap("Ogniste");
+    const a = g.h.ammo(), pick = n => g.h.chooseAmmo(a.kind, a.list.find(k => k.name === n));
+    assert.deepEqual([a.kind, a.list.map(k => [k.name, k.count, k.on])], ["arrows", [["Zwykłe", 5, true], ["Ogniste", 0, false], ["Magiczne", 7, false]]]);
+    pick("Magiczne"); assert.deepEqual(g.calls, [["EQUIPARROW", 2, 0, 1]]);
+    pick("Magiczne"); pick("Ogniste");
     assert.equal(g.calls.length, 1);
     assert.deepEqual(g.said, ["Już używasz: Magiczne", "Nie masz takiej amunicji: Ogniste"]);
-    // beside the list, the button again, the finger that has opened it, a finger that slides away
-    g.h.press("ammo"); g.tick(); g.h.touch({ x: 10, y: 10, phase: "up" }); assert.ok(g.h.isOpen());
-    const row = g.tick().find(p => p.text === "Zwykłe");
-    g.h.touch({ x: row.x, y: row.y, phase: "down" }); g.h.touch({ x: row.x, y: row.y + 900, phase: "move" }); g.h.touch({ x: row.x, y: row.y, phase: "up" });
-    assert.ok(g.h.isOpen() && g.calls.length === 1);
-    g.h.touch({ x: 10, y: 10, phase: "down" }); g.h.touch({ x: 10, y: 10, phase: "up" });
-    assert.ok(!g.h.isOpen());
-    g.h.press("ammo"); assert.ok(g.h.close()); assert.ok(!g.h.close());
-    // the bow is put away while the list is open
-    g.h.press("ammo"); g.hero.rangedItem = ""; g.tick(); assert.ok(!g.h.isOpen());
+    assert.deepEqual(g.h.ammo().list.filter(k => k.on).map(k => k.name), ["Magiczne"]);
+    g.hero.ammo.crossbow = true; assert.equal(g.h.ammo().kind, "bolts");
+    g.hero.rangedItem = "ITRW_SHADOWBOW"; assert.equal(g.h.ammo(), null, "a bow with its own arrows");
+    g.functions.clear(); assert.equal(g.h.hasAmmo(), false);
 });
 
 test("the commands for the creatures: the keys of the plugin, and what it has not done is done by the button", () => {
     const g = game(), a = g.creature(7), b = g.creature(8, { z: 100, x: 0 }), wolf = { id: 20, name: "Wilk", dead: false };
     g.others = [a, b];
-    const open = () => { if (!g.h.isOpen()) g.h.press("summons"); };
-    open(); g.tap("ATAK"); assert.deepEqual([g.said, g.pressed], [["Najpierw wybierz cel."], []]);
+    const order = what => g.h.summons.do(what);
+    assert.deepEqual([g.h.summons.exist(), g.h.summons.list().length, g.h.summons.wait()], [true, 2, 0]);
+    order("attack"); assert.deepEqual([g.said, g.pressed], [["Najpierw wybierz cel."], []]);
     g.target = wolf; b.target = wolf;
-    open(); g.tap("ATAK"); assert.deepEqual(g.pressed.pop(), [0x22]);
+    order("attack"); assert.deepEqual(g.pressed.pop(), [0x22]);
     assert.deepEqual(g.calls, []);
     g.tick(); assert.deepEqual(g.calls.splice(0), [["attack", 7, 20]], "the one that the plugin has not sent");
-    open(); g.tap("ATAK"); g.tick(); assert.deepEqual(g.calls, [], "all of them fight already");
-    // the mode: the list stays open; the plugin changes it, or the scripts do
+    order("attack"); g.tick(); assert.deepEqual(g.calls, [], "all of them fight already");
+    // the mode: the plugin changes it, or the scripts do
     g.onPress = () => { g.vars.RX_SUMMONMODE = 1; };
-    open(); g.tap("AKTYWNE"); assert.deepEqual(g.pressed.pop(), [0x2A, 0x13]); assert.ok(g.h.isOpen());
+    order("mode"); assert.deepEqual(g.pressed.pop(), [0x2A, 0x13]);
     g.tick(); assert.deepEqual([g.calls, g.vars.RX_SUMMONMODE], [[], 1]);
     g.onPress = () => { };
-    g.tap("PASYWNE"); g.tick(); assert.deepEqual([g.calls.splice(0), g.vars.RX_SUMMONMODE], [[["RX_QUICKPANEL_SUMMONMODE"]], 0]);
+    order("mode"); g.tick(); assert.deepEqual([g.calls.splice(0), g.vars.RX_SUMMONMODE], [[["RX_QUICKPANEL_SUMMONMODE"]], 0]);
     // the call: only the far one is put next to the hero, and not again at once
-    g.tap("PRZYWOŁAJ"); assert.deepEqual(g.pressed.pop(), [0x2A, 0x12]);
+    order("teleport"); assert.deepEqual(g.pressed.pop(), [0x2A, 0x12]);
     g.tick(); assert.deepEqual([Math.round(Math.hypot(a.x, a.z)), a.y, b.z], [180, 10, 100]);
-    const n = g.pressed.length;
-    open(); g.tap("PRZYWOŁAJ"); assert.equal(g.pressed.length, n); assert.match(g.said.pop(), /^Przywołanie możliwe za \(s\): (29|30)$/);
-    open(); g.tap("ODEŚLIJ"); assert.deepEqual(g.pressed.pop(), [0x2A, 0x22]);
+    const n = g.pressed.length; assert.ok(g.h.summons.wait() >= 29);
+    order("teleport"); assert.equal(g.pressed.length, n); assert.match(g.said.pop(), /^Przywołanie możliwe za \(s\): (29|30)$/);
+    order("reset"); assert.deepEqual(g.pressed.pop(), [0x2A, 0x22]);
     g.tick(); assert.ok(a.gone && b.gone);
-    assert.deepEqual(g.ids(), ["sprint"]);
+    assert.equal(g.h.summons.list().length, 0);
+    g.others = [g.creature(8, { instance: "PET_JINA" }), g.creature(9, { dead: true }), g.creature(10, { aiVar: () => 0 })];
+    assert.equal(g.h.summons.list().length, 0, "a pet, a dead one, a stranger");
+    delete g.vars.RX_SUMMON_ID; assert.equal(g.h.summons.exist(), false);
 });
 
 test("the attack in the scripts: a human and a monster, the target is OTHER for the state", () => {
@@ -234,11 +208,11 @@ test("the combo: one press is a short step to the left (25 ms) and the blow afte
 test("the window of SnC: the scripts do not get its key, the one that opens locks took it away", () => {
     const g = game(), quiet = [], bound = [["KEY_SHOW_SNC", "LSHIFT + Z"], ["KEY_BREAKCHEST_DEX", "LSHIFT + Z"], ["KEY_BREAKCHEST_STR", "Y"], ["KEY_X", ""]];
     const h = createHotkeys({ ...g.options, quiet: keys => { quiet.push(keys); }, bound: () => bound });
-    h.press("snc");
+    h.growth.open();
     assert.deepEqual([quiet, g.pressed], [[combinationOf("LSHIFT + Z")], []]);
     h.tick(400, true); h.tick(400, true);
     assert.ok(g.log.some(t => t.includes("has not opened; the same key: KEY_BREAKCHEST_DEX;")), g.log.join("\n"));
-    h.press("snc"); h.tick(16, false); h.tick(400, true); h.tick(400, true);
+    h.growth.open(); h.tick(16, false); h.tick(400, true); h.tick(400, true);
     assert.equal(g.log.filter(t => t.includes("has not opened")).length, 1);
     assert.ok(g.log.some(t => t.endsWith("the window of SnC is open")));
 });
@@ -264,38 +238,30 @@ test("the key of SnC is for the loop of the plugins alone: a script or a hook th
 test("the window of SnC without a mouse (Absolute SnC): it is known by the window, and why it has not come is in the log", () => {
     const g = game(); let there = false;
     const h = createHotkeys({ ...g.options, quiet: () => { }, hasWindow: () => there, why: () => "singleStep 1" });
-    h.press("snc"); assert.equal(h.hasGrown(), false);
+    h.growth.open(); assert.equal(h.hasGrown(), false);
     there = true; h.tick(16, true); assert.equal(h.hasGrown(), true);
     h.tick(400, false); h.tick(400, false); assert.equal(h.hasGrown(), true);
     there = false; h.tick(16, false); assert.equal(h.hasGrown(), false);
     assert.deepEqual(g.log.filter(t => t.includes("window of SnC")).map(t => t.replace("[button] ", "")), ["the window of SnC is open", "the window of SnC is closed"]);
-    h.press("snc"); h.tick(400, true); h.tick(400, true);
+    h.growth.open(); h.tick(400, true); h.tick(400, true);
     assert.ok(g.log.some(t => t.endsWith("has not opened; the same key: none; singleStep 1")), g.log.join("\n"));
     // another window was there before
-    there = true; h.press("snc"); h.tick(16, true); assert.equal(h.hasGrown(), false);
+    there = true; h.growth.open(); h.tick(16, true); assert.equal(h.hasGrown(), false);
     h.newGame(); assert.equal(h.hasGrown(), false);
 });
 
-test("the button of SnC: only in the way of the game where the hero grows from the damage, it presses the key of the plugin", () => {
-    const g = game();
-    for (const mode of [undefined, 0]) {
-        if (mode !== undefined) g.vars.RX_FMODE = mode;
-        assert.deepEqual(g.ids(), ["sprint"]);
-        assert.ok(!g.h.all().some(b => b.id === "snc"), "not in the editor either");
-    }
-    g.vars.RX_FMODE = 1;
-    assert.deepEqual(g.ids(), ["sprint", "snc"]);
-    assert.deepEqual(g.h.buttons().map(b => [b.slot, b.text]), [[0, "BIEG"], [5, "SnC"]]);
-    g.h.press("snc");
+test("SnC: only in the way of the game where the hero grows from the damage, it presses the key of the plugin", () => {
+    const g = game(), growth = g.h.growth;
+    assert.deepEqual([growth.exists(), growth.can()], [false, false]);
+    g.vars.RX_FMODE = 0; assert.deepEqual([growth.exists(), growth.can()], [true, false]);
+    g.vars.RX_FMODE = 1; assert.equal(growth.can(), true);
+    growth.open();
     // on a phone Z is a button of the game, the plugins know it by another number
-    const phone = createHotkeys({ ...g.options, phone: true });
-    phone.press("snc");
+    createHotkeys({ ...g.options, phone: true }).growth.open();
     assert.deepEqual(g.pressed, [combinationOf("LSHIFT + Z"), combinationOf("LSHIFT + Z", true)]);
-    g.keys.KEY_SHOW_SNC = "LSHIFT + X";
-    g.h.press("snc");
+    g.keys.KEY_SHOW_SNC = "LSHIFT + X"; growth.open();
     assert.deepEqual(g.pressed[2], combinationOf("LSHIFT + X"));
-    g.off.add("snc");
-    assert.deepEqual(g.ids(), ["sprint"]);
+    g.keys.KEY_SHOW_SNC = "DISABLED"; assert.equal(growth.can(), false);
 });
 
 test("in the window of SnC a finger that stays buys ten or fifty, in the other windows it is one click", () => {

@@ -77,6 +77,9 @@ const { giveKeys } = require("./lib/keysfile.js");
 const { createSureHits } = require("./lib/surehits.js");
 const { createHotkeys, NORMAL: HOTKEY_KEYS } = require("./lib/hotkeys.js");
 const { createWheel, wheelScript } = require("./lib/wheel.js");
+const { createItemUse } = require("./lib/itemuse.js");
+const { createNbWindow, nbScript } = require("./lib/nbwindow.js");
+const { createFollowers } = require("./lib/followers.js");
 const { createBarPlaces } = require("./lib/barplace.js");
 const { createLocks, lockScript, NORMAL: LOCK_KEYS } = require("./lib/locks.js");
 const { createMobStates } = require("./lib/mobstates.js");
@@ -345,7 +348,7 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return RULED ? [wheelScript(sc)] : [wheelScript(sc), wayScript(sc)]; watchAttitudes(); return [wheelScript(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), nakedScript(sc), lockScript(sc), humanGuilds(sc), wayScript(sc), falls === null ? "" : falls.script(sc)]; } });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return RULED ? [wheelScript(sc)] : [wheelScript(sc), wayScript(sc)]; watchAttitudes(); return [wheelScript(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), nbScript(sc), nakedScript(sc), lockScript(sc), humanGuilds(sc), wayScript(sc), falls === null ? "" : falls.script(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) autorun = null;
     if (autorun !== null) plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
@@ -662,7 +665,7 @@ atPlace.first("CGameManager::Write_Savegame", () => { if (runtime !== null && in
 const statWindow = createStatWindow({ value: settingOf, set: values => { for (const [key, v] of Object.entries(values)) setSetting(`UNION.${key}`, v); } });
 
 /// the buttons for the keys of the plugins (lib/hotkeys.js); the player may turn each of them off
-const HOTKEYS = "KEYS", HOTKEY_SETTINGS = { sprint: "bButtonSprint", summons: "bButtonSummons", ammo: "bButtonAmmo", combo: "bButtonCombo", snc: "bButtonSnc", skip: "bButtonSkip" };
+const HOTKEYS = "KEYS", NB = "NB", HOTKEY_SETTINGS = { sprint: "bButtonSprint", nb: "bButtonNB", combo: "bButtonCombo", skip: "bButtonSkip" };
 const wantedKeys = new Map();           // the search goes through all the settings of the plugins: once, until one of them changes
 const hotkeyWanted = name => {
     if (!wantedKeys.has(name)) { const v = settingOf("Union", HOTKEY_SETTINGS[name]); wantedKeys.set(name, v === null || v === undefined || Number(v) !== 0); }
@@ -714,7 +717,7 @@ const hotkeys = typeof touch === "undefined" || !touch.buttons ? null : createHo
         if (other) s.instance("OTHER", other);
     },
     hold: typeof input !== "undefined" && typeof input.hold === "function" ? (control, on) => input.hold(control, on) : null,
-    screen: typeof screen === "undefined" ? null : screen, language: () => language, say: t => screen.print(t), phone: GothicJS.platform === "android", wanted: hotkeyWanted, log: t => console.log(t)
+    language: () => language, say: t => screen.print(t), phone: GothicJS.platform === "android", wanted: hotkeyWanted, log: t => console.log(t)
 });
 /// the locks that the hero opens with his strength, a rune or many lockpicks: the action at a chest presses the key of the plugin (lib/locks.js)
 const locks = typeof focus === "undefined" || typeof scripts === "undefined" ? null : createLocks({
@@ -748,8 +751,8 @@ const helpWindow = createHelpWindow({
 events.on("world:change", () => { windows.newGame(); helpWindow.newGame(); if (locks !== null) locks.newGame(); });
 /// their switches are with the plugin that has the keys
 const HOTKEY_LABELS = {
-    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców"], ammo: ["Przycisk: strzały i bełty", "wybór rodzaju amunicji"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"], snc: ["Przycisk: SnC", "rozwój za zadane obrażenia, jest tylko w tym trybie gry"], skip: ["Przycisk: pomiń", "rejs łodzią i inne sceny, które mod pozwala pominąć"] },
-    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], summons: ["Button: summons", "commands for the summoned creatures"], ammo: ["Button: arrows and bolts", "choose the kind"], combo: ["Button: combo", "one tap: a step to the left and a blow, with a weapon in the hand"], snc: ["Button: SnC", "growth from the damage you do, only in this mode of the game"], skip: ["Button: skip", "the voyage and the other scenes that the mod lets you leave out"] }
+    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], nb: ["Przycisk: NB", "okno New Balance: SnC, amunicja, przywołańcy, celowanie, mikstury, druid"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"], skip: ["Przycisk: pomiń", "rejs łodzią i inne sceny, które mod pozwala pominąć"] },
+    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], nb: ["Button: NB", "the window of New Balance: SnC, ammunition, summons, targeting, potions, druid"], combo: ["Button: combo", "one tap: a step to the left and a blow, with a weapon in the hand"], skip: ["Button: skip", "the voyage and the other scenes that the mod lets you leave out"] }
 };
 const hotkeyRows = name => hotkeys === null || name.toUpperCase() !== "UNION_ABI.DLL" ? [] : Object.entries(HOTKEY_LABELS[language] || HOTKEY_LABELS.en).map(([id, [label, hint]]) => (
     { id: `hotkey ${id}`, type: "switch", label, hint, value: hotkeyWanted(id), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }));
@@ -771,14 +774,29 @@ const wheel = typeof touch === "undefined" || !touch.buttons || typeof screen ==
     call: (name, ...args) => { try { return scriptsOf().symbol(name) === null ? undefined : scriptsOf().call(name, ...args); } catch (e) { console.warn(`${name}: ${e.message}`); return undefined; } },
     keep: { get: () => storage.get("wheel", {})[modification()], set: list => { storage.set("wheel", { ...storage.get("wheel", {}), [modification()]: list }); storage.save(); } }
 });
+/// the window of the button "NB": what New Balance has behind its keys (lib/nbwindow.js)
+const CALM = ["AST", "bHideBadFocus"];   // the setting of the plugin for LSHIFT + H; it reads it again when the player has changed a setting
+const nbCall = (name, ...args) => { try { return scriptsOf().symbol(name) === null ? undefined : scriptsOf().call(name, ...args); } catch (e) { console.warn(`${name}: ${e.message}`); return undefined; } };
+const nb = hotkeys === null || typeof screen === "undefined" || typeof focus === "undefined" ? null : createNbWindow({
+    screen, language: () => language, hero, keys: hotkeys, bag: () => wornFocus.items(true), variable: number, call: nbCall, wanted: () => hotkeyWanted("nb"), say: t => screen.print(t), log: t => console.log(t),
+    uses: createItemUse({ screen, hero, call: nbCall, indexOf: name => { const s = scriptsOf().symbol(name); return s === null || s === undefined ? null : s.index; }, refuse: () => screen.print(language === "pl" ? "Teraz nie można." : "Not possible now.") }),
+    text: name => { const s = scriptsOf(); return s.symbol(name) === null ? null : s.text(name); },
+    calm: { exists: () => runtime !== null && runtime.options.asked(...CALM), get: () => runtime !== null && Number(runtime.options.find(...CALM) || 0) !== 0, set: on => setSetting(CALM.join("."), on ? 1 : 0) },
+    describe: () => { windows.ask("KEY_OPEN_DRUID_MENU"); }
+});
+if (nb !== null) {
+    events.on("world:change", nb.newGame);
+    events.on("player:use", nb.used);
+}
 if (wheel !== null) {
     events.on("world:change", wheel.newGame);
     events.on("player:use", wheel.used);
 }
 if (typeof touch !== "undefined" && touch.buttons) events.on("touch:button", e => {
     const at = e.id.indexOf(" "), file = e.id.slice(0, at), a = addons.find(x => x.file === file);
-    if (file === "WHEEL" && wheel !== null) { if (hotkeys !== null) hotkeys.close(); wheel.press(); }
-    else if (file === HOTKEYS && hotkeys !== null) { if (wheel !== null) wheel.close(); hotkeys.press(e.id.slice(at + 1)); }
+    if (file === "WHEEL" && wheel !== null) { if (nb !== null) nb.close(); wheel.press(); }
+    else if (file === NB && nb !== null) { if (wheel !== null) wheel.close(); nb.press(); }
+    else if (file === HOTKEYS && hotkeys !== null) hotkeys.press(e.id.slice(at + 1));
     else if (a !== undefined) a.run.press(e.id.slice(at + 1));
 });
 
@@ -818,6 +836,8 @@ function showButtons() {
     for (const { file, run } of addons) for (const b of still && run.all ? run.all() : run.buttons ? run.buttons() : [])
         all.push({ ...b, id: `${file} ${b.id}`, image: b.image && screen.hasImage(b.image) ? b.image : "" });
     if (hotkeys !== null) for (const b of still ? hotkeys.all() : hotkeys.buttons()) all.push({ ...b, id: `${HOTKEYS} ${b.id}`, image: "" });
+    // a scene that the player may leave out has one button alone
+    if (nb !== null && (still || !hotkeys.buttons().some(b => b.id === "skip"))) for (const b of nb.buttons(still)) all.push({ ...b, id: `${NB} ${b.id}`, image: "" });
     if (wheel !== null) for (const b of wheel.buttons(paused)) all.push({ ...b, id: `WHEEL ${b.id}`, image: "" });
     const list = placeButtons(all, touch.places || 4), now = JSON.stringify(list);
     if (now === shown) return;
@@ -848,6 +868,8 @@ const wornFocus = typeof focus === "undefined" ? null : worn === null ? focus : 
 /// the creatures that the hero has summoned (lib/summons.js)
 const summons = typeof npcs === "undefined" || typeof scripts === "undefined" ? null : createSummons({
     around: radius => npcs.nearby(radius), variable: number, hero, humans: firstCreature, forget: pet => { try { if (scripts.symbol("UNION_NO_SUMMONS") !== null) scriptsOf().call("UNION_NO_SUMMONS", pet); } catch (e) { console.warn(`UNION_NO_SUMMONS: ${e.message}`); } }, log: t => console.log(t) });
+/// a summoned creature that cannot come after the hero: a golem on stairs (lib/followers.js)
+const followers = typeof npcs === "undefined" || typeof world === "undefined" || typeof world.ray !== "function" ? null : createFollowers({ around: radius => npcs.nearby(radius), hero, variable: number, ray: (...a) => world.ray(...a), log: t => console.log(t) });
 /// the sound of the Blink, and the ones of the spells of the hero for the log (lib/spellsounds.js)
 const spellSounds = createSpellSounds({ effects: typeof effects === "undefined" ? null : effects, first: rulesAt.first, text: (name, at) => typeof scripts === "undefined" || scripts.symbol(name) === null ? null : scripts.text(name, at), log: t => console.log(t) });
 /// the Blink: two quick taps show the place (lib/blink.js); an older program does not tell the taps
@@ -1213,6 +1235,7 @@ function frame(dt) {
         worldVobs.enter();
         movers.enter();
         if (summons !== null) summons.enter();
+        if (followers !== null) followers.newGame();
         if (summonedWisp !== null) { summonedWisp.enter(); showWispTab(); }
         runtime.leave(name !== "");
         rhythm.newGame();
@@ -1233,7 +1256,7 @@ function frame(dt) {
     }
     if (name === "") { lastPicture = []; return []; }
     instanceVars.tick();
-    { const still = !!(world.isPaused && world.isPaused()); if (worn !== null && !still) { worn.tick(dt); npcHelmets !== null && npcHelmets.tick(dt); } if (summons !== null) summons.tick(dt, !still); if (summonedWisp !== null) summonedWisp.tick(dt, !still); if (locks !== null) locks.tick(dt, !still); }
+    { const still = !!(world.isPaused && world.isPaused()); if (worn !== null && !still) { worn.tick(dt); npcHelmets !== null && npcHelmets.tick(dt); } if (summons !== null) summons.tick(dt, !still); if (followers !== null && runtime !== null) followers.tick(dt, !still); if (summonedWisp !== null) summonedWisp.tick(dt, !still); if (locks !== null) locks.tick(dt, !still); }
     // The plugins are made for about 60 frames in a second. A phone with 90 or 120 would run them twice as often for nothing: the frames between
     // show the same picture again. A big plugin on a slow phone gets a third of the time and not all of it
     owed += dt;
@@ -1294,7 +1317,7 @@ events.on("tick", e => {
     if (bar !== null) picture.push(...bar.tick(e && e.dt || 0));
     if (runtime !== null && inWorld !== "") picture.push(...statusBars.tick());
     const ofPlugin = runtime !== null && inWorld !== "" && runtime.pointer.isOn();
-    const ofBars = barPlaces.tick(e && e.dt || 0, gameGoes() && !ofPlugin && !windows.isOpen() && !(wheel !== null && wheel.isOpen()) && !(hotkeys !== null && hotkeys.isOpen()));
+    const ofBars = barPlaces.tick(e && e.dt || 0, gameGoes() && !ofPlugin && !windows.isOpen() && !(wheel !== null && wheel.isOpen()) && !(nb !== null && nb.isOpen()));
     if (!barPlaces.isOpen()) picture.push(...ofBars);
     picture.push(...bars.cross());
     if (wisp !== null) picture.push(...wisp.tick(e && e.dt || 0));
@@ -1304,9 +1327,11 @@ events.on("tick", e => {
     for (const { run } of addons) if (run.tick) picture.push(...run.tick(e && e.dt || 0));
     // the place of the bars is chosen: nothing else is on the screen, and nothing else takes the finger
     const free = !ofPlugin && !barPlaces.isOpen();
-    if (hotkeys !== null) picture.push(...hotkeys.tick(e && e.dt || 0, runtime !== null && inWorld !== "" && free && !(world.isPaused && world.isPaused())));
+    const plugged = runtime !== null && inWorld !== "" && free && !(world.isPaused && world.isPaused());
+    if (hotkeys !== null) hotkeys.tick(e && e.dt || 0, plugged);
+    if (nb !== null) picture.push(...nb.tick(e && e.dt || 0, plugged && !windows.isOpen() && !windows.isWaited()));
     if (wheel !== null) picture.push(...wheel.tick(e && e.dt || 0, wheelWanted() && typeof world !== "undefined" && world.name() !== "" && free && !windows.isOpen() && !(world.isPaused && world.isPaused())));
-    if (typeof touch !== "undefined" && touch.pointer) { const on = ofPlugin || (hotkeys !== null && hotkeys.isOpen()) || (wheel !== null && wheel.isOpen()) || barPlaces.isOpen(); if (on !== pointing) { pointing = on; touch.pointer(on); console.log(on ? "a window of a plugin wants the mouse: a finger moves it, a tap is a click" : "the window of a plugin has no mouse any more"); } }
+    if (typeof touch !== "undefined" && touch.pointer) { const on = ofPlugin || (nb !== null && nb.isOpen()) || (wheel !== null && wheel.isOpen()) || barPlaces.isOpen(); if (on !== pointing) { pointing = on; touch.pointer(on); console.log(on ? "a window of a plugin wants the mouse: a finger moves it, a tap is a click" : "the window of a plugin has no mouse any more"); } }
     buttonsAt += e && e.dt || 0;
     if (buttonsAt >= 50) { buttonsAt = 0; showButtons(); }
     // a window of a plugin is open: nothing else is drawn over it
@@ -1325,7 +1350,7 @@ events.on("tick", e => {
 });
 
 // a window of a plugin with a mouse: a finger is the mouse, the button "back" is Escape
-events.on("touch:pointer", e => { if (barPlaces.isOpen()) barPlaces.touch(e); else if (wheel !== null && wheel.isOpen()) wheel.touch(e); else if (hotkeys !== null && hotkeys.isOpen()) hotkeys.touch(e); else if (windows.isOpen()) windows.touch(e); else if (helpWindow.isOpen()) helpWindow.touch(e); else if (runtime !== null) runtime.pointer.touch(e); });
+events.on("touch:pointer", e => { if (barPlaces.isOpen()) barPlaces.touch(e); else if (wheel !== null && wheel.isOpen()) wheel.touch(e); else if (nb !== null && nb.isOpen()) nb.touch(e); else if (windows.isOpen()) windows.touch(e); else if (helpWindow.isOpen()) helpWindow.touch(e); else if (runtime !== null) runtime.pointer.touch(e); });
 
 // A menu of the game opens. A plugin has a window of its own for it, or its hooks want to know the name (the difficulty of a new game). The game
 // shows the settings of the plugins then, so they are in its file before
@@ -1351,7 +1376,7 @@ events.on("key:down", ({ key }) => {
     if (key === "Escape" && barPlaces.close()) return;
     if (key === "V" && input.isDown("Shift") && movesBars()) { barPlaces.toggle(gameGoes()); return; }
     if (key === "Escape" && wheel !== null && wheel.close()) return;
-    if (key === "Escape" && hotkeys !== null && hotkeys.close()) return;
+    if (key === "Escape" && nb !== null && nb.close()) return;
     const flame = wisp !== null && key === "F5" && input.isDown("Shift");
     if (isWispKey(key)) { 
         const h = hero();

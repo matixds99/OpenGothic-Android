@@ -2,12 +2,13 @@
 // bag does: it is drunk, eaten, read, put on, and a spell comes into the hand. It needs no plugin, so it is there in every game with this mod.
 "use strict";
 
+const { createItemUse, ready, busy, LOOK } = require("./itemuse.js");
+
 const compact = s => String(s || "").replace(/\s+/g, " ").trim();
 const PLACES = 9;
 const FONT = "FONT_OLD_20_WHITE.TGA", WHITE = 0xFFFFFFFF, GOLD = 0xFFFFD070, GREY = 0xFF909090, DARK = 0xB0000000, LIT = 0xD0504020;
 const SLOT = "INV_SLOT.TGA", SLOT_LIT = "INV_SLOT_HIGHLIGHTED.TGA", SLOT_WORN = "INV_SLOT_EQUIPPED.TGA", PLATE = "DLG_CONVERSATION.TGA";
 const EVERY = 400;                      // ms between two looks into the bag while the wheel is open
-const AGAIN = 150, TIMES = 6;           // ms: the hero has to stand for a potion, so one that he did not take is tried again
 // 8192 is the shorter side of the screen; a screen that lies has more room at the sides
 const RADIUS = 3050, WIDE = 3700, SIZE = 1660, MIDDLE = [2300, 760];
 const COLUMNS = 6, ROWS = 3, CELL = 1700, BAR = 760, GAP = 60;
@@ -35,7 +36,7 @@ const kindOf = i => (i.flags & (RING | AMULET | BELT)) !== 0 || (i.category & AR
 const KINDS = ["potions", "food", "magic", "weapons", "clothes", "others"];
 
 // What JavaScript cannot ask: how a thing looks in the bag, and that a spell comes into the hand (lib/autorun.js puts the functions into the scripts)
-const LOOK = "UNION_ITEM_LOOK", READY = "UNION_READY_SPELL";
+const READY = "UNION_READY_SPELL";
 const LOOK_FIELDS = ["MATERIAL", "INV_ROTX", "INV_ROTY", "INV_ROTZ"];
 function wheelScript(sc) {
     const all = names => names.every(n => sc.find(n) !== null), out = [];
@@ -53,33 +54,16 @@ function wheelScript(sc) {
 /// `indexOf(instance)`: the number of the instance or null; `wanted()`: the player has turned the wheel on
 function createWheel({ screen, hero, bag, call, indexOf, keep, wanted, say, language, log = () => { } }) {
     const t = key => (TEXTS[language()] || TEXTS.en)[key];
-    const looks = new Map();
-    let open = false, mode = "use", at = 0, kind = "", page = 0, things = [], since = Infinity, shape = [], began = false, down = "", over = "", trying = null, told = 0, here = false;
+    let open = false, mode = "use", at = 0, kind = "", page = 0, things = [], since = Infinity, shape = [], began = false, down = "", over = "", told = 0, here = false;
 
     const note = text => { if (told < 40) { ++told; log(`[wheel] ${text}`); } };
     /// [{item, name}] or null, always nine
     const places = () => { const all = keep.get(); return Array.from({ length: PLACES }, (_, i) => Array.isArray(all) && all[i] ? all[i] : null); };
-    const ready = h => h !== null && h.valid !== false && !h.dead && !h.unconscious && !h.talking;
-    function busy(h) {
-        const s = h.compatibilityState;
-        return !!h.casting || !!s && (s.swimming || s.diving || !!s.mob);
-    }
     const find = item => things.find(i => i.instance.toUpperCase() === item);
     function look() { since = 0; things = bag() || []; }
     const nameOf = i => compact(i.description) || compact(i.name) || i.instance;
 
-    /// the picture of a thing as the bag shows it, null: this app or these scripts do not have it
-    function lookOf(i) {
-        const key = i.instance.toUpperCase();
-        if (screen.models !== true) return null;
-        if (!looks.has(key)) {
-            const index = indexOf(key), line = index === null ? undefined : call(LOOK, index);
-            if (line === undefined || line === null) return null;           // the scripts are not there yet, or they have no such function
-            const [material, rotX, rotY, rotZ, ...visual] = String(line).split("|"), model = visual.join("|");
-            looks.set(key, model ? { model, category: i.category, flags: i.flags, material: Number(material) | 0, rotX: Number(rotX) | 0, rotY: Number(rotY) | 0, rotZ: Number(rotZ) | 0 } : null);
-        }
-        return looks.get(key);
-    }
+    const uses = createItemUse({ screen, hero, call, indexOf, refuse: () => say(t("notNow")), note }), lookOf = uses.lookOf;
 
     function close() { const was = open; open = false; mode = "use"; shape = []; began = false; down = over = ""; return was; }
 
@@ -107,26 +91,8 @@ function createWheel({ screen, hero, bag, call, indexOf, keep, wanted, say, lang
         close();
         if (isSpell(i)) { spell(i); return; }
         if (isWorn(i)) { if (i.equipped) say(t("worn") + nameOf(i)); else h.useItem(i.instance); return; }
-        trying = { instance: i.instance, count: h.itemCount(i.instance), left: TIMES, wait: 0, scripts: !!i.useFunction };
-        take();
+        uses.use(i);
     }
-    /// what he plays is of standing (BS_STAND); an older app does not say it
-    const stands = h => typeof h.animation !== "function" || h.animation().every(l => (l[3] & 31) === 0);
-    /// The hero stands still for a potion: when he ran, the game only stops him, and the thing is used a moment later. `used` tells that it was. The
-    /// game has taken one from a hero that stood, whatever it says: it is never asked twice then
-    function take() {
-        const h = hero(), x = trying;
-        if (!ready(h) || busy(h) || h.itemCount(x.instance) !== x.count) { trying = null; return; }
-        x.wait = 0; --x.left;
-        const still = stands(h);
-        if (!still && x.left < TIMES - 1 && x.left > 0) return;
-        const taken = h.useItem(x.instance);
-        if (trying !== x) { note(`${x.instance} is used`); return; }
-        if (taken && x.scripts && !still && x.left > 0) return;
-        trying = null;
-        if (!taken || x.scripts && !still) say(t("notNow"));
-    }
-
     /// a thing comes into a place; one that is in another place goes from there, the two change
     function put(place, i) {
         const all = places(), item = i.instance.toUpperCase(), before = all.findIndex(p => p !== null && p.item === item);
@@ -236,8 +202,8 @@ function createWheel({ screen, hero, bag, call, indexOf, keep, wanted, say, lang
         /// `free`: a world is there, the game goes on, and no other window has the screen
         tick(dt, free) {
             here = free;
-            if (!free || !wanted()) { close(); trying = null; return []; }
-            if (trying !== null && (trying.wait += dt) >= AGAIN) take();
+            if (!free || !wanted()) { close(); uses.used(); return []; }
+            uses.tick(dt);
             if (!open) return [];
             if (!ready(hero())) { close(); return []; }
             since += dt;
@@ -250,9 +216,9 @@ function createWheel({ screen, hero, bag, call, indexOf, keep, wanted, say, lang
         isOpen: () => open,
         close,
         /// the scripts have used a thing of the hero (the event "player:use")
-        used() { trying = null; },
+        used: uses.used,
         /// another world, another game: the numbers of the instances may be other ones
-        newGame() { close(); trying = null; looks.clear(); things = []; since = Infinity; },
+        newGame() { close(); uses.newGame(); things = []; since = Infinity; },
         /// On the wheel the finger may go on to another place before it comes up, in the bag it stays where it came down. Beside of them closes the window
         touch({ x, y, phase }) {
             if (!open) return;
@@ -271,4 +237,4 @@ function createWheel({ screen, hero, bag, call, indexOf, keep, wanted, say, lang
     };
 }
 
-module.exports = { createWheel, wheelScript, PLACES };
+module.exports = { createWheel, wheelScript, PLACES, isUseful, kindOf };

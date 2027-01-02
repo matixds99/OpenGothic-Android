@@ -19,10 +19,10 @@ test("an older program with four places: the loot takes a free one, never the on
     assert.deepEqual(ids([...all, b("summons", 2), b("combo", 3)], 4), ["sprint", "arrows", "summons", "combo"], "there is no room");
 });
 
-test("SnC has the sixth place, in a program without it a free one, not the one of the loot", () => {
-    const all = [b("sprint", 0), b("loot", 4), b("snc", 5)];
-    assert.deepEqual(ids(all, 6), ["sprint", null, null, null, "loot", "snc"]);
-    assert.deepEqual(ids(all, 5), ["sprint", "snc", null, null, "loot"]);
+test("the window NB has the sixth place, in a program without it a free one, not the one of the loot", () => {
+    const all = [b("sprint", 0), b("loot", 4), b("nb", 5)];
+    assert.deepEqual(ids(all, 6), ["sprint", null, null, null, "loot", "nb"]);
+    assert.deepEqual(ids(all, 5), ["sprint", "nb", null, null, "loot"]);
 });
 
 test("two buttons for one place: the later one goes to a free one, not to the one of the loot", () => {
@@ -32,7 +32,7 @@ test("two buttons for one place: the later one goes to a free one, not to the on
 });
 
 test("the potions have the seventh place, in a program without it a free one", () => {
-    const all = [b("sprint", 0), b("loot", 4), b("snc", 5), b("quick", 6)];
-    assert.deepEqual(ids(all, 7), ["sprint", null, null, null, "loot", "snc", "quick"]);
-    assert.deepEqual(ids(all, 6), ["sprint", "quick", null, null, "loot", "snc"]);
+    const all = [b("sprint", 0), b("loot", 4), b("nb", 5), b("quick", 6)];
+    assert.deepEqual(ids(all, 7), ["sprint", null, null, null, "loot", "nb", "quick"]);
+    assert.deepEqual(ids(all, 6), ["sprint", "quick", null, null, "loot", "nb"]);
 });

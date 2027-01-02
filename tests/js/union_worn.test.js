@@ -216,7 +216,7 @@ test("the wisp is away while the hero is a creature, and needs the amulet", () =
 
 test("the editor of the buttons gets all of them, each in its place", () => {
     const h = createHotkeys({ setting: () => undefined, press() { }, call() { }, has: n => n !== "EQUIPBOLT", variable: () => 1, hero: () => null, around: () => [], focus: () => null, attack() { }, screen: {}, language: () => "pl", say() { }, hold() { } });
-    assert.deepEqual(h.all().map(b => [b.slot, b.text]), [[0, "BIEG"], [1, "STRZAŁY"], [2, "STWORY"], [3, "COMBO"], [5, "SnC"]]);
+    assert.deepEqual(h.all().map(b => [b.slot, b.text]), [[0, "BIEG"], [3, "COMBO"]]);
 });
 
 test("the function that asks for the scripts of an item is in the scripts of a game that has them", () => {

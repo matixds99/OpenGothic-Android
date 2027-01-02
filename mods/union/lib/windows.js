@@ -1,6 +1,7 @@
 // Windows of the plugins that a key of the keyboard opens and that have no mouse: they are used with the arrows (the statistics of New Balance).
 // On a phone the button of the game that opens the same thing opens them, and a finger presses their keys: a swipe to the side or a tap
-// on a tab changes the page, a finger up or down moves the text slowly, the button "back" closes them.
+// on a tab changes the page, a finger up or down moves the text slowly, the button "back" closes them. In a window with a list (the shapes of a druid) a
+// finger up or down goes to the next one and a tap chooses it.
 "use strict";
 
 const { combinationOf } = require("./keynames.js");
@@ -20,7 +21,12 @@ const PATIENCE = 40;                    // frames that a plugin has to open its 
 const WINDOWS = [{
     menu: "MENU_STATUS", key: "KEY_MAINSTATS", normal: "B", script: "REFRESHSTATUSMENUDATA", frame: /^ASTMENU(\.TGA)?$/, page: /^ASTBACKINFO(\d+)(\.TGA)?$/,
     tabs: { count: 5, first: 0.162, step: 0.167, top: 0.08, bottom: 0.31 }, keys: { previous: 0xCB, next: 0xCD, up: 0xC8, down: 0xD0, fast: SHIFT }
+}, {
+    // `list`: no tabs; the first thing of the list has no picture of its own, so the window is known by its paper when it was asked for
+    menu: "", key: "KEY_OPEN_DRUID_MENU", normal: "LSHIFT + P", script: "RX_DRUID_CURRENTTRFINDEX", frame: /^LOG_PAPER(\.TGA)?$/, page: /^NB_DRUID_[A-Z]+(\.TGA)?$/,
+    list: true, keys: { up: 0xC8, down: 0xD0, choose: 0x21 }
 }];
+const ROW = 900;                        // of 8192: a finger that has gone so far up or down is one step in a list
 
 /// `setting(key)`: the text of a key in [KEYS], undefined without it. `press(keys)`: down in the next frame of the plugins (DIK_*).
 /// `phone`: the letters of the buttons on the screen are other keys (lib/keynames.js). `has(name)`: a function of the scripts. `drawn()`: {back, x, y, width, height} of the pictures of the last frame, also of the ones that are read now
@@ -64,15 +70,32 @@ function createWindows({ setting, press, has, drawn, phone = false, log = () => 
     }
     const turn = n => { rest(); for (let i = 0; i < Math.abs(n); ++i) steps.push(n < 0 ? open.keys.previous : open.keys.next); };
 
+    /// a finger on a window with a list
+    function rows(x, y, phase) {
+        if (phase === "down") { rest(); from = { x, y }; last = { y, moved: false }; return; }
+        if (from === null) return;
+        for (; Math.abs(y - last.y) >= ROW && steps.length < 8; last = { y: last.y + Math.sign(y - last.y) * ROW, moved: true }) steps.push(y < last.y ? open.keys.down : open.keys.up);
+        if (phase !== "up") return;
+        if (!last.moved && Math.abs(x - from.x) <= TAP && Math.abs(y - from.y) <= TAP) steps.push(open.keys.choose);
+        from = null;
+    }
+
     return {
         /// the game is about to open one of its menus: true when a window of a plugin comes in its place
         opens(menu) {
-            const w = WINDOWS.find(x => x.menu === String(menu).toUpperCase());
+            const w = WINDOWS.find(x => x.menu !== "" && x.menu === String(menu).toUpperCase());
             if (w === undefined || open !== null || !has(w.script)) return false;
             const keys = keysOf(w);
             if (keys === null) return false;
             // the plugin has not opened it the last time (its conditions): the player gets the menu of the game
             if (failed) { failed = false; note(`${w.menu}: the menu of the game, the plugin did not open its window`); return false; }
+            asked = w; steps = [keys]; waiting = PATIENCE;
+            return true;
+        },
+        /// a button of this mod opens the window of this key: false when these scripts do not have it
+        ask(key) {
+            const w = WINDOWS.find(x => x.key === key), keys = w === undefined || open !== null || !has(w.script) ? null : keysOf(w);
+            if (keys === null) return false;
             asked = w; steps = [keys]; waiting = PATIENCE;
             return true;
         },
@@ -83,7 +106,7 @@ function createWindows({ setting, press, has, drawn, phone = false, log = () => 
         /// just before a frame of the plugins: the keys of the finger
         before() {
             if (steps.length > 0) { const k = steps.shift(); press(Array.isArray(k) ? k : [k]); return; }
-            if (open === null || Math.abs(travel) < NEAR) { held = 0; return; }
+            if (open === null || open.list === true || Math.abs(travel) < NEAR) { held = 0; return; }
             // the text goes up when the window goes down
             const key = travel < 0 ? open.keys.down : open.keys.up;
             held = Math.sign(travel);
@@ -93,15 +116,16 @@ function createWindows({ setting, press, has, drawn, phone = false, log = () => 
         after(picture) {
             const list = drawn();
             let now = null, at = null;
-            for (const w of WINDOWS) for (const p of list) { const m = w.page.exec(p.back); if (m !== null) { now = w; page = Number(m[1]); } }
+            for (const w of WINDOWS) for (const p of list) { const m = w.page.exec(p.back); if (m !== null) { now = w; page = w.list === true ? 0 : Number(m[1]); } else if (w.list === true && (open === w || asked === w) && w.frame.test(p.back)) { now = w; page = 0; } }
             if (now !== null) at = list.find(p => now.frame.test(p.back));
             if (now === null) {
                 if (open !== null) { note(`${open.key} is closed`); open = null; rest(); texts = new Map(); }
-                if (asked !== null && --waiting <= 0) { failed = true; note(`${asked.key}: the plugin has not opened its window`); asked = null; }
+                if (asked !== null && --waiting <= 0) { failed = asked.menu !== ""; note(`${asked.key}: the plugin has not opened its window`); asked = null; }
                 return;
             }
             if (open === null) { open = now; rest(); failed = false; asked = null; note(`${now.key} is open, page ${page}`); }
             if (at !== undefined && at !== null) box = at;
+            if (open.list === true) return;
             tell(picture);
             const next = heights(picture), d = moved(next);
             texts = next;
@@ -114,6 +138,7 @@ function createWindows({ setting, press, has, drawn, phone = false, log = () => 
         /// a finger on the open window, 0..8192
         touch({ x, y, phase }, now = Date.now()) {
             if (open === null) return;
+            if (open.list === true) { rows(x, y, phase); return; }
             if (phase === "down") { rest(); from = { x, y }; last = { y, at: now }; sideways = null; speed = 0; return; }
             if (from === null) return;
             const dx = x - from.x, dy = y - from.y;
