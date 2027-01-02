@@ -5860,6 +5860,13 @@ Vec3 Npc::mapBone(std::string_view bone) const {
   return ret+position();
   }
 
+/// a bone in the world, the matrix of the character without such one
+Matrix4x4 Npc::boneMatrix(std::string_view bone) const {
+  const auto*  sk = visual.visualSkeleton();
+  const size_t id = sk!=nullptr ? sk->findNode(bone) : size_t(-1);
+  return id<visual.pose().boneCount() ? visual.pose().bone(id) : visual.transform();
+  }
+
 bool Npc::turnTo(float dx, float dz, bool noAnim, uint64_t dt) {
   return implTurnTo(dx,dz,noAnim?AnimationSolver::TurnType::None:AnimationSolver::TurnType::Std,dt);
   }

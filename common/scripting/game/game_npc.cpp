@@ -599,8 +599,9 @@ JSValue useItem(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) 
   return JS_TRUE;
   }
 
-/// setDecor(slot, instance): a thing of the scripts on a bone of the model ("ZS_HELMET", "BIP01 PELVIS"), only to be seen: it does not have to be in the
-/// bag. "" takes it away. Not in the savegame, the mod puts it on again; it is gone when the mod stops. false: there is no such bone or no such thing
+/// setDecor(slot, instance, effect = false): a thing of the scripts on a bone of the model ("ZS_HELMET", "BIP01 PELVIS"), only to be seen: it does not have to be in the
+/// bag. "" takes it away. Not in the savegame, the mod puts it on again; it is gone when the mod stops. false: there is no such bone or no such thing.
+/// `effect`: with the particles and the light of C_ITEM.EFFECT, as the original engine does it for a thing in a slot
 JSValue setDecor(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv) {
   Npc* npc = self(ctx,obj);
   if(npc==nullptr || argc<2)
@@ -617,7 +618,9 @@ JSValue setDecor(JSContext* ctx, JSValueConst obj, int argc, JSValueConst* argv)
   auto       view = world.addView(it.handle());
   if(view.isEmpty())
     return JS_FALSE;
-  return JS_NewBool(ctx,world.modEffects().decor(mod,*npc,slot,std::move(view)));
+  const auto&     effect = it.handle().effect;
+  const VisualFx* fx     = argc>2 && JS_ToBool(ctx,argv[2])>0 && !effect.empty() ? Gothic::inst().loadVisualFx(effect) : nullptr;
+  return JS_NewBool(ctx,world.modEffects().decor(mod,*npc,slot,std::move(view),fx));
   }
 
 /// setArmor(instance): a puppet wears the armor of its owner, "" takes it off
@@ -977,7 +980,7 @@ void game::installNpc(JSContext* ctx) {
   js::fn(ctx,proto,"setWeapon", setWeapon,2);
   js::fn(ctx,proto,"setOverlays",setOverlays,1);
   js::fn(ctx,proto,"setArmor",  setArmor,1);
-  js::fn(ctx,proto,"setDecor",  setDecor,2);
+  js::fn(ctx,proto,"setDecor",  setDecor,3);
   js::fn(ctx,proto,"addOverlay",   addOverlay,2);
   js::fn(ctx,proto,"removeOverlay",removeOverlay,1);
   js::fn(ctx,proto,"play",      play,1);
