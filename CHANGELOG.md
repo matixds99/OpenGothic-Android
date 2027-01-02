@@ -5,7 +5,7 @@ Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), 
 
 ## 2.01.2027
 ### Kolizja modeli ze szkieletem stoi tam, gdzie model
-**Potrzebny nowy APK**, zip bez zmian. Obliczenie sprawdzone na komputerze i z logiem gracza, w grze jeszcze nie.
+**Potrzebny nowy APK**, zip bez zmian. Potwierdzone w grze (sala ze stołem w mieście orków).
 - **Orki w powietrzu i niewidzialna ściana w mieście orków.** Stół to dwa grobowce (`GRAVE_ORCOBERST_FULL1.MDS`). Gra rysowała je w dobrym miejscu, ale ich kolizja stała obok, więc orki stały na niewidzialnym blacie, a bohater nie mógł przejść. Teraz kolizja jest tam, gdzie widać model. Dotyczy też innych takich dekoracji w grze.
 
 ### Kolizja pomniejszonych i powiększonych obiektów
