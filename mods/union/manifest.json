@@ -1,7 +1,7 @@
 {
   "id": "union",
   "name": "Union + New Balance",
-  "version": "0.11.13",
+  "version": "0.11.14",
   "author": "OpenGothic Onion",
   "description": "Turns New Balance on: runs the plugins (DLL) of Union, what they change in the engine is given to OpenGothic.",
   "main": "index.js",

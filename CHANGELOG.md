@@ -4,6 +4,10 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 2.01.2027
+### 0.11.14: kafelek druida wyszarzony dla innych klas
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- W oknie NB kafelek DRUID jest szary z podpisem „nie grasz druidem”. Włącza się sam, gdy bohater pójdzie drogą druida albo pozna przemianę.
+
 ### 0.11.13: przycisk NB i golemy, które nie zostają w tyle
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Nowy przycisk NB** zastępuje przyciski SnC, STRZAŁY/BEŁTY i STWORY. Otwiera okno z kafelkami: SnC, strzały albo bełty, przywołańcy, celowanie, mikstury i druid. Strzałka w rogu i „wstecz” wracają do kafelków.

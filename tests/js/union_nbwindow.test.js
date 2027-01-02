@@ -108,6 +108,13 @@ test("the finger: the one that has opened it, one that slides away, beside the w
     assert.ok(g.texts().includes("2 / 2") && g.texts().includes("M18"));
 });
 
+test("the tile of the druid is grey until the hero goes this way or knows a shape", () => {
+    const g = game(), grey = () => { const t = g.texts(), is = t.includes("nie grasz druidem"); g.tap("DRUID"); assert.equal(!g.texts().includes("NEW BALANCE"), !is); g.nb.back(); return is; };
+    g.vars.RX_DRUID_TRF_2 = 0; g.vars.RX_ISDRUIDWAY = 0; g.open(); assert.equal(grey(), true);
+    if (!g.nb.isOpen()) g.open(); g.vars.RX_ISDRUIDWAY = 1; assert.equal(grey(), false);
+    delete g.vars.RX_ISDRUIDWAY; g.vars.RX_DRUID_TRF_1 = 1; if (!g.nb.isOpen()) g.open(); assert.equal(grey(), false, "other scripts, a shape that is known");
+});
+
 test("the function of the scripts for the shape is there only where the scripts have shapes", () => {
     const sc = names => ({ find: n => names.includes(n) ? {} : null });
     assert.match(nbScript(sc(["RX_DRUID_CURRENTTRFINDEX"])), /func void UNION_DRUID_SHAPE\(var int n\) \{ RX_DRUID_CURRENTTRFINDEX = n; \};/);

@@ -12,14 +12,14 @@ const SHADE = 0x80000000, BACK = 0xF014161B, CARD = 0xFF262A33, LIT = 0xFF3A4050
 const ACCENTS = { snc: 0xFFB58CFF, ammo: 0xFFFFB454, summons: 0xFF6FD3A0, focus: 0xFF6FB7FF, potions: 0xFFFF7A85, druid: 0xFF9BD45A };
 const EVERY = 300;                      // ms between two looks into the bag and at the creatures while the window is open
 const SHAPES = ["RABBIT", "KEILER", "DRAGONSNAPPER", "FIREWARAN", "SPIDER", "GOBLIN_SHAMAN", "HARPIE", "DRAKE", "SKELETON"];      // RX_STR_DRUID_*_TITLE, from the number 1 on, and the names of their icons (lib/nbicons.js)
-const SHAPE = "RX_DRUID_CURRENTTRFINDEX", KNOWN = "RX_DRUID_TRF_", SET_SHAPE = "UNION_DRUID_SHAPE";
+const SHAPE = "RX_DRUID_CURRENTTRFINDEX", KNOWN = "RX_DRUID_TRF_", WAY = "RX_ISDRUIDWAY", SET_SHAPE = "UNION_DRUID_SHAPE";
 // the shorter side of the screen is 8192 when the window has its normal size
 const MOST = 12800, HIGH = 7300, HEAD = 860, GAP = 90, ROUND = 170, STRIP = 15;
 
 const TEXTS = {
     pl: {
         title: "NEW BALANCE", snc: "SnC", arrows: "STRZAŁY", bolts: "BEŁTY", ammo: "AMUNICJA", summons: "PRZYWOŁAŃCY", focus: "CELOWANIE", potions: "MIKSTURY", druid: "DRUID",
-        noSnc: "wyłączony w tej grze",
+        off: { snc: "wyłączony w tej grze", druid: "nie grasz druidem" },
         noAmmo: "Załóż łuk albo kuszę.", ammoHint: "Dotknij, żeby zmienić rodzaj.", noSummons: "Nie masz teraz żadnego przywołańca.",
         attack: "ATAK", active: "AKTYWNI", passive: "PASYWNI", teleport: "PRZYWOŁAJ", reset: "ODEŚLIJ", attackHint: "na twój cel", noTarget: "najpierw wybierz cel",
         activeHint: "atakują sami", passiveHint: "czekają na rozkaz", teleportHint: "do ciebie", waitHint: "za ", resetHint: "wszystkich",
@@ -30,7 +30,7 @@ const TEXTS = {
     },
     en: {
         title: "NEW BALANCE", snc: "SnC", arrows: "ARROWS", bolts: "BOLTS", ammo: "AMMUNITION", summons: "SUMMONS", focus: "TARGETING", potions: "POTIONS", druid: "DRUID",
-        noSnc: "off in this game",
+        off: { snc: "off in this game", druid: "you are no druid" },
         noAmmo: "Put on a bow or a crossbow.", ammoHint: "Tap to change the kind.", noSummons: "You have no summoned creature now.",
         attack: "ATTACK", active: "ACTIVE", passive: "PASSIVE", teleport: "CALL", reset: "DISMISS", attackHint: "your target", noTarget: "choose a target first",
         activeHint: "they attack themselves", passiveHint: "they wait for an order", teleportHint: "to you", waitHint: "in ", resetHint: "all of them",
@@ -67,7 +67,7 @@ function createNbWindow({ screen, language, hero, keys, uses, bag, variable, tex
         ["summons", () => keys.summons.exist(), () => creatures.length > 0],
         ["focus", () => calm.exists(), () => true],
         ["potions", () => true, () => things.length > 0],
-        ["druid", () => variable(SHAPE) !== null, () => shapes().some(s => s.known)]
+        ["druid", () => variable(SHAPE) !== null, () => variable(WAY) === 1 || shapes().some(s => s.known)]
     ];
     const parts = () => PARTS.filter(([, exists]) => exists()).map(([id, , can]) => ({ id, can: can() }));
     /// potions alone are no New Balance: every game has them, and there is the wheel for them
@@ -193,13 +193,13 @@ function createNbWindow({ screen, language, hero, keys, uses, bag, variable, tex
             const columns = list.length < 4 ? list.length : Math.ceil(list.length / 2), rows = Math.ceil(list.length / columns), h = (room + GAP * 2) / rows;
             list.forEach((p, i) => {
                 // a row that is not full has wider tiles
-                const row = Math.floor(i / columns), w = (cw + GAP * 2) / Math.min(columns, list.length - row * columns), x = cx + i % columns * w, y = top + row * h, off = p.id === "snc" && !p.can, iw = w - GAP * 2, ih = h - GAP * 2, color = off ? DEAD : p.can ? ACCENTS[p.id] : GREY, s = Math.min(iw * 0.5, ih * 0.5);
-                // the growth SnC belongs to one way of the game: in another one its tile is grey and a finger does nothing there
+                const row = Math.floor(i / columns), w = (cw + GAP * 2) / Math.min(columns, list.length - row * columns), x = cx + i % columns * w, y = top + row * h, off = !p.can && t("off")[p.id] !== undefined, iw = w - GAP * 2, ih = h - GAP * 2, color = off ? DEAD : p.can ? ACCENTS[p.id] : GREY, s = Math.min(iw * 0.5, ih * 0.5);
+                // the growth SnC belongs to one way of the game, the shapes to one of the hero: in another one the tile is grey and a finger does nothing there
                 if (off) plate(x, y, iw, ih, OFF); else card(`part ${p.id}`, x, y, iw, ih, false);
                 fill(x + ROUND, y + ih - 90, iw - 2 * ROUND, 60, color);
                 for (const [ix, iy, wide, high] of iconOf(p.id)) fill(x + (iw - s) / 2 + ix * s, y + ih * 0.13 + iy * s, wide * s, high * s, color);
                 line(labelOf(p.id), x + 150, y + ih * 0.7, iw - 300, Math.min(440, ih * 0.17), off ? GREY : p.can ? WHITE : GREY, 0.5);
-                if (off) line(t("noSnc"), x + 150, y + ih * 0.7 + Math.min(440, ih * 0.17), iw - 300, 250, GREY, 0.5);
+                if (off) line(t("off")[p.id], x + 150, y + ih * 0.7 + Math.min(440, ih * 0.17), iw - 300, 250, GREY, 0.5);
                 const kind = p.id === "ammo" && p.can ? keys.ammo().list.find(k => k.on) : undefined;
                 const count = p.id === "summons" ? creatures.length : p.id === "potions" ? things.reduce((n, x) => n + x.count, 0) : kind !== undefined ? kind.count : 0;
                 if (count > 0) badge(String(count), x, y, iw, color, INK);

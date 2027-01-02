@@ -283,7 +283,7 @@ through `worlds/<name>.symmap`. The log has `[save]` lines.
 ### The window NB
 
 `lib/nbwindow.js`: one button (the sixth place) instead of the ones for SnC, the ammunition and the summoned creatures. It opens with tiles; "back" goes to the tiles and from them out. It is there
-when the scripts or the plugins have at least one thing of it besides the potions. The tile of SnC is grey where `RX_FMODE` is 0.
+when the scripts or the plugins have at least one thing of it besides the potions. The tile of SnC is grey where `RX_FMODE` is 0, the one of the druid where `RX_ISDRUIDWAY` is not 1 and no shape is known.
 
 - calm creatures: `[AST] bHideBadFocus`, what `KEY_NOFOCUS_PEACEFUL_NPC_IN_FIGHT` (`LSHIFT + H`) turns. It is set as a setting of the player, the plugin reads it again at once and it stays
 - druid: the shape of the rune is the variable `RX_DRUID_CURRENTTRFINDEX`, written by `UNION_DRUID_SHAPE` (put into the scripts when they are loaded), learned ones have `RX_DRUID_TRF_1`..`9` = 1.
