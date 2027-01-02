@@ -35,6 +35,18 @@ test("the functions for the scripts call the ones of the engine", () => {
     assert.ok(!build(all.slice(0, 1)).text.includes("UNION_STAND_UP"));
 });
 
+test("a plant beside a character goes into the bag of the hero (lib/wispsight.js)", () => {
+    const N = T.INSTANCE, I = T.INT, V = T.VOID;
+    const sc = new Script([["WLD_DETECTITEM", I, N, I], ["WLD_REMOVEITEM", I, N], ["HLP_GETINSTANCEID", I, N], ["CREATEINVITEMS", V, N, I, I]].flatMap(e => external(...e)), () => 0, new Uint8Array(0)), c = createCompiler(sc);
+    assert.ok(c.compile([{ name: "GAME.D", text: "class C_NPC { var int senses_range; }; class C_ITEM { var int id; }; instance item(C_ITEM);" }], { merge: "error" }).ok);
+    const r = c.compile([{ name: "UNION.D", text: callScript(sc) }], { merge: "error" }); assert.ok(r.ok, r.error);
+    const wisp = { "C_NPC.SENSES_RANGE": [1500] }, hero = {}, got = []; let found = 1;
+    const m = machine(sc, { WLD_DETECTITEM: (who, flags) => { got.push(["detect", who["C_NPC.SENSES_RANGE"][0], flags]); return found; }, WLD_REMOVEITEM: () => { got.push(["remove"]); return 1; }, HLP_GETINSTANCEID: () => 77, CREATEINVITEMS: (who, kind, many) => { got.push(["give", who === hero, kind, many]); } });
+    assert.equal(m.call("UNION_WISP_TAKE", wisp, hero, 77, 2), 1); assert.deepEqual(got.splice(0), [["detect", 300, 32], ["remove"], ["give", true, 77, 2]]); assert.equal(wisp["C_NPC.SENSES_RANGE"][0], 1500);
+    assert.equal(m.call("UNION_WISP_TAKE", wisp, hero, 78, 2), 0, "another plant"); assert.deepEqual(got.splice(0).length, 1);
+    found = 0; assert.equal(m.call("UNION_WISP_TAKE", wisp, hero, 77, 2), 0); assert.equal(wisp["C_NPC.SENSES_RANGE"][0], 1500);
+});
+
 test("a function that fails or is not there is not called again", () => {
     const log = [];
     let calls = 0;

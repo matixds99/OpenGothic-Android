@@ -18,6 +18,7 @@ const AREA = 1000, AREA_MORE = 2000, HIGH = 500;        // cm around the hero, w
 const REACH = 350, REACH_HIGH = 400;                    // cm: so near it takes a thing
 const SPEED = 0.8, SPEED_MORE = 1.5;                    // cm in a ms, with the talent 9
 const STAY = 800, HASTE = 1500, LOST = 4000, HOME = 250; // cm from the hero
+const TALK = 19;                                        // PERC_ASSESSTALK
 const COME = 1500, COME_AGAIN = 3000, EVERYWHERE = 1e6; // ms after a world has come, after it was lost; cm: the whole world
 const PATIENCE = 15000, FORGET = 60000, BODY_AGAIN = 3000, DEAD_FOR = 1000, WITNESS = 2000, MOST = 40, SOME = 12;
 const KAT = { WEAPONS: 0x0E, ARMOR: 0x10, FOOD: 0x20, DOCS: 0x40, POTIONS: 0x80, RUNES: 0x200, MAGIC: 0x80000000, ALWAYS: 0x101 };
@@ -32,7 +33,7 @@ const TEXT = {
 };
 
 /// `game`: {items, npcs} of the game, `variable(name)`: a number of the scripts or null, `fetch(fn)`: runs `fn`, what it takes is not asked of the hooks
-function createSummonedWisp({ game, hero, variable, humans, exists, say, language, fetch = fn => fn(), log = () => { } }) {
+function createSummonedWisp({ game, hero, variable, humans, exists, say, language, fetch = fn => fn(), call: ask = () => undefined, log = () => { } }) {
     let wisp = null, target = null, at = null, flying = false, clock = 0, looked = LOOK, searched = 0, told = -Infinity;
     let called = false, started = false, entered = false, comeAt = 0;       // the player wants it (for this session of the game); a world has come before; this one is new; when it may be called again
     const skipped = new Map(), dead = new Map();        // a thing or a body -> until when, a body -> since when it is seen
@@ -212,6 +213,26 @@ function createSummonedWisp({ game, hero, variable, humans, exists, say, languag
             if (!hasAmulet(h)) { say(t().amulet); return; }
             called = spawn(h);
             say(called ? t().called : t().failed);
+        },
+        /// the character, null: there is none
+        who: () => isWisp(wisp) ? wisp : null,
+        isTalking: () => isWisp(wisp) && String(wisp.state || "").toUpperCase() === "ZS_TALK",
+        /// The hero speaks to it, as with the action key: it comes to him first. "": the scripts were asked, "gone": it is not here, "weapon": he has to
+        /// put his weapon away, "no": not now
+        talk() {
+            const h = hero();
+            if (h === null || !known()) return "no";
+            find();
+            if (!isWisp(wisp)) return "gone";
+            if (h.dead || h.unconscious || h.talking || isChanged(h)) return "no";
+            if (h.weaponState > 0) return "weapon";
+            const p = beside(h);
+            target = null;
+            still();
+            wisp.setPosition(p.x, p.y + 60, p.z);
+            release();
+            ask("UNION_SINGLE_PERC", h, wisp, TALK);
+            return "";
         },
         /// for the tab: what to say, and what the button does
         state() {

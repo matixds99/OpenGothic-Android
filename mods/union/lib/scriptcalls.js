@@ -6,7 +6,7 @@
 const attack = state => `var int r; Npc_ClearAIQueue(a); Npc_SetTarget(a, b); r = Npc_GetTarget(a); AI_StartState(a, ${state}, 0, "");`;
 const again = state => `AI_StartState(a, ${state}, 1, "");`;
 const joined = parts => parts.slice(1).reduce((a, b) => `ConcatStrings(${a}, ConcatStrings(" ", ${b}))`, parts[0]);
-const HIT_CHANCES = 5;
+const HIT_CHANCES = 5, RETURNS = 2;     // the flag of a function that gives something back
 const FIGHT = ["NPC_CLEARAIQUEUE", "NPC_SETTARGET", "NPC_GETTARGET", "AI_STARTSTATE"];
 // name -> [what it gives, its parameters, its code, the functions of the engine that it needs]
 const CALLS = {
@@ -51,6 +51,10 @@ const CALLS = {
         ["HERO", "ITEM", "NPC_GETINVITEM", "C_ITEM.ON_EQUIP", "C_ITEM.ON_UNEQUIP", "C_ITEM.ON_STATE"]],
     // other flags for a thing in the bag of the hero, 1: it is there (lib/usedjewels.js)
     UNION_ITEM_FLAGS: ["int", "var int instance, var int flags", "if (Npc_GetInvItem(hero, instance) == -1) { return 0; }; item.flags = flags; return 1;", ["HERO", "ITEM", "NPC_GETINVITEM", "C_ITEM.FLAGS"]],
+    // a plant that lies where the character `a` is goes into the bag of `b` (lib/wispsight.js). 1: done, 0: it is not there
+    UNION_WISP_TAKE: ["int", "var C_NPC a, var C_NPC b, var int kind, var int many",
+        "var int far; var int there; far = a.senses_range; a.senses_range = 300; there = Wld_DetectItem(a, 32); a.senses_range = far; if (there == 0) { return 0; }; if (Hlp_GetInstanceID(item) != kind) { return 0; }; there = Wld_RemoveItem(item); CreateInvItems(b, kind, many); return 1;",
+        ["ITEM", "C_NPC.SENSES_RANGE", "WLD_DETECTITEM", "WLD_REMOVEITEM", "HLP_GETINSTANCEID", "CREATEINVITEMS"]],
     UNION_HERO_NAME: ["void", "var C_NPC a, var string text", "a.name = text;", ["C_NPC.NAME"]],
     UNION_TALENT_VALUE: ["void", "var C_NPC a, var int talent, var int value", "Npc_SetTalentValue(a, talent, value);", ["NPC_SETTALENTVALUE"]],
     // the end of the credits of New Balance: back to the main menu, when the frame of the game is over
@@ -60,7 +64,7 @@ const CALLS = {
 /// the functions for the scripts that are being loaded, "" for the ones that they cannot have. `sc`: the Script of compiler.js
 function callScript(sc) {
     if (sc.find("C_NPC") === null) return "";
-    return Object.entries(CALLS).filter(([name, [, , , needs]]) => sc.find(name) === null && needs.every(n => sc.find(n) !== null && (n !== "C_NPC.HITCHANCE" || sc.find(n).count === HIT_CHANCES)))
+    return Object.entries(CALLS).filter(([name, [, , , needs]]) => sc.find(name) === null && needs.every(n => sc.find(n) !== null && (n !== "C_NPC.HITCHANCE" || sc.find(n).count === HIT_CHANCES) && (n !== "WLD_REMOVEITEM" || (sc.find(n).flags & RETURNS) !== 0)))
         .map(([name, [type, args, code]]) => `func ${type} ${name}(${args}) { ${code} };`).join("\n");
 }
 

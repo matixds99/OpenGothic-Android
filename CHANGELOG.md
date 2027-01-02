@@ -4,6 +4,15 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 2.01.2027
+### 0.11.17: ognik zna całą lokację
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Ognik z amuletu ma swoje umiejętności z New Balance.** W rozmowie z nim działają teraz: liczba wszystkich roślin, rzadkich roślin i tabliczek w lokacji, zebranie 30 zwykłych roślin za magiczną rudę oraz pokazanie rzadkiej rośliny albo tabliczki (umiejętność za część otchłani od Ahirona albo 10000 złota). Wcześniej wtyczka szukała w świecie, którego w tej grze nie widzi, i znajdowała zero.
+- Podgląd trwa 20 sekund, jak w oryginale: kamera leci do znalezionej rzeczy, palcem można się rozejrzeć, dotknięcie wraca wcześniej. Gdy ktoś uderzy bohatera, podgląd kończy się od razu.
+- Kafelek **OGNIK** w oknie NB: gdy ognik jest przywołany, otwiera stronę z liczbami, przyciskami POROZMAWIAJ i ODEŚLIJ oraz wyborem rzeczy do pokazania. Pierwsze dotknięcie nadal po prostu go przywołuje.
+- Shift+C rozpoczyna rozmowę z ognikiem.
+- Świat jest przeglądany po kawałku i tylko podczas rozmowy z ognikiem albo na jego stronie, więc w zwykłej grze nic to nie kosztuje.
+- Jeszcze nie działa na całą lokację: liczba nieokradzionych osób (`bToggleWispStealInfo`).
+
 ### 0.11.16: ognik w oknie NB, pochodnia świeci
 **Wystarczy zip**, a z nowym APK płomień jest dokładnie na pochodni. Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Pochodnia i latarnia z New Balance świecą.** Gra rysowała samą rzecz w ręce, bez jej efektu (ognia i światła). W starszej aplikacji mod sam daje płomień i światło obok ręki, więc płomień może być trochę przesunięty. Nowe APK (mały most: trzeci argument `npc.setDecor`) przypina efekt rzeczy do kości.

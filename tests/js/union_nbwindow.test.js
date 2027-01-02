@@ -16,7 +16,7 @@ function game(size = { width: 2400, height: 1080 }) {
     g.nb = createNbWindow({
         screen, language: () => "pl", hero: () => g.hero, bag: () => g.things, variable: n => g.vars[n] === undefined ? null : g.vars[n], text: n => `<${n}>`, call, wanted: id => id === "nb" ? g.on : g.orders,
         tools: createNbTools({ hero: () => g.hero, variable: n => g.vars[n] === undefined ? null : g.vars[n], has: n => g.fns[n] !== undefined, call: (n, ...a) => { g.did.push([n, ...a]); return g.fns[n] && g.fns[n](...a); } }),
-        wisp: { exists: () => g.wisp !== null, can: () => g.wisp.can, on: () => g.wisp.on, call: on => { g.wisp.on = on; g.did.push(["wisp", on]); } },
+        wisp: { exists: () => g.wisp !== null, can: () => g.wisp.can, on: () => g.wisp.on, call: on => { g.wisp.on = on; g.did.push(["wisp", on]); }, talk: () => { g.did.push(["talk"]); return g.wisp.why || ""; }, counts: () => g.wisp.counts || null, learned: () => g.wisp.learned === true, show: n => g.did.push(["show", n]) },
         recipes: { exists: () => g.there.recipes, open: () => g.did.push(["recipes"]) }, say: t => g.said.push(t), log: t => g.logs.push(t),
         uses: createItemUse({ screen, hero: () => g.hero, call, indexOf: () => 7, refuse: () => g.said.push("no") }),
         keys: { hasAmmo: () => g.there.ammo, ammo: () => g.weapon, chooseAmmo: (kind, k) => g.did.push([kind, k.item]), growth: { exists: () => g.there.snc, can: () => g.grows, open: () => g.did.push(["snc"]) }, gods: { exists: () => g.there.gods, open: () => g.did.push(["gods"]) },
@@ -212,10 +212,15 @@ test("the tools: only what is in the bag, not in the water and not with a weapon
     assert.match(toolScript(sc(["RX_QUICKPANELSUBINDEX"])), /UNION_QUICKPANEL\(var int n\)/); assert.equal(toolScript(sc([])), "");
 });
 
-test("the wisp of the amulet: one tap calls it, another one sends it away; grey without the amulet", () => {
+test("the wisp of the amulet: one tap calls it, then the tile has a page; grey without the amulet", () => {
     const g = game(); g.wisp = { can: false, on: false }; g.open();
     const look = () => { if (!g.nb.isOpen()) g.open(); if (!g.texts().includes("OGNIK")) { g.nb.touch({ x: 5000, y: 4000, phase: "down" }); g.nb.touch({ x: 3000, y: 4000, phase: "up" }); } return g.texts(); };
     assert.ok(look().includes("nie masz amuletu")); g.tap("OGNIK"); assert.ok(g.nb.isOpen() && g.did.length === 0);
     g.wisp.can = true; assert.ok(look().includes("dotknij, żeby przywołać")); g.tap("OGNIK"); assert.deepEqual([g.did, g.nb.isOpen()], [[["wisp", true]], false]);
-    g.wisp.can = false; assert.ok(look().includes("przywołany"), "a called one can be sent away"); g.tap("OGNIK"); assert.deepEqual(g.did.pop(), ["wisp", false]);
+    g.wisp.can = false; assert.ok(look().includes("przywołany"), "a called one can be sent away"); g.tap("OGNIK"); assert.ok(g.nb.isOpen() && g.nb.asksWisp()); assert.ok(g.texts().includes("Ognik liczy, co zostało w lokacji..."));
+    g.wisp.counts = { plants: 712, rare: 2, plates: 8, kinds: [0, 2, 0, 0, 0, 8], names: ["", "Jagoda goblina", "", "", ""] };
+    assert.deepEqual(["712", "Rzadkie rośliny", "Tabliczki", "korzeń", "POROZMAWIAJ"].filter(x => !g.texts().includes(x)), []); g.tap("Tabliczka"); assert.ok(g.nb.isOpen(), "not learned yet");
+    g.wisp.learned = true; g.tap("korzeń"); assert.ok(g.nb.isOpen(), "there is none"); g.tap("goblina"); assert.deepEqual([g.did.pop(), g.nb.isOpen(), g.nb.asksWisp()], [["show", 2], false, false]);
+    look(); g.tap("OGNIK"); g.wisp.why = "weapon"; g.tap("POROZMAWIAJ"); assert.deepEqual([g.said.pop(), g.nb.isOpen()], ["Najpierw schowaj broń.", true]); g.wisp.why = ""; g.tap("POROZMAWIAJ"); assert.ok(!g.nb.isOpen());
+    look(); g.tap("OGNIK"); g.tap("ODEŚLIJ"); assert.deepEqual([g.did.pop(), g.nb.isOpen()], [["wisp", false], false]);
 });

@@ -515,6 +515,7 @@ W silniku (walka, postacie, ekwipunek postaci, strzały, czary) są już tylko m
 
 | Data | Wersja | Co się zmieniło | Wynik na telefonie |
 |---|---|---|---|
+| 2.01.2027 | 0.11.17 (zip) | gracz: ognik New Balance nie pokazuje liczby roślin i tabliczek. `PlantsInLoc`, `PlantsRareInLoc`, `FindPlates`, `FindPlants`, `RX_ShowWispRare`, `RX_ShowWispStone` czytają listę rzeczy świata z pamięci wtyczki, a tam jej nie ma: odpowiada `lib/wispsight.js` (przez `instead`). Świat przeglądany `items.nearby` po 60 m, 4 ms klatki, tylko w rozmowie z ognikiem i na jego stronie w oknie NB. Rośliny zabiera `UNION_WISP_TAKE` (`Wld_DetectItem` przy ogniku przestawionym na chwilę). Podgląd: `camera.look`. Shift+C = `KEY_MONSTER_DIALOG` | testy; w grze czeka. W logu `[wisp] ... places in ... ms`: ile trwa przejrzenie świata na telefonie |
 | 2.01.2027 | 0.11.16 (zip; płomień dokładnie na pochodni: APK) | okno NB: kafelek ognika z amuletu (`lib/summonedwisp.js`, to samo co zakładka i Shift+F5). Gracz (zrzut): pochodnia nie świeci. `Ext_PutInSlot` daje `ITLSFIRETORCH` na `BIP01 L HAND`, most rysował samą siatkę bez `C_ITEM.EFFECT` (`SPELLFX_FIRE_TORCH`; latarnia `SPELLFX_WARCANDLE`, `BIP01 L THIGH`). C++: `npc.setDecor(slot, instance, true)` daje efekt na kości; starsza aplikacja: `lib/wornlight.js` (miejsce ręki na oko) | testy na komputerze, w grze jeszcze nie |
 | 2.01.2027 | 0.11.15 | przywołańcy znowu pod własnym przyciskiem (miejsce 2, „STWORY”, `bButtonSummons`), otwiera rozkazy od razu; okno NB ma strony po 6 kafelków ze strzałką z boku; nowe części: styl walki (`RX_QuickPanel_ChangeAnim`, numer pisze `UNION_QUICKPANEL`), narzędzia (`RX_QuickPanel_*`), przepisy (`KEY_CRAFTREC`), dary bogów (`KEY_KARMA_MENU`). Nie dodane: ciosy pięściarza i wojownika Adanosa, zestawy ekwipunku (układa się je klawiaturą w plecaku) | testy na komputerze, w grze jeszcze nie |
 | 2.01.2027 | 0.11.14 | okno NB: kafelek druida szary bez `RX_ISDRUIDWAY` = 1 i bez poznanej przemiany. Od gracza po 0.11.13: „Opisy przemian” otwierają się | testy na komputerze, w grze jeszcze nie |
@@ -787,6 +788,7 @@ Czego szukać w `log.txt`:
 | `mods/union/lib/patchinfo.js` | znane łatki modyfikacji: co robią i czy OpenGothic ich potrzebuje |
 | `mods/union/lib/patchrules.js` | zasady gry z łatek (broń na zręczność, kusze na siłę), w zdarzeniu `combat:attributes` |
 | `mods/union/lib/worn.js` | hełm, trofeum i artefakt bohatera: rzeczy, na które OpenGothic nie ma miejsca |
+| `mods/union/lib/wispsight.js` | co ognik wie o całej lokacji: liczba roślin i tabliczek, 30 roślin za rudę, podgląd rzadkiej rośliny albo tabliczki |
 | `mods/union/lib/summonedwisp.js` | ognik ze skryptów (`WISP_DETECTOR`), którego w oryginale prowadzi wtyczka |
 | `mods/union/lib/summons.js` | przywołańcy bohatera: odchodzą przy przemianie, zmianie świata i wczytaniu |
 | `mods/union/lib/blasts.js` | wybuch czaru: jak daleko sięga i kogo omija |

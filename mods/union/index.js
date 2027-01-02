@@ -80,6 +80,7 @@ const { createHotkeys, NORMAL: HOTKEY_KEYS } = require("./lib/hotkeys.js");
 const { createWheel, wheelScript } = require("./lib/wheel.js");
 const { createItemUse } = require("./lib/itemuse.js");
 const { createNbWindow, nbScript } = require("./lib/nbwindow.js");
+const { createWispSight } = require("./lib/wispsight.js");
 const { createNbTools, toolScript } = require("./lib/nbtools.js");
 const { createNbSize } = require("./lib/nbsize.js");
 const { createFollowers } = require("./lib/followers.js");
@@ -792,7 +793,7 @@ const nb = hotkeys === null || typeof screen === "undefined" || typeof focus ===
     calm: { exists: () => runtime !== null && runtime.options.asked(...CALM), get: () => runtime !== null && Number(runtime.options.find(...CALM) || 0) !== 0, set: on => setSetting(CALM.join("."), on ? 1 : 0) },
     tools: createNbTools({ hero, variable: number, has: name => scriptsOf().symbol(name) !== null, call: nbCall, log: t => console.log(`[nb] ${t}`) }),
     recipes: { exists: () => scriptsOf().symbol("REFRESHCRAFTMENUDATA") !== null, open: () => windows.ask("KEY_CRAFTREC") },
-    wisp: { exists: () => wispIsHere(), can: () => summonedWisp.state().needs === "", on: () => summonedWisp.isCalled(), call: on => callAmulet(on) },
+    wisp: { exists: () => wispIsHere(), can: () => summonedWisp.state().needs === "", on: () => summonedWisp.isCalled(), call: on => callAmulet(on), talk: () => summonedWisp.talk(), counts: () => wispSight === null ? null : wispSight.counts(), learned: () => wispSight !== null && number("RX_WISPSHOWPERMPLANTS") === 1, show: type => wispSight.show(type) },
     describe: () => { windows.ask("KEY_OPEN_DRUID_MENU"); }
 });
 if (nb !== null) {
@@ -895,12 +896,17 @@ if (typeof scripts !== "undefined") {
 }
 /// the wisp of the scripts, which a plugin leads (lib/summonedwisp.js)
 const summonedWisp = typeof npcs === "undefined" || typeof items === "undefined" || typeof scripts === "undefined" ? null : createSummonedWisp({
-    game: { items, npcs }, hero, variable: number, humans: firstCreature, exists: name => scripts.symbol(name) !== null, say: t => screen.print(t), language: () => language, fetch: fetched, log: t => console.log(t) });
+    game: { items, npcs }, hero, variable: number, humans: firstCreature, exists: name => scripts.symbol(name) !== null, say: t => screen.print(t), language: () => language, fetch: fetched, call: createScriptCalls({ scripts, log: t => console.warn(t) }), log: t => console.log(t) });
 const wispIsHere = () => summonedWisp !== null && runtime !== null && inWorld !== "" && summonedWisp.known();
-/// The key of the plugin for it. The plugin does not get it: it would call a wisp of its own, for which it has not all of the engine here
-function isWispKey(key) {
+/// what it knows about the whole location (lib/wispsight.js)
+const wispSight = summonedWisp === null || typeof camera === "undefined" || typeof camera.look !== "function" || typeof screen === "undefined" || typeof items.count !== "function" ? null : createWispSight({
+    items, npcs, camera, effects: typeof effects === "undefined" ? null : effects, screen, hero, place: () => world.name(), wisp: () => summonedWisp.who(), language: () => language, log: t => console.log(t),
+    text: name => scripts.symbol(name) === null ? null : scripts.text(name), say: t => screen.print(t), call: createScriptCalls({ scripts, log: t => console.warn(t) }) });
+/// The keys of the plugin for it: to call it, to talk to it. The plugin does not get them: it would call a wisp of its own, for which it has not all of
+/// the engine here
+function isWispKey(key, name = "KEY_SUMMON_WISP", normal = "LSHIFT + F5") {
     if (!wispIsHere()) return false;
-    const own = runtime.options.find("KEYS", "KEY_SUMMON_WISP"), keys = combinationOf(own === undefined || own === null ? "LSHIFT + F5" : own);
+    const own = runtime.options.find("KEYS", name), keys = combinationOf(own === undefined || own === null ? normal : own);
     if (keys === null || dikOf(key) !== keys[keys.length - 1]) return false;
     return [["Shift", [0x2A, 0x36]], ["Control", [0x1D, 0x9D]], ["Alt", [0x38, 0xB8]]].every(([name, codes]) => input.isDown(name) === keys.slice(0, -1).some(k => codes.includes(k)));
 }
@@ -1008,7 +1014,7 @@ function start() {
                 get player() { return hero(); }, get npcs() { return typeof npcs === "undefined" ? null : npcs; },
                 get focus() { return wornFocus; }, get world() { return typeof world === "undefined" ? null : world; }
             },
-            touch: GothicJS.platform === "android", instead: { ...statusBars.externals, ...worldVobs.externals }, opened: () => windows.isOpen() || helpWindow.isOpen() || (hotkeys !== null && hotkeys.hasGrown()), falls, made,
+            touch: GothicJS.platform === "android", instead: { ...statusBars.externals, ...worldVobs.externals, ...(wispSight === null ? {} : wispSight.externals) }, opened: () => windows.isOpen() || helpWindow.isOpen() || (hotkeys !== null && hotkeys.hasGrown()), falls, made,
             store: { has: id => sameId(settings(), id) !== undefined, get: id => settings()[sameId(settings(), id)], set: (id, v) => { storage.set("settings", { ...settings(), [sameId(settings(), id)]: v }); storage.save(); }, seen: (id, normal) => { if (!askedBy.has(id)) askedBy.set(id, asking); seen(id, normal); } }
         });
         if (!r.matches()) { message = "This version of the program of the game is not the one that the plugins are made for."; return; }
@@ -1125,6 +1131,7 @@ function refresh(dt) {
         runtime.hooks.stop();
         runtime = null;
         if (summonedWisp !== null) summonedWisp.stop();
+        if (wispSight !== null) wispSight.close(false);
         pluginRules(false);
         return false;
     }
@@ -1248,6 +1255,7 @@ function frame(dt) {
         if (summons !== null) summons.enter();
         if (followers !== null) followers.newGame();
         if (summonedWisp !== null) { summonedWisp.enter(); showWispTab(); }
+        if (wispSight !== null) wispSight.enter();
         runtime.leave(name !== "");
         rhythm.newGame();
         runtime.setGame(true);
@@ -1329,6 +1337,8 @@ events.on("tick", e => {
     if (bar !== null) picture.push(...bar.tick(e && e.dt || 0));
     if (runtime !== null && inWorld !== "") picture.push(...statusBars.tick());
     const ofPlugin = runtime !== null && inWorld !== "" && runtime.pointer.isOn();
+    // the eye of the wisp is somewhere in the world: only what it says is on the screen, and the finger turns it
+    const ofSight = wispSight === null || runtime === null || inWorld === "" || world.isPaused && world.isPaused() ? NOTHING : wispSight.tick(e && e.dt || 0, nb !== null && nb.asksWisp() || summonedWisp.isTalking()), sight = wispSight !== null && wispSight.isOpen();
     const ofBars = barPlaces.tick(e && e.dt || 0, gameGoes() && !ofPlugin && !windows.isOpen() && !(wheel !== null && wheel.isOpen()) && !(nb !== null && nb.isOpen()));
     if (!barPlaces.isOpen()) picture.push(...ofBars);
     picture.push(...bars.cross());
@@ -1338,7 +1348,7 @@ events.on("tick", e => {
     if (tools !== null) picture.push(...tools.tick(e && e.dt || 0));
     for (const { run } of addons) if (run.tick) picture.push(...run.tick(e && e.dt || 0));
     // the place of the bars is chosen: nothing else is on the screen, and nothing else takes the finger
-    const free = !ofPlugin && !barPlaces.isOpen();
+    const free = !ofPlugin && !sight && !barPlaces.isOpen();
     const plugged = runtime !== null && inWorld !== "" && free && !(world.isPaused && world.isPaused());
     if (hotkeys !== null) hotkeys.tick(e && e.dt || 0, plugged);
     // the window NB is of many small plates and seldom another one: the game keeps a picture for half a second, so the same one is not given in every frame
@@ -1346,7 +1356,7 @@ events.on("tick", e => {
     if (!sameNb) { nbDrawn = ofNb; nbAt = 0; }
     picture.push(...ofNb);
     if (wheel !== null) picture.push(...wheel.tick(e && e.dt || 0, wheelWanted() && typeof world !== "undefined" && world.name() !== "" && free && !windows.isOpen() && !(world.isPaused && world.isPaused())));
-    if (typeof touch !== "undefined" && touch.pointer) { const on = ofPlugin || (nb !== null && nb.isOpen()) || (wheel !== null && wheel.isOpen()) || barPlaces.isOpen(); if (on !== pointing) { pointing = on; touch.pointer(on); console.log(on ? "a window of a plugin wants the mouse: a finger moves it, a tap is a click" : "the window of a plugin has no mouse any more"); } }
+    if (typeof touch !== "undefined" && touch.pointer) { const on = ofPlugin || sight || (nb !== null && nb.isOpen()) || (wheel !== null && wheel.isOpen()) || barPlaces.isOpen(); if (on !== pointing) { pointing = on; touch.pointer(on); console.log(on ? "a window of a plugin wants the mouse: a finger moves it, a tap is a click" : "the window of a plugin has no mouse any more"); } }
     buttonsAt += e && e.dt || 0;
     if (buttonsAt >= 50) { buttonsAt = 0; showButtons(); }
     // a window of a plugin is open: nothing else is drawn over it
@@ -1360,12 +1370,12 @@ events.on("tick", e => {
         if (busy !== busyHero || list !== drawnPictures) { busyHero = busy; drawnPictures = list; if (busy) console.log(`the hero uses a mob; the big pictures of the plugins: ${list || "none"}; the cursor of a plugin: ${runtime.views.hasCursor() ? "yes" : "no"} (${runtime.views.cursors ? runtime.views.cursors() : ""})`); }
     }
     if (ran && runtime !== null && runtime.pointer.state) { const st = runtime.pointer.state(); if (st.big !== bigWindow) { bigWindow = st.big; console.log(st.big ? `a big window of a plugin is open: ${st.text()}` : "the big window of a plugin is closed"); } }
-    if (!sameNb && typeof screen !== "undefined" && (picture.length > 0 || drawn || barPlaces.isOpen())) screen.draw(barPlaces.isOpen() ? ofBars : ofPlugin ? ofPlugins : picture);
-    drawn = picture.length > 0 || barPlaces.isOpen();
+    if (!sameNb && typeof screen !== "undefined" && (picture.length > 0 || sight || drawn || barPlaces.isOpen())) screen.draw(sight ? ofSight : barPlaces.isOpen() ? ofBars : ofPlugin ? ofPlugins : picture);
+    drawn = picture.length > 0 || sight || barPlaces.isOpen();
 });
 
 // a window of a plugin with a mouse: a finger is the mouse, the button "back" is Escape
-events.on("touch:pointer", e => { if (barPlaces.isOpen()) barPlaces.touch(e); else if (wheel !== null && wheel.isOpen()) wheel.touch(e); else if (nb !== null && nb.isOpen()) nb.touch(e); else if (windows.isOpen()) windows.touch(e); else if (helpWindow.isOpen()) helpWindow.touch(e); else if (runtime !== null) runtime.pointer.touch(e); });
+events.on("touch:pointer", e => { if (wispSight !== null && wispSight.isOpen()) wispSight.touch(e); else if (barPlaces.isOpen()) barPlaces.touch(e); else if (wheel !== null && wheel.isOpen()) wheel.touch(e); else if (nb !== null && nb.isOpen()) nb.touch(e); else if (windows.isOpen()) windows.touch(e); else if (helpWindow.isOpen()) helpWindow.touch(e); else if (runtime !== null) runtime.pointer.touch(e); });
 
 // A menu of the game opens. A plugin has a window of its own for it, or its hooks want to know the name (the difficulty of a new game). The game
 // shows the settings of the plugins then, so they are in its file before
@@ -1388,10 +1398,13 @@ const categories = createCategories({ phone: GothicJS.platform === "android", lo
 events.on("menu:categories", e => { if (runtime !== null) categories.choose(e); });
 
 events.on("key:down", ({ key }) => {
+    if (wispSight !== null && wispSight.key(key)) return;
     if (key === "Escape" && barPlaces.close()) return;
     if (key === "V" && input.isDown("Shift") && movesBars()) { barPlaces.toggle(gameGoes()); return; }
     if (key === "Escape" && wheel !== null && wheel.close()) return;
     if (key === "Escape" && nb !== null && nb.back()) return;
+    // without a wisp the plugin gets this key: it is the one for the other creatures too
+    if (summonedWisp !== null && isWispKey(key, "KEY_MONSTER_DIALOG", "LSHIFT + C") && summonedWisp.talk() !== "gone") return;
     const flame = wisp !== null && key === "F5" && input.isDown("Shift");
     if (isWispKey(key)) { 
         const h = hero();
