@@ -80,7 +80,7 @@ const { createHotkeys, NORMAL: HOTKEY_KEYS } = require("./lib/hotkeys.js");
 const { createWheel, wheelScript } = require("./lib/wheel.js");
 const { createItemUse } = require("./lib/itemuse.js");
 const { createNbWindow, nbScript } = require("./lib/nbwindow.js");
-const { createWispSight } = require("./lib/wispsight.js");
+const { createWispSight, shownNames } = require("./lib/wispsight.js");
 const { createNbTools, toolScript } = require("./lib/nbtools.js");
 const { createNbSize } = require("./lib/nbsize.js");
 const { createFollowers } = require("./lib/followers.js");
@@ -341,6 +341,7 @@ const sources = () => {
 // The .patch files of Union go into the program of the game in the memory of the DLL plugins (lib/unionpatch.js), in the same row.
 const SCRIPTS = "Scripts";
 let autorun = null, patched = [];
+let wispNames = [];                                      // where the scripts have the names of the rare plants (lib/wispsight.js)
 // the rules of the game of the .patch files (DAM_DEX_OwnerGuild, STR_CROSSBOW of New Balance), see lib/patchrules.js
 const patchRules = createPatchRules({ log: t => console.log(t) });
 
@@ -352,7 +353,7 @@ const patchFiles = ready => {
 
 function startScripts() {
     if (typeof union === "undefined" || typeof parser === "undefined" || typeof union.ninja !== "function") return;
-    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return RULED ? [wheelScript(sc)] : [wheelScript(sc), wayScript(sc)]; watchAttitudes(); return [wheelScript(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), nbScript(sc), toolScript(sc), nakedScript(sc), lockScript(sc), humanGuilds(sc), wayScript(sc), falls === null ? "" : falls.script(sc)]; } });
+    autorun = createAutorun({ union, log: t => console.log(t), onScript: (e, sc) => { patchRules.scan(e, sc); instanceVars.scan(e, sc); if (e.name === "GAME") wispNames = shownNames(sc); }, own: (e, sc) => { if (e.name !== "GAME") return ""; if (lego.scan(sc)) return RULED ? [wheelScript(sc)] : [wheelScript(sc), wayScript(sc)]; watchAttitudes(); return [wheelScript(sc), itemScript(sc), effectScript(sc), callScript(sc), summonScript(sc), nbScript(sc), toolScript(sc), nakedScript(sc), lockScript(sc), humanGuilds(sc), wayScript(sc), falls === null ? "" : falls.script(sc)]; } });
     // the patches in System/ of a volume are found by the mod too (the program of 0.9.8 does not list them)
     if (!autorun.any() && union.patches().length === 0 && applyPatches({ union, game: GothicJS.game, ready: false }).length === 0) autorun = null;
     if (autorun !== null) plugins.push({ name: SCRIPTS, where: "", state: "loaded", detail: "zParserExtender and Ninja: they are compiled into the scripts when a game starts or is loaded.", own: true, patches: [], loaded: false, silent: new Set(), error: "" });
@@ -793,7 +794,7 @@ const nb = hotkeys === null || typeof screen === "undefined" || typeof focus ===
     calm: { exists: () => runtime !== null && runtime.options.asked(...CALM), get: () => runtime !== null && Number(runtime.options.find(...CALM) || 0) !== 0, set: on => setSetting(CALM.join("."), on ? 1 : 0) },
     tools: createNbTools({ hero, variable: number, has: name => scriptsOf().symbol(name) !== null, call: nbCall, log: t => console.log(`[nb] ${t}`) }),
     recipes: { exists: () => scriptsOf().symbol("REFRESHCRAFTMENUDATA") !== null, open: () => windows.ask("KEY_CRAFTREC") },
-    wisp: { exists: () => wispIsHere(), can: () => summonedWisp.state().needs === "", on: () => summonedWisp.isCalled(), call: on => callAmulet(on), talk: () => summonedWisp.talk(), counts: () => wispSight === null ? null : wispSight.counts(), learned: () => wispSight !== null && number("RX_WISPSHOWPERMPLANTS") === 1, show: type => wispSight.show(type) },
+    wisp: { exists: () => wispIsHere(), can: () => summonedWisp.state().needs === "", on: () => summonedWisp.isCalled(), call: on => callAmulet(on), talk: () => summonedWisp.talk(), counts: () => wispSight === null ? null : wispSight.counts(), names: () => wispNames.map(i => i < 0 ? "" : scripts.text(i, 0) || ""), learned: () => wispSight !== null && number("RX_WISPSHOWPERMPLANTS") === 1, show: type => wispSight.show(type) },
     describe: () => { windows.ask("KEY_OPEN_DRUID_MENU"); }
 });
 if (nb !== null) {

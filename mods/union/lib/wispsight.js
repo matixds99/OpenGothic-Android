@@ -7,6 +7,8 @@
 // while the hero talks to the wisp or looks at its page in the window NB: nothing is asked during the rest of the game.
 "use strict";
 
+const { OP } = require("./compiler.js");
+
 const FOOD = 0x20, KINDS = FOOD | 0x80 | 0x01;           // ITEM_KAT_*: the plants; with the tablets, the common one is "nothing"
 const REACH = 6000, CELL = 6900;                         // cm: the farthest that the game tells, the edge of a cube that is inside of it
 const PAD = 8000, PAD_HIGH = 4000, EDGE = 250000;        // cm around the characters of the world; farther than EDGE nothing is a place of it
@@ -26,7 +28,7 @@ const NONE = "RX_SEARCHWISPRARE", TABLET = 6;
 const PLATE = /STONEPLATE|DRUIDPLATE|DEMONPLATE/;
 /// these are counted, but the wisp does not show them
 const SECRET = /DRUIDPLATE|CRONOSGUARDIAN|FAKEUSE/;
-const TAKE = "UNION_WISP_TAKE";
+const TAKE = "UNION_WISP_TAKE", LEARNED = "RX_WISPSHOWPERMPLANTS";
 
 const TEXT = {
     pl: { left: "Pozostało czasu: ", over: "Magia Ognika osłabła!", none: "W tej lokacji tego nie ma!", found: "Znaleziono w lokacji: ", hint: "Przesuń palcem, aby się rozejrzeć. Dotknij, aby wrócić." },
@@ -37,6 +39,18 @@ const nameOf = i => String(i.instance).toUpperCase();
 const isPlant = i => nameOf(i).includes("ITPL_") && ((i.category >>> 0) & 0xFFFF) === FOOD;
 const isPlate = i => nameOf(i).includes("ITWR_") && PLATE.test(nameOf(i));
 const sum = list => list.reduce((n, i) => n + Math.max(1, i.count | 0), 0);
+
+/// Where the names of the things that it shows are: the scripts begin an item with its name, `name = "..."`. Each translation of the mod has its own
+/// words, and a thing that is nowhere in the location has no other place to ask. `sc`: the Script of compiler.js → the indices of the texts, -1: not known
+function shownNames(sc) {
+    const member = sc.find(LEARNED) === null ? null : sc.find("C_ITEM.NAME");        // the code of another game is not needed
+    return SHOWN.map(n => {
+        const s = sc.find(n), at = s === null ? -1 : s.address, code = member === null || !(at >= 0) ? null : sc.code;
+        if (code === null || at + 11 > code.length) return -1;
+        const u32 = k => (code[k] | code[k + 1] << 8 | code[k + 2] << 16 | code[k + 3] << 24) >>> 0;
+        return code[at] === OP.PUSHV && code[at + 5] === OP.PUSHV && u32(at + 6) === member.index && code[at + 10] === OP.MOVS ? u32(at + 1) : -1;
+    });
+}
 
 /// `items`, `npcs`, `camera`, `effects`, `screen` of the game; `place()`: the name of the world; `text(name)`: a text of the scripts or null; `say(text)`: a message;
 /// `wisp()`: the character or null; `call(name, ...)`: lib/scriptcalls.js. null in a program that has not all of it
@@ -221,12 +235,11 @@ function createWispSight({ items, npcs, camera, effects = null, screen, hero, pl
             if (cells !== null) step(BUDGET);
             return view === null ? [] : frame(dt);
         },
-        /// what is known by now, null while the world is not looked through: {plants, rare, plates, kinds: [how many of each that it shows], names: [what the game calls them]}
+        /// what is known by now, null while the world is not looked through: {plants, rare, plates, kinds: [how many of each that it shows]}
         counts() {
             if (!isHere()) return null;
             const all = plants();
-            return { plants: sum(all), rare: sum(all.filter(isRare)), plates: sum(plates()), kinds: [...SHOWN.map(n => sum(all.filter(i => i.instance === n))), sum(plates().filter(i => !SECRET.test(i.instance)))],
-                names: SHOWN.map(n => { const i = all.find(k => k.instance === n); return i === undefined ? "" : i.name; }) };
+            return { plants: sum(all), rare: sum(all.filter(isRare)), plates: sum(plates()), kinds: [...SHOWN.map(n => sum(all.filter(i => i.instance === n))), sum(plates().filter(i => !SECRET.test(i.instance)))] };
         },
         show,
         isOpen: () => view !== null && view.begun,
@@ -255,4 +268,4 @@ function createWispSight({ items, npcs, camera, effects = null, screen, hero, pl
     };
 }
 
-module.exports = { createWispSight, SHOWN, TABLET };
+module.exports = { createWispSight, shownNames, SHOWN, TABLET };

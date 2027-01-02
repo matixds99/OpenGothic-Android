@@ -2,7 +2,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createWispSight } = require("../../mods/union/lib/wispsight.js");
+const { Script, createCompiler, T } = require("../../mods/union/lib/compiler.js");
+const { createWispSight, shownNames, SHOWN } = require("../../mods/union/lib/wispsight.js");
 
 const FOOD = 32, POTIONS = 128;
 /// a world of `things` [instance, x, y, z, count, category]; the game tells what lies within 60 m, as items.nearby does
@@ -51,7 +52,7 @@ test("the world is looked through a little in every frame, and only when somebod
     assert.equal(g.asked, 0);
     g.sight.tick(16, true); assert.equal(g.asked, 4, "4 ms of a frame"); assert.equal(g.sight.counts(), null);
     let frames = 1; while (g.sight.counts() === null && frames < 5000) { g.sight.tick(16, true); ++frames; }
-    assert.ok(frames > 50); assert.deepEqual(g.sight.counts(), { plants: 5, rare: 2, plates: 3, kinds: [0, 1, 0, 0, 0, 2], names: ["", "<ITPL_DEX_HERB_01>", "", "", ""] });
+    assert.ok(frames > 50); assert.deepEqual(g.sight.counts(), { plants: 5, rare: 2, plates: 3, kinds: [0, 1, 0, 0, 0, 2] });
     const asked = g.asked; for (let i = 0; i < 1000; ++i) g.sight.tick(16, true); assert.equal(g.asked, asked);
     g.sight.enter(); assert.equal(g.sight.counts(), null);
 });
@@ -85,4 +86,13 @@ test("the view ends when the hero is hurt, a key ends it, and what somebody has 
     g.things.find(i => i.instance === "ITPL_DEX_HERB_01").x += 5000; assert.equal(g.ask("RX_SHOWWISPRARE", 2), 0);
     g.walls = () => 0.2; assert.equal(g.ask("RX_SHOWWISPSTONE"), 1); g.sight.tick(16, false); const [x, y, z, a, b, c] = g.looks.at(-1); assert.ok(Math.hypot(x - a, y - b, z - c) < 60, "a wall is near");
     g.sight.enter(); assert.ok(!g.sight.isOpen());
+});
+
+test("the names of the rare plants are the ones of the scripts, in the language of the game", () => {
+    const build = text => { const sc = new Script([], () => 0, new Uint8Array(0)), r = createCompiler(sc).compile([{ name: "GAME.D", text: `class C_ITEM { var int id; var string name; }; ${text}` }], { merge: "error" }); assert.ok(r.ok, r.error); return sc; };
+    const all = `instance ITPL_DEX_HERB_01(C_ITEM) { name = "Jagoda"; id = 3; }; instance ITPL_SUPER_HERB(C_ITEM) { id = 3; name = "x"; };`;
+    const sc = build(`var int RX_WISPSHOWPERMPLANTS; ${all}`), names = shownNames(sc);
+    assert.equal(sc.sym(names[1]).type, T.STRING); assert.equal(sc.get(sc.sym(names[1]), 0), "Jagoda");
+    assert.deepEqual(names.filter((_, i) => i !== 1), SHOWN.slice(1).map(() => -1), "not there, or written in another way");
+    assert.deepEqual(shownNames(build(all)), SHOWN.map(() => -1), "another game");
 });

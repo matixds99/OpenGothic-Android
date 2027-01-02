@@ -24,7 +24,7 @@ const TEXTS = {
     pl: {
         title: "NEW BALANCE", button: "STWORY", snc: "SnC", arrows: "STRZAŁY", bolts: "BEŁTY", ammo: "AMUNICJA", summons: "PRZYWOŁAŃCY", focus: "CELOWANIE", potions: "MIKSTURY", druid: "DRUID",
         weapon: "STYL WALKI", tools: "NARZĘDZIA", recipes: "PRZEPISY", gods: "DARY BOGÓW", wisp: "OGNIK", wispOn: "przywołany", wispOff: "dotknij, żeby przywołać", wispTalk: "POROZMAWIAJ", wispAway: "ODEŚLIJ", wispPlants: "Rośliny", wispRare: "Rzadkie rośliny", wispPlates: "Tabliczki", wispLooks: "Ognik liczy, co zostało w lokacji...", wispShows: "Dotknij, a Ognik pokaże losową z tej lokacji.", wispLearn: "Naucz Ognika pokazywania w rozmowie z nim: za część otchłani od Ahirona albo za 10000 złota.",
-        wispKinds: ["Smoczy korzeń", "Goblinie jagody", "Szczaw królewski", "Czereśnia trolla", "Słoneczny aloes", "Tabliczka"],
+        wispKinds: ["Smoczy korzeń", "Goblinie jagody", "Szczaw królewski", "Ziele trolla", "Słoneczny aloes", "Tabliczka"],
         styles: ["NOWICJUSZ", "WPRAWNY", "EKSPERT", "MISTRZ"], own: "PODSTAWOWY", noWeapon: "Załóż broń białą.", noWeaponHint: "Dwie bronie naraz i broń orków nie mają stylów.", needs: "od ", unlearned: "jeszcze nienauczony", ready: "gotowy", used: "używany",
         kinds: { one: "Broń jednoręczna", two: "Broń dwuręczna", shield: "Broń z tarczą", rapier: "Szpada", spear: "Włócznia", staff: "Kostur" },
         toolNames: { torch: "POCHODNIA", lantern: "LATARNIA", sharp: "OSEŁKA", sleep: "ŚPIWÓR", fish: "WĘDKA", raise: "WSKRZESZENIE" }, toolHints: { torch: "zapal albo zgaś", lantern: "przypnij albo zdejmij", sharp: "naostrz broń", sleep: "odpocznij tutaj", fish: "łów ryby nad wodą", raise: "zwłoki na celowniku" }, without: "nie masz", sheathe: "Najpierw schowaj broń.",
@@ -40,7 +40,7 @@ const TEXTS = {
     en: {
         title: "NEW BALANCE", button: "SUMMONS", snc: "SnC", arrows: "ARROWS", bolts: "BOLTS", ammo: "AMMUNITION", summons: "SUMMONS", focus: "TARGETING", potions: "POTIONS", druid: "DRUID",
         weapon: "STYLE", tools: "TOOLS", recipes: "RECIPES", gods: "GIFTS OF GODS", wisp: "WISP", wispOn: "called", wispOff: "tap to call it", wispTalk: "TALK", wispAway: "SEND AWAY", wispPlants: "Plants", wispRare: "Rare plants", wispPlates: "Tablets", wispLooks: "The wisp counts what is left here...", wispShows: "Tap, and the wisp shows one of this location.", wispLearn: "Teach the wisp to show them in a talk with it: for the part of the abyss of Ahiron or for 10000 gold.",
-        wispKinds: ["Dragonroot", "Goblin berries", "King's sorrel", "Troll cherry", "Sun aloe", "Tablet"],
+        wispKinds: ["Dragonroot", "Goblin berries", "King's sorrel", "Troll herb", "Sun aloe", "Tablet"],
         styles: ["NOVICE", "SKILLED", "EXPERT", "MASTER"], own: "BASIC", noWeapon: "Put on a melee weapon.", noWeaponHint: "Two weapons at once and the ones of orcs have no styles.", needs: "from ", unlearned: "not learned yet", ready: "ready", used: "in use",
         kinds: { one: "One-handed weapon", two: "Two-handed weapon", shield: "Weapon and shield", rapier: "Rapier", spear: "Spear", staff: "Staff" },
         toolNames: { torch: "TORCH", lantern: "LANTERN", sharp: "WHETSTONE", sleep: "SLEEPING BAG", fish: "ROD", raise: "RESURRECTION" }, toolHints: { torch: "light it or put it out", lantern: "put it on or off", sharp: "sharpen the weapon", sleep: "rest here", fish: "fish at the water", raise: "a body in the focus" }, without: "you have none", sheathe: "Put your weapon away first.",
@@ -67,7 +67,7 @@ function nbScript(sc) {
 /// `keys`: lib/hotkeys.js, what the keys of the plugin do; `uses`: lib/itemuse.js; `bag()`: the things of the hero; `variable(name)`: a number of the scripts or null;
 /// `text(name)`: a text of them or null; `call(name, ...)`. `calm`: {exists(), get(), set(on)}, the setting of the plugin: calm creatures are left out of the focus;
 /// `describe`: opens the window of the plugin about the shapes of a druid, null: it cannot. `factor()`: the size of the window, 1 is the normal one.
-/// `tools`: lib/nbtools.js; `recipes`: {exists(), open()}, the window of the plugin; `wisp`: {exists(), can(), on(), call(on), talk(), counts(), learned(), show(type)}, the one of the amulet. `wanted(id)`: the player has the button, "nb" or "summons"
+/// `tools`: lib/nbtools.js; `recipes`: {exists(), open()}, the window of the plugin; `wisp`: {exists(), can(), on(), call(on), talk(), counts(), names(), learned(), show(type)}, the one of the amulet. `wanted(id)`: the player has the button, "nb" or "summons"
 function createNbWindow({ screen, language, hero, keys, uses, bag, variable, text, call, calm, tools, recipes, wisp, describe = null, factor = () => 1, wanted = () => true, say, log = () => { } }) {
     const t = key => (TEXTS[language()] || TEXTS.en)[key];
     let open = false, part = "", page = 0, since = Infinity, things = [], creatures = [], shape = [], began = false, down = "", over = "", told = 0, there = false, able = false, exists = false, asked = Infinity, all = [], shown = null, seen = Infinity;
@@ -360,7 +360,7 @@ function createNbWindow({ screen, language, hero, keys, uses, bag, variable, tex
             grid(tools.tools(all).map(x => ({ id: `tool ${x.id}`, name: t("toolNames")[x.id], right: x.count > 1 ? String(x.count) : undefined, chosen: x.on, dim: !x.can, icon: x.id, hint: x.can ? t("toolHints")[x.id] : t("without") })), 3, 2, room);
         }
         else if (part === "wisp") {
-            const c = wisp.counts(), learned = wisp.learned(), high = room * 0.27, w3 = (cw + GAP) / 3, w2 = (cw + GAP) / 2;
+            const c = wisp.counts(), names = wisp.names(), learned = wisp.learned(), high = room * 0.27, w3 = (cw + GAP) / 3, w2 = (cw + GAP) / 2;
             [["wispPlants", "plants"], ["wispRare", "rare"], ["wispPlates", "plates"]].forEach(([label, key], i) => {
                 const x = cx + i * w3, w = w3 - GAP;
                 plate(x, top, w, high, OFF);
@@ -377,7 +377,7 @@ function createNbWindow({ screen, language, hero, keys, uses, bag, variable, tex
             t("wispKinds").forEach((label, i) => {
                 const x = cx + i % 3 * w3, y = rows + Math.floor(i / 3) * h, w = w3 - GAP, tall = h - GAP, left = c === null ? 0 : c.kinds[i], can = learned && left > 0;
                 if (can) card(`wisp ${i + 1}`, x, y, w, tall, false); else plate(x, y, w, tall, OFF);
-                name(c !== null && compact(c.names[i]) || label, x + 150, y + tall * 0.2, w - (c === null ? 300 : 900), tall * 0.6, can ? WHITE : GREY);
+                name(compact(names[i]) || label, x + 150, y + tall * 0.2, w - (c === null ? 300 : 900), tall * 0.6, can ? WHITE : GREY);
                 if (c !== null) line(String(left), x + w - 700, y + tall * 0.3, 550, tall * 0.4, can ? accent : DEAD, 1);
             });
         }

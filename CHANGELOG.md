@@ -4,6 +4,11 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 2.01.2027
+### 0.11.18: nazwy rzadkich roślin jak w grze
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- Strona ognika w oknie NB bierze nazwy rzadkich roślin ze skryptów gry, więc są takie same jak w plecaku. Wcześniej, gdy rośliny nie było w lokacji, pokazywała nazwę przetłumaczoną przez moda („Czereśnia trolla”).
+- Bez umiejętności pokazywania rośliny i tabliczki na tej stronie są szare i nie reagują na dotyk, a napis mówi, jak jej nauczyć ognika.
+
 ### 0.11.17: ognik zna całą lokację
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Ognik z amuletu ma swoje umiejętności z New Balance.** W rozmowie z nim działają teraz: liczba wszystkich roślin, rzadkich roślin i tabliczek w lokacji, zebranie 30 zwykłych roślin za magiczną rudę oraz pokazanie rzadkiej rośliny albo tabliczki (umiejętność za część otchłani od Ahirona albo 10000 złota). Wcześniej wtyczka szukała w świecie, którego w tej grze nie widzi, i znajdowała zero.
