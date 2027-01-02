@@ -9,11 +9,14 @@ class PhysicMeshShape final {
 
     float friction() const;
 
-    static PhysicMeshShape* load(PackedMesh&& packed);
+    static PhysicMeshShape* load(PackedMesh&& packed, std::string_view name);
+    /// the file of the mesh that an object collides with, for the log. Empty: the mesh of the level, a box
+    static std::string_view nameOf(const btCollisionObject* obj);
 
   private:
-    PhysicMeshShape(PackedMesh&& packed);
+    PhysicMeshShape(PackedMesh&& packed, std::string_view name);
 
+    std::string                    name;
     PhysicVbo                      mesh;
     mutable btBvhTriangleMeshShape shape;
     float                          frict = 0;

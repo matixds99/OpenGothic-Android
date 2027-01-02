@@ -1,6 +1,8 @@
 #pragma once
 
 #include <array>
+#include <string>
+#include <string_view>
 #include <zenkit/Mesh.hh>
 
 #include <Tempest/Matrix4x4>
@@ -79,6 +81,10 @@ class DynamicWorld final {
       Npc*          npc     = nullptr;
       float         npcCol  = 0;
       bool          landCol = false;
+      const btCollisionObject* with = nullptr; // the thing that is in the way, only until the next frame
+
+      /// " by NAME.3DS at x y z, scale ...", empty when it is not a mesh of a vob
+      std::string   describe() const;
       };
 
     struct NpcItem {
@@ -166,6 +172,7 @@ class DynamicWorld final {
       const char*             sector = nullptr;
       Interactive*            vob    = nullptr;
       void*                   uptr   = nullptr;
+      std::string_view        mesh;           // the file of the mesh of the vob
       };
 
     struct RayWaterResult {

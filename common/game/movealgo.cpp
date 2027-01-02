@@ -222,7 +222,8 @@ void MoveAlgo::updateRoom() {
 
 /// DIAGNOSTICS of the hero: where and why the walk stops (a void under the feet, a slope taken as a wall, a collision).
 /// One line per second at most, to keep the log small.
-static void logHeroMove(Npc& npc, const char* what, const Tempest::Vec3& pos, float ground, bool gValid, float dY, int state) {
+static void logHeroMove(Npc& npc, const char* what, const Tempest::Vec3& pos, float ground, bool gValid, float dY, int state,
+                        const DynamicWorld::CollisionTest* info = nullptr) {
   if(npc.processPolicy()!=NpcProcessPolicy::Player)
     return;
   static uint64_t last = 0;
@@ -230,7 +231,7 @@ static void logHeroMove(Npc& npc, const char* what, const Tempest::Vec3& pos, fl
   if(now<last+1000)
     return;
   last = now;
-  Tempest::Log::d("[move] ", what, " at ", pos.x, " ", pos.y, " ", pos.z, " ground ", gValid ? ground : -99999.f, " dY ", dY, " state ", state);
+  Tempest::Log::d("[move] ", what, info!=nullptr ? info->describe() : std::string(), " at ", pos.x, " ", pos.y, " ", pos.z, " ground ", gValid ? ground : -99999.f, " dY ", dY, " state ", state);
   }
 
 /// Below every world of the games: nothing is there to stand on
@@ -282,7 +283,7 @@ bool MoveAlgo::implTick(uint64_t dt, MvFlags moveFlg) {
     info.preFall = false;
     if(!grav && state==Run)
       logHeroMove(npc,info.vob!=nullptr ? "blocked by vob" : info.landCol ? "blocked by level" : info.npc!=nullptr ? "blocked by npc" : "blocked",
-                  pos0,0,false,0,int(state));
+                  pos0,0,false,0,int(state),&info);
     if(state==Slide) {
       onGravityFailed(info,dt);
       setState(InAir);

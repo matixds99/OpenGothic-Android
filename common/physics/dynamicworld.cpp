@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cassert>
 #include <cstddef>
+#include <cstdio>
 
 #include "graphics/mesh/submesh/packedmesh.h"
 #include "world/objects/item.h"
@@ -16,6 +17,7 @@
 #include "world/world.h"
 
 #include "utils/dbgpainter.h"
+#include "scaledmesh.h"
 
 const float DynamicWorld::worldHeight = 20000; //TODO: remove
 
@@ -47,6 +49,8 @@ static DynamicWorld::RayLandResult toResult(btCollisionWorld::ClosestRayResultCa
   ret.mat    = matId;
   ret.sector = sector;
   ret.object = (colCat==DynamicWorld::C_Object);
+  if(ret.object)
+    ret.mesh = PhysicMeshShape::nameOf(cb.m_collisionObject);
   if(cb.m_collisionObject->getUserIndex2()==DynamicWorld::P_Editor) {
     ret.uptr = cb.m_collisionObject->getUserPointer();
     }
@@ -726,10 +730,9 @@ DynamicWorld::RayLandResult DynamicWorld::sweep(const Tempest::Vec3& from, const
       }
 
     btScalar addSingleResult(btCollisionWorld::LocalRayResult& rayResult, bool normalInWorldSpace) override {
-      auto shape = rayResult.m_collisionObject->getCollisionShape();
+      auto shape = ScaledMesh::mesh(rayResult.m_collisionObject->getCollisionShape());
       if(shape!=nullptr) {
-        auto s  = reinterpret_cast<const btMultimaterialTriangleMeshShape*>(shape);
-        auto mt = reinterpret_cast<const PhysicVbo*>(s->getMeshInterface());
+        auto mt = reinterpret_cast<const PhysicVbo*>(shape->getMeshInterface());
 
         size_t id = size_t(rayResult.m_localShapeInfo->m_shapePart);
         matId  = mt->materialId(id);
@@ -843,10 +846,9 @@ DynamicWorld::RayLandResult DynamicWorld::ray(const Tempest::Vec3& from, const T
       }
 
     btScalar addSingleResult(btCollisionWorld::LocalRayResult& rayResult, bool normalInWorldSpace) override {
-      auto shape = rayResult.m_collisionObject->getCollisionShape();
+      auto shape = ScaledMesh::mesh(rayResult.m_collisionObject->getCollisionShape());
       if(shape!=nullptr) {
-        auto s  = reinterpret_cast<const btMultimaterialTriangleMeshShape*>(shape);
-        auto mt = reinterpret_cast<const PhysicVbo*>(s->getMeshInterface());
+        auto mt = reinterpret_cast<const PhysicVbo*>(shape->getMeshInterface());
 
         size_t id = size_t(rayResult.m_localShapeInfo->m_shapePart);
         matId  = mt->materialId(id);
@@ -1007,10 +1009,9 @@ void DynamicWorld::moveBullet(BulletBody &b, const Tempest::Vec3& dir, uint64_t 
       }
 
     btScalar addSingleResult(btCollisionWorld::LocalRayResult& rayResult, bool normalInWorldSpace) override {
-      auto shape = rayResult.m_collisionObject->getCollisionShape();
+      auto shape = ScaledMesh::mesh(rayResult.m_collisionObject->getCollisionShape());
       if(shape) {
-        auto s  = reinterpret_cast<const btMultimaterialTriangleMeshShape*>(shape);
-        auto mt = reinterpret_cast<const PhysicVbo*>(s->getMeshInterface());
+        auto mt = reinterpret_cast<const PhysicVbo*>(shape->getMeshInterface());
 
         size_t id = size_t(rayResult.m_localShapeInfo->m_shapePart);
         matId  = mt->materialId(id);
@@ -1222,7 +1223,7 @@ bool DynamicWorld::hasCollision(const NpcItem& it, CollisionTest& out) {
   if(npcList->hasCollision(it,out.normal,out.npc,out.npcCol)){
     ret = true;
     }
-  if(world->hasCollision(*it.obj,out.normal,out.vob)) {
+  if(world->hasCollision(*it.obj,out.normal,out.vob,out.with)) {
     out.landCol = true;
     ret = true;
     }
@@ -1438,6 +1439,18 @@ DynamicWorld::MoveCode DynamicWorld::NpcItem::implTryMove(const Tempest::Vec3& t
   return MoveCode::MC_OK;
   }
 
+std::string DynamicWorld::CollisionTest::describe() const {
+  const auto name = PhysicMeshShape::nameOf(with);
+  if(name.empty())
+    return "";
+  const auto at = CollisionWorld::toCentimeters(with->getWorldTransform().getOrigin());
+  const auto sz = with->getCollisionShape()->getLocalScaling();
+  char buf[256] = {};
+  std::snprintf(buf,sizeof(buf)," by %.*s at %d %d %d, scale %.2f %.2f %.2f",int(std::min<size_t>(name.size(),128)),name.data(),
+                int(at.x),int(at.y),int(at.z),double(sz.x()),double(sz.y()),double(sz.z()));
+  return buf;
+  }
+
 bool DynamicWorld::NpcItem::hasCollision() const {
   if(!obj)
     return false;
@@ -1477,11 +1490,14 @@ void DynamicWorld::Item::setObjMatrix(const Tempest::Matrix4x4 &m) {
     btTransform trans;
     trans.setFromOpenGLMatrix(reinterpret_cast<const btScalar*>(&m));
     trans.getOrigin()*=0.01f;
-    if(obj->getWorldTransform()==trans)
+    const auto scale = obj->getUserIndex()==C_Object ? ScaledMesh::takeScale(trans) : btVector3(1,1,1);
+    if(obj->getWorldTransform()==trans && obj->getCollisionShape()->getLocalScaling()==scale)
       return;
     const bool ground = obj->getUserIndex()==C_Object;
     if(ground)
       owner->noteMoved(*obj); // the place that it leaves
+    if(ground)
+      ScaledMesh::setScale(*obj,scale,shp);
     obj->setWorldTransform(trans);
     //owner->world->touchAabbs(); // TOO SLOW!
     owner->world->updateSingleAabb(obj);

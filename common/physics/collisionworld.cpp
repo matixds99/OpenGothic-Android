@@ -134,13 +134,14 @@ void CollisionWorld::touchAabbs() {
   aabbChanged++;
   }
 
-bool CollisionWorld::hasCollision(btRigidBody& it, Tempest::Vec3& normal, Interactive*& vob) {
+bool CollisionWorld::hasCollision(btRigidBody& it, Tempest::Vec3& normal, Interactive*& vob, const btCollisionObject*& with) {
   struct rCallBack : public btCollisionWorld::ContactResultCallback {
     int                 count = 0;
     Tempest::Vec3       norm  = {};
     float               dist  = 0; // collision depth
     btCollisionObject*  src   = nullptr;
     Interactive*        vob   = nullptr;
+    const btCollisionObject* with = nullptr;
 
     explicit rCallBack(btCollisionObject* src):src(src){
       m_collisionFilterMask = btBroadphaseProxy::DefaultFilter | btBroadphaseProxy::StaticFilter;
@@ -167,6 +168,7 @@ bool CollisionWorld::hasCollision(btRigidBody& it, Tempest::Vec3& normal, Intera
       ++count;
       auto obj = proxy1->getCollisionObject();
       if(obj->getUserIndex()==DynamicWorld::C_Object) {
+        with = obj;
         vob = reinterpret_cast<Interactive*>(obj->getUserPointer());
         }
       return 0;
@@ -181,6 +183,7 @@ bool CollisionWorld::hasCollision(btRigidBody& it, Tempest::Vec3& normal, Intera
   if(callback.count>0){
     normal = Tempest::Vec3::normalize(callback.norm);
     vob    = callback.vob;
+    with   = callback.with;
     }
   return callback.count>0;
   }
@@ -409,7 +412,8 @@ bool CollisionWorld::tick(float step, btRigidBody& body) {
   body.setWorldTransform(trans);
 
   Interactive* vob = nullptr;
-  if(hasCollision(body,norm,vob)) {
+  const btCollisionObject* with = nullptr;
+  if(hasCollision(body,norm,vob,with)) {
     body.setWorldTransform(prev);
     return false;
     }

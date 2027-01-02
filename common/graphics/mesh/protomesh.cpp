@@ -16,7 +16,7 @@ ProtoMesh::ProtoMesh(PackedMesh&& pm, std::string_view fname)
   attach.emplace_back(pm);
   submeshId.resize(attach[0].sub.size());
   auto&  att   = attach[0];
-  att.shape.reset(PhysicMeshShape::load(std::move(pm)));
+  att.shape.reset(PhysicMeshShape::load(std::move(pm),fname));
 
   size_t count = 0;
   for(size_t r=0;r<att.sub.size();++r) {
@@ -92,7 +92,7 @@ ProtoMesh::ProtoMesh(const zenkit::Model& library, std::unique_ptr<Skeleton>&& s
     attach.emplace_back(pack);
     auto& att = attach.back();
     att.name = m.first;
-    att.shape.reset(PhysicMeshShape::load(std::move(pack)));
+    att.shape.reset(PhysicMeshShape::load(std::move(pack),fname));
     }
 
   nodes.resize(skeleton==nullptr ? 0 : skeleton->nodes.size());
@@ -207,7 +207,7 @@ ProtoMesh::ProtoMesh(const zenkit::ModelMesh& library, std::unique_ptr<Skeleton>
     attach.emplace_back(pack);
     auto& att = attach.back();
     att.name = m.first;
-    att.shape.reset(PhysicMeshShape::load(std::move(pack)));
+    att.shape.reset(PhysicMeshShape::load(std::move(pack),fname));
     }
 
   nodes.resize(skeleton==nullptr ? 0 : skeleton->nodes.size());

@@ -502,7 +502,7 @@ JSValue visuals(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   }
 
 /// world.ray(x, y, z, x, y, z): what is first between two places, the mesh of the world or a thing: {x, y, z, nx, ny, nz, object}, or null.
-/// object: it is a thing (a mover, a mob, a model) and not the mesh of the world
+/// object: it is a thing (a mover, a mob, a model) and not the mesh of the world, mesh: the file of its mesh
 JSValue ray(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   auto*  world = Gothic::inst().world();
   double v[6]  = {};
@@ -522,6 +522,8 @@ JSValue ray(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
   JS_SetPropertyStr(ctx,r,"ny",JS_NewFloat64(ctx,hit.n.y));
   JS_SetPropertyStr(ctx,r,"nz",JS_NewFloat64(ctx,hit.n.z));
   JS_SetPropertyStr(ctx,r,"object",JS_NewBool(ctx,hit.object));
+  if(!hit.mesh.empty())
+    JS_SetPropertyStr(ctx,r,"mesh",JS_NewStringLen(ctx,hit.mesh.data(),hit.mesh.size()));
   return r;
   }
 
