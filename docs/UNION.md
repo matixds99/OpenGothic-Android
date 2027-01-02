@@ -102,7 +102,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/gains.js` | "+2 Siła" on the screen after a potion, a book or a plant that raises an attribute for good, when the scripts say nothing themselves; the experience and the learning points go to the log |
 | `mods/union/lib/wheel.js` | the quick wheel: nine things of the bag that the player has chosen, with a button of its own |
 | `mods/union/lib/itemuse.js` | a thing of the bag that a window of this mod uses (the wheel, the window NB): the hero takes it as from the bag, and its picture |
-| `mods/union/lib/nbwindow.js` | the window NB: tiles for the style of fighting, the ammunition, the potions, the targeting of calm creatures, the tools, the recipes, the gifts of the gods, SnC and the shapes of a druid; the orders for the summoned creatures, with a button of their own |
+| `mods/union/lib/nbwindow.js` | the window NB: tiles for the style of fighting, the ammunition, the potions, the targeting of calm creatures, the tools, the recipes, the gifts of the gods, the wisp of the amulet, SnC and the shapes of a druid; the orders for the summoned creatures, with a button of their own |
 | `mods/union/lib/nbtools.js` | what New Balance has in its quick menu: the style of fighting with the weapon and the tools of the bag |
 | `mods/union/lib/nbicons.js` | the icons of it, drawn of plates of one color |
 | `mods/union/lib/nbsize.js` | the page *Okno NB*: its size |
@@ -291,6 +291,7 @@ when the scripts or the plugins have at least one thing of it besides the potion
   also `RX_GETLEARNEDANIMLEVEL_ASNC`. `RX_LASTANIM_1H` and `_2H` say which one is used. With the addition of the plugin where the player puts the styles together (`RX_ISEXP1SCRIPTSACTIVE`) it is `RX_QUICKPANEL_CHANGEANIMNEW`
 - tools: `RX_QUICKPANEL_TORCH`, `_LIGHTER`, `_WEAPONSHARP`, `_SLEEPBAG`, `_FISHING`, `_RESSURECT`
 - recipes: `KEY_CRAFTREC` (`C`), a window like the statistics (`lib/windows.js`). Gifts of the gods: `KEY_KARMA_MENU` (`LCTRL + F1`), a window with a mouse, opened as the one of SnC
+- wisp: calls the one of the amulet or sends it away, as the tab and `LSHIFT + F5` do (`lib/summonedwisp.js`); grey without the amulet
 - druid: the shape of the rune is the variable `RX_DRUID_CURRENTTRFINDEX`, written by `UNION_DRUID_SHAPE` (put into the scripts when they are loaded), learned ones have `RX_DRUID_TRF_1`..`9` = 1.
   *OPISY PRZEMIAN* opens the window of the plugin (`KEY_OPEN_DRUID_MENU`); in it a finger up or down goes through the list and a tap chooses
 - the size of the window is `[Union] iNbWindowSize` (60 to 140 percent), the one of the button is in the editor of the buttons

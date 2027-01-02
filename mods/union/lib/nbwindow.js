@@ -1,7 +1,7 @@
 // The window "NB": what New Balance has behind the keys of a keyboard, in one place for a finger, behind one button. It opens with a big tile
 // for each part, a tap on one opens it, the arrow in its head leads back: how the hero fights with his weapon, the kinds of arrows and bolts, the
 // potions of the bag, whether calm creatures come into the focus in a fight, the tools of the bag, and the windows of the plugin: the recipes, the gifts
-// of the gods, SnC, the shapes of a druid. Six tiles are one page, an arrow beside the window (or a finger that wipes) leads to the next one. A part
+// of the gods, the wisp of the amulet (a tap calls it or sends it away), SnC, the shapes of a druid. Six tiles are one page, an arrow beside the window (or a finger that wipes) leads to the next one. A part
 // is there only when the scripts have it; with none of them there is no button either.
 // The orders for the summoned creatures are wanted fast in a fight: they have a button of their own that opens them at once, while there are creatures.
 "use strict";
@@ -12,7 +12,7 @@ const { iconOf } = require("./nbicons.js");
 
 const FONT = "FONT_OLD_20_WHITE.TGA", WHITE = 0xFFFFFFFF, SOFT = 0xFFC8CCD4, GREY = 0xFF7C828E, GOLD = 0xFFFFD070, INK = 0xFF14161B, GREEN = 0xFF5FC777, OFF = 0xFF1B1E24, DEAD = 0xFF4C515B, RED = 0xFFD9534F;
 const SHADE = 0x80000000, BACK = 0xF014161B, CARD = 0xFF262A33, LIT = 0xFF3A4050, TRACK = 0xFF101216;
-const ACCENTS = { snc: 0xFFB58CFF, ammo: 0xFFFFB454, summons: 0xFF6FD3A0, focus: 0xFF6FB7FF, potions: 0xFFFF7A85, druid: 0xFF9BD45A, weapon: 0xFFFF9166, tools: 0xFFE8C96A, recipes: 0xFF5FCFD0, gods: 0xFFF3E3A0 };
+const ACCENTS = { snc: 0xFFB58CFF, ammo: 0xFFFFB454, summons: 0xFF6FD3A0, focus: 0xFF6FB7FF, potions: 0xFFFF7A85, druid: 0xFF9BD45A, weapon: 0xFFFF9166, tools: 0xFFE8C96A, recipes: 0xFF5FCFD0, gods: 0xFFF3E3A0, wisp: 0xFF8FD8FF };
 const EVERY = 300;                      // ms between two looks into the bag and at the creatures while the window is open
 const SHAPES = ["RABBIT", "KEILER", "DRAGONSNAPPER", "FIREWARAN", "SPIDER", "GOBLIN_SHAMAN", "HARPIE", "DRAKE", "SKELETON"];      // RX_STR_DRUID_*_TITLE, from the number 1 on, and the names of their icons (lib/nbicons.js)
 const SHAPE = "RX_DRUID_CURRENTTRFINDEX", KNOWN = "RX_DRUID_TRF_", WAY = "RX_ISDRUIDWAY", SET_SHAPE = "UNION_DRUID_SHAPE";
@@ -23,11 +23,11 @@ const TILES = 6, BESIDE = 1060, WIPE = 900;     // tiles on a page; the room for
 const TEXTS = {
     pl: {
         title: "NEW BALANCE", button: "STWORY", snc: "SnC", arrows: "STRZAŁY", bolts: "BEŁTY", ammo: "AMUNICJA", summons: "PRZYWOŁAŃCY", focus: "CELOWANIE", potions: "MIKSTURY", druid: "DRUID",
-        weapon: "STYL WALKI", tools: "NARZĘDZIA", recipes: "PRZEPISY", gods: "DARY BOGÓW",
+        weapon: "STYL WALKI", tools: "NARZĘDZIA", recipes: "PRZEPISY", gods: "DARY BOGÓW", wisp: "OGNIK", wispOn: "przywołany", wispOff: "dotknij, żeby przywołać",
         styles: ["NOWICJUSZ", "WPRAWNY", "EKSPERT", "MISTRZ"], own: "PODSTAWOWY", noWeapon: "Załóż broń białą.", noWeaponHint: "Dwie bronie naraz i broń orków nie mają stylów.", needs: "od ", unlearned: "jeszcze nienauczony", ready: "gotowy", used: "używany",
         kinds: { one: "Broń jednoręczna", two: "Broń dwuręczna", shield: "Broń z tarczą", rapier: "Szpada", spear: "Włócznia", staff: "Kostur" },
         toolNames: { torch: "POCHODNIA", lantern: "LATARNIA", sharp: "OSEŁKA", sleep: "ŚPIWÓR", fish: "WĘDKA", raise: "WSKRZESZENIE" }, toolHints: { torch: "zapal albo zgaś", lantern: "przypnij albo zdejmij", sharp: "naostrz broń", sleep: "odpocznij tutaj", fish: "łów ryby nad wodą", raise: "zwłoki na celowniku" }, without: "nie masz", sheathe: "Najpierw schowaj broń.",
-        off: { snc: "wyłączony w tej grze", druid: "nie grasz druidem" },
+        off: { snc: "wyłączony w tej grze", druid: "nie grasz druidem", wisp: "nie masz amuletu" },
         noAmmo: "Załóż łuk albo kuszę.", ammoHint: "Dotknij, żeby zmienić rodzaj.", noSummons: "Nie masz teraz żadnego przywołańca.",
         attack: "ATAK", active: "AKTYWNI", passive: "PASYWNI", teleport: "PRZYWOŁAJ", reset: "ODEŚLIJ", attackHint: "na twój cel", noTarget: "najpierw wybierz cel",
         activeHint: "atakują sami", passiveHint: "czekają na rozkaz", teleportHint: "do ciebie", waitHint: "za ", resetHint: "wszystkich",
@@ -38,11 +38,11 @@ const TEXTS = {
     },
     en: {
         title: "NEW BALANCE", button: "SUMMONS", snc: "SnC", arrows: "ARROWS", bolts: "BOLTS", ammo: "AMMUNITION", summons: "SUMMONS", focus: "TARGETING", potions: "POTIONS", druid: "DRUID",
-        weapon: "STYLE", tools: "TOOLS", recipes: "RECIPES", gods: "GIFTS OF GODS",
+        weapon: "STYLE", tools: "TOOLS", recipes: "RECIPES", gods: "GIFTS OF GODS", wisp: "WISP", wispOn: "called", wispOff: "tap to call it",
         styles: ["NOVICE", "SKILLED", "EXPERT", "MASTER"], own: "BASIC", noWeapon: "Put on a melee weapon.", noWeaponHint: "Two weapons at once and the ones of orcs have no styles.", needs: "from ", unlearned: "not learned yet", ready: "ready", used: "in use",
         kinds: { one: "One-handed weapon", two: "Two-handed weapon", shield: "Weapon and shield", rapier: "Rapier", spear: "Spear", staff: "Staff" },
         toolNames: { torch: "TORCH", lantern: "LANTERN", sharp: "WHETSTONE", sleep: "SLEEPING BAG", fish: "ROD", raise: "RESURRECTION" }, toolHints: { torch: "light it or put it out", lantern: "put it on or off", sharp: "sharpen the weapon", sleep: "rest here", fish: "fish at the water", raise: "a body in the focus" }, without: "you have none", sheathe: "Put your weapon away first.",
-        off: { snc: "off in this game", druid: "you are no druid" },
+        off: { snc: "off in this game", druid: "you are no druid", wisp: "you have no amulet" },
         noAmmo: "Put on a bow or a crossbow.", ammoHint: "Tap to change the kind.", noSummons: "You have no summoned creature now.",
         attack: "ATTACK", active: "ACTIVE", passive: "PASSIVE", teleport: "CALL", reset: "DISMISS", attackHint: "your target", noTarget: "choose a target first",
         activeHint: "they attack themselves", passiveHint: "they wait for an order", teleportHint: "to you", waitHint: "in ", resetHint: "all of them",
@@ -65,8 +65,8 @@ function nbScript(sc) {
 /// `keys`: lib/hotkeys.js, what the keys of the plugin do; `uses`: lib/itemuse.js; `bag()`: the things of the hero; `variable(name)`: a number of the scripts or null;
 /// `text(name)`: a text of them or null; `call(name, ...)`. `calm`: {exists(), get(), set(on)}, the setting of the plugin: calm creatures are left out of the focus;
 /// `describe`: opens the window of the plugin about the shapes of a druid, null: it cannot. `factor()`: the size of the window, 1 is the normal one.
-/// `tools`: lib/nbtools.js; `recipes`: {exists(), open()}, the window of the plugin. `wanted(id)`: the player has the button, "nb" or "summons"
-function createNbWindow({ screen, language, hero, keys, uses, bag, variable, text, call, calm, tools, recipes, describe = null, factor = () => 1, wanted = () => true, say, log = () => { } }) {
+/// `tools`: lib/nbtools.js; `recipes`: {exists(), open()}, the window of the plugin; `wisp`: {exists(), can(), on(), call(on)}, the one of the amulet. `wanted(id)`: the player has the button, "nb" or "summons"
+function createNbWindow({ screen, language, hero, keys, uses, bag, variable, text, call, calm, tools, recipes, wisp, describe = null, factor = () => 1, wanted = () => true, say, log = () => { } }) {
     const t = key => (TEXTS[language()] || TEXTS.en)[key];
     let open = false, part = "", page = 0, since = Infinity, things = [], creatures = [], shape = [], began = false, down = "", over = "", told = 0, there = false, able = false, exists = false, asked = Infinity, all = [], shown = null, seen = Infinity;
     let tile = 0, pages = 1, direct = false, start = null;         // the page of the tiles; how many pages what is open has; opened by the button of the creatures; where the finger began
@@ -82,6 +82,7 @@ function createNbWindow({ screen, language, hero, keys, uses, bag, variable, tex
         ["tools", () => tools.hasTools(), () => tools.tools(all).some(x => x.can)],
         ["recipes", () => recipes.exists(), () => true],
         ["gods", () => keys.gods.exists(), () => true],
+        ["wisp", () => wisp.exists(), () => wisp.on() || wisp.can()],
         ["snc", () => keys.growth.exists(), () => keys.growth.can()],
         ["druid", () => variable(SHAPE) !== null, () => variable(WAY) === 1 || shapes().some(s => s.known)]
     ];
@@ -119,6 +120,8 @@ function createNbWindow({ screen, language, hero, keys, uses, bag, variable, tex
         else if (what === "back") back();
         else if (what === "part") {
             if (WINDOWS[n] !== undefined) { close(); WINDOWS[n](); return; }
+            // it is there at once, or it is gone: nothing to choose
+            if (n === "wisp") { const on = !wisp.on(); close(); wisp.call(on); return; }
             part = n; page = 0;
         }
         else if (what === "page") turn(Number(n));
@@ -253,11 +256,12 @@ function createNbWindow({ screen, language, hero, keys, uses, bag, variable, tex
                 // a row that is not full has wider tiles, the ones of a page keep their places
                 const row = Math.floor(i / columns), w = (cw + GAP * 2) / (few ? Math.min(columns, list.length - row * columns) : columns), x = cx + i % columns * w, y = top + row * h, off = isOff(p), iw = w - GAP * 2, ih = h - GAP * 2, color = off ? DEAD : p.can ? ACCENTS[p.id] : GREY, s = Math.min(iw * 0.5, ih * 0.5);
                 // the growth SnC belongs to one way of the game, the shapes to one of the hero: in another one the tile is grey and a finger does nothing there
-                if (off) plate(x, y, iw, ih, OFF); else card(`part ${p.id}`, x, y, iw, ih, false);
+                if (off) plate(x, y, iw, ih, OFF); else card(`part ${p.id}`, x, y, iw, ih, p.id === "wisp" && wisp.on(), color);
                 fill(x + ROUND, y + ih - 90, iw - 2 * ROUND, 60, color);
                 for (const [ix, iy, wide, high] of iconOf(p.id)) fill(x + (iw - s) / 2 + ix * s, y + ih * 0.13 + iy * s, wide * s, high * s, color);
                 line(labelOf(p.id), x + 150, y + ih * 0.7, iw - 300, Math.min(440, ih * 0.17), off ? GREY : p.can ? WHITE : GREY, 0.5);
-                if (off) line(t("off")[p.id], x + 150, y + ih * 0.7 + Math.min(440, ih * 0.17), iw - 300, 250, GREY, 0.5);
+                const second = off ? t("off")[p.id] : p.id === "wisp" ? t(wisp.on() ? "wispOn" : "wispOff") : "";
+                if (second !== "") line(second, x + 150, y + ih * 0.7 + Math.min(440, ih * 0.17), iw - 300, 250, off ? GREY : SOFT, 0.5);
                 const kind = p.id === "ammo" && p.can ? keys.ammo().list.find(k => k.on) : undefined;
                 const count = p.id === "potions" ? things.reduce((n, x) => n + x.count, 0) : kind !== undefined ? kind.count : 0;
                 if (count > 0) badge(String(count), x, y, iw, color, INK);

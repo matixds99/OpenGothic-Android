@@ -58,6 +58,8 @@ const SHAPES = {
     recipes: without(any(box(13, 7, 43, 49), limb([9, 7, 4], [47, 7, 4]), limb([9, 49, 4], [47, 49, 4])), ...[17, 23, 29, 35, 41].map((y, i) => stroke(18, y, i === 4 ? 30 : 38, y, 2.4))),
     // a sun
     gods: any(disc(28, 28, 10), ...Array.from({ length: 8 }, (_, i) => turned(polygon([28, 1], [32, 13.5], [24, 13.5]), i * 45))),
+    // a ball of light with its tail and sparks
+    wisp: any(disc(33, 22, 10), both(ring(33, 22, 16, 2.6), not(polygon([33, 22], [0, 20], [0, 56], [36, 56]))), limb([23, 32, 3], [16, 40, 1.9], [7, 44, 0.7]), limb([29, 36, 2.4], [25, 45, 1.6], [17, 52, 0.6]), disc(10, 32, 1.9), disc(37, 47, 2.1), disc(31, 53, 1.3)),
     torch: any(flame(28, 21, 2.2), polygon([21, 27], [35, 27], [33, 34], [23, 34]), limb([28, 34, 2.8], [28, 53, 2.2])),
     lantern: any(both(ring(28, 11, 8, 3), box(0, 0, 56, 12)), polygon([20, 10], [36, 10], [40, 18], [16, 18]), without(box(15, 20, 41, 45), box(19, 24, 37, 42)), flame(28, 37, 1.35), box(13, 46, 43, 52)),
     sharp: any(turned(sword(28, 2, 1.1), 40), turned(box(7, 38, 45, 48), -12)),

@@ -4,6 +4,10 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 2.01.2027
+### 0.11.16: ognik w oknie NB
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- Nowy kafelek **OGNIK** na drugiej stronie okna NB. Jedno dotknięcie przywołuje ognika z amuletu, drugie go odsyła. Bez amuletu kafelek jest szary. Zakładka „Ognik” i Shift+F5 działają jak dotąd.
+
 ### 0.11.15: przycisk STWORY osobno, styl walki, narzędzia i strzałka w oknie NB
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
 - **Przycisk STWORY** jest znowu osobno na ekranie. Od razu otwiera rozkazy, bez kafelków. Widać go tylko przy żywych przywołańcach, a wyłącza się go przy wtyczce jako „Przycisk: stwory”. Kafelek przywołańców zniknął z okna NB.

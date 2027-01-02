@@ -753,8 +753,8 @@ const helpWindow = createHelpWindow({
 events.on("world:change", () => { windows.newGame(); helpWindow.newGame(); if (locks !== null) locks.newGame(); });
 /// their switches are with the plugin that has the keys
 const HOTKEY_LABELS = {
-    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], nb: ["Przycisk: NB", "okno New Balance: styl walki, amunicja, mikstury, celowanie, narzędzia, przepisy, druid"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców, widać go tylko przy żywych stworach"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"], skip: ["Przycisk: pomiń", "rejs łodzią i inne sceny, które mod pozwala pominąć"] },
-    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], nb: ["Button: NB", "the window of New Balance: style of fighting, ammunition, potions, targeting, tools, recipes, druid"], summons: ["Button: summons", "the orders for the summoned creatures, only while there are some"], combo: ["Button: combo", "one tap: a step to the left and a blow, with a weapon in the hand"], skip: ["Button: skip", "the voyage and the other scenes that the mod lets you leave out"] }
+    pl: { sprint: ["Przycisk: bieg", "sprint moda na ekranie dotykowym"], nb: ["Przycisk: NB", "okno New Balance: styl walki, amunicja, mikstury, celowanie, narzędzia, przepisy, ognik, druid"], summons: ["Przycisk: stwory", "rozkazy dla przywołańców, widać go tylko przy żywych stworach"], combo: ["Przycisk: combo", "jedno kliknięcie: krok w lewo i cios, gdy broń jest w ręku"], skip: ["Przycisk: pomiń", "rejs łodzią i inne sceny, które mod pozwala pominąć"] },
+    en: { sprint: ["Button: sprint", "the sprint of the mod on a touch screen"], nb: ["Button: NB", "the window of New Balance: style of fighting, ammunition, potions, targeting, tools, recipes, the wisp, druid"], summons: ["Button: summons", "the orders for the summoned creatures, only while there are some"], combo: ["Button: combo", "one tap: a step to the left and a blow, with a weapon in the hand"], skip: ["Button: skip", "the voyage and the other scenes that the mod lets you leave out"] }
 };
 const hotkeyRows = name => hotkeys === null || name.toUpperCase() !== "UNION_ABI.DLL" ? [] : Object.entries(HOTKEY_LABELS[language] || HOTKEY_LABELS.en).map(([id, [label, hint]]) => (
     { id: `hotkey ${id}`, type: "switch", label, hint, value: hotkeyWanted(id), items: language === "pl" ? ["nie", "tak"] : ["no", "yes"] }));
@@ -787,6 +787,7 @@ const nb = hotkeys === null || typeof screen === "undefined" || typeof focus ===
     calm: { exists: () => runtime !== null && runtime.options.asked(...CALM), get: () => runtime !== null && Number(runtime.options.find(...CALM) || 0) !== 0, set: on => setSetting(CALM.join("."), on ? 1 : 0) },
     tools: createNbTools({ hero, variable: number, has: name => scriptsOf().symbol(name) !== null, call: nbCall, log: t => console.log(`[nb] ${t}`) }),
     recipes: { exists: () => scriptsOf().symbol("REFRESHCRAFTMENUDATA") !== null, open: () => windows.ask("KEY_CRAFTREC") },
+    wisp: { exists: () => wispIsHere(), can: () => summonedWisp.state().needs === "", on: () => summonedWisp.isCalled(), call: on => callAmulet(on) },
     describe: () => { windows.ask("KEY_OPEN_DRUID_MENU"); }
 });
 if (nb !== null) {

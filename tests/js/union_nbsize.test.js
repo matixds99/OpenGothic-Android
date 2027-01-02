@@ -23,7 +23,7 @@ test("a smaller and a larger window: around the middle, never larger than the sc
         const calls = [], nb = createNbWindow({
             screen: { size: () => size, textSize: s => ({ width: s.length * 60, height: 230 }) }, language: () => "pl", hero: () => ({ valid: true }), bag: () => [], variable: () => null, text: () => null, call() { }, say() { }, factor: () => factor,
             keys: { hasAmmo: () => false, growth: { exists: () => true, can: () => true, open: () => calls.push("snc") }, gods: { exists: () => false }, summons: { exist: () => false } }, calm: { exists: () => true, get: () => false, set() { } }, uses: { tick() { }, used() { } },
-            tools: { hasStyles: () => false, hasTools: () => false }, recipes: { exists: () => false }
+            tools: { hasStyles: () => false, hasTools: () => false }, recipes: { exists: () => false }, wisp: { exists: () => false }
         });
         nb.tick(1000, true); nb.press();
         const all = nb.tick(400, true), panel = all.filter(e => e.color === 0xF014161B), left = Math.min(...panel.map(e => e.x)), right = Math.max(...panel.map(e => e.x + e.width));

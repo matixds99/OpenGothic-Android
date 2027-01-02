@@ -9,13 +9,14 @@ const { createWindows } = require("../../mods/union/lib/windows.js");
 
 const POTION = 1 << 7;
 function game(size = { width: 2400, height: 1080 }) {
-    const g = { said: [], did: [], used: [], on: true, skips: false, orders: true, fns: {}, there: { gods: false, recipes: false, snc: true, ammo: true, summons: true, calm: true }, grows: true, weapon: null, target: null, wait: 0, creatures: [], logs: [],
+    const g = { said: [], did: [], used: [], on: true, skips: false, orders: true, wisp: null, fns: {}, there: { gods: false, recipes: false, snc: true, ammo: true, summons: true, calm: true }, grows: true, weapon: null, target: null, wait: 0, creatures: [], logs: [],
         vars: { RX_DRUID_CURRENTTRFINDEX: 0, RX_DRUID_TRF_2: 1 }, things: [{ instance: "ITPO_HEALTH", name: "x", description: "Esencja lecznicza", count: 5, category: POTION, flags: 0, useFunction: "U" }, { instance: "ITMI_ORE", name: "Ruda", count: 9, category: 1, flags: 0 }] };
     g.hero = { valid: true, compatibilityState: {}, animation: () => [["S_RUN", 0, 0, 0]], itemCount: n => g.things.find(i => i.instance === n).count, useItem(n) { g.used.push(n); --g.things.find(i => i.instance === n).count; g.nb.used(); return true; } };
     const screen = { models: true, size: () => size, hasImage: () => true, textSize: x => ({ width: x.length * 60, height: 230 }) }, call = (n, ...a) => { g.did.push([n, ...a]); if (n === "UNION_DRUID_SHAPE") g.vars.RX_DRUID_CURRENTTRFINDEX = a[0]; return n === "UNION_ITEM_LOOK" ? "1|0|0|0|P.3DS" : undefined; };
     g.nb = createNbWindow({
         screen, language: () => "pl", hero: () => g.hero, bag: () => g.things, variable: n => g.vars[n] === undefined ? null : g.vars[n], text: n => `<${n}>`, call, wanted: id => id === "nb" ? g.on : g.orders,
         tools: createNbTools({ hero: () => g.hero, variable: n => g.vars[n] === undefined ? null : g.vars[n], has: n => g.fns[n] !== undefined, call: (n, ...a) => { g.did.push([n, ...a]); return g.fns[n] && g.fns[n](...a); } }),
+        wisp: { exists: () => g.wisp !== null, can: () => g.wisp.can, on: () => g.wisp.on, call: on => { g.wisp.on = on; g.did.push(["wisp", on]); } },
         recipes: { exists: () => g.there.recipes, open: () => g.did.push(["recipes"]) }, say: t => g.said.push(t), log: t => g.logs.push(t),
         uses: createItemUse({ screen, hero: () => g.hero, call, indexOf: () => 7, refuse: () => g.said.push("no") }),
         keys: { hasAmmo: () => g.there.ammo, ammo: () => g.weapon, chooseAmmo: (kind, k) => g.did.push([kind, k.item]), growth: { exists: () => g.there.snc, can: () => g.grows, open: () => g.did.push(["snc"]) }, gods: { exists: () => g.there.gods, open: () => g.did.push(["gods"]) },
@@ -209,4 +210,12 @@ test("the tools: only what is in the bag, not in the water and not with a weapon
     g.hero.weaponState = 0; g.hero.animation = () => [["S_SWIM", 0, 0, 5]]; g.tap("ŚPIWÓR"); assert.deepEqual([g.said.pop(), last().length], ["Teraz nie można.", 1]);
     const sc = names => ({ find: n => names.includes(n) ? {} : null });
     assert.match(toolScript(sc(["RX_QUICKPANELSUBINDEX"])), /UNION_QUICKPANEL\(var int n\)/); assert.equal(toolScript(sc([])), "");
+});
+
+test("the wisp of the amulet: one tap calls it, another one sends it away; grey without the amulet", () => {
+    const g = game(); g.wisp = { can: false, on: false }; g.open();
+    const look = () => { if (!g.nb.isOpen()) g.open(); if (!g.texts().includes("OGNIK")) { g.nb.touch({ x: 5000, y: 4000, phase: "down" }); g.nb.touch({ x: 3000, y: 4000, phase: "up" }); } return g.texts(); };
+    assert.ok(look().includes("nie masz amuletu")); g.tap("OGNIK"); assert.ok(g.nb.isOpen() && g.did.length === 0);
+    g.wisp.can = true; assert.ok(look().includes("dotknij, żeby przywołać")); g.tap("OGNIK"); assert.deepEqual([g.did, g.nb.isOpen()], [[["wisp", true]], false]);
+    g.wisp.can = false; assert.ok(look().includes("przywołany"), "a called one can be sent away"); g.tap("OGNIK"); assert.deepEqual(g.did.pop(), ["wisp", false]);
 });
