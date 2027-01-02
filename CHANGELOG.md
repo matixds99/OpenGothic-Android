@@ -3,6 +3,12 @@
 Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu JavaScript, na Androidzie.
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
+## 2.01.2027
+### Kolizja pomniejszonych i powiększonych obiektów
+**Potrzebny nowy APK**, zip bez zmian. Sprawdzone testem na komputerze, w grze jeszcze nie.
+- Twórcy modów mogą zmniejszyć lub powiększyć obiekt w świecie. Gra rysowała go dobrze, ale liczyła kolizję na odwrót: obiekt zmniejszony do połowy miał kolizję cztery razy za dużą, a powiększony dwa razy cztery razy za małą. Mogły z tego wychodzić niewidzialne ściany. Teraz kolizja ma rozmiar tego, co widać.
+- Log podaje, co zatrzymało bohatera: `[move] blocked by NAZWA.3DS at … scale …`.
+
 ## 1.01.2027
 ### 0.11.12: dowódcy orków nie wiszą w powietrzu
 **Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
