@@ -4,6 +4,10 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 2.01.2027
+### Kolizja modeli ze szkieletem stoi tam, gdzie model
+**Potrzebny nowy APK**, zip bez zmian. Obliczenie sprawdzone na komputerze i z logiem gracza, w grze jeszcze nie.
+- **Orki w powietrzu i niewidzialna ściana w mieście orków.** Stół to dwa grobowce (`GRAVE_ORCOBERST_FULL1.MDS`). Gra rysowała je w dobrym miejscu, ale ich kolizja stała obok, więc orki stały na niewidzialnym blacie, a bohater nie mógł przejść. Teraz kolizja jest tam, gdzie widać model. Dotyczy też innych takich dekoracji w grze.
+
 ### Kolizja pomniejszonych i powiększonych obiektów
 **Potrzebny nowy APK**, zip bez zmian. Sprawdzone testem na komputerze, w grze jeszcze nie.
 - Twórcy modów mogą zmniejszyć lub powiększyć obiekt w świecie. Gra rysowała go dobrze, ale liczyła kolizję na odwrót: obiekt zmniejszony do połowy miał kolizję cztery razy za dużą, a powiększony dwa razy cztery razy za małą. Mogły z tego wychodzić niewidzialne ściany. Teraz kolizja ma rozmiar tego, co widać.
