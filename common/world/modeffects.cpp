@@ -106,12 +106,20 @@ bool ModEffects::remove(const std::string& mod, uint32_t id) {
   return true;
   }
 
-bool ModEffects::decor(const std::string& mod, Npc& npc, std::string_view bone, MeshObjects::Mesh&& view) {
+bool ModEffects::decor(const std::string& mod, Npc& npc, std::string_view bone, MeshObjects::Mesh&& view, const VisualFx* fx) {
   const bool had = std::erase_if(decors,[&](const Decor& d) { return d.npc==npc.uid() && d.bone==bone; })>0;
   if(view.isEmpty())
     return npc.clearDecor(bone) || had;
   npc.setDecor(std::move(view),bone);
-  decors.push_back({mod,npc.uid(),std::string(bone)});
+
+  Decor d{mod,npc.uid(),std::string(bone),Effect()};
+  if(fx!=nullptr) {
+    d.fx = Effect(*fx,owner,npc.mapBone(bone));
+    d.fx.setActive(true);
+    d.fx.setLooped(true);
+    d.fx.setObjMatrix(npc.boneMatrix(bone));
+    }
+  decors.push_back(std::move(d));
   return true;
   }
 
@@ -127,6 +135,16 @@ void ModEffects::clear(const std::string& mod) {
   }
 
 void ModEffects::tick(uint64_t dt) {
+  for(auto& d:decors) {
+    if(d.fx.handle()==nullptr)
+      continue;
+    if(auto* npc = owner.npcByUid(d.npc)) {
+      d.fx.tick(dt);
+      d.fx.setObjMatrix(npc->boneMatrix(d.bone));
+      } else {
+      d.fx = Effect();
+      }
+    }
   std::erase_if(items,[&](Item& i) {
     if(i.loop)
       return false;
