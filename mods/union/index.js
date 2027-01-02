@@ -79,6 +79,7 @@ const { createHotkeys, NORMAL: HOTKEY_KEYS } = require("./lib/hotkeys.js");
 const { createWheel, wheelScript } = require("./lib/wheel.js");
 const { createItemUse } = require("./lib/itemuse.js");
 const { createNbWindow, nbScript } = require("./lib/nbwindow.js");
+const { createNbSize } = require("./lib/nbsize.js");
 const { createFollowers } = require("./lib/followers.js");
 const { createBarPlaces } = require("./lib/barplace.js");
 const { createLocks, lockScript, NORMAL: LOCK_KEYS } = require("./lib/locks.js");
@@ -777,8 +778,9 @@ const wheel = typeof touch === "undefined" || !touch.buttons || typeof screen ==
 /// the window of the button "NB": what New Balance has behind its keys (lib/nbwindow.js)
 const CALM = ["AST", "bHideBadFocus"];   // the setting of the plugin for LSHIFT + H; it reads it again when the player has changed a setting
 const nbCall = (name, ...args) => { try { return scriptsOf().symbol(name) === null ? undefined : scriptsOf().call(name, ...args); } catch (e) { console.warn(`${name}: ${e.message}`); return undefined; } };
+const nbSize = createNbSize({ value: settingOf, set: values => { for (const [key, v] of Object.entries(values)) setSetting(`UNION.${key}`, v); } });
 const nb = hotkeys === null || typeof screen === "undefined" || typeof focus === "undefined" ? null : createNbWindow({
-    screen, language: () => language, hero, keys: hotkeys, bag: () => wornFocus.items(true), variable: number, call: nbCall, wanted: () => hotkeyWanted("nb"), say: t => screen.print(t), log: t => console.log(t),
+    screen, language: () => language, hero, keys: hotkeys, bag: () => wornFocus.items(true), variable: number, call: nbCall, factor: nbSize.factor, wanted: () => hotkeyWanted("nb"), say: t => screen.print(t), log: t => console.log(t),
     uses: createItemUse({ screen, hero, call: nbCall, indexOf: name => { const s = scriptsOf().symbol(name); return s === null || s === undefined ? null : s.index; }, refuse: () => screen.print(language === "pl" ? "Teraz nie można." : "Not possible now.") }),
     text: name => { const s = scriptsOf(); return s.symbol(name) === null ? null : s.text(name); },
     calm: { exists: () => runtime !== null && runtime.options.asked(...CALM), get: () => runtime !== null && Number(runtime.options.find(...CALM) || 0) !== 0, set: on => setSetting(CALM.join("."), on ? 1 : 0) },
@@ -1296,7 +1298,8 @@ function frame(dt) {
     return lastPicture.slice();
 }
 
-const brokenParts = new Set();
+const brokenParts = new Set(), NOTHING = [];
+let nbDrawn = null, nbAt = 0;
 events.on("tick", e => {
     measure.picture(e && e.dt || 0);
     if (runtime !== null && inWorld !== "") for (const [name, m] of Object.entries(made)) {
@@ -1329,7 +1332,10 @@ events.on("tick", e => {
     const free = !ofPlugin && !barPlaces.isOpen();
     const plugged = runtime !== null && inWorld !== "" && free && !(world.isPaused && world.isPaused());
     if (hotkeys !== null) hotkeys.tick(e && e.dt || 0, plugged);
-    if (nb !== null) picture.push(...nb.tick(e && e.dt || 0, plugged && !windows.isOpen() && !windows.isWaited()));
+    // the window NB is of many small plates and seldom another one: the game keeps a picture for half a second, so the same one is not given in every frame
+    const ofNb = nb === null ? NOTHING : nb.tick(e && e.dt || 0, plugged && !windows.isOpen() && !windows.isWaited()), sameNb = ofNb.length > 0 && ofNb === nbDrawn && (nbAt += e && e.dt || 0) < 200;
+    if (!sameNb) { nbDrawn = ofNb; nbAt = 0; }
+    picture.push(...ofNb);
     if (wheel !== null) picture.push(...wheel.tick(e && e.dt || 0, wheelWanted() && typeof world !== "undefined" && world.name() !== "" && free && !windows.isOpen() && !(world.isPaused && world.isPaused())));
     if (typeof touch !== "undefined" && touch.pointer) { const on = ofPlugin || (nb !== null && nb.isOpen()) || (wheel !== null && wheel.isOpen()) || barPlaces.isOpen(); if (on !== pointing) { pointing = on; touch.pointer(on); console.log(on ? "a window of a plugin wants the mouse: a finger moves it, a tap is a click" : "the window of a plugin has no mouse any more"); } }
     buttonsAt += e && e.dt || 0;
@@ -1345,7 +1351,7 @@ events.on("tick", e => {
         if (busy !== busyHero || list !== drawnPictures) { busyHero = busy; drawnPictures = list; if (busy) console.log(`the hero uses a mob; the big pictures of the plugins: ${list || "none"}; the cursor of a plugin: ${runtime.views.hasCursor() ? "yes" : "no"} (${runtime.views.cursors ? runtime.views.cursors() : ""})`); }
     }
     if (ran && runtime !== null && runtime.pointer.state) { const st = runtime.pointer.state(); if (st.big !== bigWindow) { bigWindow = st.big; console.log(st.big ? `a big window of a plugin is open: ${st.text()}` : "the big window of a plugin is closed"); } }
-    if (typeof screen !== "undefined" && (picture.length > 0 || drawn || barPlaces.isOpen())) screen.draw(barPlaces.isOpen() ? ofBars : ofPlugin ? ofPlugins : picture);
+    if (!sameNb && typeof screen !== "undefined" && (picture.length > 0 || drawn || barPlaces.isOpen())) screen.draw(barPlaces.isOpen() ? ofBars : ofPlugin ? ofPlugins : picture);
     drawn = picture.length > 0 || barPlaces.isOpen();
 });
 
@@ -1376,7 +1382,7 @@ events.on("key:down", ({ key }) => {
     if (key === "Escape" && barPlaces.close()) return;
     if (key === "V" && input.isDown("Shift") && movesBars()) { barPlaces.toggle(gameGoes()); return; }
     if (key === "Escape" && wheel !== null && wheel.close()) return;
-    if (key === "Escape" && nb !== null && nb.close()) return;
+    if (key === "Escape" && nb !== null && nb.back()) return;
     const flame = wisp !== null && key === "F5" && input.isDown("Shift");
     if (isWispKey(key)) { 
         const h = hero();
@@ -1494,7 +1500,7 @@ if (typeof menu !== "undefined") {
     });
     const sized = bagSize !== null && bagSize.apply();
     // the window of the statistics (lib/statwindow.js) belongs to the plugin with these settings
-    const ownPages = [{ id: "stats", after: "0", ...statWindow }, ...(sized ? [{ id: "size", after: "1", ...bagSize }] : [])];
+    const ownPages = [{ id: "stats", after: "0", ...statWindow }, ...(nb !== null ? [{ id: "nb", after: "0", ...nbSize }] : []), ...(sized ? [{ id: "size", after: "1", ...bagSize }] : [])];
     // the button of the combo among the settings of the gameplay: the same switch as in the page of the plugin
     const hasCombo = hotkeys !== null && typeof input !== "undefined" && typeof input.hold === "function";
 

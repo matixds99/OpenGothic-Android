@@ -4,6 +4,17 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 2.01.2027
+### 0.11.13: przycisk NB i golemy, które nie zostają w tyle
+**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Nowy przycisk NB** zastępuje przyciski SnC, STRZAŁY/BEŁTY i STWORY. Otwiera okno z kafelkami: SnC, strzały albo bełty, przywołańcy, celowanie, mikstury i druid. Strzałka w rogu i „wstecz” wracają do kafelków.
+- **SnC**: otwiera okno wtyczki. Gdy nie grasz w trybie SnC, kafelek jest wyszarzony.
+- **Przywołańcy**: rozkazy (atak, tryb, przywołaj, odeślij) i paski zdrowia.
+- **Celowanie**: czy w walce namierzać spokojne stworzenia i sojuszników (na komputerze Shift + H).
+- **Druid**: wybór przemiany dla runy, z rysunkiem zwierzęcia i krótkim opisem. „Opisy przemian” otwierają okno wtyczki (na komputerze Shift + P).
+- **Rozmiar okna**: Ustawienia moda → Okno NB, od 60% do 140%. Rozmiar przycisku zmienisz w ustawieniach dotyku: Układ przycisków.
+- **Golemy i inni przywołańcy**: kto przez 5 sekund nie może dojść do bohatera (kręci się przy schodach, został na innym piętrze), pojawia się za nim, tam gdzie jest na niego miejsce. Nie w walce ani w rozmowie.
+- Bez zmian: BIEG, COMBO, KOŁO, ZBIERZ i POMIŃ.
+
 ### Kolizja modeli ze szkieletem stoi tam, gdzie model
 **Potrzebny nowy APK**, zip bez zmian. Potwierdzone w grze (sala ze stołem w mieście orków).
 - **Orki w powietrzu i niewidzialna ściana w mieście orków.** Stół to dwa grobowce (`GRAVE_ORCOBERST_FULL1.MDS`). Gra rysowała je w dobrym miejscu, ale ich kolizja stała obok, więc orki stały na niewidzialnym blacie, a bohater nie mógł przejść. Teraz kolizja jest tam, gdzie widać model. Dotyczy też innych takich dekoracji w grze.
