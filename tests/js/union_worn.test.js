@@ -239,3 +239,15 @@ test("a function of a plugin that is called for nobody works again, one that fai
     there = true; assert.equal(e.run("PUT", [who]), undefined);
     assert.equal(failed.length, 1);
 });
+
+test("the light of a thing on a bone: of the mod in an older app, of the game in a newer one", () => {
+    const { createWorn: make } = require("../../mods/union/lib/worn.js");
+    const run = setDecor => {
+        const set = [], h = { valid: true, isPlayer: true, serial: 1, setDecor };
+        const w = make({ hero: () => h, call: () => 0, scripts: { symbol: () => null }, itemData: () => null, savegame: { get: () => null, set() { } }, light: { set: (...a) => set.push(a), tick: () => set.push("tick"), enter: () => set.push("enter") } });
+        w.decor("bip01 l hand", "torch"); w.decor("bip01 l hand", ""); w.enter();
+        return set;
+    };
+    assert.deepEqual(run(function (slot, n) { return arguments[2] === true; }), [["BIP01 L HAND", "TORCH"], ["BIP01 L HAND", ""], "enter"]);
+    assert.deepEqual(run((slot, n, effect) => effect), ["enter"]);
+});

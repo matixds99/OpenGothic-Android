@@ -4,8 +4,9 @@ Wtyczki Uniona (pliki DLL z Gothica 1 i 2) uruchamiane w OpenGothic ze skryptu J
 Najnowsze zmiany są na górze. Jak to działa: [docs/UNION.md](docs/UNION.md), API dla modów: [docs/MODS.md](docs/MODS.md).
 
 ## 2.01.2027
-### 0.11.16: ognik w oknie NB
-**Wystarczy zip.** Sprawdzone testami na komputerze, w grze jeszcze nie.
+### 0.11.16: ognik w oknie NB, pochodnia świeci
+**Wystarczy zip**, a z nowym APK płomień jest dokładnie na pochodni. Sprawdzone testami na komputerze, w grze jeszcze nie.
+- **Pochodnia i latarnia z New Balance świecą.** Gra rysowała samą rzecz w ręce, bez jej efektu (ognia i światła). W starszej aplikacji mod sam daje płomień i światło obok ręki, więc płomień może być trochę przesunięty. Nowe APK (mały most: trzeci argument `npc.setDecor`) przypina efekt rzeczy do kości.
 - Nowy kafelek **OGNIK** na drugiej stronie okna NB. Jedno dotknięcie przywołuje ognika z amuletu, drugie go odsyła. Bez amuletu kafelek jest szary. Zakładka „Ognik” i Shift+F5 działają jak dotąd.
 
 ### 0.11.15: przycisk STWORY osobno, styl walki, narzędzia i strzałka w oknie NB

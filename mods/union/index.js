@@ -42,6 +42,7 @@ const { createBars } = require("./lib/bars.js");
 const { createPlaces, PLAIN } = require("./lib/places.js");
 const { createSlowLog, watchMemory } = require("./lib/slowlog.js");
 const { createWorn, nakedScript } = require("./lib/worn.js");
+const { createWornLight } = require("./lib/wornlight.js");
 const { createNpcHelmets } = require("./lib/npchelmets.js");
 const { createMeasure, functionNames } = require("./lib/measure.js");
 const { hookLines } = require("./lib/hooklist.js");
@@ -424,7 +425,11 @@ const worn = typeof scripts === "undefined" || typeof savegame === "undefined" ?
     hero, scripts, savegame, call: createScriptCalls({ scripts, log: t => console.warn(t) }), itemData: () => runtime === null ? null : runtime.itemData,
     pictures: typeof inventory === "undefined" || typeof inventory.icons !== "function" ? undefined : picturesFor("worn"),
     exists: name => typeof screen !== "undefined" && typeof screen.hasImage === "function" && screen.hasImage(name), trophy: () => number("ITEM_TROPHY"), settled: () => !isGameMade(),
-    creature: h => isChanged(h, firstCreature()), variable: name => number(name), log: t => console.log(t)
+    creature: h => isChanged(h, firstCreature()), variable: name => number(name), log: t => console.log(t),
+    light: createWornLight({ hero, effects: typeof effects === "undefined" || typeof effects.info !== "function" ? null : effects, log: t => console.log(t), effectOf(instance) {
+        const data = runtime === null ? null : runtime.itemData, s = scripts.symbol(instance), read = data && s ? data.of(s.index) : null, field = read ? read.fields.find(f => f.field === "EFFECT") : undefined;
+        return read === null ? null : field === undefined ? "" : field.text;
+    } })
 });
 /// what the plugins cost, for the log (lib/measure.js)
 const measure = createMeasure({ union: typeof union === "undefined" ? null : union, log: t => console.log(t),

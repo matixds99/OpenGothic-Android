@@ -86,6 +86,7 @@ They are only read, and they are never a part of this repository.
 | `mods/union/lib/xpbar.js` | the bar of `Union_XP_Bar`, with its place on the screen of a phone |
 | `mods/union/lib/wisp.js` | the wisp of `Union_Ognik`, made of the effects and the items of OpenGothic with the numbers of the plugin |
 | `mods/union/lib/worn.js` | the helmet, the trophy and the artifact of the hero: they wait while he is a creature (the place `oCNpc::CopyTransformSpellInvariantValuesTo`), and are put on his model again after it and after a teleport |
+| `mods/union/lib/wornlight.js` | the fire and the light of a thing on a bone of the hero (a torch, a lantern) in an app whose `npc.setDecor` does not play the effect of the thing itself |
 | `mods/union/lib/npchelmets.js` | a helmet that the scripts put on a character as its armor (the skeletons of New Balance) goes on its head, the armor stays on |
 | `mods/union/lib/measure.js` | the line `[measure]` of the log: what a frame of the plugins costs and which functions of the engine take most (`union.measure`), and what the scripts of the game ask the plugins |
 | `mods/union/lib/summons.js` | the summoned creatures of the hero (`aivar[91]` is `RX_SUMMON_ID`) go when he becomes a creature, in another world and after a savegame is loaded, with the rules of New Balance |

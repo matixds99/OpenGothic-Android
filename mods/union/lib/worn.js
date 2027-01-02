@@ -5,6 +5,8 @@
 // What he wears is kept in the savegame. Nothing here knows an item of a modification.
 "use strict";
 
+const { isNative } = require("./wornlight.js");
+
 const CAT = { NF: 1 << 1, FF: 1 << 2, ARMOR: 1 << 4, RUNE: 1 << 9, MAGIC: 0x80000000 };
 const FLAG = { RING: 1 << 11, SHIELD: 1 << 18, AMULET: 1 << 22, BELT: 1 << 24, TROPHY: 1 << 25 };
 const PLACED = FLAG.RING | FLAG.SHIELD | FLAG.AMULET | FLAG.BELT;
@@ -29,8 +31,8 @@ function nakedScript(sc) {
 /// `hero()`: the player or null. `call(name, ...)`: a function of lib/scriptcalls.js. `scripts`: the object of the game. `itemData()`: {of(index)} of
 /// lib/itemdata.js or null. `pictures(list)`: the pictures of the inventory (inventory.icons). `trophy()`: ITEM_TROPHY of the scripts or null. `settled()`: the game is
 /// made and the hero is in the world: before it the savegame is not the one of this hero. `creature(h)`: a spell has made a creature of him: his things are not
-/// with him then, he wears them again when it ends. `variable(name)`: a number of the scripts or null
-function createWorn({ hero, call, scripts, itemData, savegame, pictures = () => { }, exists = () => true, trophy = () => null, settled = () => true, creature = () => false, variable = () => null, log = () => { } }) {
+/// with him then, he wears them again when it ends. `variable(name)`: a number of the scripts or null. `light`: lib/wornlight.js or null
+function createWorn({ hero, call, scripts, itemData, savegame, pictures = () => { }, exists = () => true, trophy = () => null, settled = () => true, creature = () => false, variable = () => null, light = null, log = () => { } }) {
     let state = null, imported = "", early = {}, since = 0, shown = "", drawn = "", busy = 0, was = null, changed = false;
     const indexOf = instance => { const s = scripts.symbol(instance); return s === null || s === undefined ? -1 : s.index; };
     const functionOf = (index, which) => { const f = call(ASK, index, which); return typeof f === "number" && f > 0 ? f : 0; };
@@ -102,7 +104,13 @@ function createWorn({ hero, call, scripts, itemData, savegame, pictures = () => 
     }
 
     /// a thing on a bone of the model, "" takes it away. An older app cannot (npc.setDecor)
-    function decorate(slot, instance) { const h = hero(); return h !== null && typeof h.setDecor === "function" && h.setDecor(slot, instance) === true; }
+    function decorate(slot, instance) {
+        const h = hero();
+        if (h === null || typeof h.setDecor !== "function") return false;
+        const done = h.setDecor(slot, instance, true) === true;
+        if (light !== null && !isNative(h)) light.set(slot, done ? instance : "");
+        return done;
+    }
     function decor(slot, instance) {
         if (!settled()) { early[slot] = instance; return decorate(slot, instance); }
         load();
@@ -195,6 +203,7 @@ function createWorn({ hero, call, scripts, itemData, savegame, pictures = () => 
         isWorn: instance => settled() && wornNames().includes(upper(instance)),
         helmet: () => settled() && load().places.helmet || "",
         tick(dt) {
+            if (light !== null) light.tick();
             since += dt;
             const h = hero();
             if (since < EVERY || h === null || h.dead) return;
@@ -228,7 +237,7 @@ function createWorn({ hero, call, scripts, itemData, savegame, pictures = () => 
             dressed();
         },
         /// another world or another game
-        enter() { state = null; drawn = ""; shown = "?"; since = 0; was = null; changed = false; }
+        enter() { if (light !== null) light.enter(); state = null; drawn = ""; shown = "?"; since = 0; was = null; changed = false; }
     };
 }
 
